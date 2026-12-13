@@ -1,2 +1,0 @@
-# tabela_raw                         arquivo do Kaggle (shivamb/netflix-shows)
-netflix_raw.titles                   netflix_titles.csv

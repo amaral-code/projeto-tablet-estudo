@@ -1,0 +1,2 @@
+# tabela_raw                         arquivo do Kaggle (mashlakov/online-retail-ii-uci)
+retail_raw.transactions              online_retail_II.csv

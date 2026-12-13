@@ -1,0 +1,10 @@
+# tabela_raw                         arquivo do Kaggle (olistbr/brazilian-ecommerce)
+olist_raw.customers                  olist_customers_dataset.csv
+olist_raw.geolocation                olist_geolocation_dataset.csv
+olist_raw.orders                     olist_orders_dataset.csv
+olist_raw.order_items                olist_order_items_dataset.csv
+olist_raw.order_payments             olist_order_payments_dataset.csv
+olist_raw.order_reviews              olist_order_reviews_dataset.csv
+olist_raw.products                   olist_products_dataset.csv
+olist_raw.sellers                    olist_sellers_dataset.csv
+olist_raw.category_translation       product_category_name_translation.csv

@@ -1,0 +1,118 @@
+{
+  "compras": 1070,
+  "participacao_mm_pct": 38.97196261682243,
+  "preco_medio_mm": 1.9620467289719625,
+  "coeficientes": {
+    "const": 2.409,
+    "preco_mm": -2.753,
+    "preco_ch": 3.278,
+    "lealdade_ch": -6.234,
+    "loja_2": 0.123,
+    "loja_3": -0.018,
+    "loja_4": -0.305,
+    "loja_7": -0.665
+  },
+  "erros_padrao": {
+    "const": 1.403,
+    "preco_mm": 0.369,
+    "preco_ch": 0.752,
+    "lealdade_ch": 0.404,
+    "loja_2": 0.274,
+    "loja_3": 0.314,
+    "loja_4": 0.348,
+    "loja_7": 0.264
+  },
+  "elasticidade_propria_mm": -1.6927779266458403,
+  "elasticidade_ic95": [
+    -2.2525737359733733,
+    -1.2240886927534862
+  ],
+  "robustez_logit_por_segmento_20c": {
+    "Leal à MM": {
+      "coef_preco_mm": -1.2402022569353535,
+      "erro_padrao": 0.7251650572536953,
+      "ganho_pp": 2.9428569959135786,
+      "margem_minima": 5.826089402158218
+    },
+    "Dividido": {
+      "coef_preco_mm": -3.3520536556105265,
+      "erro_padrao": 0.5225477345383325,
+      "ganho_pp": 12.680232211103082,
+      "margem_minima": 0.8831728751851322
+    },
+    "Leal à CH": {
+      "coef_preco_mm": -2.7158169933122114,
+      "erro_padrao": 0.6634746780357016,
+      "ganho_pp": 4.527998884182701,
+      "margem_minima": 0.6095196759520162
+    }
+  },
+  "validacao_temporal": {
+    "treino": 767,
+    "teste": 303,
+    "preço + lealdade + loja": {
+      "auc": 0.9,
+      "log_loss": 0.3888052657889756
+    },
+    "só preço + loja": {
+      "auc": 0.7846208195949128,
+      "log_loss": 0.5602468162956565
+    },
+    "participação média do treino": {
+      "auc": 0.5,
+      "log_loss": 0.6580644756087156
+    }
+  },
+  "ganho_pp_20c_sem_controlar_lealdade": 9.818985828676185,
+  "desconto_20c": [
+    {
+      "desconto": 0.2,
+      "segmento": "Todos",
+      "participacao_base_pct": 38.972,
+      "ganho_pp": 6.858,
+      "margem_minima": 1.336,
+      "ganho_pp_inf": 4.893,
+      "ganho_pp_sup": 9.076,
+      "margem_minima_inf": 1.052,
+      "margem_minima_sup": 1.775
+    },
+    {
+      "desconto": 0.2,
+      "segmento": "Leal à MM",
+      "participacao_base_pct": 84.317,
+      "ganho_pp": 5.34,
+      "margem_minima": 3.358,
+      "ganho_pp_inf": 3.793,
+      "ganho_pp_sup": 7.053,
+      "margem_minima_inf": 2.523,
+      "margem_minima_sup": 4.709
+    },
+    {
+      "desconto": 0.2,
+      "segmento": "Dividido",
+      "participacao_base_pct": 42.883,
+      "ganho_pp": 11.137,
+      "margem_minima": 0.97,
+      "ganho_pp_inf": 8.101,
+      "ganho_pp_sup": 14.422,
+      "margem_minima_inf": 0.787,
+      "margem_minima_sup": 1.245
+    },
+    {
+      "desconto": 0.2,
+      "segmento": "Leal à CH",
+      "participacao_base_pct": 8.675,
+      "ganho_pp": 4.524,
+      "margem_minima": 0.583,
+      "ganho_pp_inf": 2.938,
+      "ganho_pp_sup": 6.658,
+      "margem_minima_inf": 0.482,
+      "margem_minima_sup": 0.748
+    }
+  ],
+  "clientes_por_segmento": {
+    "Leal à CH": 453,
+    "Dividido": 344,
+    "Leal à MM": 273
+  }
+}

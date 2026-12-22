@@ -1,0 +1,138 @@
+{
+  "voos": 336776,
+  "falha_geral_pct": 25.85101076086182,
+  "pct_voos_em_rota_disputada": 82.17182934650926,
+  "amplitude_bruta_pp": 17.15492831561579,
+  "amplitude_ajustada_pp": 18.854870338019758,
+  "propagacao": [
+    {
+      "saida_anterior_da_aeronave": "1. no horário",
+      "voos": 57688,
+      "falha_pct": 25.728054361392317,
+      "ajustada_pct": 28.56343766649359,
+      "ic_inf": 28.314195618011006,
+      "ic_sup": 28.812679714976174
+    },
+    {
+      "saida_anterior_da_aeronave": "2. 1 a 15 min",
+      "voos": 11018,
+      "falha_pct": 37.593029587946994,
+      "ajustada_pct": 34.32997762518288,
+      "ic_inf": 33.55272531050606,
+      "ic_sup": 35.1072299398597
+    },
+    {
+      "saida_anterior_da_aeronave": "3. 16 a 60 min",
+      "voos": 8205,
+      "falha_pct": 54.62522851919561,
+      "ajustada_pct": 46.712204425510095,
+      "ic_inf": 45.6762717007694,
+      "ic_sup": 47.74813715025079
+    },
+    {
+      "saida_anterior_da_aeronave": "4. mais de 60 min",
+      "voos": 3982,
+      "falha_pct": 82.06931190356605,
+      "ajustada_pct": 66.32623734549028,
+      "ic_inf": 64.21158497432745,
+      "ic_sup": 68.4408897166531
+    }
+  ],
+  "por_hora": [
+    {
+      "hora": 5,
+      "voos": 1953,
+      "falha_pct": 10.547875064004096
+    },
+    {
+      "hora": 6,
+      "voos": 25951,
+      "falha_pct": 13.009132596046394
+    },
+    {
+      "hora": 7,
+      "voos": 22821,
+      "falha_pct": 12.73826738530301
+    },
+    {
+      "hora": 8,
+      "voos": 27242,
+      "falha_pct": 17.293150282651787
+    },
+    {
+      "hora": 9,
+      "voos": 20312,
+      "falha_pct": 17.96967309964553
+    },
+    {
+      "hora": 10,
+      "voos": 16708,
+      "falha_pct": 19.373952597558056
+    },
+    {
+      "hora": 11,
+      "voos": 16033,
+      "falha_pct": 19.540946797230713
+    },
+    {
+      "hora": 12,
+      "voos": 18181,
+      "falha_pct": 21.786480391617623
+    },
+    {
+      "hora": 13,
+      "voos": 19956,
+      "falha_pct": 24.859691320905995
+    },
+    {
+      "hora": 14,
+      "voos": 21706,
+      "falha_pct": 28.056758499953933
+    },
+    {
+      "hora": 15,
+      "voos": 23888,
+      "falha_pct": 31.903047555257867
+    },
+    {
+      "hora": 16,
+      "voos": 23002,
+      "falha_pct": 32.37544561342492
+    },
+    {
+      "hora": 17,
+      "voos": 24426,
+      "falha_pct": 34.66797674609023
+    },
+    {
+      "hora": 18,
+      "voos": 21783,
+      "falha_pct": 34.843685442776476
+    },
+    {
+      "hora": 19,
+      "voos": 21441,
+      "falha_pct": 36.98055128025745
+    },
+    {
+      "hora": 20,
+      "voos": 16739,
+      "falha_pct": 37.32003106517713
+    },
+    {
+      "hora": 21,
+      "voos": 10933,
+      "falha_pct": 39.05606878258484
+    },
+    {
+      "hora": 22,
+      "voos": 2639,
+      "falha_pct": 35.16483516483517
+    },
+    {
+      "hora": 23,
+      "voos": 1061,
+      "falha_pct": 30.81998114985862
+    }
+  ]
+}

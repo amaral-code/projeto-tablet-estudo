@@ -1,0 +1,129 @@
+{
+  "clientes": 4454,
+  "maus_pct": 28.15446789402784,
+  "aprovar_todos_lucro_por_1000": -5894.74629546476,
+  "scorecard": {
+    "auc": 0.837697268740032,
+    "brier": 0.14178265672853194,
+    "aprovacao_pct": 62.343960484957336,
+    "inadimplencia_aprovados_pct": 12.359397591886555,
+    "lucro_por_1000_pedidos": 85620.14099685676
+  },
+  "boosting": {
+    "auc": 0.8478917962519936,
+    "brier": 0.13682572168540225,
+    "aprovacao_pct": 61.89043556353839,
+    "inadimplencia_aprovados_pct": 11.383115153549753,
+    "lucro_por_1000_pedidos": 88338.59901212394
+  },
+  "scorecard_com_idade_e_estado_civil": {
+    "auc": 0.8374784439792664,
+    "brier": 0.14188441822665737,
+    "aprovacao_pct": 62.27211495285137,
+    "inadimplencia_aprovados_pct": 12.236830587433891,
+    "lucro_por_1000_pedidos": 85808.52312528064
+  },
+  "ganho_scorecard_vs_aprovar_todos_ic95": [
+    91514.88729232151,
+    81692.84380332286,
+    101070.45954198473
+  ],
+  "ganho_boosting_vs_scorecard_ic95": [
+    2718.458015267175,
+    -651.031264032331,
+    6036.2837112707675
+  ],
+  "ganho_de_usar_sensiveis_ic95": [
+    188.38212842388864,
+    -636.072215985631,
+    995.0999438706779
+  ],
+  "por_idade": {
+    "18-25": {
+      "clientes": 702,
+      "maus_pct": 37.0,
+      "aprovacao_pct": 41.2,
+      "bons_aprovados_pct": 54.9
+    },
+    "26-35": {
+      "clientes": 1509,
+      "maus_pct": 27.0,
+      "aprovacao_pct": 62.6,
+      "bons_aprovados_pct": 75.1
+    },
+    "36-50": {
+      "clientes": 1592,
+      "maus_pct": 29.1,
+      "aprovacao_pct": 64.9,
+      "bons_aprovados_pct": 80.4
+    },
+    "51+": {
+      "clientes": 651,
+      "maus_pct": 18.9,
+      "aprovacao_pct": 78.3,
+      "bons_aprovados_pct": 86.2
+    }
+  },
+  "valor_da_informacao": {
+    "Seniority": 0.4762760630917276,
+    "Income": 0.3658562650939128,
+    "parcela_renda": 0.35845139218860755,
+    "Records": 0.34297193797981174,
+    "Job": 0.33490851349717987,
+    "entrada_pct": 0.26814925647239474,
+    "Home": 0.2500960295452572,
+    "Assets": 0.24227507301105505,
+    "Amount": 0.11399995918293335,
+    "Expenses": 0.04322799533960692,
+    "Price": 0.040190397958088805,
+    "Time": 0.030234351165434947,
+    "Debt": 0.018242684361571414
+  },
+  "sensibilidade": {
+    "margem 8%, LGD 40%": {
+      "aprovacao_pct": 60.3,
+      "lucro": 54679,
+      "lucro_aprovando_todos": -14779
+    },
+    "margem 8%, LGD 55%": {
+      "aprovacao_pct": 53.1,
+      "lucro": 46030,
+      "lucro_aprovando_todos": -63602
+    },
+    "margem 8%, LGD 70%": {
+      "aprovacao_pct": 47.2,
+      "lucro": 39756,
+      "lucro_aprovando_todos": -112424
+    },
+    "margem 12%, LGD 40%": {
+      "aprovacao_pct": 69.4,
+      "lucro": 98893,
+      "lucro_aprovando_todos": 42928
+    },
+    "margem 12%, LGD 55%": {
+      "aprovacao_pct": 62.3,
+      "lucro": 85620,
+      "lucro_aprovando_todos": -5895
+    },
+    "margem 12%, LGD 70%": {
+      "aprovacao_pct": 56.7,
+      "lucro": 76572,
+      "lucro_aprovando_todos": -54717
+    },
+    "margem 18%, LGD 40%": {
+      "aprovacao_pct": 76.8,
+      "lucro": 171426,
+      "lucro_aprovando_todos": 129488
+    },
+    "margem 18%, LGD 55%": {
+      "aprovacao_pct": 71.2,
+      "lucro": 153753,
+      "lucro_aprovando_todos": 80666
+    },
+    "margem 18%, LGD 70%": {
+      "aprovacao_pct": 66.1,
+      "lucro": 138830,
+      "lucro_aprovando_todos": 31843
+    }
+  }
+}

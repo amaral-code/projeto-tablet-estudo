@@ -1,0 +1,101 @@
+{
+  "horas_testadas": 4395,
+  "horas_ausentes_no_arquivo": 115,
+  "quantil_alvo": 0.8,
+  "politicas": {
+    "Quantil com clima perfeito (teto)": {
+      "custo_por_hora": 60.93,
+      "horas_sem_falta_pct": 81.55,
+      "viagens_perdidas_pct": 3.06,
+      "oferta_media": 199.37,
+      "economia_vs_base_pct": 31.33
+    },
+    "Quantil": {
+      "custo_por_hora": 66.26,
+      "horas_sem_falta_pct": 86.48,
+      "viagens_perdidas_pct": 2.14,
+      "oferta_media": 212.2,
+      "economia_vs_base_pct": 25.33
+    },
+    "Quantil recalibrado": {
+      "custo_por_hora": 67.78,
+      "horas_sem_falta_pct": 83.75,
+      "viagens_perdidas_pct": 2.72,
+      "oferta_media": 209.01,
+      "economia_vs_base_pct": 23.6
+    },
+    "Maior das últimas 4 semanas": {
+      "custo_por_hora": 68.58,
+      "horas_sem_falta_pct": 84.87,
+      "viagens_perdidas_pct": 2.33,
+      "oferta_media": 213.04,
+      "economia_vs_base_pct": 22.7
+    },
+    "Média + folga fixa": {
+      "custo_por_hora": 74.68,
+      "horas_sem_falta_pct": 81.68,
+      "viagens_perdidas_pct": 4.12,
+      "oferta_media": 204.46,
+      "economia_vs_base_pct": 15.84
+    },
+    "Modelo da média": {
+      "custo_por_hora": 75.99,
+      "horas_sem_falta_pct": 65.42,
+      "viagens_perdidas_pct": 6.84,
+      "oferta_media": 183.53,
+      "economia_vs_base_pct": 14.36
+    },
+    "Média das últimas 4 semanas": {
+      "custo_por_hora": 88.73,
+      "horas_sem_falta_pct": 55.86,
+      "viagens_perdidas_pct": 9.72,
+      "oferta_media": 172.77,
+      "economia_vs_base_pct": 0.0
+    }
+  },
+  "economia_quantil_vs_base_ic95": [
+    25.327725920607246,
+    15.132963030234905,
+    33.8135917413099
+  ],
+  "economia_quantil_vs_regra_ic95": [
+    3.396156308782494,
+    0.4265457149269847,
+    6.261734274684081
+  ],
+  "economia_quantil_vs_media_ic95": [
+    12.805279737450448,
+    4.661477006398459,
+    20.10123298271698
+  ],
+  "economia_quantil_vs_folga_ic95": [
+    11.276862185903235,
+    6.03128799955227,
+    15.439296818361553
+  ],
+  "economia_recalibrado_vs_quantil_ic95": [
+    -2.3084425396302066,
+    -5.589800895276931,
+    0.9873855662236183
+  ],
+  "sensibilidade_custo_por_hora": {
+    "falta custa 1x": {
+      "Média das últimas 4 semanas": 41.0707622298066,
+      "Maior das últimas 4 semanas": 57.17701934015927,
+      "Modelo da média": 42.430489192263934,
+      "Quantil": 41.275540386803186
+    },
+    "falta custa 2x": {
+      "Média das últimas 4 semanas": 56.95654152445962,
+      "Maior das últimas 4 semanas": 60.97952218430034,
+      "Modelo da média": 53.61547212741752,
+      "Quantil": 53.23481228668942
+    },
+    "falta custa 9x": {
+      "Média das últimas 4 semanas": 168.1569965870307,
+      "Maior das últimas 4 semanas": 87.59704209328783,
+      "Modelo da média": 131.9103526734926,
+      "Quantil": 83.2009101251422
+    }
+  }
+}

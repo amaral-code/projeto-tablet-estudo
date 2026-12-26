@@ -25,6 +25,26 @@ Meio da partida (minuto 4, cerca de 100 unidades), salvo onde está escrito outr
 - **Cinco partidas seguidas:** 10,8 → 10,9 → 11,1 → 11,1 → 11,1 MB. Cresceu 3%, e parou na terceira. A meta era até 10%.
 - **Memória do processo da página inteira:** 144 MB, com o navegador junto, neste computador. A meta de 300 MB no aparelho de 2 GB só o celular confirma.
 
+## Versão 0.6.0: o mapa cresceu e o peso não
+
+Mesma medida, com ilhas, cristais, cinco poderes e mapa inteiro.
+
+| Medida | v0.5.0, alta | v0.6.0, alta | v0.6.0, baixa |
+|---|---|---|---|
+| Abrir até o menu | 1,8 s | 1,7 s | 1,7 s |
+| Tocar em jogar até andar | 2,1 s | 1,3 s | 1,3 s |
+| Quadro no minuto 4, em média | 12,3 ms | **10,8 ms** | 9,6 ms |
+| Quadro, o pior de cada 20 | 25,0 ms | **23,0 ms** | 18,4 ms |
+| Objetos marcados para desenhar | 315 | 252 | 240 |
+| Imagens na placa de vídeo | 12,7 MB | 12,7 MB | 16,7 MB |
+| Memória jogada fora por quadro | 177 KB | 215 KB | 190 KB |
+| Arquivos do jogo | 1,92 MB | 2,01 MB | 2,01 MB |
+
+- **200 unidades na baixa:** 14,2 ms em média, 27,0 ms no pior de cada 20.
+- **Cinco partidas seguidas:** 11,8 → 12,0 → 11,8 → 12,2 → 12,2 MB.
+- Os valores variam até uns 30% de uma rodada para outra: o certo é ler "igual", não "mais rápido".
+- A memória jogada fora por quadro subiu no minuto 4 (177 para 215 KB). Cabe na folga, mas é o primeiro lugar para olhar se um celular real engasgar.
+
 ## Uma mudança de cada vez
 
 Todas com o processador 6 vezes mais lento. As linhas têm mapas e bases diferentes da primeira, porque as bases cresceram no meio do caminho.

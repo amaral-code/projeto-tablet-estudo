@@ -1,5 +1,50 @@
 # Medições de base
 
+## Versão 0.6.0, com ilhas, cinco poderes por herói e casa 15% mais resistente
+
+1.200 partidas só de bots dos dois lados, sementes 1 a 1200, 150 por mapa. O continente é o mesmo; as ilhas são novas.
+
+| Medida | Antes (0.5.0) | Depois (0.6.0) |
+|---|---|---|
+| Duração média (meta: 9 a 13 min) | 10:47 | **10:37** |
+| A mais curta e a mais longa | 6:25 e 15:01 | 6:42 e 15:03 |
+| Partidas entre 9 e 13 min | 71% | **73%** |
+| Partidas abaixo de 9 min | 15% | 16% |
+| Acabam pelo relógio (meta: até 15%) | 4% | **3%** |
+| Acabam por 80% do mapa | 5% | 3% |
+| Primeira casa cai | 6:12 | 6:12 |
+| Média do mapa mais rápido e do mais lento | 10:18 e 11:24 | 10:18 e 11:00 |
+| Cálculo de cada passo | 0,08 ms | 0,12 ms |
+
+| Herói | Aparições | Vitórias | Margem | Antes (0.5.0) |
+|---|---|---|---|---|
+| Lenhadora | 900 | 17,9% | 2,5 | 17,0% |
+| Arqueira | 900 | 17,4% | 2,5 | 18,6% |
+| Demolidor | 901 | 17,1% | 2,5 | 17,1% |
+| Gladiador | 900 | 17,0% | 2,5 | 14,1% |
+| Novato | 900 | 17,0% | 2,5 | 17,3% |
+| Domador | 899 | 16,6% | 2,4 | 14,6% |
+| Maga | 899 | 15,6% | 2,4 | 16,4% |
+| Ventania | 901 | 14,8% | 2,3 | 18,3% |
+
+Todos dentro da meta de 12% a 22%, e mais juntos do que antes.
+
+- **Poderes:** cada império termina com 4,3 dos cinco; 56% acham todos; o primeiro cristal vem aos 62 segundos, em média.
+- **Ilhas:** 51%, 69% e 60% da terra delas tem dono nos minutos 3, 6 e 9. Cinco dos seis impérios erguem posto em alguma.
+- **Arma de herói** (só a pessoa): o herói causa 1,7 vez o dano e derruba 2,3 vezes mais inimigos por minuto, em 32 partidas iguais. A chance de vencer nas mãos do robô não mudou além da margem (19% sem, 16% com, em 480 partidas).
+- **O que os bots quase não usam:** os poderes de fogo (Fogo frio, Armadilha, Pólvora) saem 0,1 a 0,2 vez por partida. Eles escolhem o que ajuda na hora; na mão de uma pessoa podem render mais.
+
+### Muitas partidas ao mesmo tempo
+
+Hoje cada partida roda no aparelho de quem joga, então uma não pesa na outra. `tools/carga.ts` responde a outra pergunta: se um dia houver servidor, quanto cabe nele. Só a conta das regras e dos rivais, sem internet, num computador de 4 núcleos, no meio do jogo:
+
+| Partidas ao mesmo tempo | Lugares | Processador em uso | Passos atrasados |
+|---|---|---|---|
+| 100 | 600 | 20% | 0% |
+| 240 | 1.440 | 45% | 0,2% (o pior levou 39 ms; o limite é 33) |
+
+Memória: menos de 1 MB por partida.
+
 ## Versão 0.5.0, depois da etapa 1 dos heróis (bases maiores)
 
 1.200 partidas só de bots, sementes 1 a 1200, 150 por mapa. "Antes" são as 400 partidas da 0.4.0. Os mapas mudaram junto com as bases, então não é a mesma partida dos dois lados: é a mesma medida.

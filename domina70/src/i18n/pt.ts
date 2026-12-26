@@ -10,6 +10,13 @@ export const pt = {
   resume: 'Continuar',
   quit: 'Sair da partida',
   effects: 'Tremor da tela',
+  count: 'Contagem anônima',
+  askTitle: 'Posso contar esta visita?',
+  askText: 'Ajuda a achar erros e deixar o jogo melhor. É anônimo e o jogo funciona igual sem isso.',
+  askMore: 'O que é enviado',
+  askList: 'Quando você abre, joga e sai, os bichos que doma, o que vê na loja, erros e o tipo de aparelho. O servidor anota só o país. Nunca vai nome, contato, local exato ou número do aparelho. Dá para desligar na pausa.',
+  askYes: 'Pode',
+  askNo: 'Não',
   on: 'ligado',
   off: 'desligado',
 

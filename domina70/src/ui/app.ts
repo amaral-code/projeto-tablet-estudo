@@ -12,6 +12,7 @@ import { GAME_NAME } from '../config/game';
 import { BALANCE } from '../config/balance';
 import { iconSvg, SYMBOLS } from '../render/art/icons';
 import type { Stage } from '../render/scene';
+import type { Metrics } from '../services/metrics';
 import type { Storage } from '../services/storage';
 import { share } from '../sim/territory';
 import type { SimEvent, Tool } from '../sim/types';
@@ -45,16 +46,19 @@ export class App {
   private warned = 0;
   private lastMinute = false;
   private siege = false;
+  /** Dicas já vistas na primeira partida: é o tutorial do jogo. */
+  private readonly taught = new Set<string>();
 
   constructor(
     root: HTMLElement,
     private readonly stage: Stage,
     private readonly storage: Storage,
+    private readonly metrics: Metrics,
   ) {
     this.save = storage.load();
     setLang(this.save.lang ?? detectLang());
     this.wardrobe = new Wardrobe(this.save);
-    this.shop = new ShopScreen(this.wardrobe, new DemoAds(root));
+    this.shop = new ShopScreen(this.wardrobe, new DemoAds(root), metrics);
     this.shop.onChange = () => storage.save(this.save);
     this.shop.onClose = () => this.showTitle();
     stage.shakeOn = this.save.shake;
@@ -120,6 +124,7 @@ export class App {
     const me = this.wardrobe.loadout;
     const logo = `<h1 class="logo"><span>${GAME_NAME.word}</span><strong>${GAME_NAME.number}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
     this.title.innerHTML = `${logo}<div class="bottom"><p>${t('goalLine', { goal: BALANCE.match.winShare * 100, min: BALANCE.match.durationSec / 60 })}</p><button class="cta play">${t('play')}</button><button class="open-shop">${heroPortrait(EMPIRE_LOOKS[ME], me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><button class="lang" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div>`;
+    if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
     this.title.classList.add('on');
     (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => this.start();
     (this.title.querySelector('.open-shop') as HTMLButtonElement).onclick = () => {
@@ -132,6 +137,18 @@ export class App {
       this.storage.save(this.save);
       this.showTitle();
     };
+  }
+
+  /** Pergunta antes de contar. Não tampa o botão de jogar, e "Não" tem o mesmo tamanho de "Pode". */
+  private ask(): HTMLElement {
+    const box = el('section', 'ask', `<b>${t('askTitle')}</b><p>${t('askText')}</p><details><summary>${t('askMore')}</summary><p>${t('askList')}</p></details><div><button class="no">${t('askNo')}</button><button class="yes">${t('askYes')}</button></div>`);
+    for (const b of box.querySelectorAll('button')) {
+      b.onclick = () => {
+        this.metrics.allow(b.className === 'yes');
+        box.remove();
+      };
+    }
+    return box;
   }
 
   start(seed = seedNow()): void {
@@ -158,6 +175,7 @@ export class App {
     this.hud.root.classList.add('on');
     this.controls.enabled = true;
     this.playing = true;
+    this.metrics.send('match_start', { nth: this.save.matches + 1, level: this.save.matches < EASY_MATCHES ? 'facil' : 'normal', hero: this.wardrobe.loadout.hero });
   }
 
   private pickTool(tool: Tool): void {
@@ -180,7 +198,8 @@ export class App {
     this.controls.enabled = false;
     this.controls.release();
     const shake = () => `${t('effects')}: ${this.save.shake ? t('on') : t('off')}`;
-    this.pauseBox.innerHTML = `<div class="card"><h2>${t('paused')}</h2><button class="cta resume">${t('resume')}</button><button class="plain shake">${shake()}</button><button class="plain quit">${t('quit')}</button></div>`;
+    const count = () => `${t('count')}: ${this.metrics.allowed ? t('on') : t('off')}`;
+    this.pauseBox.innerHTML = `<div class="card"><h2>${t('paused')}</h2><button class="cta resume">${t('resume')}</button><button class="plain shake">${shake()}</button>${this.metrics.available ? `<button class="plain count">${count()}</button>` : ''}<button class="plain quit">${t('quit')}</button></div>`;
     this.pauseBox.classList.add('on');
     (this.pauseBox.querySelector('.resume') as HTMLButtonElement).onclick = () => this.resume();
     const b = this.pauseBox.querySelector('.shake') as HTMLButtonElement;
@@ -190,7 +209,17 @@ export class App {
       this.storage.save(this.save);
       b.textContent = shake();
     };
-    (this.pauseBox.querySelector('.quit') as HTMLButtonElement).onclick = () => this.showTitle();
+    const c = this.pauseBox.querySelector<HTMLButtonElement>('.count');
+    if (c) {
+      c.onclick = () => {
+        this.metrics.allow(!this.metrics.allowed);
+        c.textContent = count();
+      };
+    }
+    (this.pauseBox.querySelector('.quit') as HTMLButtonElement).onclick = () => {
+      this.report(false, 'left');
+      this.showTitle();
+    };
   }
 
   // ------------------------------------------------------------ durante a partida
@@ -216,6 +245,10 @@ export class App {
       this.hint = nextHint(m, ME, this.moved, this.controls.mode === 'touch');
       this.hud.setHint(this.hint);
       this.hud.want(this.hint?.tool ?? null);
+      if (this.hint && this.save.matches === 0 && !this.taught.has(this.hint.text)) {
+        this.taught.add(this.hint.text);
+        this.metrics.send('tutorial_step', { step: this.hint.text });
+      }
     }
     this.stage.guide = this.hint?.at ?? null;
 
@@ -243,6 +276,7 @@ export class App {
     for (const e of events) {
       switch (e.type) {
         case 'hunt':
+          if (e.empire === ME) this.chose(e.unit, 'hunt');
           if (e.empire === ME) this.hud.toast(t('hunted', { food: e.food, coin: e.coin }), 'good');
           break;
         case 'tame':
@@ -250,6 +284,7 @@ export class App {
             const u = m.byId.get(e.unit);
             if (!u) break;
             const species = speciesName(u.species, u.giant);
+            if (e.empire === ME) this.chose(e.unit, 'tame');
             if (e.empire === ME) this.hud.toast(t('tamed', { name: `<b>${petName(e.unit)}</b>`, species }), 'good');
             else if (u.giant) this.hud.toast(t('bigTaken', { name: empireTag(e.empire, true), species }), 'info', 'gigante', 8);
           }
@@ -300,6 +335,29 @@ export class App {
     }
   }
 
+  private chose(unit: number, choice: 'hunt' | 'tame'): void {
+    const u = this.session.match.byId.get(unit);
+    if (u) this.metrics.send('animal_choice', { species: u.species, giant: u.giant, choice });
+  }
+
+  private report(won: boolean, cause: string): void {
+    const m = this.session.match;
+    const e = m.empires[ME];
+    this.metrics.send('match_end', {
+      nth: this.save.matches + 1,
+      sec: Math.round(m.tick / TICK_RATE),
+      won,
+      cause,
+      pct: Math.floor(e.bestShare * 100),
+      hero: this.wardrobe.loadout.hero,
+      house: e.house,
+      posts: e.stats.postsBuilt,
+      hunted: e.stats.hunted,
+      tamed: e.stats.tamed,
+      left: cause === 'left',
+    });
+  }
+
   /** Deixa a última cena respirar antes da tela final. */
   private close(out: Outcome): void {
     this.outcome = out;
@@ -315,6 +373,7 @@ export class App {
     this.playing = false;
     this.stage.running = false;
     this.hud.root.classList.remove('on');
+    this.report(this.outcome!.won, this.outcome!.cause);
     const best = m.empires[ME].bestShare;
     const record = best > this.save.best;
     this.save.matches++;

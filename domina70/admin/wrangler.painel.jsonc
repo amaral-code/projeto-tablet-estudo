@@ -1,0 +1,25 @@
+// Painel privado. O endereço inteiro fica atrás do Cloudflare Access, e o programa confere de novo em cada pedido.
+// Segredos (ADMIN_EMAIL, VAPID_*, TELEGRAM_*) não ficam aqui: veja docs/ADMIN_SETUP.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "domina-painel",
+  "main": "server/panel.ts",
+  "compatibility_date": "2026-12-01",
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["*/5 * * * *"] },
+  // Até imagem passa primeiro pela conferência de quem está pedindo.
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": true },
+  "env": {
+    "teste": {
+      "workers_dev": true,
+      "vars": { "AMBIENTE": "teste", "MAX_EVENTS_DAY": "5000", "TEAM_DOMAIN": "", "POLICY_AUD": "", "GAME_URL": "" },
+      "d1_databases": [{ "binding": "DB", "database_name": "domina-teste", "database_id": "PREENCHER-TESTE", "migrations_dir": "migrations" }]
+    },
+    "producao": {
+      "workers_dev": true,
+      "vars": { "AMBIENTE": "producao", "MAX_EVENTS_DAY": "30000", "TEAM_DOMAIN": "", "POLICY_AUD": "", "GAME_URL": "" },
+      "d1_databases": [{ "binding": "DB", "database_name": "domina-producao", "database_id": "PREENCHER-PRODUCAO", "migrations_dir": "migrations" }]
+    }
+  }
+}

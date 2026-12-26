@@ -13,6 +13,7 @@ Objetivo: uma fogueira, um herói, uma alcateia e 70% do mapa em até 8 minutos.
 | 2. O jogo completo | 20 impérios, 4 civilizações, animais, balanceamento, som, tutorial | a fazer |
 | 3. Volta e receita | Progresso, missões, mapa do dia, replay em vídeo, anúncios e compras de teste | a fazer |
 | 4. Lançamento de teste | App assinado para a Google Play, depois iOS | a fazer |
+| Central de comando | Painel privado, em etapas próprias: `ADMIN_PLAN.md` | etapa 1 pronta na máquina |
 | 5. Multiplayer | Só com volta no dia seguinte acima de 30% e sua autorização | bloqueada |
 
 ## Fase 1: o que entra e o que fica de fora

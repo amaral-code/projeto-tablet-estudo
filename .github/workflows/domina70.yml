@@ -46,3 +46,24 @@ jobs:
         with:
           name: capturas
           path: domina70/test-results
+
+  painel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            domina70/package-lock.json
+            domina70/admin/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: domina70/admin
+      - run: npm run check
+        working-directory: domina70/admin
+      - run: npx playwright install --with-deps chromium
+        working-directory: domina70/admin
+      - run: npm run game && npm run test:e2e
+        working-directory: domina70/admin

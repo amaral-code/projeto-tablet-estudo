@@ -1,0 +1,37 @@
+{
+  "name": "domina-painel",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Central de comando do jogo: painel privado, coletor de eventos e avisos. Não entra no pacote do jogo.",
+  "scripts": {
+    "local": "node tools/local.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build",
+    "test:e2e": "playwright test --trace off",
+    "check": "npm run typecheck && npm run test && npm run build",
+    "game": "cd .. && VITE_COLETOR_URL=http://127.0.0.1:8787 vite build --outDir out/dist-contagem --emptyOutDir"
+  },
+  "dependencies": {
+    "@fontsource-variable/cairo": "6.0.0",
+    "@fontsource/lalezar": "6.0.0",
+    "jose": "6.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  }
+}

@@ -8,6 +8,9 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Versões, conferidas em 26/12/2026.** Phaser 4.3.0, Vite 8.4.6, TypeScript 7.1.2, Vitest 5.1.2: as estáveis mais recentes. Playwright ficou em 1.63.0 porque é a versão que casa com o navegador já instalado no ambiente.
 - **Capacitor, AdMob, RevenueCat, métricas e Sentry** só entram na fase 3 ou 4, quando houver o que testar. Instalar antes só envelhece dependência.
 
+- **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
+- **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
+
 ## Regras do jogo
 
 - **Cada casa nasce no centro de uma região** (campo, deserto, neve, selva, vulcão), com fronteira torta. Lago inteiro é água, gelo ou lava, nunca misturado; na regra tudo isso só impede a passagem.

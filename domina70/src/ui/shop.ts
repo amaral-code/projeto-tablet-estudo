@@ -7,6 +7,7 @@ import { heroName, outfitName, powerName, powerText } from '../i18n/names';
 import { heroPortrait } from '../render/art/atlas';
 import { iconSvg } from '../render/art/icons';
 import type { RewardedAds } from '../services/ads';
+import type { Metrics } from '../services/metrics';
 import { el } from './hud';
 
 const ME = EMPIRE_LOOKS[0];
@@ -25,6 +26,7 @@ export class ShopScreen {
   constructor(
     private readonly w: Wardrobe,
     private readonly ads: RewardedAds,
+    private readonly metrics: Metrics,
   ) {}
 
   open(): void {
@@ -33,6 +35,7 @@ export class ShopScreen {
     this.note = '';
     this.paint();
     this.root.classList.add('on');
+    this.metrics.send('store_open');
   }
   close(): void {
     this.root.classList.remove('on');
@@ -61,6 +64,7 @@ export class ShopScreen {
     for (const b of stage.querySelectorAll<HTMLButtonElement>('.look')) {
       b.onclick = () => {
         this.outfit = Number(b.dataset.i);
+        this.metrics.send('item_view', { item: `${this.hero}-${this.outfit}` });
         this.note = '';
         this.paint();
       };
@@ -81,6 +85,7 @@ export class ShopScreen {
       b.onclick = () => {
         this.hero = id;
         this.outfit = using ? w.loadout.outfit : 0;
+        this.metrics.send('item_view', { item: `${id}-${this.outfit}` });
         this.note = '';
         this.paint();
       };
@@ -145,6 +150,7 @@ export class ShopScreen {
       this.busy = false;
       if (!ok) return this.changed(t('adClosed'));
       const got = w.adWatched();
+      this.metrics.send('ad_complete', { demo: this.ads.demo, reward: got });
       if (got === 'skin') {
         this.hero = SHOP.adSkin.hero;
         this.outfit = SHOP.adSkin.outfit;

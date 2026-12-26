@@ -1,9 +1,9 @@
 {
   "name": "domina-70",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
-  "description": "Domina 70 (nome provisório): tome 70% do mapa em até 8 minutos.",
+  "description": "Domina 80 (nome provisório): tome 80% do mapa em até 20 minutos.",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",

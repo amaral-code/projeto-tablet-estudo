@@ -3,6 +3,7 @@
 | Item | Origem | Licença |
 |---|---|---|
 | Personagens, construções, mapa, ícones e símbolos | desenhados em código neste repositório (`src/render/art/`, `src/ui/`) | do projeto |
+| Ícones do painel | desenhados em código (`admin/tools/icones.cjs`, `admin/web/src/icons.tsx`) | do projeto |
 | Fonte Lalezar | pacote `@fontsource/lalezar` 6.0.0 | SIL OFL 1.1 |
 | Fonte Cairo (variável) | pacote `@fontsource-variable/cairo` 6.0.0 | SIL OFL 1.1 |
 | Phaser 4.3.0 | pacote `phaser` | MIT |

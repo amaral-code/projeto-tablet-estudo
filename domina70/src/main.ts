@@ -5,8 +5,11 @@ import './ui/style.css';
 import { EMPIRE_LOOKS } from './config/empires';
 import { detectLang, setLang, t } from './i18n';
 import { startEngine } from './render/engine';
+import { Metrics } from './services/metrics';
 import { localSave } from './services/storage';
 import { App } from './ui/app';
+
+const metrics = new Metrics();
 
 async function boot(): Promise<void> {
   const root = document.getElementById('app')!;
@@ -21,7 +24,7 @@ async function boot(): Promise<void> {
   // Os números do mapa usam a mesma letra do placar: espera a fonte antes de desenhar as peças.
   await Promise.race([document.fonts.load('72px Lalezar', '0123456789'), new Promise((ok) => setTimeout(ok, 2500))]);
   const stage = await startEngine(stageBox, EMPIRE_LOOKS);
-  const app = new App(root, stage, localSave);
+  const app = new App(root, stage, localSave, metrics);
   document.body.classList.add('ready');
   // Porta de teste: só existe com ?teste na URL. Não muda regra, só lê o estado e acelera o relógio.
   if (new URLSearchParams(location.search).has('teste')) {
@@ -31,4 +34,8 @@ async function boot(): Promise<void> {
   }
 }
 
-void boot();
+metrics.start();
+boot().catch((e: unknown) => {
+  metrics.error('boot', e);
+  throw e;
+});

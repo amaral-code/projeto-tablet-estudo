@@ -11,9 +11,18 @@ async function playUntilEnd(page: Page, limitSec: number): Promise<void> {
     const s = await page.evaluate(() => {
       const d = (window as any).domina;
       if (d.app.state !== 'playing') return null;
+      if (document.querySelector('.relics.on')) return 'cards' as const;
       return d.pilot.command(d.app.current.match) as { dx: number; dy: number; tool: string };
     });
     if (!s) return;
+    if (s === 'cards') {
+      // As cartas saem no meio da jogada: solta o direcional, escolhe uma e volta a andar.
+      await touch('touchEnd');
+      await page.waitForTimeout(450);
+      await page.locator('.relic').first().dispatchEvent('click');
+      await touch('touchStart', 195, 640);
+      continue;
+    }
     await page.evaluate((i) => ((window as any).domina.app.controls.command.tool = i), s.tool);
     await touch('touchMove', 195 + s.dx * 56, 640 + s.dy * 56);
     await page.waitForTimeout(40);

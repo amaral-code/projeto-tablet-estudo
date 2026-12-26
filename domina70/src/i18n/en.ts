@@ -33,7 +33,7 @@ export const en: Record<TextId, string> = {
   askTitle: 'May I count this visit?',
   askText: 'It helps find bugs and improve the game. It is anonymous, and the game works the same without it.',
   askMore: 'What is sent',
-  askList: 'When you open, play and leave, the animals you tame, what you view in the shop, errors and the kind of device. The server only notes the country. Never a name, contact, exact place or device number. You can turn it off in the pause menu.',
+  askList: 'When you open, play and leave, the animals you tame, the relics you pick, what you view in the shop, errors and the kind of device. The server only notes the country. Never a name, contact, exact place or device number. You can turn it off in the pause menu.',
   askYes: 'Yes',
   askNo: 'No',
   on: 'on',

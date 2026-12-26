@@ -181,6 +181,15 @@ svg, .ico { display: block; }
 .relics.hurry .relic em .ico { width: 24px; height: 24px; }
 .relics.hurry .relic-swap { pointer-events: auto; position: absolute; right: 8px; bottom: calc(100% - 20px); min-height: 38px; margin: 0; padding: 0 8px 0 5px; border-width: 3px; border-radius: 13px; }
 .relics.hurry .relic-swap span { display: none; }
+@media (max-height: 760px) and (min-height: 521px) {
+  .relics.on:not(.hurry) { gap: 8px; }
+  .relics:not(.hurry) h2 { font-size: 30px; padding-top: 0; }
+  .relics:not(.hurry) .relic { min-height: 118px; grid-template-columns: 104px minmax(0, 1fr); }
+  .relics:not(.hurry) .plate .ico { width: 82px; height: 82px; }
+  .relics:not(.hurry) .say b { font-size: 27px; }
+  .relics:not(.hurry) .say span { font-size: 15.5px; }
+  .relics:not(.hurry) .relic-list { gap: 12px; }
+}
 .relic-notes { width: 100%; list-style: none; display: grid; gap: 5px; font-size: 13.5px; line-height: 1.2; font-weight: 600; }
 .relic-notes li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 8px; align-items: center; }
 .relic-notes .ico { width: 32px; height: 32px; }

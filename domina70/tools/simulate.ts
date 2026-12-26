@@ -6,6 +6,7 @@
  *   npm run simulate -- --matches 64 --vs out/antes.json    mostra antes e depois
  *   --set post.hp=300,throne.hp.0=900                       experimenta números sem editar a configuração
  *   --relics uma | pares    cada império recebe uma relíquia (ou um par) em rodízio, sem outras escolhas
+ *   --only a+b,c+d...       só estes pares no rodízio (seis ou mais), para conferir os mais fortes
  *   --relics nenhuma        partida sem relíquia
  *   --set relics.vampiro.part=0.15   número de relíquia
  *   --from 1000    primeira semente     --empires 6     --map 7 | random | oficiais     --player facil
@@ -24,7 +25,6 @@ import { Bot } from '../src/ai/bot';
 import { createMatch, step } from '../src/sim/match';
 
 interface Job {
-  seeds: number[];
   empires: number;
   /** Nulo: um mapa por semente. */
   mapSeed: number | null;
@@ -35,6 +35,8 @@ interface Job {
   set: string;
   /** Vazio: partida de verdade, com escolhas. */
   relics: '' | 'uma' | 'pares' | 'nenhuma';
+  /** Vazio: todos os pares. */
+  only: string;
 }
 
 function override(list: string): void {
@@ -59,7 +61,7 @@ const PAIRS: RelicId[][] = RELIC_IDS.flatMap((a, i) => RELIC_IDS.slice(i + 1).ma
 
 /** Rodízio que não anda junto com mapa nem herói: cada relíquia aparece igual, uma por império na partida. */
 function gifts(seed: number, job: Job): (RelicId[] | undefined)[] {
-  const list = job.relics === 'uma' ? RELIC_IDS.map((r) => [r]) : job.relics === 'pares' ? PAIRS : null;
+  const list = job.relics === 'uma' ? RELIC_IDS.map((r) => [r]) : job.relics === 'pares' ? (job.only ? (job.only.split(',').map((p) => p.split('+')) as RelicId[][]) : PAIRS) : null;
   if (!list) return Array.from({ length: job.empires }, () => undefined);
   // Um embaralho por volta, com sorteio próprio: a mesma semente sempre dá a mesma mesa.
   const round = Math.floor((seed * job.empires) / list.length);
@@ -281,7 +283,7 @@ function relicTable(rs: Result[], mode: Job['relics']): void {
   console.log(`  mercador, por partida: ${['relic', 'heal', 'trade'].map((w) => `${w} ${avg(rs.map((r) => r.tradesByWare[w] ?? 0)).toFixed(1)}`).join(', ')}`);
 }
 
-function report(rs: Result[], job: Omit<Job, 'seeds'>, before: Result[] | null): void {
+function report(rs: Result[], job: Job, before: Result[] | null): void {
   const maps = job.official ? `${MAPS.length} mapas oficiais` : job.mapSeed === null ? 'um mapa por partida' : `mapa ${job.mapSeed}`;
   console.log(`${rs.length} partidas, ${job.empires} impérios, ${maps}, bots ${job.bots}${job.player ? `, lugar da pessoa ${job.player}` : ''}\n`);
   const now = table(rs);
@@ -306,7 +308,7 @@ if (isMainThread) {
   const matches = Number(arg('matches', '64'));
   const from = Number(arg('from', '1'));
   const map = arg('map', 'oficiais');
-  const job: Omit<Job, 'seeds'> = {
+  const job: Job = {
     empires: Number(arg('empires', String(PHASE1.empires))),
     official: map === 'oficiais',
     mapSeed: map === 'random' || map === 'oficiais' ? null : Number(map),
@@ -314,20 +316,34 @@ if (isMainThread) {
     bots: arg('bots', 'normal') as Difficulty,
     set: arg('set', ''),
     relics: arg('relics', '') as Job['relics'],
+    only: arg('only', ''),
   };
   const threads = Math.min(matches, Math.max(1, Number(arg('threads', String(availableParallelism())))));
   const file = fileURLToPath(import.meta.url);
-  const parts = await Promise.all(
-    Array.from({ length: threads }, (_, t) => {
-      const seeds = Array.from({ length: matches }, (_, i) => i + from).filter((i) => i % threads === t);
-      return new Promise<Result[]>((ok, fail) => {
-        const w = new Worker(file, { workerData: { ...job, seeds } });
-        w.once('message', ok);
+  const rs: Result[] = [];
+  let next = from;
+  // Cada linha pega a próxima semente quando acaba a sua. Interromper mostra o resumo do que já saiu.
+  let stop = false;
+  process.once('SIGINT', () => (stop = true)).once('SIGTERM', () => (stop = true));
+  await Promise.all(
+    Array.from({ length: threads }, () => {
+      return new Promise<void>((ok, fail) => {
+        const w = new Worker(file, { workerData: job });
+        const give = () => {
+          if (stop || next >= from + matches) void w.terminate().then(() => ok());
+          else w.postMessage(next++);
+        };
+        w.on('message', (r: Result) => {
+          rs.push(r);
+          if (rs.length % 50 === 0) console.error(`${rs.length} de ${matches}`);
+          give();
+        });
         w.once('error', fail);
+        give();
       });
     }),
   );
-  const rs = parts.flat().sort((a, b) => a.seed - b.seed);
+  rs.sort((a, b) => a.seed - b.seed);
   const out = arg('json', '');
   if (out) {
     mkdirSync(dirname(out), { recursive: true });
@@ -339,5 +355,5 @@ if (isMainThread) {
 } else {
   const job = workerData as Job;
   override(job.set);
-  parentPort!.postMessage(job.seeds.map((s) => play(s, job)));
+  parentPort!.on('message', (seed: number) => parentPort!.postMessage(play(seed, job)));
 }

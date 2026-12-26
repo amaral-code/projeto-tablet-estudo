@@ -12,19 +12,19 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
-    "apk": "VITE_CONTA_PREVIA=1 vite build && cap sync android && cd android && ./gradlew assembleDebug",
+    "apk": "VITE_CONTA_PREVIA=1 vite build && cap sync android && cd android && ./gradlew assembleRelease",
     "simulate": "rolldown tools/simulate.ts --platform node --format esm --file out/simulate.mjs --log-level silent && node out/simulate.mjs",
-    "check": "npm run typecheck && npm run test && npm run build"
+    "check": "npm run typecheck && npm run test && npm run build && node tools/tamanho.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/cairo": "6.0.0",
-    "@fontsource/lalezar": "6.0.0",
     "phaser": "4.3.0"
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.1",
     "@capacitor/cli": "^8.7.2",
     "@capacitor/core": "^9.2.1",
+    "@fontsource-variable/cairo": "6.0.0",
+    "@fontsource/lalezar": "6.0.0",
     "@playwright/test": "1.63.0",
     "@types/node": "22.20.8",
     "tsx": "4.23.16",

@@ -52,8 +52,8 @@ let t = Date.now();
 await page.goto(url);
 await page.waitForSelector('.title.on');
 const openMs = Date.now() - t;
-// O mapa por trás do menu, que nas versões novas nasce depois dos botões.
-await page.waitForSelector('body.ready');
+// O que ainda se monta atrás do menu: a próxima partida ou, até a 0.8.0, o mapa do fundo.
+await page.waitForFunction(() => window.domina.app.next || document.body.classList.contains('ready'));
 const backMs = Date.now() - t;
 await page.waitForTimeout(400);
 t = Date.now();

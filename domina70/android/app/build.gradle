@@ -20,11 +20,19 @@ android {
         }
     }
     buildTypes {
+        // O APK de teste é este, e não o `debug`: sai enxuto e fechado para quem liga o celular num computador.
+        // A assinatura ainda é a de teste do Android. A da loja nasce na publicação e nunca entra no repositório.
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            shrinkResources true
+            signingConfig signingConfigs.debug
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+    // O jogo só tem textos em português e inglês, dentro dele mesmo.
+    androidResources { localeFilters += ['pt-rBR', 'en'] }
+    packaging { resources { excludes += ['kotlin/**', 'META-INF/*.version', 'META-INF/**/LICENSE*', 'DebugProbesKt.bin', '**/*.kotlin_builtins'] } }
+    dependenciesInfo { includeInApk = false }
 }
 
 repositories {

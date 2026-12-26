@@ -1,6 +1,3 @@
-import '@fontsource/lalezar/latin-400.css';
-import '@fontsource/lalezar/latin-ext-400.css';
-import '@fontsource-variable/cairo/index.css';
 import './ui/style.css';
 import { EMPIRE_LOOKS } from './config/empires';
 import { detectLang, setLang, t } from './i18n';

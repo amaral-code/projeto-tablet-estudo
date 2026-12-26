@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { motor } from './tools/motor.ts';
 
 const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -34,9 +35,10 @@ function guard(mode: string): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: [guard(mode)],
+  plugins: [motor(), guard(mode)],
   // Caminhos relativos: o mesmo build serve para link, pasta e aplicativo (Capacitor).
   base: './',
+  cacheDir: process.env.MOTOR ? 'node_modules/.vite-inteiro' : 'node_modules/.vite',
   define: { __APP_VERSION__: JSON.stringify(version) },
   build: {
     target: 'es2022',
@@ -44,7 +46,7 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: 1600,
     rolldownOptions: {
       output: {
-        codeSplitting: { groups: [{ name: 'phaser', test: /node_modules[\\/]phaser/ }] },
+        codeSplitting: { groups: [{ name: 'motor', test: /node_modules[\\/]\.motor/ }] },
       },
     },
   },

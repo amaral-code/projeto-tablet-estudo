@@ -278,6 +278,8 @@ for (const [name, w, h] of [
 }
 
 test('trocar de idioma e voltar da loja não refaz o mapa do fundo; a loja aberta no resultado volta ao início', async ({ page }) => {
+  // O mapa do fundo nasce depois do menu: sem ele ainda não há o que comparar.
+  await expect(page.locator('body.ready')).toBeVisible({ timeout: 20_000 });
   const world = () => page.evaluate(() => ((window as any).same ??= (window as any).domina.app.current) === (window as any).domina.app.current);
   expect(await world()).toBe(true);
   await page.locator('.flip').click();

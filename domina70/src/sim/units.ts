@@ -3,6 +3,7 @@ import { CIVS } from '../config/civs';
 import { GIANT, SPECIES, type SpeciesId } from '../config/species';
 import type { SpatialGrid } from './grid';
 import { wallInReach, hitWall } from './base';
+import { asleep, stepNap } from './bed';
 import { guardSpots, onGuard } from './guard';
 import { attackable, attackSite, attackUnit, gatherHit, sweepHit } from './combat';
 import { bonus, hasteOf, hitPower, pace } from './mods';
@@ -81,6 +82,7 @@ export function spawnUnit(m: Match, kind: UnitKind, owner: number, x: number, y:
     ky: 0,
     pushAt: 0,
     raft: 0,
+    nap: 0,
     sail: false,
     shove: 0,
     mount: -1,
@@ -227,6 +229,7 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
     u.headY += (dy - u.headY) * 0.1;
   }
   const e = m.empires[u.owner];
+  if (stepNap(m, grid, u, cmd, dx === 0 && dy === 0)) return;
   if (cmd.dash) useDash(m, u, dx, dy);
   if (m.tick < u.dashUntil) {
     const v = (m.cfg.move.dash.cells * TICK_RATE) / ticks(m.cfg.move.dash.sec);
@@ -305,7 +308,7 @@ function face(u: Unit, x: number): void {
   else if (x < u.x - 0.05) u.face = -1;
 }
 
-function nearestFoe(grid: SpatialGrid, u: Unit, r: number, animals: boolean): Unit | null {
+export function nearestFoe(grid: SpatialGrid, u: Unit, r: number, animals: boolean): Unit | null {
   let best: Unit | null = null;
   let bestD = Infinity;
   grid.forNear(u.x, u.y, r, (o, d2) => {
@@ -693,6 +696,7 @@ export function heal(m: Match): void {
   for (const u of m.units) {
     if (!u.alive || u.owner === NEUTRAL || u.hp >= u.maxHp || m.tick - u.lastHurt < calm) continue;
     if (ownerAt(m, u.x, u.y) !== u.owner) continue;
-    u.hp = Math.min(u.maxHp, u.hp + m.cfg[u.kind].healPerSec * DT * (1 + bonus(m, 'heal', m.empires[u.owner], u.kind, u)));
+    const rest = u.kind === 'hero' && asleep(m, u) ? m.cfg.bed.heal : 1;
+    u.hp = Math.min(u.maxHp, u.hp + m.cfg[u.kind].healPerSec * rest * DT * (1 + bonus(m, 'heal', m.empires[u.owner], u.kind, u)));
   }
 }

@@ -5,6 +5,7 @@ import { valueNoise } from '../sim/rng';
 import type { Disaster, Match, SimEvent } from '../sim/types';
 import { SCALE, type Effects, type Pool } from './fx';
 import { CELL } from './ground';
+import type { Wake } from './wake';
 
 const TOP = 1e6;
 /** Um ponto da onda a cada tantas células, e quanto tempo o buraco do meteoro fica no chão. */
@@ -12,7 +13,15 @@ const WAVE_STEP = 0.4;
 const CRATER_SEC = 24;
 /** Anéis do funil e coisas girando em volta. */
 const RINGS = 9;
-const JUNK = ['chipWood', 'leaf', 'rubble', 'twig', 'leaf', 'stump', 'chipWood', 'chipStone', 'i-wood', 'leaf'];
+const JUNK = ['chipWood', 'leaf', 'rubble', 'twig', 'leaf', 'stump', 'chipWood', 'chipStone', 'i-wood', 'leaf', 'chipWood', 'twig', 'leaf', 'chipStone'];
+/** O funil vai do cinza de poeira, no pé, ao branco no alto. */
+const DUSK = [0xb9a7a0, 0xc3b4b4, 0xccc2c8, 0xd5cfda, 0xdedbe8, 0xe8e6f1, 0xf0eff7, 0xf8f8fc, 0xffffff];
+/** O que boia na enchente, e quantas coisas no máximo ao mesmo tempo. */
+const DRIFT = ['chipWood', 'leaf', 'i-wood', 'twig', 'leaf', 'chipWood', 'stump'];
+const DRIFT_MAX = 16;
+
+const TRAIL = { speed: 0.5, up: 0.7, life: 0.55, from: 2.6, to: 0.3 };
+const SMOKE = { speed: 0.3, up: 0.4, life: 0.7, from: 0.9, to: 0.3, tint: 0x8c7a86 };
 
 interface Air {
   img: Phaser.GameObjects.Image;
@@ -35,6 +44,7 @@ export class Storm {
   private readonly rocks: Phaser.GameObjects.Image[] = [];
   private readonly holes: { img: Phaser.GameObjects.Image; age: number }[] = [];
   private readonly air: Air[] = [];
+  private readonly drift: Phaser.GameObjects.Image[] = [];
   private funnel: { x: number; y: number; size: number; rings: Phaser.GameObjects.Image[]; junk: Phaser.GameObjects.Image[] } | null = null;
   /** De 0 a 1: quanto a câmera está dentro da nevasca. */
   private snow = 0;
@@ -48,6 +58,7 @@ export class Storm {
     /** A onda: por cima de árvore e gente, por baixo dos nomes. */
     private readonly swell: Phaser.GameObjects.Graphics,
     private readonly onScreen: (x: number, y: number, pad?: number) => boolean,
+    private readonly wake: Wake,
   ) {}
 
   /** `fancy`: neve voando, folhas e poeira. O resto é aviso e aparece em toda qualidade. */
@@ -56,7 +67,8 @@ export class Storm {
     this.swell.clear();
     const d = m.disaster;
     if (d?.kind === 'tsunami' && m.tick >= d.from) this.drawWave(m, d, alpha, clock, view, fancy);
-    this.drawRocks(m, d, alpha, clock);
+    this.drawDrift(m, clock, view, fancy);
+    this.drawRocks(m, d, alpha, clock, fancy);
     this.drawHoles(dt);
     this.drawFunnel(m, d, alpha, dt, clock, fancy);
     this.drawAir(dt);
@@ -106,12 +118,66 @@ export class Storm {
     const up = tall ? 1.75 : 0.75;
     const top = (i: number) => 1 + 0.13 * Math.sin(wave[i + 3] * 1.25 + clock * 2) + 0.07 * Math.sin(wave[i + 3] * 2.9 - clock * 1.3);
     const lip = (i: number) => 0.66 - 0.17 * Math.abs(Math.sin(wave[i + 3] * 1.55 + clock * 0.5));
+    this.shade(d, n, size);
     this.band(n, back, up, () => 0, top, 0x1e9acb);
     this.band(n, back, up, () => 0.02, (i) => 0.42 + 0.1 * Math.sin(wave[i + 3] * 1.7 - clock * 1.6), 0x52cbe6);
+    // Escorridos claros que sobem pela parede: é o que mostra a água puxando para cima.
+    for (let i = 0; i < n; i += 4) {
+      const k = wave[i + 2];
+      if (k < 0.3) continue;
+      const a = Math.round(wave[i + 3] / WAVE_STEP);
+      const go = (clock * (0.55 + (a % 3) * 0.12) + ((a * 0.618) % 1)) % 1;
+      const low = 0.06 + go * 0.5;
+      const high = Math.min(lip(i), low + 0.2 + (a % 4) * 0.05);
+      if (high <= low) continue;
+      this.swell.lineStyle(CELL * 0.075, 0xbdf1f7, 0.85 * Math.sin(go * Math.PI));
+      this.swell.lineBetween(wave[i] + back * low * k * CELL, wave[i + 1] - up * low * k * CELL, wave[i] + back * high * k * CELL, wave[i + 1] - up * high * k * CELL);
+    }
     this.band(n, back, up, lip, (i) => top(i) + 0.05, 0xffffff);
     this.edge(n, back, up, top, 0.05, 0x2a1636, 0.09);
     this.edge(n, back, up, lip, 0, 0x2a1636, 0.045);
     this.edge(n, back, up, () => 0, 0.02, 0xffffff, 0.26);
+  }
+
+  /** Sombra no chão na frente da onda: avisa um instante antes de ela encostar. */
+  private shade(d: Disaster, n: number, size: number): void {
+    const { wave, lines } = this;
+    const dx = d.side === 2 ? 1.5 : d.side === 3 ? -1.5 : 0;
+    const dy = d.side === 0 ? 1.5 : d.side === 1 ? -1.1 : 0.25;
+    for (const [far, dark] of [[1, 0.14], [0.55, 0.16]] as const) {
+      lines.fillStyle(0x2a1636, dark * size);
+      for (let i = 0; i + 4 < n; i += 4) {
+        const a = wave[i + 2] * far * CELL;
+        const b = wave[i + 6] * far * CELL;
+        lines.fillTriangle(wave[i], wave[i + 1], wave[i + 4], wave[i + 5], wave[i] + dx * a, wave[i + 1] + dy * a);
+        lines.fillTriangle(wave[i + 4], wave[i + 5], wave[i + 4] + dx * b, wave[i + 5] + dy * b, wave[i] + dx * a, wave[i + 1] + dy * a);
+      }
+    }
+  }
+
+  /** Tábuas, folhas e galhos boiando onde a água cobriu. O lugar sai da célula: não precisa de lista guardada. */
+  private drawDrift(m: Match, clock: number, view: Phaser.Geom.Rectangle, fancy: boolean): void {
+    let n = 0;
+    if (fancy && m.disaster?.kind === 'tsunami') {
+      const { w, h } = m.map;
+      const x1 = Math.min(w - 1, Math.floor(view.right / CELL));
+      const y1 = Math.min(h - 1, Math.floor(view.bottom / CELL));
+      for (let y = Math.max(0, Math.floor(view.y / CELL)); y <= y1; y++) {
+        for (let x = Math.max(0, Math.floor(view.x / CELL)); x <= x1 && n < DRIFT_MAX; x++) {
+          if (m.tide[y * w + x] !== 1) continue;
+          const r = Math.imul(x * 73856093 ^ y * 19349663, 2654435761) >>> 8;
+          if (r % 13 !== 0) continue;
+          const kind = DRIFT[(r >>> 5) % DRIFT.length];
+          const img = n < this.drift.length ? this.pool.dress(this.drift[n], kind) : (this.drift[n] = this.pool.take(kind));
+          n++;
+          const px = x + 0.5 + Math.sin(clock * 0.35 + r) * 0.3;
+          const py = y + 0.5 + Math.sin(clock * 0.9 + r * 1.7) * 0.07;
+          img.setPosition(px * CELL, py * CELL).setAngle(Math.sin(clock * 0.5 + r) * 16).setScale(SCALE * (kind.startsWith('chip') ? 1.7 : kind === 'leaf' ? 1.2 : 0.85)).setDepth(-3.5).setAlpha(1);
+          if ((this.frame + (r % 97)) % 97 === 0) this.wake.add(px, py + 0.08, 0.75, 1.7);
+        }
+      }
+    }
+    while (this.drift.length > n) this.pool.give(this.drift.pop()!);
   }
 
   /** Faixa da onda entre duas alturas (0 no pé, 1 no alto). */
@@ -148,7 +214,7 @@ export class Storm {
   }
 
   /** Alvo no chão, que enche até a pedra chegar, e a pedra caindo. */
-  private drawRocks(m: Match, d: Disaster | null, alpha: number, clock: number): void {
+  private drawRocks(m: Match, d: Disaster | null, alpha: number, clock: number, fancy: boolean): void {
     let n = 0;
     const g = this.lines;
     const c = m.cfg.disasters.meteoros;
@@ -171,7 +237,14 @@ export class Storm {
       const img = n < this.rocks.length ? this.rocks[n] : (this.rocks[n] = this.pool.take('meteor'));
       n++;
       const left = 1 - go * go;
-      img.setPosition((p.x + left * 3.4) * CELL, (p.y - 0.4 - left * 12) * CELL).setAngle(16).setScale(SCALE * 1.25).setDepth(TOP + 6);
+      const mx = p.x + left * 3.4;
+      const my = p.y - 0.4 - left * 12;
+      img.setPosition(mx * CELL, my * CELL).setAngle(16).setScale(SCALE * 1.25).setDepth(TOP + 6);
+      // Rastro de brasa e fumaça que fica para trás no caminho.
+      if (fancy && this.onScreen(mx, my, 1)) {
+        if (this.frame % 2 === 0) this.fx.burst('ember', mx + 0.25, my - 0.9, 1, TRAIL);
+        if (this.frame % 5 === 0) this.fx.burst('puff', mx + 0.35, my - 1.3, 1, SMOKE);
+      }
     }
     while (this.rocks.length > n) this.pool.give(this.rocks.pop()!);
   }
@@ -224,22 +297,27 @@ export class Storm {
       const sway = Math.sin(clock * 1.7 - i * 0.5) * 0.045 * i;
       const rx = (t.x + sway) * CELL;
       const ry = (t.y - up) * CELL;
-      t.rings[i].setPosition(rx, ry).setScale(SCALE * wide).setAlpha(0.94).setDepth(TOP + 2 + i * 0.1);
+      t.rings[i].setPosition(rx, ry).setScale(SCALE * wide).setAlpha(0.96).setTint(DUSK[i]).setDepth(TOP + 2 + i * 0.1);
       this.arc(this.sky, rx, ry, wide * CELL * 0.9, wide * CELL * 0.28, clock * (5.2 - i * 0.24) + i * 1.1, 1.5, CELL * 0.07, 0xffffff, 0.85 * s);
+    }
+    // Saia de poeira que roda rente ao chão.
+    for (let k = 0; k < 5; k++) {
+      const a = clock * 2.2 + (k / 5) * Math.PI * 2;
+      this.arc(this.sky, x, y + 0.05 * CELL, (0.95 + (k % 2) * 0.35) * CELL * s, (0.4 + (k % 2) * 0.16) * CELL * s, a, 0.95, CELL * 0.16, 0xd9c4a8, 0.75 * s);
     }
     while (t.junk.length < JUNK.length) t.junk.push(this.pool.take(JUNK[t.junk.length]));
     for (let j = 0; j < t.junk.length; j++) {
       const a = clock * (2.7 - j * 0.09) + j * 2.4;
-      const r = (1 + j * 0.23) * s;
+      const r = (1 + (j % 10) * 0.23) * s;
       const back = Math.sin(a) < 0;
       t.junk[j]
-        .setPosition((t.x + Math.cos(a) * r) * CELL, (t.y - (0.5 + j * 0.52) * s + Math.sin(a) * r * 0.36) * CELL)
+        .setPosition((t.x + Math.cos(a) * r) * CELL, (t.y - (0.5 + (j % 10) * 0.52) * s + Math.sin(a) * r * 0.36) * CELL)
         .setAngle((clock * 150 + j * 70) % 360)
         .setScale(SCALE * (JUNK[j].startsWith('chip') ? 1.7 : JUNK[j] === 'leaf' ? 1.2 : 0.9) * s)
         .setDepth(back ? TOP + 1 : TOP + 5)
         .setAlpha(back ? 0.6 : 1);
     }
-    if (fancy && this.frame % 5 === 0) this.fx.burst('puff', t.x + (Math.random() - 0.5) * 1.6, t.y + 0.2, 1, { speed: 1.6, up: 0.5, life: 0.7, from: 1.1, to: 0.2 });
+    if (fancy && this.frame % 4 === 0) this.fx.burst('puff', t.x + (Math.random() - 0.5) * 1.6, t.y + 0.2, 1, { speed: 1.6, up: 0.5, life: 0.7, from: 1.1, to: 0.2 });
   }
 
   /** Pedaço de elipse, em linha. */
@@ -306,6 +384,7 @@ export class Storm {
       case 'impact': {
         if (!this.onScreen(e.x, e.y, 3)) break;
         this.fx.dust(e.x, e.y, true);
+        this.wake.add(e.x, e.y, 3, 0.7);
         this.fx.burst('ember', e.x, e.y - 0.3, 14, { speed: 3.8, up: 2.8, gravity: 5, life: 0.7, from: 2.6, to: 0.4 });
         this.fx.burst('chipStone', e.x, e.y - 0.3, 9, { speed: 3.6, up: 3.6, gravity: 9, life: 0.8, from: 1.7, to: 0.5, tint: 0xb59aa8 });
         this.holes.push({ img: this.pool.take('crater').setPosition(e.x * CELL, e.y * CELL).setScale(SCALE * 0.95).setDepth(-930), age: 0 });
@@ -342,8 +421,8 @@ export class Storm {
   }
 
   clear(): void {
-    for (const img of [...this.rocks, ...this.holes.map((h) => h.img), ...this.air.flatMap((a) => [a.img, a.shadow]), ...(this.funnel ? [...this.funnel.rings, ...this.funnel.junk] : [])]) this.pool.give(img);
-    this.rocks.length = this.holes.length = this.air.length = 0;
+    for (const img of [...this.rocks, ...this.drift, ...this.holes.map((h) => h.img), ...this.air.flatMap((a) => [a.img, a.shadow]), ...(this.funnel ? [...this.funnel.rings, ...this.funnel.junk] : [])]) this.pool.give(img);
+    this.rocks.length = this.holes.length = this.air.length = this.drift.length = 0;
     this.swell.clear();
     this.funnel = null;
     this.snow = 0;

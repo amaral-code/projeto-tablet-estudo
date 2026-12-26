@@ -6,7 +6,7 @@ import { beast } from './beasts';
 import { INK, type IconId } from './icons';
 import { RELIC_ICONS, type RelicIconId } from './relicIcons';
 import * as N from './nature';
-import { hero, merchant, soldier } from './people';
+import { bed, hero, merchant, napper, rower, soldier } from './people';
 import * as P from './pieces';
 import { POWER_ICONS, type PowerIconId } from './powerIcons';
 import { HERO_IDS } from '../../config/heroes';
@@ -102,11 +102,15 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
     { name: 'deck', box: [-0.6, -0.6, 0.6, 0.6], paint: (c) => P.bridgeDeck(c, false) },
     { name: 'deckDown', box: [-0.6, -0.6, 0.6, 0.6], paint: (c) => P.bridgeDeck(c, true) },
     { name: 'raft', box: [-1.1, -0.5, 1.1, 0.55], paint: P.raft },
+    { name: 'oar', box: [-0.26, -0.48, 0.26, 1.22], paint: P.oar },
+    { name: 'foam', box: [-0.46, -0.24, 0.46, 0.24], paint: P.foam },
+    { name: 'zed', box: [-0.32, -0.34, 0.32, 0.34], paint: P.zed },
     { name: 'ram', box: [-1, -1.5, 1.2, 0.35], paint: (c) => P.ram(c, false) },
     { name: 'ramDown', box: [-0.75, -1, 0.75, 1.1], paint: (c) => P.ram(c, true) },
     { name: 'star', box: [-0.26, -0.26, 0.26, 0.26], paint: P.star },
     // Silhueta clara atrás do herói da pessoa.
-    { name: 'halo', box: HALO_BOX, paint: (c) => halo(c, looks[0], cast()[0]) },
+    { name: 'halo', box: HALO_BOX, paint: (c) => halo(c, (s) => hero(s, looks[0], cast()[0].hero, cast()[0].outfit)) },
+    { name: 'haloRow', box: HALO_BOX, paint: (c) => halo(c, (s) => rower(s, looks[0], cast()[0].hero, cast()[0].outfit)) },
     { name: 'arrowShot', box: [-0.6, -0.25, 0.6, 0.25], paint: P.arrowShot },
     { name: 'chipWood', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#D98F52') },
     { name: 'chipStone', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#EDE8F5') },
@@ -169,6 +173,9 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
     for (const id of SPECIES_IDS) pieces.push({ name: `beast${i}-${id}`, box: BEAST_BOX, paint: (c) => beast(c, id, look) });
     pieces.push(
       { name: `hero${i}`, box: HERO_BOX, paint: (c) => hero(c, look, cast()[i].hero, cast()[i].outfit) },
+      { name: `row${i}`, box: HERO_BOX, paint: (c) => rower(c, look, cast()[i].hero, cast()[i].outfit) },
+      { name: `nap${i}`, box: [-1.05, -1.6, 1.05, 0.98], paint: (c) => napper(c, look, cast()[i].hero, cast()[i].outfit) },
+      { name: `bed${i}`, box: [-0.98, -1.2, 0.98, 0.98], paint: (c) => bed(c, look) },
       { name: `soldier${i}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look) },
       { name: `post${i}`, box: [-1, -1.75, 1.4, 0.45], paint: (c) => P.post(c, look) },
       { name: `tower${i}`, box: [-1.05, -2.7, 1.1, 0.5], paint: (c) => P.tower(c, look) },
@@ -242,7 +249,7 @@ export class Atlas {
   /** Veste os heróis da partida: quem já estava pintado é repintado no mesmo lugar. */
   dress(cast: readonly Dressed[]): void {
     this.cast = cast.map((e) => ({ hero: e.hero, outfit: e.outfit }));
-    for (const name of ['halo', ...cast.map((_, i) => `hero${i}`)]) {
+    for (const name of ['halo', 'haloRow', ...cast.flatMap((_, i) => [`hero${i}`, `row${i}`, `nap${i}`])]) {
       const f = this.frames.get(name);
       if (f) this.paint(f, this.pieces.get(name)!);
     }
@@ -314,14 +321,14 @@ export class Atlas {
 }
 
 /** Contorno claro: a silhueta do herói carimbada em volta dela mesma. */
-function halo(c: CanvasRenderingContext2D, look: EmpireLook, who: Dressed): void {
+function halo(c: CanvasRenderingContext2D, draw: (s: CanvasRenderingContext2D) => void): void {
   const shape = document.createElement('canvas');
   shape.width = Math.ceil((HALO_BOX[2] - HALO_BOX[0]) * ART);
   shape.height = Math.ceil((HALO_BOX[3] - HALO_BOX[1]) * ART);
   const s = shape.getContext('2d')!;
   s.translate(-HALO_BOX[0] * ART, -HALO_BOX[1] * ART);
   s.scale(ART, ART);
-  hero(s, look, who.hero, who.outfit);
+  draw(s);
   s.setTransform(1, 0, 0, 1, 0, 0);
   s.globalCompositeOperation = 'source-in';
   s.fillStyle = '#FFFFFF';

@@ -85,7 +85,8 @@ export const BALANCE = {
     run: { afterSec: 1.5, growSec: 1.5, bonus: 0.12, turn: 0.86 },
     road: 0.15,
     mount: { bonus: 0.25, hits: 3, reach: 2.6, againSec: 1.5 },
-    raft: { speed: 0.45, boardSec: 0.35, hurt: 1.5 },
+    /** `rowSec`: uma remada inteira. O desenho e o som seguem o mesmo compasso. */
+    raft: { speed: 0.45, boardSec: 0.35, hurt: 1.5, rowSec: 1.15 },
     /** Golpe a partir de `minDamage` empurra; pesado empurra leve. Distância em células. */
     push: { minDamage: 12, cells: 0.55, everySec: 0.45 },
   },
@@ -234,6 +235,8 @@ export const BALANCE = {
     padSide: 3.4,
     padUp: 3,
   },
+  /** Cama dentro da base, em células a partir da casa. Dormindo, a cura vale `heal` vezes; inimigo a menos de `alert` acorda. */
+  bed: { x: 3.2, y: 3.4, radius: 0.85, lieSec: 0.6, heal: 3, alert: 6 },
   /** Guarda da base: o dono parou lá dentro por `afterSec` e a tropa vai para perto da muralha. */
   guard: { afterSec: 0.8, inset: 1.15, step: 1.3, clear: 1.5 },
   /** O mercador anda pelo mapa vendendo por moeda. Preço em moedas; cada compra encarece a próxima igual. */

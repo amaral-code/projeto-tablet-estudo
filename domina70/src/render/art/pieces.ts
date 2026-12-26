@@ -1,7 +1,8 @@
 import type { EmpireLook } from '../../config/empires';
-import { curve, ink, inside, line, oval, poly, rod, type C, type Pt } from './brush';
+import { curve, gleam, ink, inside, line, oval, poly, rod, type C, type Pt } from './brush';
 import { INK, paintIcon, type IconId } from './icons';
 import { drawSymbol as symbol } from './people';
+import { strands } from './textures';
 
 /**
  * As peças do tabuleiro, desenhadas em código. Medidas em células: (0, 0) é o ponto que encosta no chão,
@@ -466,6 +467,27 @@ export function raft(c: C): void {
   oval(c, 0, 0.14, 1.02, 0.36, 'rgba(255,255,255,.55)', 0);
   for (const y of [-0.2, -0.02, 0.16]) rod(c, [[-0.78, y], [0.78, y]], y === -0.02 ? WOOD_LIGHT : WOOD, 0.17, 0.07);
   for (const x of [-0.46, 0.46]) rod(c, [[x, -0.26], [x, 0.24]], '#FFF6E0', 0.07, 0.045);
+}
+
+/** Remo de madeira. O apoio é a mão: cabo para cima, pá para baixo. */
+export function oar(c: C): void {
+  rod(c, [[0, -0.36], [0, 0.62]], WOOD_LIGHT, 0.085, 0.05);
+  rod(c, [[-0.09, -0.36], [0.09, -0.36]], WOOD, 0.07, 0.045);
+  curve(c, 'M-.07 .5C-.2 .62 -.19 1 -.12 1.1 -.06 1.16 .06 1.16 .12 1.1 .19 1 .2 .62 .07 .5Z', WOOD, 0.06);
+  strands(c, [[-0.06, 0.68, -0.07, 0.86, -0.04, 1.02], [0.06, 0.68, 0.07, 0.86, 0.04, 1.02]], WOOD_DARK, 0.026);
+  poly(c, [[-0.075, 0.3], [0.075, 0.3], [0.075, 0.42], [-0.075, 0.42]], '#FFF6E0', 0.035);
+  gleam(c, -0.075, 0.74, 0.022, 0.09, 0.1, 0.6);
+}
+/** Espuma em volta da pá quando ela entra na água. */
+export function foam(c: C): void {
+  oval(c, 0, 0, 0.36, 0.15, 'rgba(255,255,255,.92)', 0);
+  oval(c, 0.02, -0.02, 0.2, 0.07, 'rgba(124,214,226,.95)', 0);
+  for (const [x, y, r] of [[-0.33, -0.07, 0.07], [0.34, -0.05, 0.08], [-0.14, -0.13, 0.06], [0.17, 0.12, 0.07]] as const) oval(c, x, y, r, r * 0.8, '#FFFFFF', 0);
+}
+/** Letra Z do sono. */
+export function zed(c: C): void {
+  line(c, [[-0.17, -0.19], [0.17, -0.19], [-0.17, 0.19], [0.17, 0.19]], INK, 0.2);
+  line(c, [[-0.17, -0.19], [0.17, -0.19], [-0.17, 0.19], [0.17, 0.19]], '#FFFFFF', 0.095);
 }
 
 /** Aríete com telhado. De lado, aponta para a direita; de cima, aponta para baixo. */

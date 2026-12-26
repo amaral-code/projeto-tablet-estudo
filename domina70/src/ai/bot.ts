@@ -3,6 +3,7 @@ import { powerOf, type PowerId, type PowerKind } from '../config/powers';
 import { DIFFICULTY, type BotProfile, type Difficulty } from '../config/bots';
 import { autoTool } from '../sim/arsenal';
 import { basePads, type BasePad } from '../sim/base';
+import { asleep, bedOf } from '../sim/bed';
 import { attackable, siege } from '../sim/combat';
 import { inside, refuge, timeLeft } from '../sim/disasters';
 import { shopPads, type ShopPad } from '../sim/merchant';
@@ -55,6 +56,8 @@ const PERIL = 40;
 const COLD = 7;
 /** Folga que o rival deixa para sair antes de o desastre chegar, em segundos. */
 const FLEE_SPARE = 2.5;
+/** Até onde a cama vale o desvio, em células. */
+const NAP_NEAR = 9;
 const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
 
 /** Poderes que servem quase a qualquer hora, e quanto o rival espera antes de gastar a recarga com um deles. */
@@ -286,6 +289,8 @@ export class Bot {
     const wounded = hero.hp / hero.maxHp;
     if (wounded < 0.35 && danger > 0) consider('home', e.throneSite, 14);
     else if (wounded < 0.55 && m.tick - hero.lastHurt < 3 * TICK_RATE) consider('home', e.throneSite, 6.5);
+    // Já em casa e machucado: vale dormir uns segundos antes de sair de novo. Deitou, dorme até sarar.
+    else if (danger === 0 && (asleep(m, hero) ? wounded < 0.95 : wounded < 0.45 && far(bedOf(m, this.empire).x, bedOf(m, this.empire).y) < NAP_NEAR)) consider('home', e.throneSite, 13);
 
     const cost = postCost(m, this.empire);
     let freeSite = false;
@@ -615,6 +620,8 @@ export class Bot {
       case 'defend':
         return { x: m.sites[g.id].x, y: m.sites[g.id].y + 1.6, stop: 1.2 };
       case 'home': {
+        // Machucado e sem ninguém no encalço: a cama cura mais rápido, como para qualquer pessoa.
+        if (m.tick - hero.lastHurt > m.cfg.calmBeforeHealSec * TICK_RATE) return { ...bedOf(m, this.empire), stop: 0.5 };
         const p = padOf(m, m.sites[g.id]);
         return { x: p.x, y: p.y + 1.4, stop: 0.5 };
       }

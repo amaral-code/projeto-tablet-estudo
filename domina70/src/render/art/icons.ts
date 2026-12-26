@@ -12,7 +12,7 @@ export type IconId =
   | 'wood' | 'stone' | 'food' | 'coin' | 'soldier' | 'wolf' | 'hammer' | 'heart' | 'crown' | 'tower' | 'skull' | 'clock'
   | 'axe' | 'sword' | 'bow' | 'house' | 'wall' | 'door'
   | 'mail'
-  | 'dash' | 'saddle' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve'
+  | 'dash' | 'saddle' | 'bed' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve'
   | PowerIconId
   | RelicIconId
   | StormIconId;
@@ -32,6 +32,15 @@ export const ICONS: Record<IconId, Part[]> = {
     ['#FFF6E0', 'M8.4 2.4 17 2.4 16.8 5.8 8.6 5.8Z'],
     ['#8A4E28', 'M7.4 18 23 18 23 21 7.4 21Z'],
     ['#FFC21A', 'M13.6 10.2 17 9.2 16.6 12.6 13.4 13Z', 0],
+  ],
+  // Cama de lado, com travesseiro, coberta e um Z.
+  bed: [
+    ['#8A4E28', 'M1.6 7.4 4.6 7.4 4.6 21.6 1.6 21.6Z'],
+    ['#8A4E28', 'M19.6 13 22.6 13 22.6 21.6 19.6 21.6Z'],
+    ['#FFF6E0', 'M4.4 13.6 19.8 13.6 19.8 18.6 4.4 18.6Z'],
+    ['#FFFFFF', 'M5 10.4C6.4 9.4 9 9.4 10.2 10.6 10.8 12 10.4 13.8 9.6 14.2L5 14.2Z'],
+    ['#3F7BE0', 'M10.4 12C13 10.8 17.6 11 20 12.6L20 18.6 10.4 18.6Z'],
+    ['#2A1636', 'M13.6 2.4 19 2.4 13.8 8 19.4 8', 1.8],
   ],
   // Sela com manta e estribo.
   saddle: [

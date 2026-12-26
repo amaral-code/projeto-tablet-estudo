@@ -182,6 +182,8 @@ export interface Unit {
   pushAt: number;
   /** 0 em terra, 1 embarcando, 2 na água. */
   raft: 0 | 1 | 2;
+  /** Passos seguidos parado na própria cama. A partir de `bed.lieSec` está dormindo. */
+  nap: number;
   /** Ajudante que pode entrar na água atrás do herói. */
   sail: boolean;
   shove: number;
@@ -445,6 +447,7 @@ export type SimEvent =
   | { type: 'dash'; empire: number; x: number; y: number; dx: number; dy: number }
   | { type: 'mount'; empire: number; unit: number; on: boolean; thrown: boolean }
   | { type: 'raft'; empire: number; on: boolean; x: number; y: number }
+  | { type: 'nap'; empire: number; on: boolean; x: number; y: number }
   | { type: 'road'; empire: number; site: number; cells: number[] }
   | { type: 'bridge'; empire: number; bridge: number }
   | { type: 'ram'; empire: number; foe: number; x: number; y: number }

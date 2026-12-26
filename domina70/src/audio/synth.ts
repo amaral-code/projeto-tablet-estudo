@@ -282,6 +282,11 @@ export const SOUNDS = {
       tone(o, { f: 420, to: 240, dur: 0.06, vol: 0.32, delay });
       hiss(o, { f: 1200, dur: 0.03, vol: 0.2, q: 1.2, delay });
     }),
+  // Deitou na cama: três notas de ninar, bem macias.
+  nap: (o: Out) => {
+    [784, 659, 523].forEach((f, i) => tone(o, { f, dur: 0.42, vol: 0.13, type: 'sine', delay: i * 0.2, attack: 0.03 }));
+    hiss(o, { f: 900, to: 600, dur: 0.3, vol: 0.07, q: 0.9, attack: 0.06 });
+  },
   splash: (o: Out) => {
     hiss(o, { f: 1400, to: 500, dur: 0.35, vol: 0.34, q: 0.8, attack: 0.01 });
     tone(o, { f: 300, to: 620, dur: 0.12, vol: 0.12, type: 'sine', delay: 0.06 });

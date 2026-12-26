@@ -1,8 +1,10 @@
 import type { TextId } from '../i18n';
 import { petName, powerName } from '../i18n/names';
+import { TICK_RATE } from '../config/balance';
 import { powerOf } from '../config/powers';
 import type { IconId } from '../render/art/icons';
 import { basePads } from '../sim/base';
+import { asleep, bedOf } from '../sim/bed';
 import { refuge, timeLeft } from '../sim/disasters';
 import { rideable } from '../sim/move';
 import { canArm } from '../sim/orbs';
@@ -78,6 +80,11 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   if (weak) return { text: 'hintChoose', icon: 'wolf', at: null };
 
   const s = e.stats;
+  // Machucado, sem briga e perto de casa: a cama se apresenta uma vez.
+  if (hero.hp < hero.maxHp * 0.5 && m.tick - hero.lastHurt > m.cfg.calmBeforeHealSec * TICK_RATE && !asleep(m, hero) && !known.includes('hintBed')) {
+    const b = bedOf(m, empire);
+    if ((b.x - hero.x) ** 2 + (b.y - hero.y) ** 2 < 256) return { text: 'hintBed', icon: 'bed', at: b };
+  }
   if (s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt && !known.includes('hintPower')) return { text: 'hintPower', icon: `p-${powerOf(e.power).icon}`, at: null, values: { power: powerName(e.power) }, button: 'power' };
   if (s.dashes === 0 && s.postsBuilt > 1 && !known.includes('hintDash')) return { text: 'hintDash', icon: 'dash', at: null, button: 'dash' };
   const steed = s.rides === 0 && e.pets > 0 && hero.mount < 0 && !known.includes('hintRide') ? near(m.units.filter((u) => u.alive && u.owner === empire && rideable(u))) : null;

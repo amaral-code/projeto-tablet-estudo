@@ -66,6 +66,7 @@ export class Sound {
   private combo = 0;
   private comboUntil = 0;
   private fightUntil = 0;
+  private rowed = -1;
   private strideAt = 0;
   /** Último golpe da tropa em construção, e quantos já soaram: cada um sai num tom. */
   private bandAt = -9;
@@ -213,9 +214,14 @@ export class Sound {
     this.air(t, biome);
     this.storm(m, h);
     const speed = Math.sqrt(h.vx * h.vx + h.vy * h.vy);
-    if (h.alive && speed > 1 && m.tick >= this.strideAt) {
-      this.strideAt = m.tick + Math.round((h.raft ? 0.5 : h.mount >= 0 ? 0.24 : 1.55 / speed) * TICK_RATE);
-      this.play(h.raft ? 'stepRaft' : onRoad(m, h) ? 'stepRoad' : (`step${biome}` as SoundId), { vol: h.mount >= 0 ? 1.8 : 1 });
+    // Remada: o som sai no mesmo instante em que a pá entra na água no desenho.
+    if (h.alive && h.raft > 0) {
+      const beat = Math.floor(m.tick / (m.cfg.move.raft.rowSec * TICK_RATE));
+      if (beat !== this.rowed && speed > 0.35) this.play('stepRaft', { vol: 1.3 });
+      this.rowed = beat;
+    } else if (h.alive && speed > 1 && m.tick >= this.strideAt) {
+      this.strideAt = m.tick + Math.round((h.mount >= 0 ? 0.24 : 1.55 / speed) * TICK_RATE);
+      this.play(onRoad(m, h) ? 'stepRoad' : (`step${biome}` as SoundId), { vol: h.mount >= 0 ? 1.8 : 1 });
     }
   }
 
@@ -433,6 +439,9 @@ export class Sound {
           break;
         case 'mount':
           if (e.empire === me) this.play(e.thrown ? 'heroDown' : 'mount', { key: true, vol: e.thrown ? 0.6 : 1 });
+          break;
+        case 'nap':
+          if (e.empire === me && e.on) this.play('nap', { key: true });
           break;
         case 'raft':
           far('splash', e.x, e.y, e.empire === me ? 1 : 0.4);

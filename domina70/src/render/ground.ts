@@ -505,6 +505,24 @@ void main() {
       float patchy = uDetail > 1.5 ? smoothstep(0.52, 0.60, noise(p * 0.75 + vec2(slow * 0.4, 0.0))) : 0.6;
       sea = mix(sea, crest, smoothstep(0.86, 0.94, ripple) * patchy);
     }
+    if (!lava && !ice && uDetail > 0.5) {
+      // Ondas de espuma que vêm do fundo, uma atrás da outra, e somem ao encostar na praia.
+      float bent = edgeAt.y + (noise(p * 0.55 + 9.0) - 0.5) * 1.3;
+      float roll = fract(bent * 0.42 + uTime * 0.13);
+      float body = smoothstep(0.30, 0.50, roll) * step(roll, 0.52);
+      float near = smoothstep(3.4, 1.0, edgeAt.y) * smoothstep(0.25, 0.75, edgeAt.y);
+      float broken = smoothstep(0.36, 0.50, noise(p * 0.9 + vec2(uTime * 0.05, 4.0)));
+      sea = mix(sea, crest, body * near * broken * 0.75);
+      sea = mix(sea, rim, smoothstep(0.035, 0.020, abs(roll - 0.5)) * near * broken * 0.9);
+      // Lá no fundo, pontos de sol que acendem e apagam devagar.
+      if (uDetail > 1.5) {
+        vec2 spot = floor(p * 1.4);
+        vec2 pick = noise2(spot * 3.7 + 0.5);
+        vec2 off = fract(p * 1.4) - 0.5 - (pick - 0.5) * 0.5;
+        float lit = max(0.0, sin(uTime * 0.9 + pick.x * 40.0)) * step(0.60, pick.y) * smoothstep(2.0, 3.5, edgeAt.y);
+        sea = mix(sea, rim, smoothstep(0.16, 0.10, abs(off.x) + abs(off.y) * 2.6) * lit * 0.8);
+      }
+    }
     if (lava && uDetail > 0.5) sea = mix(sea, vec3(0.42, 0.14, 0.16), smoothstep(0.66, 0.70, noise(p * 1.1 + vec2(0.0, slow * 0.5))));
     if (ice) {
       float slab = noise(floor(p * 0.55) * 3.1 + 5.0);

@@ -4,7 +4,7 @@ import type { Match } from '../sim/types';
 import { Session, type Plan } from './session';
 
 /** Muda quando o formato muda. Partida guardada em outro formato é descartada. */
-const FORMAT = 5;
+const FORMAT = 6;
 
 type Grid = Int8Array | Int16Array | Uint8Array | Uint16Array | Int32Array;
 /** Listas por célula que mudam durante a partida. O resto do mapa nasce de novo da semente. */

@@ -34,6 +34,7 @@ import { worksNear, type WorkKind } from '../sim/works';
 import { wear } from '../sim/wear';
 import type { Match, SimEvent, Tool, Unit } from '../sim/types';
 import { heroOf } from '../sim/units';
+import { asleep } from '../sim/bed';
 import type { TextId } from '../i18n';
 import { nextHint, type Hint } from './guide';
 import { el, empireTag, Hud } from './hud';
@@ -783,9 +784,9 @@ export class App {
   private learn(m: Match): void {
     const s = m.empires[ME].stats;
     const text = this.hint?.text;
-    if (text === 'hintDash' || text === 'hintRide' || text === 'hintPower' || text === 'hintOrb' || text === 'hintWeapon') this.lesson += 0.3;
+    if (text === 'hintDash' || text === 'hintRide' || text === 'hintPower' || text === 'hintOrb' || text === 'hintWeapon' || text === 'hintBed') this.lesson += 0.3;
     else this.lesson = 0;
-    const used: [TextId, number][] = [['hintDash', s.dashes], ['hintRide', s.rides], ['hintPower', s.powers], ['hintOrb', m.empires[ME].powers.length - 1]];
+    const used: [TextId, number][] = [['hintDash', s.dashes], ['hintRide', s.rides], ['hintPower', s.powers], ['hintOrb', m.empires[ME].powers.length - 1], ['hintBed', asleep(m, heroOf(m, ME)) ? 1 : 0]];
     const done = used.find(([id, times]) => times > 0 && !this.save.seen.includes(id))?.[0] ?? (this.lesson > LESSON_SEC ? text : null);
     if (!done) return;
     this.lesson = 0;
@@ -951,6 +952,13 @@ export class App {
             this.save.seen.push('raft');
             this.storage.save(this.save);
             this.hud.toast(t('raftOn'), 'info', 'jangada', 0, 5);
+          }
+          break;
+        case 'nap':
+          if (e.empire === ME && e.on && !this.save.seen.includes('nap')) {
+            this.save.seen.push('nap');
+            this.storage.save(this.save);
+            this.hud.toast(t('napOn'), 'good', 'cama', 0, 5);
           }
           break;
         case 'feast':

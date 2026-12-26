@@ -78,7 +78,8 @@ const FACE = 'M-.37 -1.42C-.42 -1 -.26 -.76 .02 -.76 .3 -.76 .44 -1 .39 -1.42 .3
 const IRIS: Record<HeroId, string> = { novato: '#7A4A22', lenhadora: '#2F9E5B', gladiador: '#8A4E1C', arqueira: '#C98A2B', maga: '#3F8FE0', domador: '#C97A1C', demolidor: '#4A7FB8', ventania: '#17A39B' };
 
 /** Olhos grandes com cor e brilho, nariz, bochecha e boca. */
-function face(c: C, id: HeroId, skin: string, mood: 'bravo' | 'alegre' | 'calmo'): void {
+type Mood = 'bravo' | 'alegre' | 'calmo' | 'sono';
+function face(c: C, id: HeroId, skin: string, mood: Mood): void {
   curve(c, FACE, skin, 0.07, 0.05);
   // Sombra do cabelo na testa e luz na maçã do rosto: o rosto deixa de ser chapado.
   within(c, FACE, () => {
@@ -88,7 +89,8 @@ function face(c: C, id: HeroId, skin: string, mood: 'bravo' | 'alegre' | 'calmo'
     c.fill();
   });
   curve(c, FACE, null, 0.07);
-  for (const [x, r] of [[-0.11, 1], [0.2, 1]] as const) {
+  if (mood === 'sono') strands(c, [[-0.19, -1.13, -0.11, -1.06, -0.03, -1.13], [0.12, -1.13, 0.2, -1.06, 0.28, -1.13]], INK, 0.045);
+  else for (const [x, r] of [[-0.11, 1], [0.2, 1]] as const) {
     oval(c, x, -1.13, 0.076 * r, 0.112 * r, INK, 0);
     within(c, `M${x - 0.06} -1.2L${x + 0.06} -1.2 ${x + 0.06} -1.03 ${x - 0.06} -1.03Z`, () => oval(c, x, -1.09, 0.054, 0.055, IRIS[id], 0));
     oval(c, x + 0.004, -1.115, 0.03, 0.05, INK, 0);
@@ -103,7 +105,13 @@ function face(c: C, id: HeroId, skin: string, mood: 'bravo' | 'alegre' | 'calmo'
   c.lineCap = 'round';
   c.lineWidth = 0.035;
   c.beginPath();
-  if (mood === 'alegre') {
+  if (mood === 'sono') {
+    c.fillStyle = '#8A1F2E';
+    c.beginPath();
+    c.ellipse(0.06, -0.9, 0.045, 0.035, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  } else if (mood === 'alegre') {
     c.moveTo(-0.045, -0.945);
     c.quadraticCurveTo(0.055, -0.83, 0.155, -0.945);
     c.closePath();
@@ -139,7 +147,12 @@ export function hero(c: C, look: EmpireLook, id: HeroId, outfit: number): void {
   poly(c, [[0.05, -0.28], [0.22, -0.28], [0.24, -0.06], [0.06, -0.06]], o.second, 0.06);
   boot(c, -0.26, -0.03, 0.01);
   boot(c, 0.05, 0.27, 0.05);
-  // Tronco
+  trunk(c, look, id, outfit, o);
+  head(c, look, id, outfit, o);
+}
+
+/** Tronco, cinto e ombros: igual em pé e sentado. */
+function trunk(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): void {
   oval(c, -0.38, -0.5, 0.1, 0.105, o.skin, 0.06);
   strands(c, [[-0.42, -0.5, -0.39, -0.47, -0.36, -0.48]], tone(o.skin, -0.42), 0.024);
   if (id === 'maga') curve(c, 'M-.26 -.84 .28 -.84 .46 -.1C.2 -.02 -.2 -.02 -.44 -.1Z', o.cloth);
@@ -170,7 +183,76 @@ export function hero(c: C, look: EmpireLook, id: HeroId, outfit: number): void {
       dots(c, [[x - 0.09, -0.7, 0.017], [x, -0.675, 0.017], [x + 0.09, -0.7, 0.017]], GOLD);
     }
   }
+}
+
+/** Sentado na jangada: o corpo desce, os joelhos dobram para os lados e as botas ficam na frente. */
+export function rower(c: C, look: EmpireLook, id: HeroId, outfit: number): void {
+  const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
+  c.save();
+  c.translate(0, 0.13);
+  back(c, look, id, outfit, o);
+  trunk(c, look, id, outfit, o);
   head(c, look, id, outfit, o);
+  c.restore();
+  const cloth = id === 'maga' ? o.cloth : o.second;
+  for (const s of [-1, 1]) {
+    rod(c, [[s * 0.13, -0.13], [s * 0.4, -0.2], [s * 0.29, -0.02]], cloth, 0.15, 0.055);
+    // Joelho com luz e bota vista de frente, com a sola clara
+    gleam(c, s * 0.39 - 0.03, -0.235, 0.04, 0.02, 0, 0.45);
+    oval(c, s * 0.27, 0.0, 0.125, 0.09, LEATHER, 0.05);
+    strands(c, [[s * 0.27 - 0.08, 0.035, s * 0.27, 0.075, s * 0.27 + 0.08, 0.035]], '#4A2816', 0.028);
+    gleam(c, s * 0.27 - 0.035, -0.035, 0.035, 0.016, 0, 0.5);
+  }
+}
+
+const BED_WOOD = '#B8713C';
+/** Cama de madeira com cabeceira, travesseiro e coberta na cor do império. O apoio é o meio dela. */
+export function bed(c: C, look: EmpireLook): void {
+  // Cabeceira
+  curve(c, 'M-.74 .1L-.74 -.86C-.5 -1.16 .5 -1.16 .74 -.86L.74 .1Z', BED_WOOD, 0.07);
+  strands(c, [[-0.6, -0.78, 0, -1.02, 0.6, -0.78]], tone(BED_WOOD, 0.35), 0.04);
+  strands(c, [[-0.36, -0.9, -0.38, -0.7, -0.36, -0.5], [0, -0.96, 0.02, -0.74, 0, -0.5], [0.36, -0.9, 0.34, -0.7, 0.36, -0.5]], tone(BED_WOOD, -0.28), 0.03);
+  for (const x of [-0.74, 0.74]) oval(c, x, -0.9, 0.11, 0.11, GOLD, 0.05);
+  // Colchão e travesseiro
+  poly(c, [[-0.66, -0.52], [0.66, -0.52], [0.68, 0.56], [-0.68, 0.56]], '#FFF6E0', 0.06);
+  curve(c, 'M-.47 -.6C-.3 -.7 .3 -.7 .47 -.6 .55 -.46 .53 -.32 .46 -.22 .3 -.14 -.3 -.14 -.46 -.22 -.53 -.32 -.55 -.46 -.47 -.6Z', '#FFFFFF', 0.055);
+  strands(c, [[-0.4, -0.54, -0.3, -0.5, -0.32, -0.42], [0.4, -0.54, 0.3, -0.5, 0.32, -0.42]], '#C9D2E6', 0.03);
+  blanket(c, look, false);
+  // Pé da cama
+  poly(c, [[-0.76, 0.5], [0.76, 0.5], [0.76, 0.76], [-0.76, 0.76]], BED_WOOD, 0.065);
+  line(c, [[-0.68, 0.57], [0.68, 0.57]], tone(BED_WOOD, 0.35), 0.035);
+  for (const x of [-0.7, 0.7]) poly(c, [[x - 0.09, 0.42], [x + 0.09, 0.42], [x + 0.08, 0.88], [x - 0.08, 0.88]], tone(BED_WOOD, -0.2), 0.055);
+}
+
+/** Coberta com a dobra clara e o símbolo. Com alguém embaixo ela faz volume. */
+function blanket(c: C, look: EmpireLook, full: boolean): void {
+  const top = full ? -0.2 : -0.06;
+  const shape = full ? 'M-.7 -.12C-.5 -.3 .5 -.3 .7 -.12L.74 .56C.4 .64 -.4 .64 -.74 .56Z' : 'M-.7 -.04C-.4 -.09 .4 -.09 .7 -.04L.73 .56 -.73 .56Z';
+  curve(c, shape, look.color, 0.06);
+  within(c, shape, () => {
+    strands(c, [[-0.7, top + 0.17, 0, top + 0.07, 0.7, top + 0.17]], '#FFF6E0', 0.17);
+    strands(c, [[-0.7, top + 0.28, 0, top + 0.18, 0.7, top + 0.28]], look.dark, 0.035);
+    if (full) strands(c, [[-0.3, 0.12, -0.36, 0.34, -0.3, 0.56], [0.3, 0.12, 0.36, 0.34, 0.3, 0.56]], look.dark, 0.045);
+    strands(c, [[-0.56, 0.2, -0.6, 0.36, -0.56, 0.52], [0.56, 0.2, 0.6, 0.36, 0.56, 0.52]], look.light, 0.035);
+  });
+  curve(c, shape, null, 0.06);
+  drawSymbol(c, look, 0, 0.33, 0.34, '#FFFFFF');
+}
+
+/** Quem dorme: a cabeça no travesseiro, de olho fechado, e a coberta por cima. Vai em cima da peça `bed`. */
+export function napper(c: C, look: EmpireLook, id: HeroId, outfit: number): void {
+  const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
+  c.save();
+  c.translate(0, 0.44);
+  c.scale(0.8, 0.8);
+  head(c, look, id, outfit, o, 'sono');
+  c.restore();
+  blanket(c, look, true);
+  // Mãos segurando a dobra
+  for (const x of [-0.3, 0.3]) oval(c, x, -0.13, 0.085, 0.07, o.skin, 0.045);
+  poly(c, [[-0.76, 0.5], [0.76, 0.5], [0.76, 0.76], [-0.76, 0.76]], BED_WOOD, 0.065);
+  line(c, [[-0.68, 0.57], [0.68, 0.57]], tone(BED_WOOD, 0.35), 0.035);
+  for (const x of [-0.7, 0.7]) poly(c, [[x - 0.09, 0.42], [x + 0.09, 0.42], [x + 0.08, 0.88], [x - 0.08, 0.88]], tone(BED_WOOD, -0.2), 0.055);
 }
 
 /** O que fica atrás do corpo: capa, cabelo comprido, cachecol, aljava. */
@@ -291,8 +373,8 @@ function chest(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): v
   void look;
 }
 
-function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): void {
-  const mood = id === 'gladiador' || id === 'demolidor' ? 'bravo' : id === 'maga' || id === 'ventania' ? 'calmo' : 'alegre';
+function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?: Mood): void {
+  const mood: Mood = as ?? (id === 'gladiador' || id === 'demolidor' ? 'bravo' : id === 'maga' || id === 'ventania' ? 'calmo' : 'alegre');
   switch (id) {
     case 'novato':
       face(c, id, o.skin, mood);

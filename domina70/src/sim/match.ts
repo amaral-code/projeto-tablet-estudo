@@ -313,6 +313,7 @@ function revive(m: Match): void {
     u.py = u.y;
     u.lastHurt = -10000;
     u.raft = 0;
+    u.nap = 0;
     u.sail = false;
     u.kx = u.ky = 0;
     u.wardUntil = -1;

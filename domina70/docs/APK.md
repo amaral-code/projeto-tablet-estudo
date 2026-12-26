@@ -2,6 +2,8 @@
 
 Serve para testar em celular de verdade. Não é publicação: não passa por loja, não precisa de conta e a assinatura é a de teste, que o próprio Android gera.
 
+**O que já foi conferido:** a assinatura, as permissões (internet e vibração) e o jogo de dentro do arquivo, que abre e joga no navegador sem erro e sem pedir nada para fora. **O que não foi:** abrir em um Android. O virtual aceitou a instalação, mas nunca terminou de ligar sem aceleração. O primeiro celular é o teste de verdade.
+
 ## Instalar
 
 1. No celular Android, abra a conversa ou o lugar onde está o arquivo **domina80-teste.apk** e toque nele para baixar.

@@ -79,7 +79,7 @@ export const pt = {
   siege: 'Hora do cerco: as casas ficam mais fracas!',
 
   hintDash: 'Arrancada: dispara e escapa de um golpe',
-  hintRide: 'Pare ao lado do {name} e toque na sela para montar',
+  hintRide: 'Pare ao lado de {name} e toque na sela para montar',
   dash: 'Arrancada',
   ride: 'Montar',
   dismount: 'Descer',

@@ -13,7 +13,7 @@
 | Acabam pelo relógio (meta: até 15%) | 7% | **4%** |
 | Acabam por 80% do mapa | 10% | 5% |
 | Primeira casa cai | 6:36 | 6:12 |
-| Média do mapa mais rápido e do mais lento | 10:36 e 12:05 | 10:18 e 11:24 |
+| Média do mapa mais rápido e do mais lento | 10:38 e 12:05 | 10:18 e 11:24 |
 | Minutos parados | 0% | 0% |
 
 O ritmo ficou um pouco mais rápido: a base maior abre caminho para a tropa que ataca. Continua dentro da meta nos oito mapas.
@@ -32,6 +32,31 @@ O ritmo ficou um pouco mais rápido: a base maior abre caminho para a tropa que 
 | Gladiador | 900 | 14,1% | 2,3 | 16,0% |
 
 Nenhum número de herói foi mexido. A medida de 4% para a Ventania, citada no pedido, não se repetiu: em 300 e em 900 aparições ela fica acima do justo (16,7%). São bots jogando; na mão de uma pessoa pode ser diferente.
+
+### Volume no alto-falante do celular
+
+Pico do som depois de cortar tudo abaixo de 400 Hz, que é o que um alto-falante pequeno quase não toca. De 0 a 1; o mínimo cobrado em teste é 0,20.
+
+| Som | Antes | Depois |
+|---|---|---|
+| Golpe na muralha | 0,14 | **0,51** |
+| Golpe em casa ou posto de madeira | 0,14 (o mesmo som para tudo) | **0,62** |
+| Golpe em casa de pedra | 0,14 | **0,51** |
+| Golpe em torre | 0,14 | **0,53** |
+| Rachadura em 75%, 50% e 25% da vida | não existia | 0,39, 0,50 e **0,77** |
+| Muralha ou torre cai | 0,37 | 0,39 |
+| Casa cai | 0,50 | **0,78** |
+| Comemoração | não existia | 0,39 |
+| Alarme da sua base (não mudou) | 0,39 | 0,39 |
+| Terreno pago | 0,11 | 0,29 |
+| Soldado novo | 0,21 | 0,33 |
+| Montar no animal | 0,14 | 0,31 |
+| Não dá para pagar | 0,13 | 0,35 |
+| Animal fica mais forte | 0,19 | 0,26 |
+| Machadada na árvore | 0,35 | 0,33 |
+| Picareta na pedra | 0,27 | 0,26 |
+
+A lista inteira, com 34 sons, está em `tests/e2e/som.spec.ts`.
 
 ## Versão 0.4.0, depois da etapa 1 da versão 3
 

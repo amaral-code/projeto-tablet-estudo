@@ -46,13 +46,21 @@ test('um toque começa a partida e o dedo move o herói', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: 600 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 150, y: 650 }] });
-  await page.waitForTimeout(900);
+  // Máquina lenta dá menos passos por segundo: espera pelo que o jogo andou, não pelo relógio.
+  const walked = async () => {
+    const b = await where();
+    return Math.hypot(b[0] - a[0], b[1] - a[1]);
+  };
+  await expect.poll(walked, { timeout: 10_000 }).toBeGreaterThan(0.8);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  const b = await where();
-  expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeGreaterThan(0.8);
-  await page.waitForTimeout(200);
+  const steps = async (n: number) => {
+    const tick = () => page.evaluate(() => (window as any).domina.app.current.match.tick as number);
+    const from = await tick();
+    await expect.poll(tick, { timeout: 10_000 }).toBeGreaterThanOrEqual(from + n);
+  };
+  await steps(8);
   const c = await where();
-  await page.waitForTimeout(300);
+  await steps(8);
   const d = await where();
   // O herói freia aos poucos: "parado" é menos de um milésimo de quadrado.
   expect(Math.hypot(d[0] - c[0], d[1] - c[1])).toBeLessThan(0.001);

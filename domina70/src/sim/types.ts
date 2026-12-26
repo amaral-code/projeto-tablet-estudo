@@ -1,5 +1,6 @@
 import type { Balance, Tool } from '../config/balance';
 import type { CivId } from '../config/civs';
+import type { DisasterId, PrizeId } from '../config/disasters';
 import type { HeroId } from '../config/heroes';
 import type { PowerId } from '../config/powers';
 import type { ComboId, RelicId } from '../config/relics';
@@ -35,6 +36,8 @@ export interface Command {
   pick?: number;
   /** Trocar as três cartas por moedas, uma vez por partida. */
   swap?: boolean;
+  /** Girar a roda da sorte, quando ela está aberta. A tela só manda na volta grátis ou depois do anúncio. */
+  spin?: boolean;
 }
 export type { Tool };
 
@@ -92,6 +95,8 @@ export interface Site {
   /** Quem derrubou o posto que havia aqui, e até quando constrói mais barato. */
   spoilBy: number;
   spoilUntil: number;
+  /** Um desastre limpou aqui: até este passo o posto sai mais barato para qualquer um. */
+  richUntil: number;
   /** Terreno ao lado, para a estrada. Nulo quando não há espaço. */
   side: { x: number; y: number } | null;
   /** Já tem estrada saindo daqui. */
@@ -223,6 +228,10 @@ export interface Empire {
   /** Já pegou a arma de herói nesta partida. `picks` conta a coleta dela. */
   armed: boolean;
   picks: number;
+  /** Roda da sorte: se há uma volta esperando, quantas já foram e quando pode abrir outra. */
+  spin: { open: boolean; used: number; readyAt: number };
+  /** Postos de graça que a roda deu e ainda não foram usados. */
+  freePosts: number;
   /** Passo em que o poder fica pronto de novo, até quando dura a pressa e de quanto ela é. */
   powerAt: number;
   hasteUntil: number;
@@ -278,14 +287,45 @@ export interface Offer {
   until: number;
 }
 
-/** Ponto que se pega no mapa: cristal de poder, para todos, ou arma de herói, só para a pessoa. */
+/** Ponto que se pega no mapa: cristal de poder e presente de desastre, para todos, ou arma de herói, só para a pessoa. */
 export interface Orb {
   id: number;
-  kind: 'power' | 'weapon';
+  kind: 'power' | 'weapon' | 'gift';
   x: number;
   y: number;
   /** Passo em que nasceu. */
   at: number;
+}
+
+/** Um desastre, do aviso ao fim. */
+export interface Disaster {
+  kind: DisasterId;
+  /** Desenha a beira irregular da região. */
+  seed: number;
+  /** Passos do aviso, do começo e do fim. */
+  warnAt: number;
+  from: number;
+  until: number;
+  /** Meio da região; no tornado, onde ele está agora. */
+  x: number;
+  y: number;
+  radius: number;
+  /** Tsunami: de onde vem (0 cima, 1 baixo, 2 esquerda, 3 direita) e a caixa que alaga. */
+  side: number;
+  box: [number, number, number, number];
+  /** Tornado: velocidade e próximos pontos da rota. */
+  vx: number;
+  vy: number;
+  path: { x: number; y: number }[];
+  /** Meteoros já marcados no chão, com o passo da queda, e quantos ainda vêm. */
+  marks: { x: number; y: number; at: number }[];
+  left: number;
+  nextAt: number;
+  /** Postos no ar. */
+  flying: { empire: number; from: number; to: number; at: number }[];
+  /** Construções que já foram atingidas uma vez, e quantos postos se foram. */
+  touched: number[];
+  swept: number;
 }
 
 /** Pedaço de chão pegando fogo. */
@@ -372,6 +412,9 @@ export interface EmpireStats {
   dashes: number;
   rides: number;
   rafts: number;
+  /** Postos que a natureza levou e presentes de desastre que pegou. */
+  swept: number;
+  gifts: number;
 }
 
 export type EndCause = 'share' | 'time' | 'last' | 'throne';
@@ -380,7 +423,8 @@ export type SimEvent =
   | { type: 'gather'; empire: number; unit: number; node: number; kind: ResourceKind; amount: number; extra: number; depleted: boolean }
   | { type: 'regrow'; node: number }
   | { type: 'pay'; empire: number; kind: Good; x: number; y: number }
-  | { type: 'built'; empire: number; site: number; level: 1 | 2 }
+  /** `flown`: posto que o tornado soltou aqui. */
+  | { type: 'built'; empire: number; site: number; level: 1 | 2; flown?: boolean }
   /** `wave`: a onda final já dá o ritmo, então a cor entra na hora. */
   | { type: 'claim'; empire: number; x: number; y: number; cells: number[]; wave?: boolean }
   | { type: 'income'; empire: number; site: number; kind: Good }
@@ -411,6 +455,22 @@ export type SimEvent =
   /** Pegou um cristal. `power` nulo: já tinha os cinco, então o poder só recarregou. */
   | { type: 'orb'; empire: number; power: PowerId | null; x: number; y: number }
   | { type: 'orbBorn'; kind: Orb['kind']; x: number; y: number }
+  | { type: 'gift'; empire: number; x: number; y: number; kind: ResourceKind; amount: number; coin: number }
+  /** Desastre: aviso, começo e fim. */
+  | { type: 'warn'; disaster: DisasterId; x: number; y: number; sec: number }
+  | { type: 'strike'; disaster: DisasterId; x: number; y: number }
+  | { type: 'calm'; disaster: DisasterId; x: number; y: number }
+  /** Células que alagaram (1), congelaram (2) ou voltaram ao normal (0). */
+  | { type: 'tide'; state: 0 | 1 | 2; cells: number[] }
+  | { type: 'meteor'; x: number; y: number; radius: number; sec: number }
+  | { type: 'impact'; x: number; y: number; radius: number }
+  | { type: 'tossed'; unit: number; x: number; y: number }
+  /** A natureza levou um posto; a madeira volta para o dono. */
+  | { type: 'swept'; disaster: DisasterId; empire: number; site: number; x: number; y: number; wood: number }
+  | { type: 'flew'; empire: number; from: number; to: number; sec: number }
+  /** Roda da sorte: abriu, e o que saiu. */
+  | { type: 'spinOpen'; empire: number; why: 'fallen' | 'storm' | 'house' }
+  | { type: 'spin'; empire: number; prize: PrizeId; x: number; y: number }
   | { type: 'armed'; empire: number; x: number; y: number }
   | { type: 'sweep'; empire: number; x: number; y: number }
   | { type: 'wrongTool'; empire: number; node: number; kind: ResourceKind }
@@ -461,6 +521,10 @@ export interface MatchSetup {
   orbs?: boolean;
   /** Liga os pontos de arma de herói. Só faz sentido com uma pessoa contra o computador. */
   weapons?: boolean;
+  /** Falso tira os desastres da partida. */
+  disasters?: boolean;
+  /** Liga a roda da sorte. Só faz sentido com uma pessoa contra o computador. */
+  wheel?: boolean;
 }
 
 export interface Match {
@@ -497,6 +561,11 @@ export interface Match {
   /** Quando pode nascer o próximo de cada tipo, e o próximo número. */
   orbNext: { power: number; weapon: number; id: number };
   merchant: Merchant | null;
+  disaster: Disaster | null;
+  /** Quando vem o próximo desastre, o baralho dos que faltam, o último e o lado do último tsunami. */
+  storm: { at: number; deck: DisasterId[]; last: DisasterId | null; side: number };
+  /** O que o desastre fez com cada célula: 0 nada, 1 alagada, 2 água congelada. */
+  tide: Uint8Array;
   wave: Wave | null;
   events: SimEvent[];
   over: { winner: number; cause: EndCause } | null;

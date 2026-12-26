@@ -132,6 +132,8 @@ export function finishWork(m: Match, e: Empire, w: Work): void {
       for (const k of m.map.bridges[i].cells) {
         m.paths.blocked[k] = 0;
         m.paths.float[k] = 0;
+        // Se estava congelada, agora é ponte: não derrete com o resto.
+        m.tide[k] = 0;
       }
       e.stats.bridges++;
       m.events.push({ type: 'bridge', empire: e.id, bridge: i });

@@ -86,7 +86,8 @@ export class PathFinder {
     if (start < 0 || goal < 0) return null;
     if (start === goal) return [goal];
     // A pé não se passa de uma terra para outra: responde na hora, sem procurar no mapa inteiro.
-    if (!raft && this.land[start] !== this.land[goal]) return null;
+    // Mar congelado não tem número de terra: aí procura.
+    if (!raft && this.land[start] && this.land[goal] && this.land[start] !== this.land[goal]) return null;
     const run = ++this.run;
     this.heapSize = 0;
     const gx = goal % w;

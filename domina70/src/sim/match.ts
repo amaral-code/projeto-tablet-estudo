@@ -5,7 +5,9 @@ import { regrow, stepSites } from './combat';
 import { SpatialGrid } from './grid';
 import { generateMap } from './map';
 import { stepMerchant } from './merchant';
+import { stepDisaster } from './disasters';
 import { stepOrbs } from './orbs';
+import { stepWheel } from './wheel';
 import { stepPads } from './pads';
 import { PathFinder } from './path';
 import { grant, stepFires, stepRelics } from './relics';
@@ -80,6 +82,7 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
       exposedUntil: 0,
       spoilBy: NEUTRAL,
       spoilUntil: 0,
+      richUntil: 0,
       side: null,
       road: false,
     })),
@@ -104,6 +107,9 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     orbs: [],
     orbNext: { power: ticks(cfg.orbs.firstSec), weapon: ticks(cfg.orbs.weapon.firstSec), id: 1 },
     merchant: null,
+    disaster: null,
+    storm: { at: ticks(cfg.disasters.firstSec), deck: [], last: null, side: -1 },
+    tide: new Uint8Array(size),
     wave: null,
     events: [],
     over: null,
@@ -179,6 +185,8 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
     powers: [power],
     armed: false,
     picks: 0,
+    spin: { open: false, used: 0, readyAt: 0 },
+    freePosts: 0,
     powerAt: Math.round(powerOf(power).cooldownSec * 0.5 * TICK_RATE),
     hasteUntil: -1,
     hasteBy: 1,
@@ -235,6 +243,8 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
       dashes: 0,
       rides: 0,
       rafts: 0,
+      swept: 0,
+      gifts: 0,
     },
   };
 }
@@ -253,6 +263,8 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
   stepRelics(m, commands);
   stepMerchant(m);
   stepOrbs(m, commands);
+  stepWheel(m, commands);
+  stepDisaster(m);
   if (m.tick % 10 === 0) formUp(m);
   for (const e of m.empires) stepGuard(m, e);
   grid.rebuild(m.units);
@@ -317,7 +329,7 @@ function respawnWild(m: Match): void {
   const { giant } = m.wildRespawns[i];
   m.wildRespawns.splice(i, 1);
   const free = m.map.dens.filter(
-    (d) => d.giant === giant && !m.units.some((u) => u.alive && (u.x - d.x) * (u.x - d.x) + (u.y - d.y) * (u.y - d.y) < 36),
+    (d) => d.giant === giant && !m.tide[Math.floor(d.y) * m.map.w + Math.floor(d.x)] && !m.units.some((u) => u.alive && (u.x - d.x) * (u.x - d.x) + (u.y - d.y) * (u.y - d.y) < 36),
   );
   if (free.length === 0) {
     m.wildRespawns.push({ at: m.tick + ticks(5), giant });

@@ -4,6 +4,7 @@ import { DIFFICULTY, type BotProfile, type Difficulty } from '../config/bots';
 import { autoTool } from '../sim/arsenal';
 import { basePads, type BasePad } from '../sim/base';
 import { attackable, siege } from '../sim/combat';
+import { inside, refuge, timeLeft } from '../sim/disasters';
 import { shopPads, type ShopPad } from '../sim/merchant';
 import { soldierCost } from '../sim/mods';
 import { mountNear } from '../sim/move';
@@ -17,7 +18,7 @@ import { heroOf, padOf } from '../sim/units';
 import { evolvable, ramSpots, roadTarget, worksNear, type WorkKind } from '../sim/works';
 import { NEUTRAL, RESOURCES, WARES, type Command, type Match, type ResourceKind, type Site, type Tool, type Unit } from '../sim/types';
 
-type GoalKind = 'gather' | 'build' | 'tower' | 'recruit' | 'wolf' | 'attack' | 'defend' | 'home' | 'base' | 'corner' | 'shop' | 'orb' | WorkKind | 'idle';
+type GoalKind = 'gather' | 'build' | 'tower' | 'recruit' | 'wolf' | 'attack' | 'defend' | 'home' | 'base' | 'corner' | 'shop' | 'orb' | 'flee' | WorkKind | 'idle';
 
 interface Goal {
   kind: GoalKind;
@@ -49,6 +50,11 @@ const PICK_AFTER = 40;
 /** Quanto pesa trocar de terra, em células de caminhada, e quanto vale um posto onde é difícil alguém chegar. */
 const SAIL_COST = 3;
 const ISLE_WORTH = 1.5;
+/** Quanto um lugar em perigo parece mais longe, em células. Frio atrapalha, mas não assusta tanto. */
+const PERIL = 40;
+const COLD = 7;
+/** Folga que o rival deixa para sair antes de o desastre chegar, em segundos. */
+const FLEE_SPARE = 2.5;
 const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
 
 /** Poderes que servem quase a qualquer hora, e quanto o rival espera antes de gastar a recarga com um deles. */
@@ -250,6 +256,7 @@ export class Bot {
     if (g.kind === 'evolve') return evolvable(m, this.empire) !== null;
     if (g.kind === 'ram') return this.ramAt(m, g.id) !== null;
     if (g.kind === 'shop') return this.shopPad(m, g.id) !== null;
+    if (g.kind === 'flee') return timeLeft(m, heroOf(m, this.empire).x, heroOf(m, this.empire).y) !== Infinity;
     if (g.kind === 'orb') return m.orbs.some((o) => o.id === g.id);
     if (g.kind === 'wolf') {
       const w = m.byId.get(g.id);
@@ -270,7 +277,9 @@ export class Bot {
     };
     // Outra terra fica mais longe do que parece: a jangada é lenta.
     const here = m.paths.landAt(hero.x, hero.y);
-    const far = (x: number, y: number) => Math.sqrt((x - hero.x) * (x - hero.x) + (y - hero.y) * (y - hero.y)) + (m.paths.landAt(x, y) === here ? 0 : SAIL_COST);
+    const far = (x: number, y: number) => Math.sqrt((x - hero.x) * (x - hero.x) + (y - hero.y) * (y - hero.y)) + (m.paths.landAt(x, y) === here ? 0 : SAIL_COST) + this.peril(m, x, y);
+
+    this.considerFlee(m, hero, consider);
 
     const danger = this.strength(m, hero.x, hero.y, 6, false);
     const power = this.strength(m, hero.x, hero.y, 9, true);
@@ -338,6 +347,9 @@ export class Bot {
         if (o.kind === 'power' && d < 24) consider('orb', o.id, 5.4 + lacks * 0.4 - d * 0.24 - (this.enemyLand(m, o.x, o.y) ? 1.5 : 0));
       }
     }
+
+    // Presente que o desastre deixou: quem chega primeiro leva.
+    for (const o of m.orbs) if (o.kind === 'gift' && far(o.x, o.y) < 22) consider('orb', o.id, 6.6 - far(o.x, o.y) * 0.24);
 
     // Do que está precisando? Quanto falta decide quanto vale a coleta.
     const tame = tameCost(m, this.empire);
@@ -410,6 +422,27 @@ export class Bot {
       );
     }
     return best;
+  }
+
+  /** Região avisada ou em desastre parece longe: ninguém marca compromisso lá. */
+  private peril(m: Match, x: number, y: number): number {
+    const d = m.disaster;
+    if (!d || !inside(m, d, x, y)) return 0;
+    return d.kind === 'nevasca' ? COLD : PERIL;
+  }
+
+  /** Vê o mesmo aviso que a pessoa e sai quando o tempo aperta. No frio, só foge machucado. */
+  private considerFlee(m: Match, hero: Unit, consider: (kind: GoalKind, id: number, value: number) => void): void {
+    const d = m.disaster;
+    if (!d) return;
+    const left = timeLeft(m, hero.x, hero.y);
+    if (left === Infinity || (d.kind === 'nevasca' && hero.hp > hero.maxHp * 0.5)) return;
+    const to = refuge(m, hero.x, hero.y);
+    if (to < 0) return;
+    const x = (to % m.map.w) + 0.5;
+    const y = Math.floor(to / m.map.w) + 0.5;
+    const far = Math.sqrt((x - hero.x) * (x - hero.x) + (y - hero.y) * (y - hero.y));
+    if (left < far / (m.cfg.hero.speed * (hero.raft ? m.cfg.move.raft.speed : 1)) + FLEE_SPARE) consider('flee', to, 22);
   }
 
   /** Gasta o que sobra: estrada, ponte, evolução e banquete antes da briga. */
@@ -558,6 +591,8 @@ export class Bot {
         const o = m.orbs.find((k) => k.id === g.id);
         return o ? { x: o.x, y: o.y, stop: 0.3 } : null;
       }
+      case 'flee':
+        return { x: (g.id % m.map.w) + 0.5, y: Math.floor(g.id / m.map.w) + 0.5, stop: 0.4 };
       case 'feast':
       case 'evolve': {
         const s = m.sites[m.empires[this.empire].throneSite];

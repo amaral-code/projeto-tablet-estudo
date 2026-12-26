@@ -1,5 +1,6 @@
 import { TICK_RATE } from '../config/balance';
 import { inYard } from './base';
+import { inside } from './disasters';
 import { canGrow, grant } from './relics';
 import { RESOURCES, WARES, type Empire, type Match, type Merchant, type ResourceKind, type Ware } from './types';
 import { heroOf, ticks } from './units';
@@ -76,9 +77,11 @@ export function stepMerchant(m: Match): void {
   t.py = t.y;
   if (t.until > 0) {
     t.vx = t.vy = 0;
-    if (m.tick < t.until) return;
+    // Aviso de desastre em cima da barraca: arruma tudo e vai embora.
+    const flee = m.disaster !== null && m.disaster.kind !== 'nevasca' && inside(m, m.disaster, t.x, t.y);
+    if (m.tick < t.until && !flee) return;
     // Ninguém perde a compra no meio: com alguém em cima do terreno, ele espera.
-    if (busy(m, t)) return;
+    if (!flee && busy(m, t)) return;
     const to = findStop(m, t);
     const path = to < 0 ? null : m.paths.find(t.x, t.y, (to % m.map.w) + 0.5, Math.floor(to / m.map.w) + 0.5);
     if (!path || path.length === 0) {
@@ -98,7 +101,8 @@ function walk(m: Match, t: Merchant): void {
   const { w } = m.map;
   let cell = t.path[t.at];
   // Ergueram muralha no caminho: para onde está, se couber, ou dá a volta.
-  if (cell !== undefined && m.paths.blocked[cell]) {
+  // Pela enchente ele passa boiando.
+  if (cell !== undefined && m.paths.blocked[cell] && m.tide[cell] !== 1) {
     const last = t.path[t.path.length - 1];
     const again = m.paths.blocked[last] ? null : m.paths.find(t.x, t.y, (last % w) + 0.5, Math.floor(last / w) + 0.5);
     if (again && again.length > 0) {
@@ -152,7 +156,7 @@ function findStop(m: Match, from: Merchant | null, clear = m.cfg.merchant.clear)
   for (let y = 3; y < h - 4; y++) {
     for (let x = 3; x < w - 4; x++) {
       // Ele anda a pé: fica no continente.
-      if (m.map.land[y * w + x] !== 1 || !open(m, x, y, clear)) continue;
+      if (m.map.land[y * w + x] !== 1 || !open(m, x, y, clear) || (m.disaster && inside(m, m.disaster, x + 0.5, y + 0.5))) continue;
       const dx = x - (from ? from.x : w / 2);
       const dy = y - (from ? from.y : h / 2);
       const d = Math.sqrt(dx * dx + dy * dy);

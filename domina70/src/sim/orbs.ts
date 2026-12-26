@@ -1,6 +1,6 @@
 import { powersOf, type PowerId } from '../config/powers';
 import { inYard } from './base';
-import type { Command, Empire, Match, Orb } from './types';
+import { RESOURCES, type Command, type Empire, type Match, type Orb } from './types';
 import { heroOf, ticks } from './units';
 
 /**
@@ -19,7 +19,9 @@ export function stepOrbs(m: Match, commands: readonly (Command | undefined)[]): 
     for (let i = m.orbs.length - 1; i >= 0; i--) {
       const o = m.orbs[i];
       const d2 = (o.x - hero.x) * (o.x - hero.x) + (o.y - hero.y) * (o.y - hero.y);
-      if (o.kind === 'power') {
+      if (o.kind === 'gift') {
+        if (d2 <= m.cfg.disasters.gift.reach * m.cfg.disasters.gift.reach) unwrap(m, e, i);
+      } else if (o.kind === 'power') {
         if (d2 > c.reach * c.reach) continue;
         m.orbs.splice(i, 1);
         m.orbNext.power = Math.max(m.orbNext.power, m.tick + ticks(c.againSec));
@@ -38,6 +40,18 @@ export function stepOrbs(m: Match, commands: readonly (Command | undefined)[]): 
   if (m.wave || m.tick % 10 !== 0) return;
   if (m.setup.orbs !== false) grow(m, 'power', c.count, c.againSec);
   if (wanted) grow(m, 'weapon', c.weapon.count, c.weapon.againSec);
+}
+
+/** Presente que o desastre deixou: moedas e o recurso que mais falta para quem chegou. */
+function unwrap(m: Match, e: Empire, i: number): void {
+  const [o] = m.orbs.splice(i, 1);
+  const c = m.cfg.disasters.gift;
+  const kind = RESOURCES.reduce((a, b) => (e[b] < e[a] ? b : a));
+  e[kind] += c.good;
+  e.coin += c.coin;
+  e.stats.coins += c.coin;
+  e.stats.gifts++;
+  m.events.push({ type: 'gift', empire: e.id, x: o.x, y: o.y, kind, amount: c.good, coin: c.coin });
 }
 
 /** A arma é da pessoa, uma por partida. */
@@ -68,7 +82,7 @@ function learn(m: Match, e: Empire, at: { x: number; y: number }): void {
 }
 
 /** Todos de uma vez no começo; depois, um de cada vez. */
-function grow(m: Match, kind: Orb['kind'], count: number, againSec: number): void {
+function grow(m: Match, kind: Exclude<Orb['kind'], 'gift'>, count: number, againSec: number): void {
   if (m.tick < m.orbNext[kind]) return;
   let have = 0;
   for (const o of m.orbs) if (o.kind === kind) have++;

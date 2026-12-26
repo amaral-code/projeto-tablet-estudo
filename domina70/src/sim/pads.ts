@@ -11,9 +11,10 @@ import { NEUTRAL, WARES, type Empire, type Good, type Match, type Site, type Uni
 
 /** Madeira de um posto novo. No terreno que este império acabou de limpar, sai pela metade. */
 export function postCost(m: Match, empire: number, site?: Site): number {
+  if (m.empires[empire].freePosts > 0) return 0;
   const c = m.cfg.post;
   const full = Math.min(c.costWoodMax, c.costWood + c.costWoodStep * m.empires[empire].posts);
-  return Math.round(full * (site && spoils(m, site, empire) ? c.spoilFactor : 1));
+  return Math.round(full * (site && spoils(m, site, empire) ? c.spoilFactor : site && m.tick < site.richUntil ? m.cfg.disasters.richFactor : 1));
 }
 
 export function spoils(m: Match, site: Site, empire: number): boolean {
@@ -61,6 +62,11 @@ export function stepPads(m: Match): void {
     if (!e.alive) continue;
     const hero = heroOf(m, e.id);
     if (!hero.alive) continue;
+    // Boiando na enchente não se constrói nada.
+    if (m.tide[Math.floor(hero.y) * m.map.w + Math.floor(hero.x)] === 1) {
+      e.padKey = -1;
+      continue;
+    }
     if (choosePad(m, e, hero)) continue;
     if (stepBase(m, e, hero)) continue;
     if (stepShop(m, e, hero)) continue;
@@ -227,6 +233,7 @@ function build(m: Match, e: Empire, site: Site, kind: 'post' | 'tower' | 'corner
   site.progress = 0;
   site.payer = NEUTRAL;
   if (kind === 'post') {
+    if (e.freePosts > 0) e.freePosts--;
     foundPost(m, site, e.id);
     e.stats.postsBuilt++;
     m.events.push({ type: 'built', empire: e.id, site: site.id, level: 1 });

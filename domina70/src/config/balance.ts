@@ -1,3 +1,5 @@
+import type { SpeciesId } from './species';
+
 /** Todo número de regra do jogo mora aqui. Distâncias em células, tempos em segundos. */
 export const BALANCE = {
   match: {
@@ -272,6 +274,54 @@ export const BALANCE = {
     faster: 0.05,
     /** Pontos de arma: só para a pessoa e só contra o computador. */
     weapon: { on: true, count: 3, firstSec: 75, againSec: 12, reach: 1.1, safeSec: 2 },
+  },
+  /**
+   * Desastres naturais: um por vez, em região sorteada e sempre avisado. Posto de madeira pode ir embora (a madeira
+   * volta para o dono), torre de pedra aguenta e casa nunca cai.
+   */
+  disasters: {
+    on: true,
+    firstSec: 150,
+    /** Descanso entre o fim de um e o aviso do próximo. */
+    gapSec: [45, 75],
+    warnSec: 12,
+    /** Parte do preço do posto que volta. */
+    refund: 1,
+    /** Terra que o desastre limpou: posto por parte do preço para qualquer um, durante este tempo. */
+    richSec: 40,
+    richFactor: 0.5,
+    /** Vida que casa e torre sempre guardam, e a parte que a casa perde por pancada. */
+    houseFloor: 0.3,
+    towerFloor: 0.15,
+    house: 0.05,
+    /** O que fica no chão depois. */
+    gift: { count: 5, coin: 12, good: 12, reach: 1 },
+    /** `area`: parte do continente que alaga. De lado, `sideDepth` da largura. */
+    tsunami: { area: 0.24, sideDepth: 0.4, riseSec: 9, holdSec: 22, fallSec: 8 },
+    meteoros: { radius: 10, count: 18, everySec: 0.85, aimSec: 1.3, hit: 1.7, unit: 26, site: 320, hunt: 0.35, giftEvery: 4 },
+    tornado: {
+      area: 7, clear: 11, sec: 28, speed: 2.5, pull: 5.5, pullSpeed: 2.4, core: 1.2, fling: 2, damage: 10,
+      /** Alcance que arranca posto, dano na torre, voo e distância da queda. */
+      lift: 2, tower: 0.35, flySec: 1.6, hop: [7, 26], giftSec: 6,
+    },
+    nevasca: { radius: 12.5, sec: 30, spreadSec: 3, slow: 0.62, bite: 0.025, floor: 0.35, water: 70 },
+  },
+  /** Roda da sorte: só da pessoa, só contra o computador. Toda volta ganha, e as chances aparecem antes. */
+  wheel: {
+    on: true,
+    perMatch: 3,
+    /** Voltas sem anúncio por partida. */
+    free: 1,
+    againSec: 60,
+    safeSec: 2,
+    chance: { tropa: 20, carga: 18, moedas: 15, cura: 15, escudo: 10, poder: 10, postos: 8, gigante: 4 },
+    soldiers: 5,
+    goods: 25,
+    coin: 60,
+    shieldSec: 15,
+    shield: 0.6,
+    posts: 3,
+    giant: 'rex' as SpeciesId,
   },
   /** Onda de cor do fim. A fatia final fica entre `floor` e 100%, conforme o que já era do vencedor. */
   wave: { sec: 4, floor: 0.8 },

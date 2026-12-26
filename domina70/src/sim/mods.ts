@@ -1,3 +1,4 @@
+import { drag } from './disasters';
 import { TICK_RATE } from '../config/balance';
 import { SPEED_PERK } from '../config/heroes';
 import { commonMods, MOD_CAP, MOD_FLOOR, type Mod, type Stat, type When, type Who } from '../config/mods';
@@ -77,7 +78,7 @@ export function hitPower(m: Match, u: Unit, damage: number, site = false): numbe
 
 /** Quanto mais rápido anda: soma dos bônus e, por fora, o poder de correr. */
 export function pace(m: Match, u: Unit, speed: number): number {
-  return speed * hasteOf(m, u.owner) * (1 + bonus(m, 'speed', m.empires[u.owner], u.kind, u));
+  return speed * drag(m, u) * hasteOf(m, u.owner) * (1 + bonus(m, 'speed', m.empires[u.owner], u.kind, u));
 }
 export function hasteOf(m: Match, empire: number): number {
   return m.tick < m.empires[empire].hasteUntil ? m.empires[empire].hasteBy : 1;

@@ -8,6 +8,7 @@ import { attackable, attackSite, attackUnit, gatherHit, sweepHit } from './comba
 import { bonus, hasteOf, hitPower, pace } from './mods';
 import { carry, countRun, stepRaft, useDash } from './move';
 import { openSea } from './isles';
+import { floodedArea } from './disasters';
 import { usePower } from './powers';
 import { dropFire, heroStruck } from './relics';
 import { NEUTRAL, type Command, type Match, type Site, type Unit, type UnitKind } from './types';
@@ -444,7 +445,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
 function setSail(m: Match, u: Unit, hero: Unit, rally: { x: number; y: number }): void {
   const wet = m.paths.float[Math.floor(u.y) * m.map.w + Math.floor(u.x)] === 1;
   const away = m.paths.landAt(rally.x, rally.y);
-  const sail = wet || (away === 0 ? hero.raft === 2 && openSea(m.map, hero.x, hero.y) : away !== m.paths.landAt(u.x, u.y));
+  const sail = wet || (m.disaster !== null && (floodedArea(m, u.x, u.y) || floodedArea(m, rally.x, rally.y))) || (away === 0 ? hero.raft === 2 && openSea(m.map, hero.x, hero.y) : away !== m.paths.landAt(u.x, u.y));
   if (sail !== u.sail) {
     u.sail = sail;
     u.path = null;
@@ -608,6 +609,12 @@ function advance(m: Match, u: Unit, path: number[]): { x: number; y: number } | 
 /** Lobo selvagem: passeia, revida e, enfraquecido, espera a decisão do herói. */
 export function stepWild(m: Match, u: Unit): void {
   const c = m.cfg.beast;
+  if (u.sail) {
+    // A enchente pegou: boia parado até a água baixar.
+    move(m, u, 0, 0);
+    u.sail = u.raft > 0;
+    return;
+  }
   if (u.mood === 'weak') {
     move(m, u, 0, 0);
     if (m.tick >= u.moodUntil) {

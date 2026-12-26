@@ -48,7 +48,7 @@ export class Session {
   private debt = 0;
 
   constructor(readonly plan: Plan) {
-    this.match = createMatch({ mapSeed: plan.mapSeed, seed: plan.seed, empires: cast(plan.castSeed, plan.me, plan.empires), choiceSec: plan.choiceSec, weapons: plan.me !== null });
+    this.match = createMatch({ mapSeed: plan.mapSeed, seed: plan.seed, empires: cast(plan.castSeed, plan.me, plan.empires), choiceSec: plan.choiceSec, weapons: plan.me !== null, wheel: plan.me !== null });
     this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES.equilibrado, plan.difficulty, plan.seed) : null));
     this.history = new History(this.match);
     this.names = new Rng(plan.castSeed * 31 + 11).shuffle([...NICKS]).slice(0, this.match.empires.length);
@@ -68,6 +68,7 @@ export class Session {
       this.input.swap = false;
       this.input.use = undefined;
       this.input.arm = false;
+      this.input.spin = false;
       this.history.record(this.match);
       if (this.match.events.length) onEvents(this.match.events);
     }

@@ -9,6 +9,7 @@ import { ticks } from './units';
 import { afterHit, afterSiteHit, blast, extraPick, secondChance } from './relics';
 import { bonus } from './mods';
 import type { RelicId } from '../config/relics';
+import { needHelp } from './wheel';
 import { NEUTRAL, type Good, type Match, type ResourceNode, type Site, type Unit } from './types';
 
 export function gatherHit(m: Match, u: Unit, node: ResourceNode): void {
@@ -102,7 +103,7 @@ export function sweepHit(m: Match, grid: SpatialGrid, u: Unit, foe: Unit, damage
 }
 
 /** Devolve se o golpe entrou. */
-function hurt(m: Match, target: Unit, byEmpire: number, damage: number, byUnit: number, x: number, y: number, relic?: RelicId): boolean {
+export function hurt(m: Match, target: Unit, byEmpire: number, damage: number, byUnit: number, x: number, y: number, relic?: RelicId): boolean {
   // No começo da arrancada nada acerta o herói.
   if (m.tick < target.safeUntil) return false;
   if (target.raft) damage *= m.cfg.move.raft.hurt;
@@ -135,6 +136,7 @@ export function knockOut(m: Match, u: Unit, by: number): void {
     u.reviveAt = m.tick + ticks(m.cfg.hero.respawnSec);
     e.stats.heroDeaths++;
     returns = true;
+    needHelp(m, e, 'fallen');
   } else if (u.kind === 'beast') {
     u.reviveAt = m.tick + ticks(m.cfg.beast.reviveSec);
     returns = true;
@@ -233,6 +235,7 @@ export function damageSite(m: Match, site: Site, by: number, damage: number, her
   site.lastHit = m.tick;
   site.lastHitBy = by;
   m.events.push({ type: 'hitSite', site: site.id, by, damage, hero });
+  if (site.throne && site.hp > 0 && site.hp < site.maxHp * 0.5) needHelp(m, m.empires[site.owner], 'house');
   if (site.hp > 0) return;
   if (site.throne) {
     m.empires[by].stats.thronesTaken++;

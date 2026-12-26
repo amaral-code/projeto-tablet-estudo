@@ -1,4 +1,4 @@
-import type { EmpireLook } from '../../config/empires';
+import { EMPIRE_LOOKS, type EmpireLook } from '../../config/empires';
 import { BIOMES } from '../../config/biomes';
 import type { HeroId } from '../../config/heroes';
 import { SPECIES_IDS } from '../../config/species';
@@ -344,8 +344,9 @@ function halo(c: CanvasRenderingContext2D, draw: (s: CanvasRenderingContext2D) =
 
 const PORTRAIT = { k: 110, w: Math.ceil((HERO_BOX[2] - HERO_BOX[0]) * 110), h: Math.ceil((HERO_BOX[3] - HERO_BOX[1]) * 110) };
 /** Moldura vazia de um retrato, para o HTML das telas. Quem pinta é a `Gallery`. */
-export function portraitTag(id: HeroId, outfit: number): string {
-  return `<canvas class="portrait" data-face="${id}" data-outfit="${outfit}" width="${PORTRAIT.w}" height="${PORTRAIT.h}"></canvas>`;
+/** `empire` escolhe a cor do cinto e da capa. */
+export function portraitTag(id: HeroId, outfit: number, empire = 0): string {
+  return `<canvas class="portrait" data-empire="${empire}" data-face="${id}" data-outfit="${outfit}" width="${PORTRAIT.w}" height="${PORTRAIT.h}"></canvas>`;
 }
 
 /** Pinta cada retrato só quando a moldura aparece na tela, e solta todos quando a tela fecha. */
@@ -358,8 +359,6 @@ export class Gallery {
       this.paint(s.target as HTMLCanvasElement);
     }
   });
-  constructor(private readonly look: EmpireLook) {}
-
   hang(root: HTMLElement): void {
     this.eye.disconnect();
     for (const c of root.querySelectorAll<HTMLCanvasElement>('canvas.portrait')) {
@@ -384,13 +383,13 @@ export class Gallery {
       const c = art.getContext('2d')!;
       c.scale(PORTRAIT.k, PORTRAIT.k);
       c.translate(-HERO_BOX[0], -HERO_BOX[1]);
-      hero(c, this.look, frame.dataset.face as HeroId, Number(frame.dataset.outfit));
+      hero(c, EMPIRE_LOOKS[Number(frame.dataset.empire)], frame.dataset.face as HeroId, Number(frame.dataset.outfit));
       this.done.set(key(frame), art);
     }
     frame.getContext('2d')!.drawImage(art, 0, 0);
   }
 }
-const key = (c: HTMLCanvasElement): string => `${c.dataset.face}-${c.dataset.outfit}`;
+const key = (c: HTMLCanvasElement): string => `${c.dataset.empire}-${c.dataset.face}-${c.dataset.outfit}`;
 
 function glyph(c: CanvasRenderingContext2D, ch: string): void {
   c.save();

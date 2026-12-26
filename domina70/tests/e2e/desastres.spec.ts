@@ -71,7 +71,11 @@ test('roda: o herói cai, a volta de graça se apresenta, mostra as chances e en
     const { app } = (window as any).domina;
     app.start(5);
     const m = app.current.match;
-    while (m.tick < 60 * 30) app.current.advance(1 / 30, () => {});
+    // Passa das cartas dos 60 segundos: aqui interessa só a roda.
+    while (m.tick < 62 * 30) {
+      app.current.input.pick = m.empires[0].offer ? 0 : undefined;
+      app.current.advance(1 / 30, () => {});
+    }
     app.current.stop();
     const h = m.byId.get(m.empires[0].heroId);
     h.safeUntil = 0;

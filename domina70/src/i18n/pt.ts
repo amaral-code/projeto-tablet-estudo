@@ -4,6 +4,8 @@ export const pt = {
   rematch: 'Revanche',
   goalLine: 'Tome {goal}% do mapa ou derrube todas as casas',
   rivals: 'Você contra {n} rivais do computador',
+  meetVs: 'contra',
+  meetTap: 'Toque para começar',
   langName: 'Português',
   langSwitch: 'Mudar idioma',
   ofGoal: 'meta {goal}%',
@@ -173,6 +175,7 @@ export const pt = {
   merchantFirst: '<b>Mercador</b>: vende relíquia, cura e recurso. Pare num terreno dele para comprar',
   tradeHeal: 'Você e o bando estão curados!',
   savedOld: 'O jogo ganhou novidades, então a partida que estava guardada não abre mais. Seu ouro, seus heróis e suas roupas continuam aqui.',
+  oops: 'A partida deu problema e foi encerrada. Seu ouro, seus heróis e suas roupas continuam aqui.',
   savedOldGold: 'Você ganhou {gold} de ouro por ela.',
 
   shop: 'Loja',

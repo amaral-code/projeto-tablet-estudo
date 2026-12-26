@@ -286,10 +286,10 @@ for (const [name, w, h] of [
   });
 }
 
-test('trocar de idioma e voltar da loja não refaz o mapa do fundo; a loja aberta no resultado volta ao início', async ({ page }) => {
-  // O mapa do fundo nasce depois do menu: sem ele ainda não há o que comparar.
-  await expect(page.locator('body.ready')).toBeVisible({ timeout: 20_000 });
-  const world = () => page.evaluate(() => ((window as any).same ??= (window as any).domina.app.current) === (window as any).domina.app.current);
+test('trocar de idioma e voltar da loja não refaz a partida preparada; a loja aberta no resultado volta ao início', async ({ page }) => {
+  // A próxima partida é montada atrás do menu: sem ela ainda não há o que comparar.
+  await page.waitForFunction(() => (window as any).domina.app.next);
+  const world = () => page.evaluate(() => ((window as any).same ??= (window as any).domina.app.next) === (window as any).domina.app.next);
   expect(await world()).toBe(true);
   await page.locator('.flip').click();
   await expect(page.locator('.title .play')).toHaveText('Play');
@@ -326,22 +326,26 @@ test('botão voltar do Android fecha o que está aberto, pausa a partida e só s
   await expect(page.locator('.pausebox')).not.toHaveClass(/on/);
 });
 
-test('qualidade escolhida vale na hora, fica guardada e o menu desenha a metade dos quadros', async ({ browser }) => {
+test('qualidade escolhida vale na hora, fica guardada e partida parada desenha a metade dos quadros', async ({ browser }) => {
   // Em tela de nitidez dobrada, como a de quase todo celular: na comum a baixa não tem o que cortar.
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'pt-BR' })).newPage();
   await page.goto('/?teste');
-  await page.waitForSelector('body.ready');
+  await page.waitForFunction(() => (window as any).domina.app.next);
   const width = () => page.evaluate(() => (window as any).domina.stage.game.canvas.width as number);
   await page.locator('.options').click();
   await page.locator('[data-q=high]').click();
   expect(await width()).toBe(780);
   await page.locator('[data-q=low]').click();
   expect(await width()).toBe(468);
-  expect(await page.evaluate(() => (window as any).domina.engine.cap())).toBe(30);
+  // A tela de início é um desenho parado: o motor do jogo não gasta nada com ela.
+  const cap = () => page.evaluate(() => (window as any).domina.engine.cap());
+  expect(await cap()).toBe(0);
   await page.reload();
-  await page.waitForSelector('body.ready');
+  await page.waitForFunction(() => (window as any).domina.app.next);
   expect(await width()).toBe(468);
-  // Loja cobre tudo: o jogo por trás para de ser desenhado.
-  await page.locator('.open-shop').click();
-  expect(await page.evaluate(() => (window as any).domina.engine.cap())).toBe(0);
+  await page.evaluate(() => (window as any).domina.app.start(3));
+  expect(await cap()).toBe(60);
+  // Partida parada: a metade dos quadros basta.
+  await page.locator('.pause').click();
+  expect(await cap()).toBe(30);
 });

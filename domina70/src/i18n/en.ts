@@ -7,6 +7,8 @@ export const en: Record<TextId, string> = {
   goalLine: 'Take {goal}% of the map or break every house',
   rivals: 'You against {n} computer rivals',
   langName: 'English',
+  meetVs: 'against',
+  meetTap: 'Tap to start',
   langSwitch: 'Change language',
   ofGoal: 'goal {goal}%',
   pause: 'Pause',
@@ -175,6 +177,7 @@ export const en: Record<TextId, string> = {
   merchantFirst: '<b>Merchant</b>: sells relics, healing and resources. Stand on one of the spots to buy',
   tradeHeal: 'You and your pack are healed!',
   savedOld: 'The map and the bases have grown, so your saved match no longer fits. Your gold, heroes and outfits are all still here.',
+  oops: 'The match ran into a problem and was closed. Your gold, heroes and outfits are all still here.',
   savedOldGold: 'You earned {gold} gold for it.',
 
   shop: 'Shop',

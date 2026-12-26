@@ -67,7 +67,9 @@ export function unpack(text: string): Session | null {
       (m as unknown as Record<string, unknown>)[k] = d.plain[k];
     }
     if (m.sites.length === 0 || m.empires.length !== d.plan.empires || m.bridges.length !== m.map.bridges.length) throw new Error('mapa diferente');
+    if ([m.sites, m.nodes, m.units, m.empires].some((list) => list.some((x: unknown) => !x || typeof x !== 'object'))) throw new Error('peça estragada');
     m.byId = new Map(m.units.map((u) => [u.id, u]));
+    if (m.empires.some((e) => !m.byId.has(e.heroId))) throw new Error('falta herói');
     m.rng.state = d.rng;
     d.bots.forEach((b, i) => b && s.bots[i]?.recall(b));
     const h = s.history;

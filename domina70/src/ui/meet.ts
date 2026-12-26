@@ -1,0 +1,61 @@
+import { BALANCE } from '../config/balance';
+import { EMPIRE_LOOKS } from '../config/empires';
+import { MEET_SEC } from '../config/game';
+import type { Session } from '../game/session';
+import { t } from '../i18n';
+import { heroName } from '../i18n/names';
+import { Gallery, portraitTag } from '../render/art/atlas';
+import { symbolSvg } from '../render/art/icons';
+import { el } from './hud';
+
+/**
+ * Apresentação dos rivais, entre o botão de jogar e o primeiro passo. A partida espera parada enquanto o mapa é
+ * desenhado por baixo. Qualquer toque ou tecla começa na hora, e o mesmo toque já serve para andar.
+ */
+export class MeetScreen {
+  readonly root = el('div', 'meet');
+  onDone: () => void = () => {};
+  private readonly gallery = new Gallery();
+  private timer = 0;
+
+  constructor() {
+    const go = () => {
+      if (this.isOpen) this.close();
+    };
+    window.addEventListener('pointerdown', go, { capture: true });
+    window.addEventListener('keydown', (e) => !e.repeat && e.code !== 'Escape' && go(), { capture: true });
+  }
+
+  get isOpen(): boolean {
+    return this.root.classList.contains('on');
+  }
+
+  open(session: Session, me: number): void {
+    const { empires } = session.match;
+    const face = (i: number) => {
+      const look = EMPIRE_LOOKS[i];
+      const mine = i === me;
+      return `<li class="${mine ? 'me' : ''}" style="--c:${look.color};--d:${look.dark};--l:${look.light};--i:${i}"><i>${symbolSvg(look.symbol)}</i>${portraitTag(empires[i].hero, empires[i].outfit, i)}<b>${mine ? t('you') : session.names[i]}</b><small>${heroName(empires[i].hero)}</small></li>`;
+    };
+    const rivals = empires.filter((e) => e.id !== me).map((e) => face(e.id));
+    this.root.innerHTML = `<ul class="mine">${face(me)}</ul><h2>${t('meetVs')}</h2><ul class="foes">${rivals.join('')}</ul>
+      <footer><p>${t('goalLine', { goal: BALANCE.match.winShare * 100 })}<small>${t('rivals', { n: rivals.length })}</small></p><span class="bar"><i style="animation-duration:${MEET_SEC}s"></i></span><em>${t('meetTap')}</em></footer>`;
+    this.gallery.hang(this.root);
+    this.root.classList.add('on');
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => this.close(), MEET_SEC * 1000);
+  }
+
+  private close(): void {
+    this.drop();
+    this.onDone();
+  }
+  /** Fecha sem avisar ninguém. */
+  drop(): void {
+    clearTimeout(this.timer);
+    if (!this.isOpen) return;
+    this.root.classList.remove('on');
+    this.root.replaceChildren();
+    this.gallery.clear();
+  }
+}

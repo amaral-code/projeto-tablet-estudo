@@ -18,7 +18,11 @@ async function begin(page: Page, seed = 21, sec = 80): Promise<void> {
       const { app } = (window as any).domina;
       app.start(seed);
       const m = app.current.match;
-      while (m.tick < sec * 30) app.current.advance(1 / 30, () => {});
+      while (m.tick < sec * 30) {
+        // Aos 60 segundos chegam as cartas: escolhe a primeira, como uma pessoa faria.
+        app.current.input.pick = m.empires[0].offer ? 0 : undefined;
+        app.current.advance(1 / 30, () => {});
+      }
       app.current.stop();
     },
     [seed, sec],

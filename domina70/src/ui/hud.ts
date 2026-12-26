@@ -306,7 +306,8 @@ export class Hud {
   }
 
   setHint(h: Hint | null): void {
-    const key = h ? h.text + (h.values?.power ?? '') + (h.count === undefined ? '' : '#') : '';
+    // A mesma frase pode vir com e sem preço (posto de graça da roda): a caixa do número entra na conta.
+    const key = h ? h.text + (h.values?.power ?? '') + (h.need ? '/' : h.count === undefined ? '' : '#') : '';
     if (key !== this.hintKey) {
       this.hintKey = key;
       if (h) {

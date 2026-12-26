@@ -1,4 +1,3 @@
-import { EMPIRE_LOOKS } from '../config/empires';
 import { HERO_IDS, HEROES, OUTFITS, SPEED_PERK, type HeroId } from '../config/heroes';
 import { powerOf, powersOf, type PowerId } from '../config/powers';
 import { SHOP } from '../config/shop';
@@ -18,7 +17,7 @@ export class ShopScreen {
   onClose: () => void = () => {};
   /** Chamado a cada compra, troca ou anúncio, para salvar. */
   onChange: () => void = () => {};
-  private readonly gallery = new Gallery(EMPIRE_LOOKS[0]);
+  private readonly gallery = new Gallery();
   private hero: HeroId = 'novato';
   private outfit = 0;
   /** Poder que está explicado embaixo dos cinco. */

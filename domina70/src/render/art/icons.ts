@@ -11,7 +11,7 @@ import { STORM_ICONS, type StormIconId } from './stormIcons';
 export type IconId =
   | 'wood' | 'stone' | 'food' | 'coin' | 'soldier' | 'wolf' | 'hammer' | 'heart' | 'crown' | 'tower' | 'skull' | 'clock'
   | 'axe' | 'sword' | 'bow' | 'house' | 'wall' | 'door'
-  | 'mail'
+  | 'mail' | 'gear' | 'person'
   | 'dash' | 'saddle' | 'bed' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve'
   | PowerIconId
   | RelicIconId
@@ -116,6 +116,14 @@ export const ICONS: Record<IconId, Part[]> = {
     ['#4FB84A', 'M13 6.6C13.4 3 16.6 1.2 20.6 2 20.2 5.4 17 7.6 13 6.6Z'],
   ],
   // Carta fechada, com o selo dourado do jogo.
+  gear: [
+    ['#C9D2E6', 'M10 1.8 14 1.8 14.7 4.7 16.9 5.6 19.5 4.1 22 7.2 20.1 9.5 20.6 12 23 13.4 21.6 17.2 18.6 17 16.9 18.8 17.1 21.8 13.2 22.6 12 20 10.2 19.9 8.2 22.2 4.6 20.2 5.3 17.3 4 15.3 1 14.8 1.2 10.8 4.2 10 5.1 7.9 3.7 5.2 6.8 2.8 9.2 4.7Z'],
+    ['#FFC21A', 'M12 7.8a4.3 4.3 0 1 0 .01 0Z', 1.5],
+  ],
+  person: [
+    ['#3F7BE0', 'M3 22.2C2.8 16.4 6.6 14 12 14 17.4 14 21.2 16.4 21 22.2Z'],
+    ['#F2B98C', 'M12 2.4a5.6 5.9 0 1 0 .01 0Z'],
+  ],
   mail: [
     ['#8FD0F2', 'M2.6 5.4 21.4 5.4 21.4 19 2.6 19Z'],
     ['#D8F0FF', 'M2.6 5.4 12 13.6 21.4 5.4Z'],

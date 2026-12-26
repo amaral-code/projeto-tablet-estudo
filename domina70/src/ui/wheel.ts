@@ -46,6 +46,7 @@ export class WheelScreen {
   private view!: WheelView;
   private card = el('div', '');
   private frame = 0;
+  private prizeIn = 0;
   private skip = false;
 
   constructor(private readonly ads: RewardedAds) {
@@ -86,6 +87,7 @@ export class WheelScreen {
   /** A partida saiu de cena: some sem avisar ninguém. */
   drop(): void {
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.prizeIn);
     this.root.classList.remove('on');
   }
 
@@ -132,7 +134,7 @@ export class WheelScreen {
         pin.classList.toggle('tap');
       }
       if (k < 1) this.frame = requestAnimationFrame(turn);
-      else this.frame = window.setTimeout(() => this.win(prize), this.skip ? 0 : 260);
+      else this.prizeIn = window.setTimeout(() => this.win(prize), this.skip ? 0 : 260);
     };
     this.frame = requestAnimationFrame(turn);
   }

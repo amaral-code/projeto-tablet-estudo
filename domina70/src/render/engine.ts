@@ -13,6 +13,8 @@ export interface Engine {
   cap: () => number;
   /** Chamado no lugar do desenho enquanto ele está parado: a música das telas continua. */
   idle: () => void;
+  /** Um quadro deu erro. `row` conta quantos seguidos. */
+  broke: (row: number) => void;
 }
 
 /** Liga o Phaser num elemento da página, com nitidez de tela retina e tamanho sempre igual ao da janela. */
@@ -76,12 +78,14 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
     },
     cap: () => 60,
     idle: () => {},
+    broke: () => {},
   };
 
   // O limite de quadros do Phaser alterna intervalos curtos e longos, e o jogo parece tremer. Este só conta quadros inteiros da tela.
   const { loop } = game;
   const step = Phaser.Core.TimeStep.prototype.step;
   let last = 0;
+  let bad = 0;
   loop.sleep();
   loop.step = (time: number) => {
     const fps = Math.min(engine.cap(), QUALITY[level].fps);
@@ -90,7 +94,17 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
     // Só quadro de partida andando conta para o ajuste: menu e pausa são lentos de propósito.
     if (auto && stage.adapt && stage.running && fps > DRAWING.menuFps && pace.frame(time - last)) use(pace.level);
     last = time;
-    step.call(loop, time);
+    try {
+      step.call(loop, time);
+      bad = 0;
+    } catch (e) {
+      // Um erro no meio do quadro pararia o laço do Phaser para sempre, com a imagem congelada. Aqui ele aparece na
+      // contagem de erros como qualquer outro, e o próximo quadro tenta de novo.
+      setTimeout(() => {
+        throw e;
+      });
+      engine.broke(++bad);
+    }
   };
   loop.wake();
   use(level);

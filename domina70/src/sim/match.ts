@@ -13,6 +13,7 @@ import { dropBase } from './base';
 import { claimAround, paint, splitLand, recountPosts, share } from './territory';
 import { stepRams, placeSides } from './works';
 import { hitWall } from './base';
+import { stepGuard } from './guard';
 import { firePowers } from './powers';
 import { formUp, heal, heroOf, padOf, separate, spawnUnit, stepAlly, stepHero, stepWild, ticks } from './units';
 import {
@@ -194,6 +195,7 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
     recruit: 0,
     padSince: 0,
     padKey: -1,
+    guard: 0,
     bestShare: 0,
     relics: [],
     offer: null,
@@ -242,6 +244,7 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
   stepRelics(m, commands);
   stepMerchant(m);
   if (m.tick % 10 === 0) formUp(m);
+  for (const e of m.empires) stepGuard(m, e);
   grid.rebuild(m.units);
 
   // Copiar o tamanho evita agir com quem nasceu neste mesmo passo.

@@ -67,13 +67,13 @@ export function worksNear(m: Match, empire: number, x: number, y: number, r: num
   const near = (px: number, py: number) => Math.abs(px - x) <= r && Math.abs(py - y) <= r;
 
   const home = m.sites[e.throneSite];
-  const side = m.cfg.wall.padSide;
-  if (near(home.x, home.y - 2.3) || near(home.x - side, home.y - 2.3) || near(home.x + side, home.y - 2.3)) {
+  const { padSide: side, padUp: up } = m.cfg.wall;
+  if (near(home.x, home.y - up) || near(home.x - side, home.y - up) || near(home.x + side, home.y - up)) {
     if (e.soldiers + e.pets >= c.feast.minBand && m.tick >= e.feastUntil) {
-      out.push({ kind: 'feast', key: 'feast', id: empire, x: home.x - side, y: home.y - 2.3, good: 'food', cost: c.feast.food, sec: c.feast.sec });
+      out.push({ kind: 'feast', key: 'feast', id: empire, x: home.x - side, y: home.y - up, good: 'food', cost: c.feast.food, sec: c.feast.sec });
     }
     const pet = e.pets > 0 ? evolvable(m, empire) : null;
-    if (pet) out.push({ kind: 'evolve', key: 'evolve', id: pet.id, x: home.x + side, y: home.y - 2.3, good: 'food', cost: c.evolve.food[pet.evolved], sec: c.evolve.sec });
+    if (pet) out.push({ kind: 'evolve', key: 'evolve', id: pet.id, x: home.x + side, y: home.y - up, good: 'food', cost: c.evolve.food[pet.evolved], sec: c.evolve.sec });
   }
   for (const s of m.sites) {
     if (s.owner !== empire || s.road || !s.side || s.kind !== 'post' || !near(s.side.x, s.side.y)) continue;

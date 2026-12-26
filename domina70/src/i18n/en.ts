@@ -112,7 +112,7 @@ export const en: Record<TextId, string> = {
   merchantNear: 'The merchant stopped nearby',
   merchantFirst: '<b>Merchant</b>: sells relics, healing and resources. Stand on one of the spots to buy',
   tradeHeal: 'You and your pack are healed!',
-  savedOld: 'Your saved match was from an old version and no longer opens.',
+  savedOld: 'The map and the bases have grown, so your saved match no longer fits. Your gold, heroes and outfits are all still here.',
   savedOldGold: 'You earned {gold} gold for it.',
 
   shop: 'Shop',

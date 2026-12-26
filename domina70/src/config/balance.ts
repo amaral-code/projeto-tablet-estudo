@@ -14,7 +14,22 @@ export const BALANCE = {
   },
   map: {
     /** Área por império: o mapa cresce com o número de impérios. */
-    cellsPerEmpire: 800,
+    cellsPerEmpire: 950,
+    /** Parte da terra que os postos têm de alcançar, e o mínimo quando a costa não ajuda. */
+    cover: 0.95,
+    coverSpare: 0.92,
+    /** Células livres entre as muralhas de duas casas. */
+    homeLane: 3,
+    /** Recursos em volta de cada casa no começo: quantos, e entre que distâncias. */
+    start: {
+      wood: { count: 8, from: 8.2, to: 11.6 },
+      food: { count: 3, from: 8.2, to: 12 },
+      stone: { count: 3, from: 8.2, to: 12.4 },
+    },
+    /** Árvores que toda casa tem por perto, no mínimo. */
+    treesNearHome: 8,
+    /** Até onde fica o primeiro animal de cada casa, contando da muralha. */
+    denReach: 7,
     /** Largura dividida por altura. Em pé, como o celular e o vídeo vertical. */
     aspect: 2 / 3,
     siteSpacing: 6.9,
@@ -158,7 +173,7 @@ export const BALANCE = {
     buildSec: 1.4,
     attackEverySec: 0.75,
     range: 5.2,
-    claimRadius: 8.2,
+    claimRadius: 9.8,
     /** Segundos entre uma moeda e outra no nível 1. No nível 4 vem quatro vezes mais rápido. */
     coinEverySec: 9,
     /** Parte da terra que passa para quem derruba a casa. O resto fica livre e vira disputa. */
@@ -171,11 +186,11 @@ export const BALANCE = {
    * esquerda, meio ou direita.
    */
   wall: {
-    side: 5,
-    up: 5,
-    down: 6,
-    doorHalf: 1,
-    doors: [-3, 0, 3],
+    side: 7,
+    up: 6,
+    down: 7,
+    doorHalf: 2,
+    doors: [-4, 0, 4],
     hp: [180, 320, 520],
     /** A primeira muralha é paliçada e custa moeda. Reforçar é com pedra. */
     costCoin: 35,
@@ -184,13 +199,17 @@ export const BALANCE = {
     regenPerSec: 4,
     /** Torres nos cantos de dentro, longe de qualquer uma das portas. */
     corners: [
-      [-4, -4],
-      [4, -4],
-      [-4, 3],
-      [4, 3],
+      [-6, -5],
+      [6, -5],
+      [-6, 4],
+      [6, 4],
     ],
-    padSide: 2.75,
+    /** Terrenos de obra dos lados da casa: um par na linha dela e outro mais para cima. */
+    padSide: 3.4,
+    padUp: 3,
   },
+  /** Guarda da base: o dono parou lá dentro por `afterSec` e a tropa vai para perto da muralha. */
+  guard: { afterSec: 0.8, inset: 1.15, step: 1.3, clear: 1.5 },
   /** O mercador anda pelo mapa vendendo por moeda. Preço em moedas; cada compra encarece a próxima igual. */
   merchant: {
     firstSec: 95,

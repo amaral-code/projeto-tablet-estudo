@@ -4,6 +4,8 @@ import { CELL } from './ground';
 
 export const SCALE = CELL / ART;
 const TOP = 1e6;
+/** Imagens livres que continuam na lista de desenho, para as que vão e voltam o tempo todo. O resto sai dela. */
+const SPARE = 40;
 
 /** Imagens reaproveitadas: criar e destruir durante a partida causaria engasgos. */
 export class Pool {
@@ -16,6 +18,7 @@ export class Pool {
 
   take(frame: string): Phaser.GameObjects.Image {
     const img = this.free.pop() ?? this.scene.add.image(0, 0, this.key, frame);
+    if (!img.displayList) img.addToDisplayList();
     img.setActive(true).setVisible(true).setAlpha(1).setAngle(0).setFlipX(false).clearTint();
     img.setTintMode(Phaser.TintModes.MULTIPLY);
     return this.dress(img, frame).setScale(SCALE);
@@ -28,6 +31,7 @@ export class Pool {
   }
   give(img: Phaser.GameObjects.Image): void {
     img.setActive(false).setVisible(false);
+    if (this.free.length > SPARE) img.removeFromDisplayList();
     this.free.push(img);
   }
 }

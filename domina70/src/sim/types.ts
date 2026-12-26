@@ -230,6 +230,8 @@ export interface Empire {
   /** Desde quando o herói pisa no terreno atual. */
   padSince: number;
   padKey: number;
+  /** Passos com o herói parado dentro da base; passando do ponto, a tropa está de guarda. */
+  guard: number;
   bestShare: number;
   /** Relíquias desta partida, na ordem em que chegaram. */
   relics: RelicId[];

@@ -10,14 +10,16 @@ import { MAGMA, waterKinds } from './water';
  * terrenos marcados espalhados por igual e recursos perto de cada um.
  */
 export function generateMap(seed: number, empires: number, cfg: Balance): GameMap {
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const map = tryGenerate(seed + attempt * 7919, empires, cfg);
+  for (let attempt = 0; attempt < 60; attempt++) {
+    // Costa muito recortada deixa cantos que nenhum posto alcança. Depois de insistir, aceita um pouco mais deles.
+    const cover = attempt < 16 ? cfg.map.cover : cfg.map.coverSpare;
+    const map = tryGenerate(seed + attempt * 7919, empires, cfg, cover);
     if (map) return { ...map, seed };
   }
   throw new Error(`mapa impossível para a semente ${seed} com ${empires} impérios`);
 }
 
-function tryGenerate(seed: number, empires: number, cfg: Balance): GameMap | null {
+function tryGenerate(seed: number, empires: number, cfg: Balance, cover: number): GameMap | null {
   const m = cfg.map;
   const area = m.cellsPerEmpire * empires;
   const w = Math.round(Math.sqrt(area * m.aspect));
@@ -40,9 +42,10 @@ function tryGenerate(seed: number, empires: number, cfg: Balance): GameMap | nul
   const sites = placeSites(terrain, w, h, cfg, rng, homes);
   if (sites.length < empires * 4) return null;
   const thrones = homes.map((_, i) => i);
-  if (coverage({ terrain, w, h, sites, thrones }, cfg) < 0.95) return null;
+  if (coverage({ terrain, w, h, sites, thrones }, cfg) < cover) return null;
 
   const nodes = placeNodes(terrain, w, h, sites, thrones, cfg, rng);
+  if (homes.some((c) => treesNear(nodes, c, cfg) < m.treesNearHome)) return null;
   const dens = placeDens(terrain, w, h, sites, thrones, biome, cfg, rng);
   if (dens.length < empires) return null;
   const water = waterKinds({ w, h, terrain, biome });
@@ -267,11 +270,14 @@ function placeSites(terrain: Uint8Array, w: number, h: number, cfg: Balance, rng
   // Cobre os buracos: qualquer terra longe de todo terreno marcado ganha um por perto.
   const reach = cfg.post.claimRadius * 0.96;
   const gap = new Float64Array(w * h).fill(Infinity);
+  // Só o chão que ainda está longe de tudo: a lista encolhe a cada terreno novo.
+  let bare: number[] = [];
+  for (let i = 0; i < gap.length; i++) if (terrain[i] === LAND) bare.push(i);
   const extra = cfg.throne.claimRadius - cfg.post.claimRadius;
   const measure = (s: { cx: number; cy: number }, i: number) => {
     // A casa alcança mais longe que um posto: conta a folga dela.
     const bonus = i < homes.length ? extra : 0;
-    for (let i = 0; i < gap.length; i++) {
+    for (const i of bare) {
       const x = i % w;
       const y = (i - x) / w;
       const d = Math.max(0, Math.sqrt((s.cx - x) * (s.cx - x) + (s.cy - y) * (s.cy - y)) - bonus);
@@ -282,8 +288,9 @@ function placeSites(terrain: Uint8Array, w: number, h: number, cfg: Balance, rng
   for (;;) {
     let worst = -1;
     let worstD = reach * reach;
-    for (let i = 0; i < gap.length; i++) {
-      if (terrain[i] !== LAND || gap[i] <= worstD) continue;
+    bare = bare.filter((i) => gap[i] > reach * reach);
+    for (const i of bare) {
+      if (gap[i] <= worstD) continue;
       worstD = gap[i];
       worst = i;
     }
@@ -371,8 +378,10 @@ function pickHomes(terrain: Uint8Array, w: number, h: number, empires: number, c
       best = chosen;
     }
   }
-  // Duas bases nunca encostam.
-  return bestScore >= 16 * 16 ? best : null;
+  // Duas bases nunca encostam: entre as muralhas sempre passa um bando.
+  const lane = cfg.map.homeLane;
+  const apart = (p: GameMap['sites'][number], q: GameMap['sites'][number]) => p === q || Math.abs(p.cx - q.cx) >= b.side * 2 + lane || Math.abs(p.cy - q.cy) >= b.up + b.down + lane;
+  return best && best.every((p) => best!.every((q) => apart(p, q))) ? best : null;
 }
 
 /** Chão firme em toda a base e numa faixa em volta: água e rocha não atrapalham a muralha. */
@@ -411,9 +420,9 @@ function placeNodes(
     }
     return nodes.every((n) => Math.abs(n.cx - cx) + Math.abs(n.cy - cy) >= 2);
   };
-  const scatter = (kind: ResourceKind, s: { cx: number; cy: number }, amount: number, rMin: number, rMax: number) => {
+  const scatter = (kind: ResourceKind, s: { cx: number; cy: number }, amount: number, rMin: number, rMax: number, tries = 40) => {
     for (let k = 0; k < amount; k++) {
-      for (let t = 0; t < 40; t++) {
+      for (let t = 0; t < tries; t++) {
         const dx = rng.range(-rMax, rMax);
         const dy = rng.range(-rMax, rMax);
         const d = dx * dx + dy * dy;
@@ -428,9 +437,25 @@ function placeNodes(
   };
   // Toda casa começa com a mesma coisa em volta da base.
   for (const t of thrones) {
-    scatter('wood', sites[t], 6, 7, 9.5);
-    scatter('food', sites[t], 3, 7, 10);
-    scatter('stone', sites[t], 3, 7, 10.5);
+    for (const kind of ['wood', 'food', 'stone'] as const) {
+      const c = cfg.map.start[kind];
+      scatter(kind, sites[t], c.count, c.from, c.to, 160);
+    }
+  }
+  // Casa apertada entre rio e rocha: procura chão célula por célula até ter as árvores do começo.
+  const { from, to } = cfg.map.start.wood;
+  for (const t of thrones) {
+    const { cx, cy } = sites[t];
+    let trees = treesNear(nodes, sites[t], cfg);
+    for (let r = Math.floor(from); r <= to + 2 && trees < cfg.map.treesNearHome; r++) {
+      for (let y = cy - r; y <= cy + r && trees < cfg.map.treesNearHome; y++) {
+        for (const x of Math.abs(y - cy) === r ? Array.from({ length: r * 2 + 1 }, (_, i) => cx - r + i) : [cx - r, cx + r]) {
+          if (trees >= cfg.map.treesNearHome || (x - cx) * (x - cx) + (y - cy) * (y - cy) > to * to || !free(x, y)) continue;
+          nodes.push({ kind: 'wood', cx: x, cy: y });
+          trees++;
+        }
+      }
+    }
   }
   const bag: ResourceKind[] = ['wood', 'wood', 'food', 'stone'];
   for (let i = 0; i < sites.length; i++) {
@@ -440,6 +465,12 @@ function placeNodes(
     for (let k = 0; k < n; k++) scatter(k === n - 1 ? bag[rng.int(bag.length)] : main, sites[i], 1, 2.4, 4.6);
   }
   return nodes;
+}
+
+/** Árvores ao alcance de quem acabou de nascer nesta casa. */
+export function treesNear(nodes: GameMap['nodes'], home: { cx: number; cy: number }, cfg: Balance): number {
+  const r = cfg.map.start.wood.to;
+  return nodes.filter((n) => n.kind === 'wood' && (n.cx - home.cx) * (n.cx - home.cx) + (n.cy - home.cy) * (n.cy - home.cy) <= r * r).length;
 }
 
 function placeDens(
@@ -468,8 +499,8 @@ function placeDens(
   // Um animal ao alcance de cada casa, e o resto espalhado.
   for (const t of thrones) {
     for (let k = 0; k < 200; k++) {
-      const x = Math.floor(sites[t].cx + rng.range(-12, 12));
-      const y = Math.floor(sites[t].cy + rng.range(-13, 13));
+      const x = Math.floor(sites[t].cx + rng.range(-cfg.wall.side - cfg.map.denReach, cfg.wall.side + cfg.map.denReach));
+      const y = Math.floor(sites[t].cy + rng.range(-cfg.wall.up - cfg.map.denReach, cfg.wall.down + cfg.map.denReach));
       if (open(x, y, 3)) {
         add(x, y, false);
         break;

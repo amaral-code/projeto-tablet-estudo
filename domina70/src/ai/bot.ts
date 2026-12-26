@@ -517,7 +517,7 @@ export class Bot {
       case 'feast':
       case 'evolve': {
         const s = m.sites[m.empires[this.empire].throneSite];
-        return { x: s.x + (g.kind === 'feast' ? -1 : 1) * m.cfg.wall.padSide, y: s.y - 2.3, stop: 0.3 };
+        return { x: s.x + (g.kind === 'feast' ? -1 : 1) * m.cfg.wall.padSide, y: s.y - m.cfg.wall.padUp, stop: 0.3 };
       }
       case 'tower':
       case 'recruit': {

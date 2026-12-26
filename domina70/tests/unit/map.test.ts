@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../src/config/balance';
-import { coverage, generateMap, inBase } from '../../src/sim/map';
+import { coverage, generateMap, inBase, treesNear } from '../../src/sim/map';
 import { LAND } from '../../src/sim/types';
 
 describe('mapa', () => {
@@ -22,6 +22,7 @@ describe('mapa', () => {
         for (let x = c.cx - BALANCE.wall.side; x <= c.cx + BALANCE.wall.side; x++) expect(map.terrain[y * map.w + x]).toBe(LAND);
       }
       expect(map.nodes.some((n) => inBase(BALANCE, c, n.cx, n.cy))).toBe(false);
+      expect(treesNear(map.nodes, c, BALANCE)).toBeGreaterThanOrEqual(8);
     }
     for (const s of map.sites) expect(map.terrain[s.cy * map.w + s.cx]).toBe(LAND);
     for (const n of map.nodes) expect(map.terrain[n.cy * map.w + n.cx]).toBe(LAND);

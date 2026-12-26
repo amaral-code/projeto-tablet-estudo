@@ -280,13 +280,15 @@ describe('mercador', () => {
     const pads = shopPads(m, 0);
     expect(pads.map((p) => p.ware)).toEqual(['relic', 'heal', 'trade']);
     const trade = pads[2];
-    const had = e[trade.kind];
+    const had = { wood: e.wood, food: e.food, stone: e.stone };
     teleport(m, 0, trade.x, trade.y);
-    let sold = false;
-    for (let i = 0; i < secs(4) && !sold; i++) sold = run(m, 1).some((k) => k.type === 'trade' && k.empire === 0);
-    expect(sold).toBe(true);
+    // Ele dá o que mais falta na hora da venda: quem colhe enquanto paga pode mudar isso.
+    let sold: Extract<SimEvent, { type: 'trade' }> | undefined;
+    for (let i = 0; i < secs(4) && !sold; i++) sold = run(m, 1).find((k) => k.type === 'trade' && k.empire === 0) as typeof sold;
+    expect(sold).toBeDefined();
     expect(e.coin).toBe(300 - BALANCE.merchant.trade.coin);
-    expect(e[trade.kind]).toBeGreaterThanOrEqual(had + BALANCE.merchant.trade.amount);
+    const kind = sold!.kind as keyof typeof had;
+    expect(e[kind]).toBeGreaterThanOrEqual(had[kind] + BALANCE.merchant.trade.amount);
     expect(priceOf(m, e, 'trade')).toBeGreaterThan(BALANCE.merchant.trade.coin);
     expect(priceOf(m, m.empires[1], 'trade')).toBe(BALANCE.merchant.trade.coin);
     // Vai embora, chega a outro lugar e continua em chão firme.

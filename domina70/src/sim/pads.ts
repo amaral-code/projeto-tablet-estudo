@@ -1,7 +1,7 @@
 import { CIVS } from '../config/civs';
 import { GIANT, SPECIES, type SpeciesId } from '../config/species';
 import { scheduleWild } from './match';
-import { basePads, raiseHouse, raiseWall, type BasePad } from './base';
+import { basePads, payable, raiseHouse, raiseWall, type BasePad } from './base';
 import { sell, shopPads, type ShopPad } from './merchant';
 import { soldierCost } from './mods';
 import { finishWork, worksNear, type Work } from './works';
@@ -73,10 +73,37 @@ export function stepPads(m: Match): void {
       e.padKey = -1;
       continue;
     }
+    if (!homeReady(m, e, pad, hero)) continue;
     if (!armed(m, e, pad.site.id * 4 + pad.site.level)) continue;
     if (pad.kind === 'recruit') recruit(m, e, pad.site);
     else build(m, e, pad.site, pad.kind);
   }
+}
+
+/** O que este terreno pede agora. */
+export function padBill(m: Match, e: Empire, pad: Pad): { good: Good; cost: number; progress: number } {
+  const progress = pad.site.payer === e.id ? pad.site.progress : 0;
+  switch (pad.kind) {
+    case 'post':
+      return { good: 'wood', cost: postCost(m, e.id, pad.site), progress };
+    case 'tower':
+      return { good: 'stone', cost: m.cfg.tower.costStone, progress };
+    case 'corner':
+      return { good: 'coin', cost: m.cfg.tower.costCoin, progress };
+    case 'recruit':
+      return { good: 'food', cost: soldierCost(m, e.id), progress: e.recruit };
+  }
+}
+/** Terreno de recrutar em casa e torres de canto seguem a regra da base: só o que dá para pagar agora. */
+export function padShown(m: Match, e: Empire, pad: Pad): boolean {
+  if (!pad.site.throne && pad.kind !== 'corner') return true;
+  const b = padBill(m, e, pad);
+  return payable(e, b.good, b.cost, b.progress) && (pad.kind !== 'recruit' || e.soldiers < soldierCap(m, e.id));
+}
+/** Dentro da base, passar andando não gasta. */
+function homeReady(m: Match, e: Empire, pad: Pad, hero: Unit): boolean {
+  if (!pad.site.throne && pad.kind !== 'corner') return true;
+  return padShown(m, e, pad) && hero.vx * hero.vx + hero.vy * hero.vy <= 4;
 }
 
 /** Passar correndo por cima não gasta: precisa de um instante no lugar. */
@@ -105,12 +132,13 @@ function advance(m: Match, e: Empire, kind: Good, cost: number, sec: number, fro
 /** Casa, porta e muralha: só o dono paga, pisando no terreno da obra. */
 function stepBase(m: Match, e: Empire, hero: Unit): boolean {
   const s = m.sites[e.throneSite];
-  if (Math.abs(hero.x - s.x) > 6 || Math.abs(hero.y - s.y) > 8) return false;
+  if (Math.abs(hero.x - s.x) > m.cfg.wall.side + 1 || Math.abs(hero.y - s.y) > m.cfg.wall.down + 2) return false;
   // Moeda só sai com o herói quase parado: passar pela porta não pode custar dinheiro.
   if (hero.vx * hero.vx + hero.vy * hero.vy > 4) return false;
   let best: BasePad | null = null;
   let bestD = 0.9 * m.cfg.pad.radius * m.cfg.pad.radius;
   for (const p of basePads(m, e.id)) {
+    if (!payable(e, p.good, p.cost, p.progress)) continue;
     const d = (hero.x - p.x) * (hero.x - p.x) + (hero.y - p.y) * (hero.y - p.y);
     if (d <= bestD) {
       bestD = d;
@@ -160,6 +188,7 @@ function stepWorks(m: Match, e: Empire, hero: Unit): boolean {
   let best: Work | null = null;
   let bestD = 0.8 * m.cfg.pad.radius * m.cfg.pad.radius;
   for (const w of worksNear(m, e.id, hero.x, hero.y, 1.2)) {
+    if ((w.kind === 'feast' || w.kind === 'evolve') && !payable(e, w.good, w.cost, e.works[w.key] ?? 0)) continue;
     const d = (hero.x - w.x) * (hero.x - w.x) + (hero.y - w.y) * (hero.y - w.y);
     if (d <= bestD) {
       bestD = d;

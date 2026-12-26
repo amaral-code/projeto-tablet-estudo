@@ -6,10 +6,11 @@ import { SPECIES, SPECIES_IDS } from '../../src/config/species';
 import { HERO_IDS, HEROES } from '../../src/config/heroes';
 import { attackUnit, damageSite, siege } from '../../src/sim/combat';
 import { createMatch, fingerprint, step } from '../../src/sim/match';
+import { soldierCost } from '../../src/sim/mods';
 import { postCost, tameCost } from '../../src/sim/pads';
 import { share } from '../../src/sim/territory';
 import { LAND, NEUTRAL, type Match } from '../../src/sim/types';
-import { heroOf, spawnUnit } from '../../src/sim/units';
+import { heroOf, padOf, spawnUnit } from '../../src/sim/units';
 import { botsFor, newMatch, run, teleport } from './helpers';
 
 function count(m: Match, owner: number): number {
@@ -291,7 +292,7 @@ describe('base: casa, muralha e porta', () => {
     expect(e.wall).toBe(1);
     expect(e.door).toBe(door);
     const full = ring(c, s.cx, s.cy).length;
-    expect(m.walls.filter((w) => w.empire === 0)).toHaveLength(full - 3);
+    expect(m.walls.filter((w) => w.empire === 0)).toHaveLength(full - (c.doorHalf * 2 + 1));
     // Pela porta passa; pelos outros lados não.
     const open = s.cx + c.doors[door];
     expect(m.paths.clear(open + 0.5, s.cy + c.down + 1.5, open + 0.5, s.cy + c.down - 0.5)).toBe(true);
@@ -314,6 +315,57 @@ describe('base: casa, muralha e porta', () => {
     hitWall(m, w, 0, 9999);
     expect(m.wallAt[w.cell]).toBe(-1);
     expect(m.paths.walkable(w.x, w.y)).toBe(true);
+  });
+
+  it('terreno da base só cobra de quem pode pagar tudo, ou já começou', () => {
+    const m = newMatch();
+    const e = m.empires[0];
+    const pad = basePads(m, 0).find((p) => p.kind === 'house')!;
+    e.coin = pad.cost - 1;
+    teleport(m, 0, pad.x, pad.y);
+    expect(run(m, 2 * TICK_RATE).some((k) => k.type === 'pay')).toBe(false);
+    expect(e.coin).toBe(pad.cost - 1);
+    // Começou com o dinheiro todo e gastou o resto no caminho: a obra continua valendo de onde parou.
+    e.coin = pad.cost;
+    run(m, 20);
+    e.coin = 1;
+    expect(e.work.house).toBeGreaterThan(0);
+    run(m, 10);
+    expect(e.coin).toBe(0);
+    // Recrutar em casa segue a mesma regra.
+    const p = padOf(m, houseOf(m, 0));
+    e.food = soldierCost(m, 0) - 1;
+    teleport(m, 0, p.x, p.y);
+    run(m, TICK_RATE);
+    expect(e.food).toBe(soldierCost(m, 0) - 1);
+  });
+
+  it.each([0, 1, 2])('dono parado dentro da base com a porta %i: a tropa vai para a guarda, deixa a porta livre e volta quando ele sai', (door) => {
+    const m = newMatch();
+    const e = m.empires[0];
+    const s = houseOf(m, 0);
+    for (const u of m.units) if (u.kind === 'beast') u.alive = false;
+    raiseWall(m, 0, 1, door);
+    for (let i = 0; i < 9; i++) spawnUnit(m, 'soldier', 0, s.x + (i % 3) - 1, s.y + 3);
+    e.soldiers = 9;
+    teleport(m, 0, s.x, s.y + 3);
+    run(m, 6 * TICK_RATE);
+    const band = m.units.filter((u) => u.alive && u.kind === 'soldier' && u.owner === 0);
+    expect(band).toHaveLength(9);
+    const gate = s.x + BALANCE.wall.doors[door];
+    for (const u of band) {
+      expect((u.x - s.x) ** 2 + (u.y - s.y - 3) ** 2, 'longe do dono').toBeGreaterThan(4);
+      expect(Math.abs(u.x - gate) < BALANCE.wall.doorHalf && u.y > s.y + BALANCE.wall.down - 2, 'no vão da porta').toBe(false);
+      for (const p of basePads(m, 0)) expect((u.x - p.x) ** 2 + (u.y - p.y) ** 2, 'em cima de um terreno').toBeGreaterThan(1);
+    }
+    // Andar dentro da base não desfaz a guarda; sair, sim.
+    run(m, 20, () => ({ dx: 1, dy: 0 }));
+    expect(e.guard).toBeGreaterThan(0);
+    teleport(m, 0, gate, s.y + BALANCE.wall.down + 5);
+    run(m, 5 * TICK_RATE);
+    expect(e.guard).toBe(0);
+    const near = band.filter((u) => (u.x - heroOf(m, 0).x) ** 2 + (u.y - heroOf(m, 0).y) ** 2 < 25);
+    expect(near.length).toBeGreaterThan(6);
   });
 
   it('subir a casa custa moedas e aumenta a vida', () => {

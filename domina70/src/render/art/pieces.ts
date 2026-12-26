@@ -297,6 +297,16 @@ export function gate(c: C, look: EmpireLook): void {
   symbol(c, look, 0, -0.64, 0.26, '#fff');
 }
 
+/** Folha da porta, com a dobradiça em x = 0 e abrindo para a direita. A outra é esta mesma, espelhada. */
+export function doorLeaf(c: C, level: number): void {
+  const face = level === 1 ? WOOD : level === 2 ? '#9A5D34' : '#7A4A68';
+  const band = level === 3 ? GOLD : level === 2 ? STONE_DARK : WOOD_LIGHT;
+  curve(c, 'M0 .42 0 -.72C.7 -.98 1.5 -1.06 2.3 -1.08L2.3 .42Z', face, 0.065);
+  for (const x of [0.46, 0.92, 1.38, 1.84]) line(c, [[x, 0.36], [x, -0.74 - x * 0.1]], WOOD_DARK, 0.04);
+  for (const y of [-0.5, 0.12]) poly(c, [[0.02, y], [2.24, y - 0.04], [2.24, y + 0.12], [0.02, y + 0.16]], band, 0.045);
+  oval(c, 2.06, -0.2, 0.1, 0.1, GOLD, 0.045);
+}
+
 // ---------------------------------------------------------------- ferramentas na mão
 
 /** O cabo passa por (0, 0), que é a mão. */

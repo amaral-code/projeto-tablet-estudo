@@ -110,7 +110,7 @@ export const pt = {
   merchantNear: 'O mercador parou por perto',
   merchantFirst: '<b>Mercador</b>: vende relíquia, cura e recurso. Pare num terreno dele para comprar',
   tradeHeal: 'Você e o bando estão curados!',
-  savedOld: 'Sua partida guardada era de uma versão antiga e não abre mais.',
+  savedOld: 'O mapa cresceu e as bases também, então a partida que estava guardada não cabe mais nele. Seu ouro, seus heróis e suas roupas continuam aqui.',
   savedOldGold: 'Você ganhou {gold} de ouro por ela.',
 
   shop: 'Loja',

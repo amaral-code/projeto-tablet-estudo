@@ -343,7 +343,7 @@ describe('obras', () => {
     for (let k = 0; k < 4; k++) spawnUnit(m, 'soldier', 0, h.x + k * 0.5, h.y);
     m.empires[0].soldiers = 4;
     const s = m.sites[m.empires[0].throneSite];
-    pay(m, 'feast', s.x - BALANCE.wall.padSide, s.y - 2.3);
+    pay(m, 'feast', s.x - BALANCE.wall.padSide, s.y - BALANCE.wall.padUp);
     expect(m.empires[0].feastUntil).toBeGreaterThan(m.tick);
     m.empires[0].food = 0;
     run(m, secs(BALANCE.works.feast.lastSec));

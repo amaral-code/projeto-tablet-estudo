@@ -1,6 +1,6 @@
 import { grant } from './relics';
 import { recountPosts } from './territory';
-import { NEUTRAL, type Match, type Site, type Wall } from './types';
+import { NEUTRAL, type Empire, type Good, type Match, type Site, type Wall } from './types';
 
 /**
  * A base: casa com níveis, muralha em volta e uma porta sempre aberta no lado de baixo.
@@ -62,6 +62,18 @@ export function basePads(m: Match, empire: number): BasePad[] {
     }
   }
   return pads;
+}
+
+/** O que falta pagar de uma obra. */
+export function leftOf(cost: number, progress: number): number {
+  return Math.max(0, cost - Math.floor(progress * cost + 1e-6));
+}
+/**
+ * Dentro da base só vale, e só aparece, o terreno que dá para pagar agora ou que já foi começado.
+ * Assim ninguém gasta sem querer, nem anda no meio de placas que não servem para nada.
+ */
+export function payable(e: Empire, good: Good, cost: number, progress: number): boolean {
+  return progress > 0 || e[good] >= leftOf(cost, progress);
 }
 
 function missing(m: Match, empire: number): number {

@@ -3,6 +3,7 @@ import { CIVS } from '../config/civs';
 import { GIANT, SPECIES, type SpeciesId } from '../config/species';
 import type { SpatialGrid } from './grid';
 import { wallInReach, hitWall } from './base';
+import { guardSpots, onGuard } from './guard';
 import { attackable, attackSite, attackUnit, gatherHit } from './combat';
 import { bonus, hasteOf, hitPower, pace } from './mods';
 import { carry, countRun, stepRaft, useDash } from './move';
@@ -348,7 +349,9 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
   const c = fighterOf(m, u);
   const zone = m.cfg[u.kind as 'soldier' | 'beast'];
   const speed = pace(m, u, c.speed);
-  const rally = hero.alive ? hero : padOf(m, m.sites[e.throneSite]);
+  const guard = onGuard(m, e);
+  // De guarda, quem manda é a casa: a tropa cobre a base inteira, e não só a volta do herói.
+  const rally = guard ? m.sites[e.throneSite] : hero.alive ? hero : padOf(m, m.sites[e.throneSite]);
   const fromHero2 = (u.x - rally.x) * (u.x - rally.x) + (u.y - rally.y) * (u.y - rally.y);
 
   if ((m.tick + u.id) % 6 === 0) pickTarget(m, grid, u, zone.sight, zone.leash, fromHero2, rally);
@@ -367,6 +370,14 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
       return;
     }
     u.targetSite = -1;
+  }
+
+  if (guard) {
+    const spot = guardSpots(m.cfg, e.door)[u.slot];
+    if (spot) {
+      standGuard(m, u, rally.x + spot.x, rally.y + spot.y, speed);
+      return;
+    }
   }
 
   if (u.kind === 'soldier' && hero.alive && m.tick >= u.readyAt && fromHero2 < 16) {
@@ -408,6 +419,19 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
   }
   const hurry = fromHero2 > 36 ? 1.3 : 1;
   walkTo(m, u, rally.x, rally.y, speed * hurry);
+}
+
+/** Vai até o seu lugar na guarda e fica olhando para fora. */
+function standGuard(m: Match, u: Unit, x: number, y: number, speed: number): void {
+  const off2 = (x - u.x) * (x - u.x) + (y - u.y) * (y - u.y);
+  const still = m.cfg.formation.still;
+  if (off2 < still * still || (off2 < 0.3 && u.vx === 0 && u.vy === 0)) {
+    u.path = null;
+    move(m, u, 0, 0);
+    face(u, x < m.sites[m.empires[u.owner].throneSite].x ? u.x - 1 : u.x + 1);
+    return;
+  }
+  walkTo(m, u, x, y, speed);
 }
 
 /** Distribui o bando pelos anéis: soldados perto do herói, animais por fora. */

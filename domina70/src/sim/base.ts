@@ -126,10 +126,10 @@ function openCell(m: Match, w: Wall): void {
   m.paths.blocked[w.cell] = 0;
 }
 
-export function hitWall(m: Match, w: Wall, by: number, damage: number): void {
+export function hitWall(m: Match, w: Wall, by: number, damage: number, hero = false): void {
   w.hp -= damage;
   w.lastHit = m.tick;
-  m.events.push({ type: 'hitWall', wall: w.id, by, damage });
+  m.events.push({ type: 'hitWall', wall: w.id, by, damage, hero });
   if (w.hp > 0) return;
   openCell(m, w);
   m.walls = m.walls.filter((k) => k !== w);

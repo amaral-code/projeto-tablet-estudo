@@ -8,6 +8,8 @@ export interface SaveData {
   lang: 'pt' | 'en' | null;
   /** Tremor da tela. Nasce desligado; o salvamento antigo, que vinha ligado, é ignorado. */
   shake: boolean;
+  /** Balanço da construção que apanha. */
+  jolt: boolean;
   gold: number;
   /** Heróis e roupas que a pessoa tem, no formato `heroi-roupa`. */
   owned: string[];
@@ -35,7 +37,7 @@ export interface Storage {
 const KEY = 'domina70';
 const MATCH = 'domina70-partida';
 const EMPTY: SaveData = {
-  v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0,
+  v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0,
   music: true, sound: true, vibrate: true, auto: true, seen: [],
 };
 
@@ -50,6 +52,7 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     best: Number(raw.best) || 0,
     lang: raw.lang === 'pt' || raw.lang === 'en' ? raw.lang : null,
     shake: raw.shake === true && Number(raw.v) >= 2,
+    jolt: raw.jolt !== false,
     gold: count(raw.gold),
     owned: words(raw.owned, EMPTY.owned),
     hero: typeof raw.hero === 'string' ? raw.hero : EMPTY.hero,

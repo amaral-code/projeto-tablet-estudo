@@ -17,6 +17,7 @@ export const en: Record<TextId, string> = {
   optSound: 'Sound effects',
   optVibrate: 'Vibration',
   optAuto: 'Automatic tool',
+  optJolt: 'Buildings shake when hit',
   options: 'Options',
   done: 'Done',
   goOn: 'Continue match',

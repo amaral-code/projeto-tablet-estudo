@@ -241,15 +241,19 @@ function castle(c: C, look: EmpireLook): void {
   flag(c, look, 0, -2.8, 0.62, 0.5);
 }
 
-/** Pedaço de muralha: 1 tora, 2 pedra, 3 pedra escura com ouro. `broken` mostra as rachaduras. */
-export function wall(c: C, level: number, broken: boolean): void {
+/** Pedaço de muralha: 1 tora, 2 pedra, 3 pedra escura com ouro. `worn`: 0 inteira, até 3 quase caindo. */
+export function wall(c: C, level: number, worn: number): void {
   if (level === 1) {
     for (const [x, top] of [[-0.34, -0.86], [0, -0.96], [0.34, -0.84]] as const) {
-      const y = broken ? top + (x === 0 ? 0.36 : 0.16) : top;
+      // Cada degrau de estrago quebra mais uma tora, até sobrarem tocos.
+      const y = top + (worn >= 1 && x > 0 ? 0.24 : 0) + (worn >= 2 && x === 0 ? 0.42 : 0) + (worn >= 3 ? 0.2 : 0);
       poly(c, [[x - 0.18, 0.42], [x - 0.18, y], [x, y - 0.22], [x + 0.18, y], [x + 0.18, 0.42]], WOOD, 0.065);
       line(c, [[x - 0.05, 0.2], [x - 0.05, y + 0.12]], WOOD_DARK, 0.035);
     }
-    poly(c, [[-0.52, -0.16], [0.52, -0.16], [0.52, 0.02], [-0.52, 0.02]], WOOD_LIGHT, 0.05);
+    if (worn < 3) poly(c, [[-0.52, -0.16], [0.52, -0.16], [0.52, 0.02], [-0.52, 0.02]], WOOD_LIGHT, 0.05);
+    else poly(c, [[-0.52, -0.1], [0.04, -0.02], [0, 0.14], [-0.52, 0.06]], WOOD_LIGHT, 0.05);
+    if (worn >= 1) line(c, [[0.3, 0.36], [0.38, 0.16], [0.28, -0.04]], INK, 0.05);
+    if (worn >= 2) line(c, [[-0.4, 0.34], [-0.28, 0.12], [-0.4, -0.3], [-0.3, -0.5]], INK, 0.05);
     return;
   }
   const face = level === 2 ? STONE : '#6E5E8C';
@@ -260,9 +264,27 @@ export function wall(c: C, level: number, broken: boolean): void {
   for (const [x, y] of [[-0.14, -0.46], [0.2, -0.16], [-0.24, -0.16], [0, 0.16]] as const) line(c, [[x, y], [x, y + 0.24]], joint, 0.045);
   poly(c, [[-0.52, -0.46], [-0.52, -0.92], [-0.18, -0.92], [-0.18, -0.74], [0.18, -0.74], [0.18, -0.92], [0.52, -0.92], [0.52, -0.46]], top, 0.065, 0.06);
   if (level === 3) poly(c, [[-0.52, -0.52], [0.52, -0.52], [0.52, -0.4], [-0.52, -0.4]], GOLD, 0.045);
-  if (broken) {
-    curve(c, 'M-.3 -.7 -.12 -.36 -.26 -.1 .04 .16 -.08 .4', null, 0.06);
-    curve(c, 'M.3 -.6 .18 -.3 .36 -.06', null, 0.05);
+  if (worn >= 1) curve(c, 'M.3 -.7 .18 -.36 .34 -.08', null, 0.055);
+  if (worn >= 2) curve(c, 'M-.3 -.7 -.12 -.36 -.26 -.1 .04 .16 -.08 .4', null, 0.065);
+  if (worn >= 3) {
+    // Um naco caiu: dá para ver o buraco.
+    curve(c, 'M.02 -.5 .24 -.58 .5 -.42 .4 -.16 .16 -.1 -.02 -.26Z', '#3B2450', 0.06);
+    curve(c, 'M.16 -.1 .3 .16 .2 .38', null, 0.06);
+  }
+}
+
+/** Rachadura por cima de casa, torre ou posto. Fica dos lados da porta, onde toda construção tem parede. */
+export function crack(c: C, worn: number): void {
+  curve(c, 'M.34 -.62 .5 -.36 .36 -.16 .48 .1', null, 0.065);
+  if (worn >= 2) {
+    curve(c, 'M-.56 -.7 -.36 -.44 -.52 -.2 -.34 .02 -.44 .14', null, 0.07);
+    curve(c, 'M.5 -.36 .66 -.28', null, 0.05);
+  }
+  if (worn >= 3) {
+    curve(c, 'M-.46 -1 -.2 -1.06 -.04 -.86 -.16 -.66 -.4 -.66 -.54 -.8Z', '#3B2450', 0.06);
+    curve(c, 'M-.16 -.66 -.04 -.44', null, 0.06);
+    curve(c, 'M.34 -.62 .2 -.86 .32 -1.02', null, 0.065);
+    poly(c, [[0.18, -0.3], [0.62, -0.5], [0.66, -0.4], [0.22, -0.2]], WOOD_LIGHT, 0.05);
   }
 }
 

@@ -10,8 +10,10 @@ import { soldierCost } from '../sim/mods';
 import { huntPrize, postCost, sitePad, soldierCap, tameCost } from '../sim/pads';
 import { comboOn, furious, has } from '../sim/relics';
 import { RELICS } from '../config/relics';
+import { AUDIO } from '../config/audio';
 import { LAND, MOUNTAIN, NEUTRAL, WATER, type Match, type ResourceKind, type ResourceNode, type SimEvent, type Site, type Unit } from '../sim/types';
 import { heroOf, ownerAt, ticks } from '../sim/units';
+import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
 import { worksNear, type WorkKind } from '../sim/works';
 import { ART, buildAtlas, paintHeroes, type Atlas } from './art/atlas';
 import { nickPlate } from './art/pieces';
@@ -50,6 +52,8 @@ interface UnitView {
 }
 interface SiteView {
   building: Phaser.GameObjects.Image | null;
+  /** Rachadura por cima da construção machucada. */
+  crack: Phaser.GameObjects.Image | null;
   alpha: number;
   frame: string;
   pop: number;
@@ -111,6 +115,10 @@ export class Stage extends Phaser.Scene {
   private gates: Phaser.GameObjects.Image[] = [];
   private roads = new Map<number, Phaser.GameObjects.Image[]>();
   private decks: Phaser.GameObjects.Image[] = [];
+  /** Casas que estão vindo abaixo. */
+  private falls: { img: Phaser.GameObjects.Image; x: number; y: number; age: number; tint: number }[] = [];
+  /** O bando que derrubou a casa pula de alegria daqui a `wait` segundos. */
+  private cheers: { empire: number; x: number; y: number; wait: number }[] = [];
   private rams = new Map<string, { img: Phaser.GameObjects.Image; push: number; seen: number }>();
   /** Contorno claro do herói da pessoa. */
   private halo: Phaser.GameObjects.Image | null = null;
@@ -143,6 +151,8 @@ export class Stage extends Phaser.Scene {
   effectsOn = true;
   /** Tremor da câmera nos golpes fortes. Desligado de fábrica: incomoda quem joga. */
   shakeOn = false;
+  /** Balanço curto da construção que apanha. A câmera não se mexe. */
+  joltOn = true;
   running = true;
   /** Baixa a nitidez sozinho em aparelho lento. */
   adapt = true;
@@ -187,7 +197,7 @@ export class Stage extends Phaser.Scene {
       this.nodeShake.push(0);
     }
     for (let i = 0; i < m.sites.length; i++) {
-      this.sites.push({ building: null, alpha: 1, frame: '', pop: 9, shake: 9 });
+      this.sites.push({ building: null, crack: null, alpha: 1, frame: '', pop: 9, shake: 9 });
     }
     // Partida retomada já vem com estrada e ponte.
     for (let c = 0; c < m.road.length; c++) if (m.road[c]) this.layRoad(c);
@@ -228,7 +238,10 @@ export class Stage extends Phaser.Scene {
     this.nodeShake = [];
     this.decor = [];
     this.markers = [];
-    for (const s of this.sites) if (s.building) this.pool.give(s.building);
+    for (const s of this.sites) for (const img of [s.building, s.crack]) if (img) this.pool.give(img);
+    for (const f of this.falls) this.pool.give(f.img);
+    this.falls = [];
+    this.cheers = [];
     this.sites = [];
     this.pulses = [];
     this.bolts = [];
@@ -316,6 +329,7 @@ export class Stage extends Phaser.Scene {
     this.drawNodes(m, dt);
     this.drawSites(m, dt);
     this.drawWalls(m, dt);
+    this.drawFalls(m, dt);
     this.drawRams(m, dt);
     this.drawAims(m, alpha);
     this.drawPads(m);
@@ -830,6 +844,10 @@ export class Stage extends Phaser.Scene {
         v.frame = frame;
         v.pop = 0;
         if (v.building) this.pool.give(v.building);
+        if (!frame && v.crack) {
+          this.pool.give(v.crack);
+          v.crack = null;
+        }
         v.building = frame ? this.pool.take(frame).setPosition(s.x * CELL, (s.y + 0.35) * CELL).setDepth(depthAt(s.y + 0.35)) : null;
       }
       if (v.building) {
@@ -843,8 +861,20 @@ export class Stage extends Phaser.Scene {
         v.alpha += ((hides ? 0.45 : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
         v.building
           .setAlpha(v.alpha)
-          .setPosition((s.x + Math.sin(v.shake * Math.PI) * 0.035) * CELL, (s.y + 0.35 - drop) * CELL)
+          .setPosition((s.x + this.jolt(v.shake)) * CELL, (s.y + 0.35 - drop) * CELL)
           .setScale(SCALE * (2 - squash), SCALE * squash);
+        const worn = wear(s.hp, s.maxHp);
+        if (worn > 0 && this.onScreen(s.x, s.y, 2)) {
+          v.crack = v.crack ? this.pool.dress(v.crack, `crack${worn}`) : this.pool.take(`crack${worn}`);
+          v.crack
+            .setVisible(true)
+            .setAlpha(v.alpha)
+            .setPosition(v.building.x, (s.y + 0.35) * CELL)
+            .setScale(SCALE * (s.throne ? 1 : 0.78))
+            .setDepth(v.building.depth + 0.05);
+          // Quase caindo, solta poeira de vez em quando.
+          if (worn === 3 && this.effectsOn && this.frameNo % 40 === 0) this.fx.burst('puff', s.x + (Math.random() - 0.5), s.y - 0.9, 1, { speed: 0.3, up: 0.9, life: 0.9, from: 0.8, to: 0.1 });
+        } else v.crack?.setVisible(false);
         if (s.hp < s.maxHp - 0.5) {
           this.bar(s.x, s.y + 0.98, s.throne ? 2.2 : 1.4, s.hp / s.maxHp, s.owner === this.human ? 0x57e07a : 0xff6a5e, true);
         }
@@ -868,13 +898,57 @@ export class Stage extends Phaser.Scene {
     }
   }
 
+  /** Uma ida e volta para o lado, bem curta. `k` desce de 1 a 0 depois do golpe. */
+  private jolt(k: number): number {
+    return this.joltOn && k > 0 ? Math.sin(k * Math.PI * 2) * 0.055 * k : 0;
+  }
+  /** Lascas do que foi golpeado. `hard`: rachou agora. */
+  private chips(what: Material, x: number, y: number, hard: boolean, own: boolean): void {
+    if (!this.onScreen(x, y)) return;
+    const n = hard ? 9 : own ? 4 : 2;
+    this.fx.burst(what === 'wood' ? 'chipWood' : 'chipStone', x, y, n, { speed: hard ? 3 : 1.9, up: hard ? 3.4 : 2.5, gravity: 9, life: hard ? 0.7 : 0.45, from: hard ? 1.6 : 1.1, to: 0.4, tint: CHIP_TINT[what] });
+    if (hard) this.fx.dust(x, y + 0.2);
+  }
+  /** A casa derrubada afunda na própria poeira, enquanto o som dela ainda ronca. */
+  private drawFalls(m: Match, dt: number): void {
+    this.falls = this.falls.filter((f) => {
+      const was = f.age;
+      f.age += dt;
+      const k = f.age / AUDIO.fallSec;
+      if (k >= 1) {
+        this.fx.dust(f.x, f.y + 0.2, true);
+        this.pool.give(f.img);
+        return false;
+      }
+      // A cada quinto da queda, uma leva de pedaços.
+      if (Math.floor(k * 5) !== Math.floor((was / AUDIO.fallSec) * 5)) {
+        const x = f.x + (Math.random() - 0.5) * 1.6;
+        for (const side of [-1, 1]) this.fx.burst('puff', f.x + side * 1.1, f.y + 0.35, 2, { speed: 1.2, up: 0.5, life: 0.5, from: 1, to: 0.1 });
+        this.fx.burst('chipStone', x, f.y - 0.9 * (1 - k), 6, { speed: 3.4, up: 3.6, gravity: 9, life: 0.8, from: 1.8, to: 0.5, tint: f.tint });
+      }
+      f.img.setScale(SCALE * (1 + k * 0.12), SCALE * (1 - k * k * 0.92)).setAngle(k * 5).setAlpha(k > 0.8 ? (1 - k) * 5 : 1);
+      return true;
+    });
+    this.cheers = this.cheers.filter((c) => {
+      c.wait -= dt;
+      if (c.wait > 0) return true;
+      for (const u of m.units) {
+        if (u.owner !== c.empire || !u.alive || (u.x - c.x) * (u.x - c.x) + (u.y - c.y) * (u.y - c.y) > 100) continue;
+        const v = this.units.get(u.id);
+        if (v) v.hop = 1.05 + (u.id % 4) * 0.09;
+        if (this.onScreen(u.x, u.y)) this.fx.burst('spark', u.x, u.y - 1, 2, { speed: 2.4, up: 1.6, life: 0.6, from: 0.9, to: 0.1, tint: 0xffe27a });
+      }
+      return false;
+    });
+  }
+
   /** Muralhas: uma imagem por pedaço, mais os dois batentes da porta. */
   private drawWalls(m: Match, dt: number): void {
     for (const w of m.walls) {
       let v = this.walls.get(w.id);
       const level = Math.max(1, m.empires[w.empire].wall);
       if (!v) {
-        v = { img: this.pool.take(`wall${level}`), shake: 0, born: 0, seen: 0 };
+        v = { img: this.pool.take(`wall${level}-0`), shake: 0, born: 0, seen: 0 };
         this.walls.set(w.id, v);
       }
       v.seen = this.frameNo;
@@ -884,9 +958,9 @@ export class Stage extends Phaser.Scene {
       v.img.setVisible(show);
       if (!show) continue;
       const pop = v.born < 0.3 ? popScale(v.born / 0.3) : 1;
-      this.pool.dress(v.img, `wall${level}${w.hp < w.maxHp * 0.55 ? 'b' : ''}`);
+      this.pool.dress(v.img, `wall${level}-${wear(w.hp, w.maxHp)}`);
       v.img
-        .setPosition((w.x + Math.sin(v.shake * Math.PI) * 0.03) * CELL, w.y * CELL)
+        .setPosition((w.x + this.jolt(v.shake)) * CELL, w.y * CELL)
         .setScale(SCALE * 0.985, SCALE * pop)
         .setDepth(depthAt(w.y + 0.3));
       if (w.hp < w.maxHp && m.tick - w.lastHit < 90) this.bar(w.x, w.y - 1.1, 0.8, w.hp / w.maxHp, w.empire === this.human ? 0x57e07a : 0xff6a5e, true);
@@ -1212,9 +1286,9 @@ export class Stage extends Phaser.Scene {
           break;
         case 'hitWall': {
           const v = this.walls.get(e.wall);
-          if (v) v.shake = 1;
+          if (v && v.shake <= 0) v.shake = 1;
           const w = m.walls.find((k) => k.id === e.wall);
-          if (w && this.onScreen(w.x, w.y)) this.fx.burst(m.empires[w.empire].wall === 1 ? 'chipWood' : 'chipStone', w.x, w.y - 0.3, 3, { speed: 1.6, up: 2.2, gravity: 9, life: 0.4, from: 1, to: 0.4 });
+          if (w) this.chips(wallMaterial(m, w), w.x, w.y - 0.3, wear(w.hp, w.maxHp) > wear(w.hp + e.damage, w.maxHp), e.hero && mine(e.by));
           break;
         }
         case 'wallDown':
@@ -1335,10 +1409,10 @@ export class Stage extends Phaser.Scene {
         }
         case 'hitSite': {
           const s = m.sites[e.site];
-          this.sites[s.id].shake = 1;
-          if (this.onScreen(s.x, s.y)) {
-            this.fx.burst('chipStone', s.x, s.y - 0.5, 2, { speed: 1.8, up: 2.4, gravity: 9, life: 0.4, from: 0.9, to: 0.4 });
-          }
+          const v = this.sites[s.id];
+          // Muitos golpes juntos não podem virar tremedeira: um balanço por vez.
+          if (v.shake <= 0) v.shake = 1;
+          this.chips(siteMaterial(m, s), s.x, s.y - 0.6, wear(s.hp, s.maxHp) > wear(s.hp + e.damage, s.maxHp), e.hero && mine(e.by));
           break;
         }
         case 'bolt':
@@ -1418,15 +1492,22 @@ export class Stage extends Phaser.Scene {
           break;
         }
         case 'eliminated':
-          this.fx.dust(e.x, e.y - 0.4, true);
-          this.fx.dust(e.x, e.y + 0.4, true);
           if (this.onScreen(e.x, e.y)) this.shake(0.8);
+          this.collapse(m, e.empire, e.by, e.x, e.y);
           break;
         default:
           break;
       }
     }
     this.onEvents(events);
+  }
+
+  /** Guarda o desenho da casa para ela cair devagar: na regra ela já não existe. */
+  private collapse(m: Match, empire: number, by: number, x: number, y: number): void {
+    if (!this.onScreen(x, y, 3)) return;
+    const img = this.pool.take(`house${empire}-${m.empires[empire].house}`).setPosition(x * CELL, (y + 0.35) * CELL).setDepth(depthAt(y + 0.35));
+    this.falls.push({ img, x, y, age: 0, tint: parseInt(this.looks[empire].color.slice(1), 16) });
+    if (!m.wave) this.cheers.push({ empire: by, x, y, wait: AUDIO.fallSec + AUDIO.hushSec });
   }
 
   private lungeTo(unit: number, x: number): void {
@@ -1438,6 +1519,8 @@ export class Stage extends Phaser.Scene {
   }
 }
 
+/** Cor das lascas: madeira já é pintada; pedra clara; torre de barro; muralha escura. */
+const CHIP_TINT: Record<Material, number> = { wood: 0xffffff, stone: 0xffffff, tower: 0xf0b48a, wall: 0xc9bbe6 };
 const CHIP: Record<ResourceKind, string> = { wood: 'chipWood', stone: 'chipStone', food: 'chipFood' };
 
 function nodeFrame(m: Match, n: ResourceNode, full: boolean): string {

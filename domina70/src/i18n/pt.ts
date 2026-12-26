@@ -15,6 +15,7 @@ export const pt = {
   optSound: 'Efeitos sonoros',
   optVibrate: 'Vibração',
   optAuto: 'Ferramenta automática',
+  optJolt: 'Construção treme no golpe',
   options: 'Opções',
   done: 'Pronto',
   goOn: 'Continuar partida',

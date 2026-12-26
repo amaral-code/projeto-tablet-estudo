@@ -47,6 +47,93 @@ test('todo som toca, não estoura e termina', async ({ page }) => {
   }
 });
 
+/** Sons que a pessoa precisa ouvir para saber o que aconteceu. */
+const IMPORTANT = [
+  'chop', 'pick', 'swing', 'hitWood', 'hitStone', 'hitTower', 'hitWall', 'crack1', 'crack2', 'crack3', 'crash', 'houseDown', 'cheer', 'thud', 'hurt', 'heroDown',
+  'alarm', 'warn', 'built', 'evolve', 'claim', 'recruit', 'coin', 'denied', 'bow', 'zap', 'relic', 'offer', 'dash', 'mount', 'win', 'lose', 'lost', 'tap',
+];
+test('no alto-falante do celular, que quase não toca abaixo de 400 Hz, todo som importante aparece', async ({ page }) => {
+  await page.goto('/?teste');
+  await page.waitForFunction(() => (window as any).domina);
+  const out = await page.evaluate(async (ids) => {
+    const { synth } = (window as any).domina;
+    const RATE = 22050;
+    const res: Record<string, number> = {};
+    for (const id of ids) {
+      const peaks: number[] = [];
+      // Há sorteio nos sons: vale o do meio de cinco.
+      for (let k = 0; k < 5; k++) {
+        const ctx = new OfflineAudioContext(1, RATE * 1.8, RATE);
+        const mix = ctx.createGain();
+        let to: AudioNode = mix;
+        for (let i = 0; i < 2; i++) {
+          const f = ctx.createBiquadFilter();
+          f.type = 'highpass';
+          f.frequency.value = 400;
+          to.connect(f);
+          to = f;
+        }
+        to.connect(ctx.destination);
+        synth.SOUNDS[id]({ ctx, to: mix, at: 0.01, pitch: 1 });
+        const d = (await ctx.startRendering()).getChannelData(0);
+        peaks.push(d.reduce((a, v) => Math.max(a, Math.abs(v)), 0));
+      }
+      res[id] = peaks.sort((a, b) => a - b)[2];
+    }
+    return res;
+  }, IMPORTANT);
+  if (process.env.SOM) console.log(Object.entries(out).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(' | '));
+  for (const id of ['hitWood', 'hitStone', 'hitTower', 'hitWall']) expect(out[id], `${id} contra o corte de madeira`).toBeGreaterThanOrEqual(out.chop);
+  // Cada rachadura mais forte que a de antes.
+  expect(out.crack2).toBeGreaterThan(out.crack1);
+  expect(out.crack3).toBeGreaterThan(out.crack2);
+  for (const id of IMPORTANT) expect(out[id], id).toBeGreaterThan(0.2);
+});
+
+test('bater na base: o golpe da pessoa sempre soa com a ferramenta, e o da tropa sai espaçado', async ({ page }) => {
+  await page.goto('/?teste');
+  await page.waitForSelector('.title.on');
+  // Um toque solta o som.
+  await page.locator('.title').click({ position: { x: 5, y: 5 } });
+  await page.evaluate(() => (window as any).domina.app.start(5));
+  await page.waitForFunction(() => (window as any).domina.app.state === 'playing');
+  const out = await page.evaluate(async () => {
+    const { app, stage } = (window as any).domina;
+    stage.running = false;
+    const sound = app.sound;
+    const m = app.current.match;
+    const foe = m.sites[m.empires[1].throneSite];
+    const me = m.byId.get(m.empires[0].heroId);
+    me.x = foe.x;
+    me.y = foe.y + 1.5;
+    const heard: { id: string; vol: number; pitch: number }[] = [];
+    const play = sound.play.bind(sound);
+    sound.play = (id: string, o: any = {}) => {
+      heard.push({ id, vol: o.vol ?? 1, pitch: o.pitch ?? 1 });
+      play(id, o);
+    };
+    const hit = (hero: boolean) => sound.hear([{ type: 'hitSite', site: foe.id, by: 0, damage: 1, hero }], m, 0);
+    for (let k = 0; k < 40; k++) {
+      hit(false);
+      await new Promise((ok) => setTimeout(ok, 25));
+    }
+    const band = heard.splice(0).filter((h) => h.id.startsWith('hit'));
+    hit(true);
+    const own = heard.splice(0);
+    foe.hp = foe.maxHp * 0.7;
+    hit(false);
+    foe.hp = foe.maxHp * 0.2;
+    hit(false);
+    return { band, own, cracks: heard.map((h) => h.id).filter((id) => id.startsWith('crack')) };
+  });
+  expect(out.own.map((h) => h.id)).toEqual(['swing', 'hitWood']);
+  expect(out.band.length).toBeGreaterThan(3);
+  expect(out.band.length).toBeLessThan(20);
+  expect(new Set(out.band.map((h) => h.pitch)).size).toBeGreaterThan(2);
+  expect(Math.max(...out.band.map((h) => h.vol))).toBeLessThan(0.5);
+  expect(out.cracks).toEqual(['crack1', 'crack3']);
+});
+
 test('o som só começa depois do toque, e cada chave cala a sua parte', async ({ page }) => {
   await page.goto('/?teste');
   await page.waitForSelector('.title.on');

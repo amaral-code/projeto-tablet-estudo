@@ -21,6 +21,7 @@ import { autoTool } from '../sim/arsenal';
 import { mountNear } from '../sim/move';
 import { share } from '../sim/territory';
 import { worksNear, type WorkKind } from '../sim/works';
+import { wear } from '../sim/wear';
 import type { Match, SimEvent, Tool } from '../sim/types';
 import { heroOf } from '../sim/units';
 import type { TextId } from '../i18n';
@@ -41,7 +42,7 @@ const LESSON_SEC = 20;
 const MERCHANT_NEAR = 16;
 const WORK_TEXT: Record<WorkKind, TextId> = { road: 'workRoad', bridge: 'workBridge', ram: 'workRam', feast: 'workFeast', evolve: 'workEvolve' };
 /** Vibração de cada momento, em milissegundos. */
-const BUZZ = { hurt: 18, built: 25, lost: [40, 50, 40], down: [90, 60, 90], power: 30, win: [60, 50, 60, 50, 160], lose: 220, dash: 12 };
+const BUZZ = { hurt: 18, built: 25, lost: [40, 50, 40], down: [90, 60, 90], power: 30, win: [60, 50, 60, 50, 160], lose: 220, dash: 12, strike: 9, crack: 24, fell: [70, 40, 30] };
 
 /** Junta tudo: vitrine, partida, pausa e resultado. */
 export class App {
@@ -167,6 +168,7 @@ export class App {
   /** Aplica as opções guardadas. */
   private useSettings(): void {
     this.stage.shakeOn = this.save.shake;
+    this.stage.joltOn = this.save.jolt;
     this.sound.music = this.save.music;
     this.sound.sound = this.save.sound;
     this.sound.apply();
@@ -653,12 +655,17 @@ export class App {
           break;
         case 'hitSite': {
           const s = m.sites[e.site];
+          if (e.hero && e.by === ME) shiver(wear(s.hp, s.maxHp) > wear(s.hp + e.damage, s.maxHp) ? BUZZ.crack : BUZZ.strike);
           if (s.owner !== ME) break;
           if (s.throne) this.hud.toast(t('throneAttacked'), 'bad', 'trono', 6);
           else this.hud.toast(t('postAttacked'), 'bad', 'posto', 12);
           break;
         }
+        case 'hitWall':
+          if (e.hero && e.by === ME) shiver(BUZZ.strike);
+          break;
         case 'towerDown':
+          if (e.by === ME) shiver(BUZZ.crack);
           if (e.empire === ME) this.hud.toast(t('towerLost'), 'bad', 'perdeu', 3);
           break;
         case 'postDown':
@@ -681,6 +688,7 @@ export class App {
           this.hud.want('axe');
           break;
         case 'eliminated':
+          if (e.by === ME) shiver(BUZZ.fell);
           if (e.empire === ME) this.close({ won: false, cause: 'throne', by: e.by });
           else if (e.by === ME) this.hud.toast(t('youTookThrone', { name: this.tag(e.empire) }), 'good');
           else this.hud.toast(t('empireFell', { name: this.tag(e.empire) }), 'info');

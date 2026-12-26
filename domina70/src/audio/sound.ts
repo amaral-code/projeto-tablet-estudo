@@ -4,11 +4,14 @@ import { TICK_RATE } from '../config/balance';
 import { has } from '../sim/relics';
 import type { Match, SimEvent } from '../sim/types';
 import { heroOf, onRoad } from '../sim/units';
+import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
 import { BEAT, LAYERS, playStep, STEPS, type Layer } from './music';
 import { beastVoice, heroVoice, hiss, noiseBuffer, SOUNDS, tone, type Out, type SoundId } from './synth';
 
 /** O mesmo som não repete antes disto, em segundos. */
-const GAP: Partial<Record<SoundId, number>> = { thud: 0.06, hurt: 0.12, wall: 0.09, chop: 0.05, pick: 0.05, rustle: 0.05, gain: 0.05, bow: 0.06, claim: 0.3, coin: 0.12, recruit: 0.12, crash: 0.15, alarm: 5, swing: 0.1, zap: 0.12, pop: 0.09, fire: 0.3, bell: 3 };
+const GAP: Partial<Record<SoundId, number>> = { thud: 0.06, hurt: 0.12, chop: 0.05, pick: 0.05, rustle: 0.05, gain: 0.05, bow: 0.06, claim: 0.3, coin: 0.12, recruit: 0.12, crash: 0.15, alarm: 5, swing: 0.1, zap: 0.12, pop: 0.09, fire: 0.3, bell: 3 };
+/** Golpe em cada material. */
+const STRIKE: Record<Material, SoundId> = { wood: 'hitWood', stone: 'hitStone', tower: 'hitTower', wall: 'hitWall' };
 /** Escala de cinco notas que a coleta em sequência vai subindo. */
 const LADDER = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 /** Chiado de fundo de cada região: tipo de filtro, frequência, estreiteza e volume. */
@@ -24,6 +27,8 @@ const AIR: [BiquadFilterType, number, number, number][] = [
 export class Sound {
   private ctx: AudioContext | null = null;
   private effects!: GainNode;
+  /** Cala tudo por um instante depois que uma casa cai. */
+  private gate!: GainNode;
   private musicBus!: GainNode;
   private layers!: Record<Layer, GainNode>;
   private airFilter!: BiquadFilterNode;
@@ -38,6 +43,11 @@ export class Sound {
   private comboUntil = 0;
   private fightUntil = 0;
   private strideAt = 0;
+  /** Último golpe da tropa em construção, e quantos já soaram: cada um sai num tom. */
+  private bandAt = -9;
+  private strikes = 0;
+  /** Rachadura que cada construção já mostrou. Casa e posto pela posição na lista; muralha pelo número negativo. */
+  private worn = new Map<number, number>();
   private tense = false;
   music = true;
   sound = true;
@@ -59,7 +69,8 @@ export class Sound {
     out.ratio.value = 5;
     const master = ctx.createGain();
     master.gain.value = AUDIO.master;
-    out.connect(master).connect(ctx.destination);
+    this.gate = ctx.createGain();
+    out.connect(this.gate).connect(master).connect(ctx.destination);
     const bus = (v: number, to: AudioNode = out) => {
       const g = ctx.createGain();
       g.gain.value = v;
@@ -95,14 +106,17 @@ export class Sound {
     else void this.ctx.resume();
   }
 
-  play(id: SoundId, o: { vol?: number; pan?: number; pitch?: number; key?: boolean } = {}): void {
+  /** `delay`: segundos até começar. */
+  play(id: SoundId, o: { vol?: number; pan?: number; pitch?: number; key?: boolean; delay?: number } = {}): void {
     const ctx = this.ctx;
     if (!ctx || !this.sound || ctx.state !== 'running') return;
     const t = ctx.currentTime;
     if (t - (this.last.get(id) ?? -9) < (GAP[id] ?? 0.03)) return;
     if (!this.room(t, o.key === true)) return;
     this.last.set(id, t);
-    SOUNDS[id](this.out(o.vol ?? 1, o.pan ?? 0, o.pitch ?? 1));
+    const out = this.out(o.vol ?? 1, o.pan ?? 0, o.pitch ?? 1);
+    out.at += o.delay ?? 0;
+    SOUNDS[id](out);
   }
 
   private out(vol: number, pan: number, pitch: number): Out {
@@ -115,6 +129,39 @@ export class Sound {
       g.connect(p).connect(this.effects);
     } else g.connect(this.effects);
     return { ctx, to: g, at: ctx.currentTime, pitch: pitch * (1 + (Math.random() * 2 - 1) * AUDIO.drift) };
+  }
+
+  /** Golpe em construção. O do seu herói sempre soa, com a ferramenta junto; o da tropa entra em fila. */
+  private strike(what: Material, own: boolean, tool: string, place: { vol: number; pan: number }): void {
+    const t = this.ctx!.currentTime;
+    const { bandEverySec, bandVol, pitches } = AUDIO.strikes;
+    if (own) {
+      // O arco já soa no tiro.
+      if (tool !== 'bow') this.play('swing', { vol: tool === 'axe' ? 0.7 : 0.9, pitch: tool === 'axe' ? 0.8 : 1 });
+      this.play(STRIKE[what], { pan: place.pan, key: true });
+      return;
+    }
+    if (place.vol < 0.03 || t - this.bandAt < bandEverySec) return;
+    this.bandAt = t;
+    this.play(STRIKE[what], { vol: place.vol * bandVol, pan: place.pan, pitch: pitches[this.strikes++ % pitches.length] });
+  }
+  /** Passou de três quartos, metade ou um quarto da vida: racha uma vez, mais forte a cada degrau. */
+  private crack(id: number, hp: number, maxHp: number, damage: number, what: Material, place: { vol: number; pan: number }): void {
+    const now = wear(hp, maxHp);
+    const old = this.worn.get(id) ?? wear(Math.min(maxHp, hp + damage), maxHp);
+    this.worn.set(id, now);
+    if (now <= old || hp <= 0 || place.vol < 0.03) return;
+    this.play(`crack${now}` as SoundId, { vol: place.vol, pan: place.pan, pitch: what === 'wood' ? 1 : what === 'wall' ? 0.8 : 0.9, key: true });
+  }
+  /** Meio segundo sem som nenhum, `after` segundos depois de agora. */
+  private hush(after: number): void {
+    const g = this.gate.gain;
+    const t = this.ctx!.currentTime + after;
+    g.cancelScheduledValues(t - 0.06);
+    g.setValueAtTime(1, t - 0.05);
+    g.linearRampToValueAtTime(0, t);
+    g.setValueAtTime(0, t + AUDIO.hushSec);
+    g.linearRampToValueAtTime(1, t + AUDIO.hushSec + 0.02);
   }
 
   /** Conta os sons do último quarto de segundo. Som importante passa por cima do limite. */
@@ -236,7 +283,11 @@ export class Sound {
         }
         case 'hitSite': {
           const s = site(e.site);
-          far('wall', s.x, s.y, 0.7);
+          const p = place(s.x, s.y);
+          const what = siteMaterial(m, s);
+          this.strike(what, e.hero && e.by === me, h.tool, p);
+          this.crack(s.id, s.hp, s.maxHp, e.damage, what, p);
+          if (e.by === me) this.fight();
           if (s.owner === me) {
             this.fight();
             if (s.throne) this.play('alarm', { key: true });
@@ -248,7 +299,11 @@ export class Sound {
           if (e.type === 'ramHit') far('crash', e.x, e.y, 0.9);
           else {
             const w = m.walls.find((k) => k.id === e.wall);
-            if (w) far('wall', w.x, w.y, 0.7);
+            if (!w) break;
+            const p = place(w.x, w.y);
+            const what = wallMaterial(m, w);
+            this.strike(what, e.hero && e.by === me, h.tool, p);
+            this.crack(-w.id, w.hp, w.maxHp, e.damage, what, p);
           }
           break;
         case 'wallDown':
@@ -361,7 +416,12 @@ export class Sound {
           break;
         case 'eliminated': {
           const p = place(e.x, e.y);
-          this.play('houseDown', { key: true, vol: e.empire === me || e.by === me ? 1 : Math.max(0.25, p.vol) });
+          const mine = e.empire === me || e.by === me;
+          this.play('houseDown', { key: true, vol: mine ? 1 : Math.max(0.25, p.vol) });
+          // Na última casa quem comemora é a onda final, que já começou.
+          if (!mine || m.wave) break;
+          this.hush(AUDIO.fallSec);
+          if (e.by === me) this.play('cheer', { key: true, delay: AUDIO.fallSec + AUDIO.hushSec });
           break;
         }
         default:
@@ -376,6 +436,7 @@ export class Sound {
     this.strideAt = 0;
     this.tense = false;
     this.combo = 0;
+    this.worn.clear();
   }
   setTense(on: boolean): void {
     this.tense = on;

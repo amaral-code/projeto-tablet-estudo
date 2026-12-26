@@ -179,7 +179,7 @@ export function attackSite(m: Match, by: Unit, site: Site, damage: number, near 
   if (by.kind === 'hero' && site.throne) steal(m, site.owner, by.owner, m.cfg.throne.lootPerHit, site);
   // Quem devolve é o dono de antes do golpe: a torre pode cair agora.
   const was = { owner: site.owner, level: site.level, throne: site.throne, x: site.x, y: site.y };
-  damageSite(m, site, by.owner, damage);
+  damageSite(m, site, by.owner, damage, by.kind === 'hero');
   afterSiteHit(m, by, damage, was, near);
 }
 
@@ -202,7 +202,7 @@ export function siege(m: Match): number {
   return 1 + Math.min(1, Math.max(0, k)) * (c.siegeMax - 1);
 }
 
-export function damageSite(m: Match, site: Site, by: number, damage: number): void {
+export function damageSite(m: Match, site: Site, by: number, damage: number, hero = false): void {
   if (!attackable(site, by)) return;
   // A força do cerco vale para casa e torre. Posto é de madeira: apanha igual a partida inteira.
   if (site.level === 2) damage *= siege(m);
@@ -210,7 +210,7 @@ export function damageSite(m: Match, site: Site, by: number, damage: number): vo
   site.hp -= damage;
   site.lastHit = m.tick;
   site.lastHitBy = by;
-  m.events.push({ type: 'hitSite', site: site.id, by, damage });
+  m.events.push({ type: 'hitSite', site: site.id, by, damage, hero });
   if (site.hp > 0) return;
   if (site.throne) {
     m.empires[by].stats.thronesTaken++;

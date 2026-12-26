@@ -351,7 +351,8 @@ export type SimEvent =
   | { type: 'loot'; empire: number; from: number; x: number; y: number; coin: number }
   | { type: 'house'; empire: number; level: number; x: number; y: number }
   | { type: 'wall'; empire: number; level: number; door: number; x: number; y: number }
-  | { type: 'hitWall'; wall: number; by: number; damage: number }
+  /** `hero`: golpe da mão do herói de `by`, e não da tropa, de poder ou de aríete. */
+  | { type: 'hitWall'; wall: number; by: number; damage: number; hero: boolean }
   | { type: 'wallDown'; empire: number; by: number; x: number; y: number }
   | { type: 'towerDown'; empire: number; by: number; site: number }
   | { type: 'postDown'; empire: number; by: number; site: number }
@@ -384,7 +385,7 @@ export type SimEvent =
   | { type: 'merchant'; x: number; y: number; open: boolean }
   | { type: 'trade'; empire: number; ware: Ware; x: number; y: number; kind: ResourceKind; amount: number }
   | { type: 'wave'; empire: number; x: number; y: number }
-  | { type: 'hitSite'; site: number; by: number; damage: number }
+  | { type: 'hitSite'; site: number; by: number; damage: number; hero: boolean }
   | { type: 'shot'; site: number; x: number; y: number }
   | { type: 'down'; unit: number; kind: UnitKind; empire: number; by: number; x: number; y: number; returns: boolean }
   | { type: 'back'; unit: number; empire: number }

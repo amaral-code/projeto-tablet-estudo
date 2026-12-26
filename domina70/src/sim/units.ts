@@ -264,7 +264,7 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
   const wall = t.range > 0 ? null : wallInReach(m, u.x, u.y, u.owner, c.reach);
   if (wall) {
     strike(wall.x);
-    hitWall(m, wall, u.owner, hitPower(m, u, t.site, true));
+    hitWall(m, wall, u.owner, hitPower(m, u, t.site, true), true);
     return;
   }
   // Montado não coleta.

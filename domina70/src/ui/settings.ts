@@ -2,12 +2,13 @@ import { t, type TextId } from '../i18n';
 import type { SaveData } from '../services/storage';
 import { el } from './hud';
 
-type Switch = 'music' | 'sound' | 'vibrate' | 'auto' | 'shake';
+type Switch = 'music' | 'sound' | 'vibrate' | 'auto' | 'jolt' | 'shake';
 const ROWS: [Switch, TextId][] = [
   ['music', 'optMusic'],
   ['sound', 'optSound'],
   ['vibrate', 'optVibrate'],
   ['auto', 'optAuto'],
+  ['jolt', 'optJolt'],
   ['shake', 'effects'],
 ];
 

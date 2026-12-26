@@ -98,8 +98,9 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
   for (const level of [1, 2, 3]) {
-    for (const broken of [false, true]) {
-      pieces.push({ name: `wall${level}${broken ? 'b' : ''}`, box: [-0.6, -1.25, 0.6, 0.5], paint: (c) => P.wall(c, level, broken) });
+    pieces.push({ name: `crack${level}`, box: [-0.75, -1.2, 0.75, 0.25], paint: (c) => P.crack(c, level) });
+    for (const worn of [0, 1, 2, 3]) {
+      pieces.push({ name: `wall${level}-${worn}`, box: [-0.6, -1.25, 0.6, 0.5], paint: (c) => P.wall(c, level, worn) });
     }
   }
   BIOMES.forEach((_, b) => {

@@ -1,41 +1,14 @@
-import { TICK_RATE } from '../config/balance';
 import { EMPIRE_LOOKS } from '../config/empires';
+import { growth } from '../game/growth';
 import type { Session } from '../game/session';
 import { t } from '../i18n';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { Chart } from '../render/chart';
-import { share } from '../sim/territory';
-import { NEUTRAL } from '../sim/types';
 import { heroOf } from '../sim/units';
 import { el, empireTag } from './hud';
 
-/** Quanto tempo para trás conta como "agora há pouco". */
-const RECENT_SEC = 60;
 /** Pontos por célula do mapa grande: o que a tela mostra, sem passar do que um celular fraco pinta num instante. */
 const sharp = (w: number) => Math.min(9, Math.max(5, Math.round((Math.min(innerWidth, innerHeight * 0.8) * devicePixelRatio) / w)));
-
-export interface Growth {
-  id: number;
-  /** Fatia do mapa agora e quanto mudou no último minuto, em pontos de porcentagem. */
-  pct: number;
-  change: number;
-  alive: boolean;
-}
-
-/** Quem tem quanto, e quanto ganhou ou perdeu no último minuto. Do maior para o menor. */
-export function growth(s: Session): { list: Growth[]; fresh: Uint8Array } {
-  const m = s.match;
-  const old = s.history.start.slice();
-  s.history.play(old, 0, m.tick - RECENT_SEC * TICK_RATE);
-  const before = m.empires.map(() => 0);
-  const fresh = new Uint8Array(old.length);
-  for (let c = 0; c < old.length; c++) {
-    if (old[c] >= 0) before[old[c]]++;
-    if (m.owner[c] !== NEUTRAL && m.owner[c] !== old[c]) fresh[c] = 1;
-  }
-  const list = m.empires.map((e) => ({ id: e.id, pct: share(m, e.id) * 100, change: ((e.cells - before[e.id]) / m.map.conquerable) * 100, alive: e.alive }));
-  return { list: list.sort((a, b) => Number(b.alive) - Number(a.alive) || b.pct - a.pct), fresh };
-}
 
 /** O mapa inteiro, com a partida parada: de quem é cada terra, quem cresceu e onde estão os pontos. */
 export class MapScreen {

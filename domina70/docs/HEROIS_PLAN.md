@@ -5,6 +5,7 @@ Pedido de 26/12/2026. Uma etapa por vez; a próxima só começa quando a pessoa 
 | Etapa | Conteúdo | Situação |
 |---|---|---|
 | **1** | som ao quebrar a base, bases maiores, desempenho em celular fraco | **pronta para conferir**; números em `BASELINE.md` e `PERF.md` |
+| **1,5** (0.6.0) | ilhas em volta, cinco poderes por herói achados pelo mapa, arma de herói, mapa inteiro; pedidos de 26/12/2026, fora do documento original | **pronta para conferir**; decisões em `DECISIONS.md` |
 | 2 | poder marcante e jeito de cada herói atual; os seis heróis do V3 | não começou |
 | 3 | lendários Yumi, Nagi, Aika e Nina | não começou |
 | 4 | lendários Estela, Tomo, Cometa e Kairo, com a aba da loja | não começou |
@@ -21,6 +22,8 @@ O que este pedido trocou do V3: os quatro "poderes lendários" saem, o poder mar
 
 ## Antes de começar a etapa 2
 
+- **Cada herói agora já tem cinco poderes** (`config/powers.ts`). O poder marcante da etapa 2 precisa de uma decisão da pessoa dona do jogo: entra como o de nascença, trocando o atual, ou como um sexto. Não decidir sozinho.
+- Lendário novo precisa dos cinco poderes, do desenho da arma e de uma linha em `config/weapons.ts`.
 - O poder marcante nunca foi medido: cada um entra com 600 aparições ou mais antes de ser liberado.
 - `Mod` em `config/mods.ts` já serve para o "jeito" de cada herói: é bônus permanente, soma no mesmo teto.
 - As folhas de imagem crescem sozinhas (`render/art/atlas.ts`). Herói em peças não esbarra mais em limite de altura.

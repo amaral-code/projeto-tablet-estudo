@@ -11,6 +11,23 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Versão 0.6.0: ilhas, poderes, armas e mapa inteiro (26/12/2026)
+
+Pedidos de quem é dono do jogo, em duas mensagens do mesmo dia.
+
+- **Seis ilhas em volta do continente**, uma de cada região e uma pré-histórica, com tricerátopos e um tiranossauro. O continente não mudou de lugar: nenhum terreno, árvore ou casa dos 8 mapas saiu de onde estava. As ilhas contam na porcentagem do mapa.
+- **O bando atravessa de jangada junto com o herói.** Antes só o herói boiava, e uma ilha seria um passeio sozinho. Os rivais também navegam: em média cinco dos seis erguem posto em alguma ilha.
+- **Cinco poderes por herói, 40 ao todo.** Um vem com o herói; os outros quatro estão em cristais. Cristal dá sempre um poder do próprio herói, sem repetir, já pronto para usar. Quem tem os cinco só recarrega.
+- **Lugar sorteado na hora, sem lista de lugares.** Qualquer célula livre serve, no continente e nas ilhas: são perto de 900 lugares por mapa em cada momento. O teste sorteia 300 pontos em 32 mapas e confere que todos caem em terra firme, dentro do mapa, longe de obra e com caminho até lá.
+- **Os cinco dividem uma recarga só.** Cinco recargas separadas transformariam o herói numa metralhadora de poderes e o jogo de um dedo num jogo de cinco botões. Ter mais poderes deixa todos 5% mais rápidos por poder achado, até 20%.
+- **Poder pequeno pronto sai com um toque.** Recarregando, o toque só leva o poder para o botão grande.
+- **Cristal é de graça e vale para todos; anúncio só na arma.** O pedido dava margem para cobrar anúncio nos dois. Um anúncio a cada poder seriam quatro por partida, só para a pessoa, enquanto os rivais pegam de graça. Para mudar, é um caminho só: `WeaponScreen`.
+- **Arma de herói:** uma por partida, só para a pessoa e só contra o computador. Parar no ponto congela a partida, no passo exato. "Agora não" tem o mesmo tamanho do outro botão, não insiste e não castiga. Fechar o anúncio antes do fim não dá a arma e não tira nada. Depois do anúncio, dois segundos sem levar dano para a pessoa se achar na tela.
+- **Quando houver partida entre pessoas, a arma fica de fora** (`setup.weapons`), como o bônus de velocidade: vantagem por anúncio não decide partida contra gente.
+- **O anúncio continua sendo a demonstração**, com esse nome na tela. Não há conta, rede de anúncio nem SDK.
+- **Mapa inteiro com a partida parada.** Mostra de quem é cada terra, a fatia de cada um, quanto cresceu no último minuto e listras na terra tomada nesse minuto. É outro pintor (`render/chart.ts`), mais caprichado que o minimapa, porque pinta uma vez só.
+- **O rival guarda o poder de luta para a luta.** Correr, colher, chamar soldado e animar o bando servem quase sempre, então ele espera cinco segundos com o poder pronto antes de gastar a recarga com um desses.
+
 ## Conta do jogador (26/12/2026)
 
 - **Google, e-mail com código ou sem conta**, a pedido da pessoa dona do jogo. Sem conta é um toque, com botão do mesmo tamanho. Detalhes e motivos em `CONTA.md`.

@@ -123,7 +123,6 @@ export const pt = {
   mapWeapon: 'Arma do herói',
   mapMerchant: 'Mercador',
   mapFell: 'caiu',
-  mapFree: 'Sem dono',
   bigTaken: '{name} domou um {species}!',
   frozen: 'Congelaram você!',
 

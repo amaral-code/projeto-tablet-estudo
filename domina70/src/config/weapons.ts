@@ -15,19 +15,19 @@ export interface WeaponSpec {
 
 export const WEAPONS: Record<HeroId, WeaponSpec> = {
   /** Frigideira gigante: bate e dá coragem à turma. */
-  novato: { color: '#7C86A3', mods: [{ stat: 'damage', who: 'hero', add: 0.25 }, { stat: 'damage', who: 'band', add: 0.12 }] },
-  /** Machado de duas luas: corta mais rápido e rende mais. */
-  lenhadora: { color: '#6FDB95', mods: [{ stat: 'damage', who: 'hero', add: 0.2 }], gatherEvery: 2 },
+  novato: { color: '#7C86A3', mods: [{ stat: 'damage', who: 'hero', add: 0.4 }, { stat: 'damage', who: 'band', add: 0.2 }] },
+  /** Machado de duas luas: derruba construção e rende mais. */
+  lenhadora: { color: '#6FDB95', mods: [{ stat: 'damage', who: 'hero', add: 0.35 }, { stat: 'damage', who: 'all', add: 0.2, site: true }], gatherEvery: 2 },
   /** Espadão do trovão. */
-  gladiador: { color: '#FFC21A', mods: [{ stat: 'damage', who: 'hero', add: 0.4 }] },
+  gladiador: { color: '#FFC21A', mods: [{ stat: 'damage', who: 'hero', add: 0.6 }, { stat: 'damage', who: 'band', add: 0.15 }] },
   /** Arco de cristal: o poder volta antes. */
-  arqueira: { color: '#8FE3FF', mods: [{ stat: 'damage', who: 'hero', add: 0.25 }, { stat: 'cooldown', who: 'hero', add: -0.15 }] },
+  arqueira: { color: '#8FE3FF', mods: [{ stat: 'damage', who: 'hero', add: 0.5 }, { stat: 'cooldown', who: 'hero', add: -0.2 }] },
   /** Cajado da aurora. */
-  maga: { color: '#B78BFF', mods: [{ stat: 'damage', who: 'hero', add: 0.15 }, { stat: 'cooldown', who: 'hero', add: -0.25 }] },
+  maga: { color: '#B78BFF', mods: [{ stat: 'damage', who: 'hero', add: 0.35 }, { stat: 'cooldown', who: 'hero', add: -0.3 }] },
   /** Clava de osso: os bichos obedecem. */
-  domador: { color: '#FF9BBB', mods: [{ stat: 'damage', who: 'hero', add: 0.15 }, { stat: 'damage', who: 'beast', add: 0.3 }] },
+  domador: { color: '#FF9BBB', mods: [{ stat: 'damage', who: 'hero', add: 0.35 }, { stat: 'damage', who: 'beast', add: 0.45 }] },
   /** Marreta meteoro: nenhuma parede aguenta. */
-  demolidor: { color: '#FF7A2B', mods: [{ stat: 'damage', who: 'hero', add: 0.15 }, { stat: 'damage', who: 'all', add: 0.25, site: true }] },
+  demolidor: { color: '#FF7A2B', mods: [{ stat: 'damage', who: 'hero', add: 0.3 }, { stat: 'damage', who: 'all', add: 0.4, site: true }] },
   /** Lança-pipa: leve como o vento. */
-  ventania: { color: '#9FE4FF', mods: [{ stat: 'damage', who: 'hero', add: 0.2 }, { stat: 'speed', who: 'hero', add: 0.1 }] },
+  ventania: { color: '#9FE4FF', mods: [{ stat: 'damage', who: 'hero', add: 0.45 }, { stat: 'speed', who: 'hero', add: 0.12 }] },
 };

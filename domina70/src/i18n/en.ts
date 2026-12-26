@@ -125,7 +125,6 @@ export const en: Record<TextId, string> = {
   mapWeapon: 'Hero weapon',
   mapMerchant: 'Merchant',
   mapFell: 'out',
-  mapFree: 'Nobody',
   bigTaken: '{name} tamed a {species}!',
   frozen: 'You got frozen!',
 

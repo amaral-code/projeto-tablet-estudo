@@ -4,11 +4,13 @@ import { EMPIRE_LOOKS } from '../config/empires';
 import { Session } from '../game/session';
 import { detectLang, getLang, setLang, t } from '../i18n';
 import { wolfName } from '../i18n/names';
+import { GAME_NAME } from '../config/game';
+import { BALANCE } from '../config/balance';
 import { SYMBOLS } from '../render/art/icons';
 import type { Stage } from '../render/scene';
 import type { Storage } from '../services/storage';
 import { share } from '../sim/territory';
-import type { SimEvent } from '../sim/types';
+import type { SimEvent, Tool } from '../sim/types';
 import { heroOf } from '../sim/units';
 import { nextHint, type Hint } from './guide';
 import { el, empireName, empireTag, Hud } from './hud';
@@ -36,6 +38,7 @@ export class App {
   private outcome: Outcome | null = null;
   private warned = 0;
   private lastMinute = false;
+  private siege = false;
 
   constructor(
     root: HTMLElement,
@@ -51,6 +54,13 @@ export class App {
     // Com um dedo no direcional, o navegador não gera clique para o segundo: a pausa escuta o toque.
     this.hud.pauseButton.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') this.pause();
+    });
+    this.hud.onTool = (tool) => this.pickTool(tool);
+    this.controls.onTool = (tool) => this.pickTool(tool);
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+      if (this.pauseBox.classList.contains('on')) this.resume();
+      else this.pause();
     });
     this.result.onAgain = () => this.start();
     for (const box of [this.hud.pauseButton, this.title, this.pauseBox, this.result.root]) {
@@ -90,8 +100,8 @@ export class App {
     this.session.advance(0, () => {});
     for (let i = 0; i < 70 * TICK_RATE; i += 7) this.session.advance(7 / TICK_RATE, () => {});
     this.stage.open(this.session, -1);
-    const logo = `<h1 class="logo"><span>Domina</span><strong>70<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
-    this.title.innerHTML = `${logo}<div class="bottom"><p>${t('goalLine', { goal: 70 })}</p><button class="cta play">${t('play')}</button><button class="lang" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div>`;
+    const logo = `<h1 class="logo"><span>${GAME_NAME.word}</span><strong>${GAME_NAME.number}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
+    this.title.innerHTML = `${logo}<div class="bottom"><p>${t('goalLine', { goal: BALANCE.match.winShare * 100, min: BALANCE.match.durationSec / 60 })}</p><button class="cta play">${t('play')}</button><button class="lang" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div>`;
     this.title.classList.add('on');
     (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => this.start();
     (this.title.querySelector('.lang') as HTMLButtonElement).onclick = () => {
@@ -119,10 +129,25 @@ export class App {
     this.outcome = null;
     this.warned = 0;
     this.lastMinute = false;
+    this.siege = false;
     this.hud.open(this.session.match);
+    this.pickTool('axe');
     this.hud.root.classList.add('on');
     this.controls.enabled = true;
     this.playing = true;
+  }
+
+  private pickTool(tool: Tool): void {
+    this.controls.command.tool = tool;
+    this.hud.setTool(tool);
+    this.hud.want(null);
+  }
+
+  private resume(): void {
+    if (!this.playing) return;
+    this.pauseBox.classList.remove('on');
+    this.stage.running = true;
+    this.controls.enabled = true;
   }
 
   private pause(): void {
@@ -134,11 +159,7 @@ export class App {
     const shake = () => `${t('effects')}: ${this.save.shake ? t('on') : t('off')}`;
     this.pauseBox.innerHTML = `<div class="card"><h2>${t('paused')}</h2><button class="cta resume">${t('resume')}</button><button class="plain shake">${shake()}</button><button class="plain quit">${t('quit')}</button></div>`;
     this.pauseBox.classList.add('on');
-    (this.pauseBox.querySelector('.resume') as HTMLButtonElement).onclick = () => {
-      this.pauseBox.classList.remove('on');
-      this.stage.running = true;
-      this.controls.enabled = true;
-    };
+    (this.pauseBox.querySelector('.resume') as HTMLButtonElement).onclick = () => this.resume();
     const b = this.pauseBox.querySelector('.shake') as HTMLButtonElement;
     b.onclick = () => {
       this.save.shake = !this.save.shake;
@@ -171,12 +192,17 @@ export class App {
       this.hintIn = 0.3;
       this.hint = nextHint(m, ME, this.moved, this.controls.mode === 'touch');
       this.hud.setHint(this.hint);
+      this.hud.want(this.hint?.tool ?? null);
     }
     this.stage.guide = this.hint?.at ?? null;
 
     if (!this.lastMinute && m.tick > (m.cfg.match.durationSec - 60) * TICK_RATE) {
       this.lastMinute = true;
       this.hud.toast(t('lastMinute'), 'info');
+    }
+    if (!this.siege && m.tick > m.cfg.match.siegeFromSec * TICK_RATE) {
+      this.siege = true;
+      this.hud.toast(t('siege'), 'info');
     }
     if (m.tick % 30 === 0) {
       const lead = m.empires.reduce((a, b) => (b.cells > a.cells ? b : a));
@@ -194,7 +220,7 @@ export class App {
     for (const e of events) {
       switch (e.type) {
         case 'hunt':
-          if (e.empire === ME) this.hud.toast(t('hunted', { food: e.food }), 'good');
+          if (e.empire === ME) this.hud.toast(t('hunted', { food: e.food, coin: e.coin }), 'good');
           break;
         case 'tame':
           if (e.empire === ME) this.hud.toast(t('tamed', { name: `<b>${wolfName(e.unit)}</b>` }), 'good');
@@ -209,8 +235,22 @@ export class App {
           else this.hud.toast(t('postAttacked'), 'bad', 'posto', 12);
           break;
         }
-        case 'release':
-          if (e.empire === ME && m.empires[ME].alive) this.hud.toast(t('postLost'), 'bad', 'perdeu', 3);
+        case 'towerDown':
+          if (e.empire === ME) this.hud.toast(t('towerLost'), 'bad', 'perdeu', 3);
+          break;
+        case 'wallDown':
+          if (e.empire === ME) this.hud.toast(t('wallBroken'), 'bad', 'muro', 8);
+          break;
+        case 'wall':
+          if (e.empire === ME) this.hud.toast(t(e.level === 1 ? 'wallUp' : 'wallBetter'), 'good');
+          break;
+        case 'house':
+          if (e.empire === ME) this.hud.toast(t('houseUp', { level: e.level }), 'good');
+          break;
+        case 'wrongTool':
+          if (e.empire !== ME) break;
+          this.hud.toast(t(e.kind === 'wood' ? 'needAxeWood' : 'needAxeStone'), 'bad', 'machado', 4);
+          this.hud.want('axe');
           break;
         case 'eliminated':
           if (e.empire === ME) this.close({ won: false, cause: 'throne', by: e.by });

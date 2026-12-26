@@ -1,10 +1,10 @@
 import { CIVS } from '../config/civs';
-import { TICK_RATE } from '../config/balance';
+import { INCOME, TICK_RATE } from '../config/balance';
 import type { SpatialGrid } from './grid';
 import { eliminate } from './match';
-import { razeSite } from './territory';
+import { recountPosts } from './territory';
 import { ticks } from './units';
-import { NEUTRAL, type Match, type ResourceNode, type Site, type Unit } from './types';
+import { NEUTRAL, type Good, type Match, type ResourceNode, type Site, type Unit } from './types';
 
 export function gatherHit(m: Match, u: Unit, node: ResourceNode): void {
   if (node.left <= 0) return;
@@ -135,12 +135,36 @@ function surrender(m: Match, wolf: Unit, by: Unit): void {
   m.events.push({ type: 'weak', unit: wolf.id, empire: by.owner });
 }
 
+/** Só a casa e as torres apanham. Posto não cai: a terra muda de dono quando a casa cai. */
+export function attackable(s: Site, by: number): boolean {
+  return s.owner !== NEUTRAL && s.owner !== by && s.level === 2;
+}
+
 export function attackSite(m: Match, by: Unit, site: Site, damage: number): void {
+  if (by.kind === 'hero' && site.throne) steal(m, site.owner, by.owner, m.cfg.throne.lootPerHit, site);
   damageSite(m, site, by.owner, damage);
 }
 
+/** Dinheiro do cofre que muda de mão. */
+function steal(m: Match, from: number, to: number, part: number, at: { x: number; y: number }): void {
+  const amount = Math.min(m.empires[from].coin, Math.ceil(m.empires[from].coin * part));
+  if (amount <= 0) return;
+  m.empires[from].coin -= amount;
+  m.empires[to].coin += amount;
+  m.empires[to].stats.looted += amount;
+  m.events.push({ type: 'loot', empire: to, from, x: at.x, y: at.y, coin: amount });
+}
+
+/** Quanto o dano em construção já cresceu: 1 no começo, `siegeMax` no fim. */
+export function siege(m: Match): number {
+  const c = m.cfg.match;
+  const k = (m.tick / TICK_RATE - c.siegeFromSec) / (c.siegeFullSec - c.siegeFromSec);
+  return 1 + Math.min(1, Math.max(0, k)) * (c.siegeMax - 1);
+}
+
 export function damageSite(m: Match, site: Site, by: number, damage: number): void {
-  if (site.owner === NEUTRAL || site.owner === by) return;
+  if (!attackable(site, by)) return;
+  damage *= siege(m);
   site.hp -= damage;
   site.lastHit = m.tick;
   site.lastHitBy = by;
@@ -148,14 +172,29 @@ export function damageSite(m: Match, site: Site, by: number, damage: number): vo
   if (site.hp > 0) return;
   if (site.throne) {
     m.empires[by].stats.thronesTaken++;
+    steal(m, site.owner, by, 1, site);
     eliminate(m, site.owner, by, site);
-  } else {
-    const w = m.empires[by];
-    w.stats.postsTaken++;
-    w.wood += m.cfg.post.lootWood;
-    m.events.push({ type: 'loot', empire: by, x: site.x, y: site.y, wood: m.cfg.post.lootWood });
-    razeSite(m, site, by);
+    return;
   }
+  // Torre derrubada volta a ser posto; a de canto some. A terra continua do dono.
+  const w = m.empires[by];
+  w.stats.towersTaken++;
+  w.coin += m.cfg.tower.lootCoin;
+  w.stats.looted += m.cfg.tower.lootCoin;
+  m.events.push({ type: 'loot', empire: by, from: site.owner, x: site.x, y: site.y, coin: m.cfg.tower.lootCoin });
+  m.events.push({ type: 'towerDown', empire: site.owner, by, site: site.id });
+  if (site.kind === 'corner') {
+    site.owner = NEUTRAL;
+    site.level = 0;
+    site.hp = 0;
+  } else {
+    site.level = 1;
+    site.maxHp = m.cfg.post.hp;
+    site.hp = site.maxHp;
+  }
+  site.progress = 0;
+  site.payer = NEUTRAL;
+  recountPosts(m);
 }
 
 /** Torres e tronos atiram no inimigo mais próximo e se consertam quando ninguém bate. */
@@ -166,11 +205,8 @@ export function stepSites(m: Match, grid: SpatialGrid): void {
     if (s.owner === NEUTRAL) continue;
     // Cada posto rende num momento diferente, para não pingar tudo junto.
     const beat = m.tick + s.id * 17;
-    if (!s.throne && beat % income === 0) {
-      const kind = (beat / income) % 2 === 0 ? 'wood' : 'food';
-      m.empires[s.owner][kind]++;
-      m.events.push({ type: 'income', empire: s.owner, site: s.id, kind });
-    }
+    if (s.kind === 'post' && beat % income === 0) earn(m, s, INCOME[(beat / income) % INCOME.length]);
+    if (s.throne && beat % ticks(m.cfg.throne.coinEverySec / m.empires[s.owner].house) === 0) earn(m, s, 'coin');
     if (s.hp < s.maxHp && m.tick - s.lastHit > calm) s.hp = Math.min(s.maxHp, s.hp + m.cfg.post.regenPerSec / TICK_RATE);
     if (s.level < 2 || m.tick < s.readyAt) continue;
     const c = s.throne ? m.cfg.throne : m.cfg.tower;
@@ -189,6 +225,16 @@ export function stepSites(m: Match, grid: SpatialGrid): void {
     }
     s.readyAt = m.tick + ticks(c.attackEverySec);
     m.events.push({ type: 'shot', site: s.id, x: target.x, y: target.y });
-    hurt(m, target, s.owner, c.damage, -1, s.x, s.y);
+    hurt(m, target, s.owner, s.throne ? m.cfg.throne.damage[m.empires[s.owner].house - 1] : m.cfg.tower.damage, -1, s.x, s.y);
   }
+  if (m.tick % 30 === 0) {
+    for (const w of m.walls) if (w.hp < w.maxHp && m.tick - w.lastHit > calm) w.hp = Math.min(w.maxHp, w.hp + m.cfg.wall.regenPerSec);
+  }
+}
+
+function earn(m: Match, s: Site, kind: Good): void {
+  const e = m.empires[s.owner];
+  e[kind]++;
+  if (kind === 'coin') e.stats.coins++;
+  m.events.push({ type: 'income', empire: s.owner, site: s.id, kind });
 }

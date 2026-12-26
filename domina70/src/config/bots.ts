@@ -13,6 +13,8 @@ export interface BotProfile {
   defend: number;
   /** Quanto precisa ser mais forte que o alvo para atacar. */
   courage: number;
+  /** Até quando joga com cautela, em segundos. */
+  patienceSec: number;
   /** Chance de domar em vez de caçar quando tem comida para as duas coisas. */
   tameChance: number;
 }
@@ -28,6 +30,7 @@ export const BOT_PROFILES = {
     attack: 1,
     defend: 1,
     courage: 1.15,
+    patienceSec: 420,
     tameChance: 0.7,
   },
 } satisfies Record<string, BotProfile>;

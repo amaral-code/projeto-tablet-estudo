@@ -1,59 +1,11 @@
 import type { EmpireLook } from '../../config/empires';
-import { ICONS, INK, SYMBOLS, type IconId } from './icons';
+import { curve, gleam, ink, inside, line, oval, poly, rod, type C, type Pt } from './brush';
+import { INK, SYMBOLS, paintIcon, type IconId } from './icons';
 
 /**
  * As peças do tabuleiro, desenhadas em código. Medidas em células: (0, 0) é o ponto que encosta no chão,
  * y cresce para baixo. Contorno único, cor chapada e uma sombra em bloco, como em docs/ART.md.
  */
-type C = CanvasRenderingContext2D;
-type Pt = readonly [number, number];
-const LINE = 0.075;
-
-function ink(c: C, w = LINE): void {
-  c.lineWidth = w;
-  c.strokeStyle = INK;
-  c.lineJoin = 'round';
-  c.lineCap = 'round';
-  c.stroke();
-}
-function poly(c: C, pts: readonly Pt[], fill: string, w = LINE): void {
-  c.beginPath();
-  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-  c.closePath();
-  c.fillStyle = fill;
-  c.fill();
-  if (w) ink(c, w);
-}
-function oval(c: C, x: number, y: number, rx: number, ry: number, fill: string, w = LINE, rot = 0): void {
-  c.beginPath();
-  c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
-  c.fillStyle = fill;
-  c.fill();
-  if (w) ink(c, w);
-}
-/** Mancha de sombra em bloco, presa dentro de um contorno. */
-function inside(c: C, clip: () => void, paint: () => void): void {
-  c.save();
-  c.beginPath();
-  clip();
-  c.clip();
-  paint();
-  c.restore();
-}
-function curve(c: C, d: string, fill: string | null, w = LINE): void {
-  const p = new Path2D(d);
-  if (fill) {
-    c.fillStyle = fill;
-    c.fill(p);
-  }
-  if (w) {
-    c.lineWidth = w;
-    c.strokeStyle = INK;
-    c.lineJoin = 'round';
-    c.lineCap = 'round';
-    c.stroke(p);
-  }
-}
 export function symbol(c: C, look: EmpireLook, x: number, y: number, size: number, fill: string): void {
   c.save();
   c.translate(x - size / 2, y - size / 2);
@@ -66,15 +18,7 @@ export function icon(c: C, id: IconId, x: number, y: number, size: number): void
   c.save();
   c.translate(x - size / 2, y - size / 2);
   c.scale(size / 24, size / 24);
-  for (const [fill, d] of ICONS[id]) {
-    const p = new Path2D(d);
-    c.fillStyle = fill;
-    c.fill(p);
-    c.lineWidth = 2;
-    c.strokeStyle = INK;
-    c.lineJoin = 'round';
-    c.stroke(p);
-  }
+  paintIcon(c, id);
   c.restore();
 }
 
@@ -87,7 +31,7 @@ const CLAY = '#E2A763';
 const CLAY_DARK = '#BC7D42';
 const CLAY_LIGHT = '#F4C98B';
 
-/** Herói egípcio: lenço listrado, faixa dourada, túnica de linho, capa na cor do império e lança. */
+/** Herói egípcio: lenço listrado, faixa dourada, túnica de linho, capa na cor do império. A ferramenta é outra peça, desenhada na mão. */
 export function hero(c: C, look: EmpireLook): void {
   // Capa
   curve(c, 'M-.34 -.86C-.62 -.5 -.66 -.2 -.56 -.04L.5 -.04C.6 -.24 .54 -.56 .34 -.86Z', look.dark);
@@ -99,19 +43,8 @@ export function hero(c: C, look: EmpireLook): void {
   inside(c, () => c.rect(-0.36, -0.86, 0.24, 0.7), () => poly(c, [[-0.24, -0.8], [-0.08, -0.8], [-0.14, -0.22], [-0.32, -0.22]], LINEN_DARK, 0));
   poly(c, [[-0.31, -0.5], [0.31, -0.5], [0.33, -0.37], [-0.33, -0.37]], look.color, 0.05);
   poly(c, [[-0.07, -0.4], [0.07, -0.4], [0.1, -0.16], [-0.1, -0.16]], GOLD, 0.05);
-  // Lança atrás da mão
-  c.beginPath();
-  c.moveTo(0.5, -0.02);
-  c.lineTo(0.5, -1.42);
-  ink(c, 0.15);
-  c.beginPath();
-  c.moveTo(0.5, -0.04);
-  c.lineTo(0.5, -1.4);
-  c.lineWidth = 0.065;
-  c.strokeStyle = '#C98446';
-  c.stroke();
-  poly(c, [[0.5, -1.82], [0.64, -1.5], [0.5, -1.36], [0.36, -1.5]], '#F1EDF8');
-  oval(c, 0.47, -0.62, 0.1, 0.1, SKIN);
+  // Mão de trás
+  oval(c, -0.4, -0.5, 0.1, 0.1, SKIN_DARK, 0.06);
   // Lenço por trás da cabeça
   curve(c, 'M-.5 -.78C-.66 -1.1 -.56 -1.78 0 -1.8 .56 -1.78 .62 -1.1 .46 -.78L.28 -.7 -.32 -.7Z', look.color);
   inside(
@@ -274,50 +207,227 @@ export function tower(c: C, look: EmpireLook): void {
   flag(c, look, 0.3, -1.72, 0.86, 0.5);
 }
 
-/** Trono, estágio 1: a fogueira com o estandarte do império. */
-export function camp(c: C, look: EmpireLook): void {
-  oval(c, 0, 0.08, 0.92, 0.42, '#D9A25C');
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + 0.3;
-    oval(c, Math.cos(a) * 0.78, 0.08 + Math.sin(a) * 0.33, 0.17, 0.13, i % 2 ? '#C9C2D6' : '#EDE8F5', 0.06);
-  }
-  poly(c, [[-0.46, 0.22], [-0.38, 0.04], [0.44, -0.14], [0.5, 0.04]], '#9A5A2E', 0.065);
-  poly(c, [[0.46, 0.22], [0.38, 0.04], [-0.44, -0.14], [-0.5, 0.04]], '#B8713C', 0.065);
-  curve(c, 'M0 -1.16C.12 -.86 .46 -.7 .42 -.3 .4 -.02 .2 .1 0 .1 -.2 .1 -.42 -.04 -.42 -.32 -.42 -.54 -.28 -.62 -.24 -.82 -.12 -.76 -.08 -.7 -.06 -.62 .02 -.76 .06 -.96 0 -1.16Z', '#F07A1F');
-  curve(c, 'M.02 -.62C.1 -.44 .26 -.36 .24 -.16 .22 0 .12 .06 0 .06 -.12 .06 -.24 -.02 -.24 -.16 -.24 -.3 -.14 -.32 -.1 -.42 -.02 -.38 .02 -.48 .02 -.62Z', '#FFD95A', 0);
-  flag(c, look, 0.78, 0.02, 1.75, 0.74);
+const WOOD = '#B8713C';
+const WOOD_DARK = '#8A4E28';
+const WOOD_LIGHT = '#DDA066';
+const STONE = '#BDB3D0';
+const STONE_DARK = '#8E83A6';
+const STONE_LIGHT = '#E6E0F0';
+
+/** Casa do império, do barraco ao castelo. A cor do telhado é a do império. */
+export function house(c: C, look: EmpireLook, level: number): void {
+  if (level === 1) return hut(c, look);
+  if (level === 2) return cottage(c, look);
+  if (level === 3) return manor(c, look);
+  if (level === 4) return fort(c, look);
+  castle(c, look);
 }
 
-/** Trono, estágio 2: tenda listrada. */
-export function tent(c: C, look: EmpireLook): void {
-  oval(c, 0, 0.16, 1.12, 0.42, '#D9A25C');
-  poly(c, [[-1.02, 0.2], [0, -1.5], [1.02, 0.2]], LINEN);
-  poly(c, [[-1.02, 0.2], [0, -1.5], [-0.62, 0.24]], look.color, 0);
-  poly(c, [[0.26, 0.24], [0, -1.5], [0.66, 0.24]], look.color, 0);
-  poly(c, [[-1.02, 0.2], [0, -1.5], [1.02, 0.2]], 'rgba(0,0,0,0)');
-  poly(c, [[-0.3, 0.26], [0, -0.72], [0.26, 0.26]], '#5A2A4A', 0.065);
-  poly(c, [[-0.3, 0.26], [0, -0.72], [-0.12, 0.26]], LINEN_DARK, 0.05);
-  oval(c, 0, -1.5, 0.11, 0.11, GOLD, 0.06);
-  flag(c, look, 0, -1.56, 0.95, 0.62);
+function doorway(c: C, x: number, y: number, w: number, h: number): void {
+  curve(c, `M${x - w} ${y}L${x - w} ${y - h * 0.62}C${x - w} ${y - h * 1.08} ${x + w} ${y - h * 1.08} ${x + w} ${y - h * 0.62}L${x + w} ${y}Z`, WOOD_DARK, 0.06);
+  line(c, [[x, y - 0.04], [x, y - h * 0.86]], WOOD, 0.035);
+  oval(c, x + w * 0.5, y - h * 0.4, 0.04, 0.04, GOLD, 0.03);
+}
+function windowLit(c: C, x: number, y: number, r: number): void {
+  poly(c, [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]], '#FFD95A', 0.055);
+  line(c, [[x, y - r], [x, y + r]], INK, 0.03);
+  line(c, [[x - r, y], [x + r, y]], INK, 0.03);
+}
+function planks(c: C, x0: number, x1: number, y0: number, y1: number, n: number, color: string): void {
+  for (let i = 1; i < n; i++) {
+    const y = y0 + ((y1 - y0) * i) / n;
+    line(c, [[x0 + 0.05, y], [x1 - 0.05, y]], color, 0.035);
+  }
+}
+function tiles(c: C, look: EmpireLook, x0: number, x1: number, y0: number, y1: number, apex: number, rows: number): void {
+  for (let r = 1; r < rows; r++) {
+    const k = r / rows;
+    const y = y1 + (y0 - y1) * k;
+    const a = apex + (x0 - apex) * k;
+    const b = apex + (x1 - apex) * k;
+    line(c, [[a + 0.06, y], [b - 0.06, y]], look.dark, 0.04);
+  }
 }
 
-/** Trono, estágio 3: palácio com dois pilonos. */
-export function palace(c: C, look: EmpireLook): void {
-  poly(c, [[-1.36, 0.36], [-1.24, -0.02], [1.24, -0.02], [1.36, 0.36]], CLAY_DARK);
-  poly(c, [[-0.5, 0.2], [-0.5, -1], [0.5, -1], [0.5, 0.2]], CLAY);
-  poly(c, [[-0.56, -0.96], [-0.56, -1.2], [0.56, -1.2], [0.56, -0.96]], GOLD);
-  curve(c, 'M-.27 .24 -.27 -.54C-.2 -.76 .2 -.76 .27 -.54L.27 .24Z', '#5A2A4A');
-  for (const s of [-1, 1]) {
-    const x = s * 0.8;
-    poly(c, [[x - 0.5, 0.24], [x - 0.36, -1.6], [x + 0.36, -1.6], [x + 0.5, 0.24]], CLAY);
-    poly(c, [[x - 0.5, 0.24], [x - 0.36, -1.6], [x - 0.16, -1.6], [x - 0.24, 0.24]], CLAY_DARK, 0);
-    poly(c, [[x - 0.5, 0.24], [x - 0.36, -1.6], [x + 0.36, -1.6], [x + 0.5, 0.24]], 'rgba(0,0,0,0)');
-    poly(c, [[x - 0.46, -1.52], [x - 0.5, -1.78], [x + 0.5, -1.78], [x + 0.46, -1.52]], CLAY_LIGHT);
-    curve(c, `M${x - 0.2} -1.3 ${x + 0.24} -1.3 ${x + 0.24} -.5 ${x + 0.02} -.34 ${x - 0.2} -.5Z`, look.color, 0.06);
-    symbol(c, look, x + 0.02, -0.9, 0.34, '#fff');
+/** Nível 1: barraco de tábuas com telhado de palha remendado. */
+function hut(c: C, look: EmpireLook): void {
+  oval(c, 0, 0.16, 1, 0.3, '#C99A5B', 0);
+  poly(c, [[-0.66, 0.22], [-0.62, -0.56], [0.62, -0.56], [0.66, 0.22]], WOOD_LIGHT);
+  planks(c, -0.62, 0.62, -0.56, 0.22, 5, WOOD);
+  doorway(c, 0, 0.22, 0.2, 0.56);
+  windowLit(c, 0.42, -0.24, 0.1);
+  poly(c, [[-0.92, -0.42], [-0.5, -1.18], [0.5, -1.18], [0.92, -0.42]], '#E8C25E');
+  for (const x of [-0.6, -0.28, 0.04, 0.36, 0.66]) line(c, [[x, -0.5], [x * 0.62, -1.1]], '#B98A2E', 0.035);
+  poly(c, [[-0.2, -0.9], [0.18, -0.94], [0.22, -0.64], [-0.16, -0.62]], look.color, 0.05);
+  flag(c, look, 0.72, 0.1, 1.7, 0.56);
+}
+
+/** Nível 2: casinha de alvenaria com telha. */
+function cottage(c: C, look: EmpireLook): void {
+  poly(c, [[-0.96, 0.32], [-0.9, 0.08], [0.9, 0.08], [0.96, 0.32]], STONE);
+  poly(c, [[-0.76, 0.2], [-0.76, -0.72], [0.76, -0.72], [0.76, 0.2]], LINEN);
+  for (const x of [-0.76, 0.66]) poly(c, [[x, 0.2], [x, -0.72], [x + 0.1, -0.72], [x + 0.1, 0.2]], WOOD, 0.045);
+  doorway(c, 0, 0.24, 0.22, 0.66);
+  windowLit(c, -0.44, -0.28, 0.13);
+  windowLit(c, 0.44, -0.28, 0.13);
+  poly(c, [[0.44, -1.2], [0.44, -1.74], [0.7, -1.74], [0.7, -1.1]], STONE_DARK, 0.06);
+  poly(c, [[-1.02, -0.6], [-0.56, -1.52], [0.56, -1.52], [1.02, -0.6]], look.color);
+  tiles(c, look, -1, 1, -0.6, -1.52, 0, 4);
+  flag(c, look, -0.3, -1.46, 0.8, 0.5);
+}
+
+/** Nível 3: casarão de dois andares. */
+function manor(c: C, look: EmpireLook): void {
+  poly(c, [[-1.2, 0.36], [-1.12, 0.06], [1.12, 0.06], [1.2, 0.36]], STONE);
+  poly(c, [[-0.98, 0.2], [-0.98, -0.66], [0.98, -0.66], [0.98, 0.2]], STONE_LIGHT);
+  for (const [x, y] of [[-0.8, 0.02], [-0.62, -0.42], [0.7, 0.04], [0.54, -0.44]] as const) line(c, [[x, y], [x + 0.18, y]], STONE_DARK, 0.04);
+  doorway(c, 0, 0.26, 0.26, 0.72);
+  windowLit(c, -0.6, -0.2, 0.14);
+  windowLit(c, 0.6, -0.2, 0.14);
+  poly(c, [[-1.2, -0.54], [-1, -0.88], [1, -0.88], [1.2, -0.54]], look.dark);
+  poly(c, [[-0.72, -0.8], [-0.72, -1.4], [0.72, -1.4], [0.72, -0.8]], LINEN);
+  windowLit(c, -0.32, -1.1, 0.12);
+  windowLit(c, 0.32, -1.1, 0.12);
+  poly(c, [[-0.98, -1.3], [-0.42, -2.1], [0.42, -2.1], [0.98, -1.3]], look.color);
+  tiles(c, look, -0.96, 0.96, -1.3, -2.1, 0, 4);
+  flag(c, look, 0, -2.06, 0.8, 0.56);
+}
+
+function battlement(c: C, x0: number, x1: number, y: number, n: number, fill: string): void {
+  const w = (x1 - x0) / (n * 2 - 1);
+  const pts: Pt[] = [[x0, y + 0.24]];
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * 2 * w;
+    pts.push([x, y - 0.14], [x + w, y - 0.14]);
+    if (i < n - 1) pts.push([x + w, y + 0.02], [x + 2 * w, y + 0.02]);
   }
-  oval(c, 0, -1.08, 0.13, 0.1, '#E4563A', 0.05);
-  flag(c, look, 0, -1.2, 1.15, 0.72);
+  pts.push([x1, y + 0.24]);
+  poly(c, pts, fill, 0.065);
+}
+function blocks(c: C, spots: readonly Pt[], color: string): void {
+  for (const [x, y] of spots) line(c, [[x, y], [x + 0.2, y]], color, 0.045);
+}
+function turret(c: C, look: EmpireLook, x: number, w: number, top: number, cone: number): void {
+  poly(c, [[x - w, 0.26], [x - w * 0.86, top], [x + w * 0.86, top], [x + w, 0.26]], STONE);
+  blocks(c, [[x - w * 0.6, -0.1], [x - 0.02, -0.4], [x - w * 0.6, -0.72]], STONE_DARK);
+  poly(c, [[x - 0.08, top + 0.62], [x - 0.08, top + 0.36], [x + 0.08, top + 0.36], [x + 0.08, top + 0.62]], '#5A3A66', 0.045);
+  battlement(c, x - w * 1.12, x + w * 1.12, top, 3, STONE_LIGHT);
+  if (cone > 0) {
+    poly(c, [[x - w * 1.16, top - 0.08], [x, top - cone], [x + w * 1.16, top - 0.08]], look.color);
+    oval(c, x, top - cone, 0.07, 0.07, GOLD, 0.05);
+  }
+}
+
+/** Nível 4: fortaleza de pedra. */
+function fort(c: C, look: EmpireLook): void {
+  poly(c, [[-1.34, 0.38], [-1.26, 0.06], [1.26, 0.06], [1.34, 0.38]], STONE_DARK);
+  poly(c, [[-0.7, 0.24], [-0.7, -1.24], [0.7, -1.24], [0.7, 0.24]], STONE_LIGHT);
+  blocks(c, [[-0.56, -0.2], [0.34, -0.36], [-0.5, -0.84], [0.3, -0.9]], STONE_DARK);
+  battlement(c, -0.8, 0.8, -1.24, 5, STONE);
+  doorway(c, 0, 0.28, 0.3, 0.86);
+  curve(c, 'M-.2 -1.06 .2 -1.06 .2 -.72 0 -.6 -.2 -.72Z', look.color, 0.055);
+  symbol(c, look, 0, -0.86, 0.26, '#fff');
+  turret(c, look, -0.92, 0.36, -1.3, 0);
+  turret(c, look, 0.92, 0.36, -1.3, 0);
+  flag(c, look, -0.92, -1.34, 0.86, 0.5);
+  flag(c, look, 0.92, -1.34, 0.86, 0.5);
+}
+
+/** Nível 5: castelo com telhados na cor do império e ouro. */
+function castle(c: C, look: EmpireLook): void {
+  poly(c, [[-1.46, 0.42], [-1.38, 0.08], [1.38, 0.08], [1.46, 0.42]], STONE_DARK);
+  poly(c, [[-0.46, -0.9], [-0.42, -1.96], [0.42, -1.96], [0.46, -0.9]], STONE);
+  battlement(c, -0.54, 0.54, -1.96, 4, STONE_LIGHT);
+  poly(c, [[-0.56, -2.04], [0, -2.86], [0.56, -2.04]], look.color);
+  poly(c, [[-0.86, 0.26], [-0.86, -1.1], [0.86, -1.1], [0.86, 0.26]], STONE_LIGHT);
+  blocks(c, [[-0.7, -0.24], [0.48, -0.3], [-0.6, -0.76], [0.4, -0.8]], STONE_DARK);
+  battlement(c, -0.94, 0.94, -1.1, 6, GOLD);
+  doorway(c, 0, 0.3, 0.32, 0.92);
+  windowLit(c, 0, -1.5, 0.13);
+  turret(c, look, -1.06, 0.36, -1.36, 0.86);
+  turret(c, look, 1.06, 0.36, -1.36, 0.86);
+  flag(c, look, 0, -2.8, 0.62, 0.5);
+}
+
+/** Pedaço de muralha: 1 tora, 2 pedra, 3 pedra escura com ouro. `broken` mostra as rachaduras. */
+export function wall(c: C, level: number, broken: boolean): void {
+  if (level === 1) {
+    for (const [x, top] of [[-0.34, -0.86], [0, -0.96], [0.34, -0.84]] as const) {
+      const y = broken ? top + (x === 0 ? 0.36 : 0.16) : top;
+      poly(c, [[x - 0.18, 0.42], [x - 0.18, y], [x, y - 0.22], [x + 0.18, y], [x + 0.18, 0.42]], WOOD, 0.065);
+      line(c, [[x - 0.05, 0.2], [x - 0.05, y + 0.12]], WOOD_DARK, 0.035);
+    }
+    poly(c, [[-0.52, -0.16], [0.52, -0.16], [0.52, 0.02], [-0.52, 0.02]], WOOD_LIGHT, 0.05);
+    return;
+  }
+  const face = level === 2 ? STONE : '#6E5E8C';
+  const top = level === 2 ? STONE_LIGHT : '#9384B4';
+  const joint = level === 2 ? STONE_DARK : '#4B3D68';
+  poly(c, [[-0.52, 0.44], [-0.52, -0.5], [0.52, -0.5], [0.52, 0.44]], face, 0.065, 0.05);
+  for (const y of [-0.2, 0.12]) line(c, [[-0.46, y], [0.46, y]], joint, 0.045);
+  for (const [x, y] of [[-0.14, -0.46], [0.2, -0.16], [-0.24, -0.16], [0, 0.16]] as const) line(c, [[x, y], [x, y + 0.24]], joint, 0.045);
+  poly(c, [[-0.52, -0.46], [-0.52, -0.92], [-0.18, -0.92], [-0.18, -0.74], [0.18, -0.74], [0.18, -0.92], [0.52, -0.92], [0.52, -0.46]], top, 0.065, 0.06);
+  if (level === 3) poly(c, [[-0.52, -0.52], [0.52, -0.52], [0.52, -0.4], [-0.52, -0.4]], GOLD, 0.045);
+  if (broken) {
+    curve(c, 'M-.3 -.7 -.12 -.36 -.26 -.1 .04 .16 -.08 .4', null, 0.06);
+    curve(c, 'M.3 -.6 .18 -.3 .36 -.06', null, 0.05);
+  }
+}
+
+/** Batente da porta: poste com lanterna e bandeirola do império. */
+export function gate(c: C, look: EmpireLook): void {
+  poly(c, [[-0.24, 0.44], [-0.2, -1.24], [0.2, -1.24], [0.24, 0.44]], WOOD);
+  line(c, [[-0.06, 0.2], [-0.05, -1]], WOOD_DARK, 0.04);
+  poly(c, [[-0.32, -1.18], [0, -1.62], [0.32, -1.18]], look.color);
+  curve(c, 'M-.18 -.92 .18 -.92 .18 -.4 0 -.26 -.18 -.4Z', look.color, 0.055);
+  symbol(c, look, 0, -0.64, 0.26, '#fff');
+}
+
+// ---------------------------------------------------------------- ferramentas na mão
+
+/** O cabo passa por (0, 0), que é a mão. */
+export function toolAxe(c: C): void {
+  rod(c, [[-0.02, 0.36], [0.04, -0.72]], WOOD, 0.085);
+  curve(c, 'M-.06 -.5C.02 -.52 .06 -.56 .1 -.62 .2 -.86 .4 -.92 .56 -.84 .62 -.6 .56 -.34 .42 -.2 .32 -.36 .18 -.42 -.04 -.4Z', '#C9D2E6');
+  curve(c, 'M.5 -.8C.56 -.6 .52 -.4 .42 -.26 .5 -.36 .6 -.6 .54 -.82Z', '#FFFFFF', 0);
+  poly(c, [[-0.12, -0.6], [0.14, -0.64], [0.12, -0.36], [-0.1, -0.36]], '#7C86A3', 0.055);
+}
+export function toolSword(c: C): void {
+  poly(c, [[-0.09, -0.14], [-0.11, -0.94], [0, -1.16], [0.11, -0.94], [0.09, -0.14]], '#E3E9F6', 0.065);
+  line(c, [[0, -0.2], [0, -0.92]], '#A9B3CC', 0.045);
+  poly(c, [[-0.26, -0.08], [-0.26, -0.2], [0.26, -0.2], [0.26, -0.08]], GOLD, 0.055);
+  rod(c, [[0, -0.06], [0, 0.2]], '#8A3B2A', 0.08);
+  oval(c, 0, 0.24, 0.08, 0.08, GOLD, 0.05);
+}
+export function toolBow(c: C): void {
+  line(c, [[-0.02, -0.72], [-0.12, 0], [-0.02, 0.62]], '#FFF6E0', 0.035);
+  c.beginPath();
+  c.moveTo(-0.04, -0.74);
+  c.quadraticCurveTo(0.46, -0.4, 0.12, 0);
+  c.quadraticCurveTo(0.44, 0.32, -0.04, 0.64);
+  ink(c, 0.17);
+  c.lineWidth = 0.08;
+  c.strokeStyle = '#C98446';
+  c.stroke();
+  rod(c, [[-0.12, 0], [0.5, 0]], '#F3CE92', 0.04, 0.05);
+  poly(c, [[0.46, -0.09], [0.68, 0], [0.46, 0.09]], '#E3E9F6', 0.045);
+}
+export function arrowShot(c: C): void {
+  rod(c, [[-0.38, 0], [0.24, 0]], '#F3CE92', 0.05, 0.055);
+  poly(c, [[0.2, -0.12], [0.46, 0], [0.2, 0.12]], '#E3E9F6', 0.055);
+  poly(c, [[-0.46, -0.12], [-0.26, -0.03], [-0.26, 0.03], [-0.46, 0.12], [-0.4, 0]], '#E8362F', 0.045);
+}
+/** Etiqueta BOT que fica em cima da cabeça do herói. */
+export function botTag(c: C, look: EmpireLook): void {
+  curve(c, 'M-.42 -.17C-.42 -.24 -.38 -.26 -.34 -.26L.34 -.26C.38 -.26 .42 -.24 .42 -.17L.42 .17C.42 .24 .38 .26 .34 .26L-.34 .26C-.38 .26 -.42 .24 -.42 .17Z', look.dark, 0.05, 0);
+  c.save();
+  c.scale(1 / 100, 1 / 100);
+  c.font = "800 34px 'Cairo Variable', sans-serif";
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle = '#fff';
+  c.fillText('BOT', 0, 3);
+  c.restore();
 }
 
 // ---------------------------------------------------------------- natureza
@@ -357,15 +467,18 @@ export function stump(c: C): void {
   oval(c, 0, -0.2, 0.15, 0.08, '#F3CE92', 0.055);
 }
 
-/** Pedra calcária em blocos. */
+/** Pedra em facetas: topo claro, frente média, lado escuro e uns cristais. */
 export function rock(c: C, variant: number): void {
-  const s = variant === 0 ? 1 : -1;
   c.save();
-  c.scale(s, 1);
-  poly(c, [[-0.62, 0.12], [-0.56, -0.42], [-0.18, -0.66], [0.22, -0.5], [0.3, 0.14]], '#BDB4CF');
-  poly(c, [[-0.56, -0.42], [-0.18, -0.66], [0.22, -0.5], [-0.12, -0.3]], '#F1EDF8', 0.055);
-  poly(c, [[0.08, 0.18], [0.12, -0.22], [0.42, -0.36], [0.68, -0.14], [0.64, 0.18]], '#CFC8DD');
-  poly(c, [[0.12, -0.22], [0.42, -0.36], [0.68, -0.14], [0.4, -0.06]], '#FFFFFF', 0.055);
+  c.scale(variant === 0 ? 1 : -1, 1);
+  curve(c, 'M-.7 .14 -.62 -.34 -.36 -.68 .06 -.74 .38 -.42 .42 .16Z', '#A79DBD');
+  poly(c, [[-0.6, -0.34], [-0.36, -0.65], [0.05, -0.71], [-0.02, -0.4], [-0.34, -0.26]], '#F6F3FC', 0);
+  poly(c, [[0.05, -0.71], [0.36, -0.42], [0.22, -0.2], [-0.02, -0.4]], '#D8D0E7', 0);
+  poly(c, [[-0.34, -0.26], [-0.02, -0.4], [0.22, -0.2], [0.18, 0.12], [-0.3, 0.1]], '#C3B9D6', 0);
+  curve(c, 'M.12 .2 .16 -.16 .42 -.36 .7 -.16 .72 .18Z', '#B7ADCB');
+  poly(c, [[0.19, -0.14], [0.42, -0.32], [0.66, -0.15], [0.42, -0.04]], '#FFFFFF', 0);
+  curve(c, 'M-.3 -.62 -.24 -.5M-.1 -.1 .04 .02', null, 0.035);
+  gleam(c, -0.36, -0.5, 0.05, 0.09, 0.7);
   c.restore();
 }
 export function rubble(c: C): void {
@@ -373,15 +486,22 @@ export function rubble(c: C): void {
   oval(c, 0.14, 0.04, 0.11, 0.08, '#F1EDF8', 0.055);
 }
 
-/** Moita de figos: a comida que não corre. */
+/** Macieira baixa: a comida que não corre. */
 export function bush(c: C, variant: number): void {
-  curve(c, 'M-.62 .1C-.78 -.2 -.62 -.5 -.36 -.52 -.28 -.86 .22 -.9 .34 -.56 .66 -.56 .78 -.2 .6 .1Z', '#2E8B4E');
-  curve(c, 'M-.42 -.12C-.5 -.34 -.36 -.44 -.2 -.44 -.12 -.7 .2 -.7 .28 -.46 .46 -.46 .54 -.28 .44 -.12Z', '#57C173', 0);
-  const fruit: Pt[] = variant === 0 ? [[-0.36, -0.14], [0.02, -0.5], [0.38, -0.2], [0.04, -0.12]] : [[-0.3, -0.36], [0.3, -0.42], [-0.06, -0.1], [0.46, -0.08]];
-  for (const [x, y] of fruit) {
-    oval(c, x, y, 0.13, 0.13, '#E4563A', 0.055);
-    oval(c, x - 0.04, y - 0.04, 0.035, 0.035, '#FFC3A8', 0);
-  }
+  poly(c, [[-0.1, 0.12], [-0.08, -0.2], [0.1, -0.2], [0.13, 0.12]], WOOD, 0.06);
+  curve(c, 'M-.64 -.02C-.86 -.24 -.72 -.56 -.44 -.56 -.4 -.94 .22 -1.02 .36 -.62 .7 -.66 .84 -.26 .62 -.02 .4 .1 -.42 .1 -.64 -.02Z', '#3E9E4B', 0.07, 0.09);
+  curve(c, 'M-.42 -.36C-.46 -.6 -.2 -.62 -.1 -.52 0 -.84 .24 -.78 .26 -.58 .2 -.46 -.2 -.3 -.42 -.36Z', '#67C46A', 0);
+  const fruit: Pt[] = variant === 0 ? [[-0.4, -0.2], [0.04, -0.56], [0.42, -0.26], [0.02, -0.14]] : [[-0.34, -0.42], [0.32, -0.46], [-0.06, -0.16], [0.48, -0.14]];
+  for (const [x, y] of fruit) apple(c, x, y, 0.15);
+}
+export function apple(c: C, x: number, y: number, r: number): void {
+  curve(
+    c,
+    `M${x} ${y - r * 0.7}C${x - r * 0.5} ${y - r * 1.15} ${x - r * 1.15} ${y - r * 0.6} ${x - r} ${y + r * 0.1}C${x - r * 0.9} ${y + r} ${x - r * 0.3} ${y + r * 1.1} ${x} ${y + r * 0.9}C${x + r * 0.3} ${y + r * 1.1} ${x + r * 0.9} ${y + r} ${x + r} ${y + r * 0.1}C${x + r * 1.15} ${y - r * 0.6} ${x + r * 0.5} ${y - r * 1.15} ${x} ${y - r * 0.7}Z`,
+    '#E8362F', 0.05, 0.035,
+  );
+  line(c, [[x, y - r * 0.7], [x + r * 0.2, y - r * 1.4]], INK, 0.04);
+  gleam(c, x - r * 0.45, y - r * 0.2, r * 0.18, r * 0.32, 0.5);
 }
 export function twig(c: C): void {
   curve(c, 'M-.3 .08C-.36 -.1 -.2 -.2 -.08 -.16 -.02 -.28 .18 -.24 .2 -.12 .34 -.1 .34 .04 .28 .08Z', '#7FAE62', 0.06);

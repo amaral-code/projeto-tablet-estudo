@@ -1,7 +1,8 @@
 import type { TextId } from '../i18n';
 import type { IconId } from '../render/art/icons';
+import { basePads } from '../sim/base';
 import { postCost, tameCost } from '../sim/pads';
-import { NEUTRAL, type Match, type ResourceKind } from '../sim/types';
+import { NEUTRAL, type Match, type ResourceKind, type Tool } from '../sim/types';
 import { heroOf, padOf } from '../sim/units';
 
 export interface Hint {
@@ -11,6 +12,8 @@ export interface Hint {
   have?: number;
   need?: number;
   at: { x: number; y: number } | null;
+  /** Ferramenta que este passo pede. */
+  tool?: Tool;
 }
 
 /**
@@ -43,8 +46,8 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
 
   const s = e.stats;
   const cost = postCost(m, empire);
-  const wood = (text: TextId): Hint => ({ text, icon: 'wood', have: Math.min(e.wood, cost), need: cost, at: node('wood') });
-  const site = (text: TextId): Hint => ({ text, icon: 'hammer', at: near(m.sites.filter((x) => x.owner === NEUTRAL)) });
+  const wood = (text: TextId): Hint => ({ text: hero.tool === 'axe' ? text : 'hintAxe', icon: hero.tool === 'axe' ? 'wood' : 'axe', have: Math.min(e.wood, cost), need: cost, at: node('wood'), tool: 'axe' });
+  const site = (text: TextId): Hint => ({ text, icon: 'hammer', at: near(m.sites.filter((x) => x.owner === NEUTRAL && x.kind === 'post')) });
 
   if (s.postsBuilt === 0) return e.wood < cost ? wood('hintWood') : site('hintPost');
   if (s.recruited === 0) {
@@ -53,15 +56,26 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
     return { text: 'hintRecruit', icon: 'soldier', at: padOf(m, m.sites[e.throneSite]) };
   }
   if (s.postsBuilt < 3) return e.wood < cost ? wood('hintGrow') : site('hintGrow');
+  // A base: primeiro a porta da muralha, depois a casa.
+  const pads = basePads(m, empire);
+  if (e.wall === 0) {
+    const door = pads.filter((p) => p.kind === 'door');
+    const c = Math.ceil(Math.min(...door.map((p) => p.cost * (1 - p.progress))));
+    if (e.coin >= c) return { text: 'hintDoor', icon: 'door', at: near(door) };
+    if (e.coin >= c * 0.6) return { text: 'hintCoin', icon: 'coin', have: e.coin, need: c, at: null };
+  }
+  const house = pads.find((p) => p.kind === 'house');
+  if (e.house === 1 && house && e.wall > 0 && e.coin >= house.cost) return { text: 'hintHouse', icon: 'house', at: house };
   if (s.tamed + s.hunted === 0) {
     const c = tameCost(m, empire);
     if (e.food < c) return { text: 'hintTameFood', icon: 'food', have: e.food, need: c, at: node('food') };
     const w = near(m.units.filter((u) => u.alive && u.owner === NEUTRAL));
-    if (w) return { text: 'hintWolf', icon: 'wolf', at: w };
+    if (w) return { text: 'hintWolf', icon: 'sword', at: w, tool: hero.tool === 'axe' ? 'sword' : undefined };
   }
-  if (s.postsTaken + s.thronesTaken === 0 && e.soldiers + e.wolves >= 3) {
-    return { text: 'hintAttack', icon: 'soldier', at: near(m.sites.filter((x) => x.owner !== NEUTRAL && x.owner !== empire && x.level === 1)) };
+  const free = m.sites.some((x) => x.owner === NEUTRAL && x.kind === 'post');
+  if (s.postsBuilt < 6 && free) return e.wood < cost ? wood('hintGrow') : site('hintGrow');
+  if (s.thronesTaken === 0 && e.soldiers + e.wolves >= 5) {
+    return { text: 'hintAttack', icon: 'house', at: near(m.sites.filter((x) => x.throne && x.owner !== empire)) };
   }
-  if (s.postsBuilt < 5) return e.wood < cost ? wood('hintGrow') : site('hintGrow');
   return null;
 }

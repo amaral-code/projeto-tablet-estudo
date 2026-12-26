@@ -10,14 +10,21 @@ export class PathFinder {
   private readonly heap: Int32Array;
   private heapSize = 0;
   private run = 0;
+  /** Água, montanha e muralha: não passa. A muralha muda durante a partida. */
+  readonly blocked: Uint8Array;
+  /** Construções: dá para mirar nelas, mas o caminho desvia. */
+  readonly building: Uint8Array;
 
   constructor(
     private readonly w: number,
     private readonly h: number,
-    private readonly terrain: Uint8Array,
+    terrain: Uint8Array,
     private readonly nodeAt: Int16Array,
   ) {
     const n = w * h;
+    this.blocked = new Uint8Array(n);
+    for (let i = 0; i < n; i++) this.blocked[i] = terrain[i] === LAND ? 0 : 1;
+    this.building = new Uint8Array(n);
     this.g = new Float64Array(n);
     this.f = new Float64Array(n);
     this.from = new Int32Array(n);
@@ -29,10 +36,10 @@ export class PathFinder {
   walkable(x: number, y: number): boolean {
     const cx = Math.floor(x);
     const cy = Math.floor(y);
-    return cx >= 0 && cy >= 0 && cx < this.w && cy < this.h && this.terrain[cy * this.w + cx] === LAND;
+    return cx >= 0 && cy >= 0 && cx < this.w && cy < this.h && this.blocked[cy * this.w + cx] === 0;
   }
 
-  /** Linha reta livre de água e montanha, com folga para o corpo. */
+  /** Linha reta livre de água, montanha, muralha e construção, com folga para o corpo. */
   clear(x0: number, y0: number, x1: number, y1: number): boolean {
     const dx = x1 - x0;
     const dy = y1 - y0;
@@ -45,13 +52,15 @@ export class PathFinder {
       const x = x0 + (dx * i) / steps;
       const y = y0 + (dy * i) / steps;
       if (!this.walkable(x + ox, y + oy) || !this.walkable(x - ox, y - oy)) return false;
+      // Construção no meio obriga a contornar; a do próprio destino, não.
+      if (this.building[Math.floor(y) * this.w + Math.floor(x)] && (x - x1) * (x - x1) + (y - y1) * (y - y1) > 5.3) return false;
     }
     return true;
   }
 
   /** Lista de células do início ao destino, ou null se não há caminho. */
   find(sx: number, sy: number, tx: number, ty: number): number[] | null {
-    const { w, h, terrain, g, f, from, stamp, closed } = this;
+    const { w, h, blocked, building, g, f, from, stamp, closed } = this;
     const start = this.nearestLand(sx, sy);
     const goal = this.nearestLand(tx, ty);
     if (start < 0 || goal < 0) return null;
@@ -83,10 +92,10 @@ export class PathFinder {
           const ny = cy + dy;
           if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
           const n = ny * w + nx;
-          if (terrain[n] !== LAND || closed[n] === run) continue;
+          if (blocked[n] || closed[n] === run) continue;
           const diagonal = dx !== 0 && dy !== 0;
-          if (diagonal && (terrain[cy * w + nx] !== LAND || terrain[ny * w + cx] !== LAND)) continue;
-          const cost = g[c] + (diagonal ? 1.41421356 : 1) + (this.nodeAt[n] >= 0 ? 3 : 0);
+          if (diagonal && (blocked[cy * w + nx] || blocked[ny * w + cx])) continue;
+          const cost = g[c] + (diagonal ? 1.41421356 : 1) + (this.nodeAt[n] >= 0 ? 3 : 0) + (building[n] ? 9 : 0);
           if (stamp[n] === run && cost >= g[n]) continue;
           stamp[n] = run;
           g[n] = cost;
@@ -108,7 +117,7 @@ export class PathFinder {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
           const nx = cx + dx;
           const ny = cy + dy;
-          if (nx >= 0 && ny >= 0 && nx < this.w && ny < this.h && this.terrain[ny * this.w + nx] === LAND) {
+          if (nx >= 0 && ny >= 0 && nx < this.w && ny < this.h && !this.blocked[ny * this.w + nx]) {
             return ny * this.w + nx;
           }
         }

@@ -56,6 +56,10 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
     { name: 'spark', box: [-0.45, -0.45, 0.45, 0.45], paint: P.spark },
     { name: 'heart', box: [-0.35, -0.35, 0.35, 0.35], paint: P.heart },
     { name: 'shadow', box: [-0.55, -0.25, 0.55, 0.25], paint: P.shadow },
+    { name: 'tool-axe', box: [-0.35, -1.1, 0.75, 0.5], paint: P.toolAxe },
+    { name: 'tool-sword', box: [-0.4, -1.3, 0.4, 0.45], paint: P.toolSword },
+    { name: 'tool-bow', box: [-0.3, -0.95, 0.85, 0.85], paint: P.toolBow },
+    { name: 'arrowShot', box: [-0.6, -0.25, 0.6, 0.25], paint: P.arrowShot },
     { name: 'chipWood', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#D98F52') },
     { name: 'chipStone', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#EDE8F5') },
     { name: 'chipFood', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#E4563A') },
@@ -68,8 +72,13 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
       },
     },
   ];
-  for (const id of ['wood', 'stone', 'food', 'soldier', 'wolf', 'heart', 'tower', 'skull', 'hammer'] satisfies IconId[]) {
-    pieces.push({ name: `i-${id}`, box: [-0.45, -0.45, 0.45, 0.45], paint: (c) => P.icon(c, id, 0, 0, 0.8) });
+  for (const id of ['wood', 'stone', 'food', 'coin', 'soldier', 'wolf', 'heart', 'tower', 'skull', 'hammer', 'axe', 'house', 'wall', 'door'] satisfies IconId[]) {
+    pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
+  }
+  for (const level of [1, 2, 3]) {
+    for (const broken of [false, true]) {
+      pieces.push({ name: `wall${level}${broken ? 'b' : ''}`, box: [-0.6, -1.25, 0.6, 0.5], paint: (c) => P.wall(c, level, broken) });
+    }
   }
   looks.forEach((look, i) => {
     pieces.push(
@@ -78,9 +87,13 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
       { name: `wolf${i}`, box: [-1.05, -1.55, 1.15, 0.1], paint: (c) => P.wolf(c, look) },
       { name: `post${i}`, box: [-1, -1.75, 1.4, 0.45], paint: (c) => P.post(c, look) },
       { name: `tower${i}`, box: [-1.05, -2.7, 1.1, 0.5], paint: (c) => P.tower(c, look) },
-      { name: `camp${i}`, box: [-1.05, -1.85, 1.85, 0.65], paint: (c) => P.camp(c, look) },
-      { name: `tent${i}`, box: [-1.25, -2.65, 1.25, 0.7], paint: (c) => P.tent(c, look) },
-      { name: `palace${i}`, box: [-1.5, -2.5, 1.5, 0.5], paint: (c) => P.palace(c, look) },
+      { name: `house${i}-1`, box: [-1.05, -1.75, 1.6, 0.5], paint: (c) => P.house(c, look, 1) },
+      { name: `house${i}-2`, box: [-1.1, -2.4, 1.1, 0.5], paint: (c) => P.house(c, look, 2) },
+      { name: `house${i}-3`, box: [-1.3, -3, 1.3, 0.5], paint: (c) => P.house(c, look, 3) },
+      { name: `house${i}-4`, box: [-1.5, -2.35, 1.7, 0.5], paint: (c) => P.house(c, look, 4) },
+      { name: `house${i}-5`, box: [-1.6, -3.55, 1.6, 0.55], paint: (c) => P.house(c, look, 5) },
+      { name: `gate${i}`, box: [-0.45, -1.75, 0.45, 0.5], paint: (c) => P.gate(c, look) },
+      { name: `bot${i}`, box: [-0.48, -0.32, 0.48, 0.32], paint: (c) => P.botTag(c, look) },
     );
   });
   for (const ch of GLYPHS) {
@@ -89,9 +102,6 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
 
   // Prateleiras simples: do mais alto para o mais baixo.
   const size = 2048;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const c = canvas.getContext('2d')!;
   const frames = new Map<string, Frame>();
   const sized = pieces.map((p) => ({
     p,
@@ -102,14 +112,26 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
   let x = 2;
   let y = 2;
   let shelf = 0;
-  for (const { p, w, h } of sized) {
+  const at: { x: number; y: number }[] = [];
+  for (const { w, h } of sized) {
     if (x + w + 2 > size) {
       x = 2;
       y += shelf + 4;
       shelf = 0;
     }
-    if (y + h > size) throw new Error(`atlas cheio em ${p.name}`);
     shelf = Math.max(shelf, h);
+    at.push({ x, y });
+    x += w + 4;
+  }
+  // Largura fixa e altura do tamanho que precisar. 4096 cabe em qualquer celular com WebGL dos últimos anos.
+  const tall = Math.ceil((y + shelf + 2) / 256) * 256;
+  if (tall > 4096) throw new Error(`atlas alto demais: ${tall}`);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = tall;
+  const c = canvas.getContext('2d')!;
+  sized.forEach(({ p, w, h }, i) => {
+    const { x, y } = at[i];
     c.save();
     c.beginPath();
     c.rect(x, y, w, h);
@@ -119,8 +141,7 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
     p.paint(c);
     c.restore();
     frames.set(p.name, { x, y, w, h, ox: -p.box[0] / (p.box[2] - p.box[0]), oy: -p.box[1] / (p.box[3] - p.box[1]) });
-    x += w + 4;
-  }
+  });
   return { canvas, frames };
 }
 

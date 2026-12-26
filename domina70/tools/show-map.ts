@@ -14,5 +14,5 @@ for (let y = 0; y < map.h; y++) {
 }
 const land = map.conquerable / (map.w * map.h);
 console.log(
-  `${map.w} x ${map.h}, terra ${(land * 100).toFixed(0)}%, terrenos ${map.sites.length}, alcance ${(coverage(map.terrain, map.w, map.h, map.sites, BALANCE.post.claimRadius) * 100).toFixed(1)}%`,
+  `${map.w} x ${map.h}, terra ${(land * 100).toFixed(0)}%, terrenos ${map.sites.length}, alcance ${(coverage(map, BALANCE) * 100).toFixed(1)}%`,
 );

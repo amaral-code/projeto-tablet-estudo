@@ -21,22 +21,24 @@ function tryGenerate(seed: number, empires: number, cfg: Balance): GameMap | nul
   const h = Math.round(w / m.aspect);
   const rng = new Rng(seed);
   const terrain = carveTerrain(seed, w, h, m);
+  const homes = pickHomes(terrain, w, h, empires, cfg);
+  if (!homes) return null;
+  for (const c of homes) flatten(terrain, w, c, cfg);
   keepLargestLand(terrain, w, h);
+  if (homes.some((c) => terrain[c.cy * w + c.cx] !== LAND)) return null;
 
   let conquerable = 0;
   for (let i = 0; i < terrain.length; i++) if (terrain[i] === LAND) conquerable++;
   if (conquerable < w * h * 0.62) return null;
 
-  const sites = placeSites(terrain, w, h, cfg, rng);
-  if (sites.length < empires * 3) return null;
-  if (coverage(terrain, w, h, sites, cfg.post.claimRadius) < 0.96) return null;
-
-  const thrones = pickThrones(sites, empires, w, h);
-  if (!thrones) return null;
-  rng.shuffle(thrones);
+  // As casas são sempre os primeiros terrenos da lista.
+  const sites = placeSites(terrain, w, h, cfg, rng, homes);
+  if (sites.length < empires * 4) return null;
+  const thrones = homes.map((_, i) => i);
+  if (coverage({ terrain, w, h, sites, thrones }, cfg) < 0.96) return null;
 
   const nodes = placeNodes(terrain, w, h, sites, thrones, cfg, rng);
-  const dens = placeDens(terrain, w, h, sites, thrones, rng);
+  const dens = placeDens(terrain, w, h, sites, thrones, cfg, rng);
   if (dens.length < empires) return null;
   return { seed, w, h, terrain, conquerable, sites, thrones, nodes, dens };
 }
@@ -112,10 +114,11 @@ function clearAround(terrain: Uint8Array, w: number, h: number, cx: number, cy: 
   return true;
 }
 
-function placeSites(terrain: Uint8Array, w: number, h: number, cfg: Balance, rng: Rng): GameMap['sites'] {
+function placeSites(terrain: Uint8Array, w: number, h: number, cfg: Balance, rng: Rng, homes: GameMap['sites']): GameMap['sites'] {
   const spacing = cfg.map.siteSpacing;
-  const sites: GameMap['sites'] = [];
+  const sites: GameMap['sites'] = homes.slice();
   const farFrom = (cx: number, cy: number, min: number) =>
+    homes.every((c) => !inBase(cfg, c, cx, cy, 2)) &&
     sites.every((s) => (s.cx - cx) * (s.cx - cx) + (s.cy - cy) * (s.cy - cy) >= min * min);
 
   // Malha de colmeia com um pouco de bagunça.
@@ -138,11 +141,15 @@ function placeSites(terrain: Uint8Array, w: number, h: number, cfg: Balance, rng
   // Cobre os buracos: qualquer terra longe de todo terreno marcado ganha um por perto.
   const reach = cfg.post.claimRadius * 0.96;
   const gap = new Float64Array(w * h).fill(Infinity);
-  const measure = (s: { cx: number; cy: number }) => {
+  const extra = cfg.throne.claimRadius - cfg.post.claimRadius;
+  const measure = (s: { cx: number; cy: number }, i: number) => {
+    // A casa alcança mais longe que um posto: conta a folga dela.
+    const bonus = i < homes.length ? extra : 0;
     for (let i = 0; i < gap.length; i++) {
       const x = i % w;
       const y = (i - x) / w;
-      gap[i] = Math.min(gap[i], (s.cx - x) * (s.cx - x) + (s.cy - y) * (s.cy - y));
+      const d = Math.max(0, Math.sqrt((s.cx - x) * (s.cx - x) + (s.cy - y) * (s.cy - y)) - bonus);
+      gap[i] = Math.min(gap[i], d * d);
     }
   };
   sites.forEach(measure);
@@ -173,52 +180,81 @@ function placeSites(terrain: Uint8Array, w: number, h: number, cfg: Balance, rng
     gap[worst] = 0;
     if (best) {
       sites.push(best);
-      measure(best);
+      measure(best, sites.length - 1);
     }
   }
   return sites;
 }
 
-export function coverage(terrain: Uint8Array, w: number, h: number, sites: GameMap['sites'], radius: number): number {
+/** Parte da terra que algum terreno marcado alcança. */
+export function coverage(map: Pick<GameMap, 'terrain' | 'w' | 'h' | 'sites' | 'thrones'>, cfg: Balance): number {
+  const { terrain, w, h, sites, thrones } = map;
   let land = 0;
   let covered = 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (terrain[y * w + x] !== LAND) continue;
       land++;
-      if (sites.some((s) => (s.cx - x) * (s.cx - x) + (s.cy - y) * (s.cy - y) <= radius * radius)) covered++;
+      const hit = sites.some((s, i) => {
+        const r = i < thrones.length ? cfg.throne.claimRadius : cfg.post.claimRadius;
+        return (s.cx - x) * (s.cx - x) + (s.cy - y) * (s.cy - y) <= r * r;
+      });
+      if (hit) covered++;
     }
   }
   return covered / land;
 }
 
-/** Tronos o mais longe possível uns dos outros: tenta cada terreno como ponto de partida. */
-function pickThrones(sites: GameMap['sites'], empires: number, w: number, h: number): number[] | null {
-  let best: number[] | null = null;
+/** Dentro da base (muralha inclusa), com `pad` células de folga. */
+export function inBase(cfg: Balance, c: { cx: number; cy: number }, x: number, y: number, pad = 0): boolean {
+  const b = cfg.wall;
+  return Math.abs(x - c.cx) <= b.side + pad && y >= c.cy - b.up - pad && y <= c.cy + b.down + pad;
+}
+
+/** Casas o mais longe possível umas das outras, só onde cabe a base inteira: tenta vários pontos de partida. */
+function pickHomes(terrain: Uint8Array, w: number, h: number, empires: number, cfg: Balance): GameMap['sites'] | null {
+  const b = cfg.wall;
+  const spots: GameMap['sites'] = [];
+  const box = (b.side * 2 + 5) * (b.up + b.down + 5);
+  for (let cy = b.up + 3; cy < h - b.down - 3; cy += 2) {
+    for (let cx = b.side + 3; cx < w - b.side - 3; cx += 2) {
+      let land = 0;
+      for (let y = cy - b.up - 2; y <= cy + b.down + 2; y++) {
+        for (let x = cx - b.side - 2; x <= cx + b.side + 2; x++) if (terrain[y * w + x] === LAND) land++;
+      }
+      if (land >= box * 0.86) spots.push({ cx, cy });
+    }
+  }
+  let best: GameMap['sites'] | null = null;
   let bestScore = 0;
-  const step = Math.max(1, Math.floor(sites.length / 24));
-  for (let start = 0; start < sites.length; start += step) {
-    const chosen = [start];
-    const dist = sites.map((s) => d2(s, sites[start]));
+  const step = Math.max(1, Math.floor(spots.length / 24));
+  for (let start = 0; start < spots.length; start += step) {
+    const chosen = [spots[start]];
+    const dist = spots.map((s) => d2(s, spots[start]));
     let min = Infinity;
     while (chosen.length < empires) {
-      let far = -1;
-      for (let i = 0; i < sites.length; i++) {
-        const s = sites[i];
-        const margin = Math.min(s.cx, s.cy, w - s.cx, h - s.cy);
-        if (margin >= 4 && (far < 0 || dist[i] > dist[far])) far = i;
-      }
-      if (far < 0) return null;
+      let far = 0;
+      for (let i = 1; i < spots.length; i++) if (dist[i] > dist[far]) far = i;
       min = Math.min(min, dist[far]);
-      chosen.push(far);
-      for (let i = 0; i < sites.length; i++) dist[i] = Math.min(dist[i], d2(sites[i], sites[far]));
+      if (min <= bestScore) break;
+      chosen.push(spots[far]);
+      for (let i = 0; i < spots.length; i++) dist[i] = Math.min(dist[i], d2(spots[i], spots[far]));
     }
-    if (min > bestScore) {
+    if (chosen.length === empires && min > bestScore) {
       bestScore = min;
       best = chosen;
     }
   }
-  return best;
+  // Duas bases nunca encostam.
+  return bestScore >= 16 * 16 ? best : null;
+}
+
+/** Chão firme em toda a base e numa faixa em volta: água e rocha não atrapalham a muralha. */
+function flatten(terrain: Uint8Array, w: number, c: { cx: number; cy: number }, cfg: Balance): void {
+  const b = cfg.wall;
+  for (let y = c.cy - b.up - 1; y <= c.cy + b.down + 2; y++) {
+    for (let x = c.cx - b.side - 1; x <= c.cx + b.side + 1; x++) terrain[y * w + x] = LAND;
+  }
 }
 
 function d2(a: { cx: number; cy: number }, b: { cx: number; cy: number }): number {
@@ -236,6 +272,8 @@ function placeNodes(
 ): GameMap['nodes'] {
   const nodes: GameMap['nodes'] = [];
   const free = (cx: number, cy: number) => {
+    // A base fica livre: muralha, torres e terrenos de obra precisam do espaço.
+    for (const t of thrones) if (inBase(cfg, sites[t], cx, cy, 1)) return false;
     if (cx < 1 || cy < 1 || cx >= w - 1 || cy >= h - 1 || terrain[cy * w + cx] !== LAND) return false;
     if (terrain[cy * w + cx - 1] !== LAND || terrain[cy * w + cx + 1] !== LAND) return false;
     for (const s of sites) {
@@ -262,12 +300,11 @@ function placeNodes(
       }
     }
   };
-  // Todo trono começa com o mesmo quintal: madeira perto, comida e pedra um pouco além.
+  // Toda casa começa com a mesma coisa em volta da base.
   for (const t of thrones) {
-    scatter('wood', sites[t], 3, 2.3, 3.8);
-    scatter('wood', sites[t], 3, 3.5, 6);
-    scatter('food', sites[t], 3, 3, 5.5);
-    scatter('stone', sites[t], 2, 3.5, 6);
+    scatter('wood', sites[t], 6, 7, 9.5);
+    scatter('food', sites[t], 3, 7, 10);
+    scatter('stone', sites[t], 3, 7, 10.5);
   }
   const bag: ResourceKind[] = ['wood', 'wood', 'food', 'stone'];
   for (let i = 0; i < sites.length; i++) {
@@ -285,6 +322,7 @@ function placeDens(
   h: number,
   sites: GameMap['sites'],
   thrones: number[],
+  cfg: Balance,
   rng: Rng,
 ): GameMap['dens'] {
   const dens: GameMap['dens'] = [];
@@ -295,16 +333,15 @@ function placeDens(
       }
     }
     for (const s of sites) if ((s.cx - x) * (s.cx - x) + (s.cy - y) * (s.cy - y) < 6) return false;
-    for (const t of thrones) if (d2(sites[t], { cx: x, cy: y }) < minThrone * minThrone) return false;
+    for (const t of thrones) if (inBase(cfg, sites[t], x, y, minThrone)) return false;
     return dens.every((d) => (d.x - x) * (d.x - x) + (d.y - y) * (d.y - y) > 16);
   };
   // Um lobo ao alcance de cada trono, e o resto espalhado.
   for (const t of thrones) {
     for (let k = 0; k < 200; k++) {
-      const x = Math.floor(sites[t].cx + rng.range(-8, 8));
-      const y = Math.floor(sites[t].cy + rng.range(-8, 8));
-      const d = d2(sites[t], { cx: x, cy: y });
-      if (d < 72 && open(x, y, 5.5)) {
+      const x = Math.floor(sites[t].cx + rng.range(-12, 12));
+      const y = Math.floor(sites[t].cy + rng.range(-13, 13));
+      if (open(x, y, 3)) {
         dens.push({ x: x + 0.5, y: y + 0.5 });
         break;
       }
@@ -314,7 +351,7 @@ function placeDens(
   for (let k = 0; k < 600 && dens.length < want; k++) {
     const x = rng.int(w);
     const y = rng.int(h);
-    if (open(x, y, 7)) dens.push({ x: x + 0.5, y: y + 0.5 });
+    if (open(x, y, 5)) dens.push({ x: x + 0.5, y: y + 0.5 });
   }
   return dens;
 }

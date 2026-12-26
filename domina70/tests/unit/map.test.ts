@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../src/config/balance';
-import { coverage, generateMap } from '../../src/sim/map';
+import { coverage, generateMap, inBase } from '../../src/sim/map';
 import { LAND } from '../../src/sim/types';
 
 describe('mapa', () => {
@@ -14,7 +14,15 @@ describe('mapa', () => {
     const map = generateMap(seed, empires, BALANCE);
     expect(map.thrones).toHaveLength(empires);
     expect(new Set(map.thrones).size).toBe(empires);
-    expect(coverage(map.terrain, map.w, map.h, map.sites, BALANCE.post.claimRadius)).toBeGreaterThan(0.95);
+    expect(coverage(map, BALANCE)).toBeGreaterThan(0.95);
+    // A base inteira de cada casa é chão firme e sem recurso no caminho da muralha.
+    for (const t of map.thrones) {
+      const c = map.sites[t];
+      for (let y = c.cy - BALANCE.wall.up; y <= c.cy + BALANCE.wall.down; y++) {
+        for (let x = c.cx - BALANCE.wall.side; x <= c.cx + BALANCE.wall.side; x++) expect(map.terrain[y * map.w + x]).toBe(LAND);
+      }
+      expect(map.nodes.some((n) => inBase(BALANCE, c, n.cx, n.cy))).toBe(false);
+    }
     for (const s of map.sites) expect(map.terrain[s.cy * map.w + s.cx]).toBe(LAND);
     for (const n of map.nodes) expect(map.terrain[n.cy * map.w + n.cx]).toBe(LAND);
 

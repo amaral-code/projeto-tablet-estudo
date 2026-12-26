@@ -1,11 +1,14 @@
-import type { Command } from '../sim/types';
+import { TOOLS } from '../config/balance';
+import type { Command, Tool } from '../sim/types';
 
 const REACH = 56;
 const DEAD = 7;
 
 /** Um dedo em qualquer lugar vira joystick. No computador o herói segue o mouse, e WASD ou setas também andam. */
 export class Controls {
-  readonly command: Command = { dx: 0, dy: 0 };
+  readonly command: Command & { tool: Tool } = { dx: 0, dy: 0, tool: 'axe' };
+  /** Avisa a tela quando a ferramenta muda pelo teclado. */
+  onTool: (tool: Tool) => void = () => {};
   /** Muda conforme o aparelho em uso, para a dica certa aparecer. */
   mode: 'touch' | 'mouse' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
   enabled = false;
@@ -59,6 +62,11 @@ export class Controls {
       this.mouse = null;
     });
     window.addEventListener('keydown', (e) => {
+      const slot = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+      if (this.enabled && !e.repeat && (slot >= 0 || e.code === 'KeyQ')) {
+        this.command.tool = TOOLS[slot >= 0 ? slot : (TOOLS.indexOf(this.command.tool) + 1) % TOOLS.length];
+        this.onTool(this.command.tool);
+      }
       if (KEYS[e.code]) {
         this.keys.add(e.code);
         if (this.enabled) e.preventDefault();

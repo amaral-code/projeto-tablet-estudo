@@ -1,7 +1,8 @@
 import { CIVS } from '../config/civs';
+import { basePads, raiseHouse, raiseWall, type BasePad } from './base';
 import { claimAround, recountPosts } from './territory';
 import { heroOf, padOf, spawnUnit, ticks } from './units';
-import { NEUTRAL, type Empire, type Match, type ResourceKind, type Site, type Unit } from './types';
+import { NEUTRAL, type Empire, type Good, type Match, type Site, type Unit } from './types';
 
 export function postCost(m: Match, empire: number): number {
   const c = m.cfg.post;
@@ -16,16 +17,21 @@ export function tameCost(m: Match, empire: number): number {
 
 export function soldierCap(m: Match, empire: number): number {
   const c = m.cfg.soldier;
-  return Math.min(c.capMax, Math.floor(c.capBase + c.capPerPost * m.empires[empire].posts));
+  return Math.min(c.capMax, Math.floor(c.capBase + c.capPerPost * m.empires[empire].posts + c.capPerHouseLevel * m.empires[empire].house));
 }
 
 export type Pad =
   | { kind: 'post'; site: Site; x: number; y: number }
   | { kind: 'tower'; site: Site; x: number; y: number }
+  | { kind: 'corner'; site: Site; x: number; y: number }
   | { kind: 'recruit'; site: Site; x: number; y: number };
 
 /** O terreno que este lugar oferece ao império agora, se houver. */
 export function sitePad(m: Match, site: Site, empire: number): Pad | null {
+  if (site.kind === 'corner') {
+    const e = m.empires[empire];
+    return site.base === e.throneSite && e.alive && e.wall > 0 && site.level === 0 ? { kind: 'corner', site, x: site.x, y: site.y } : null;
+  }
   if (site.owner === NEUTRAL) return { kind: 'post', site, x: site.x, y: site.y };
   if (site.owner !== empire) return null;
   const p = padOf(m, site);
@@ -39,6 +45,7 @@ export function stepPads(m: Match): void {
     const hero = heroOf(m, e.id);
     if (!hero.alive) continue;
     if (choosePad(m, e, hero)) continue;
+    if (stepBase(m, e, hero)) continue;
 
     const near = m.siteNear[Math.floor(hero.y) * m.map.w + Math.floor(hero.x)];
     const pad = near >= 0 ? sitePad(m, m.sites[near], e.id) : null;
@@ -63,7 +70,7 @@ function armed(m: Match, e: Empire, key: number): boolean {
 }
 
 /** Anda o progresso conforme o bolso deixa, tirando um recurso por vez. */
-function advance(m: Match, e: Empire, kind: ResourceKind, cost: number, sec: number, from: number, x: number, y: number): number {
+function advance(m: Match, e: Empire, kind: Good, cost: number, sec: number, from: number, x: number, y: number): number {
   const to = Math.min(1, from + 1 / ticks(sec));
   const paid = Math.floor(from * cost + 1e-6);
   const due = to >= 1 ? cost : Math.floor(to * cost + 1e-6);
@@ -76,7 +83,45 @@ function advance(m: Match, e: Empire, kind: ResourceKind, cost: number, sec: num
   return to;
 }
 
-function build(m: Match, e: Empire, site: Site, kind: 'post' | 'tower'): void {
+/** Casa, porta e muralha: só o dono paga, pisando no terreno da obra. */
+function stepBase(m: Match, e: Empire, hero: Unit): boolean {
+  const s = m.sites[e.throneSite];
+  if (Math.abs(hero.x - s.x) > 6 || Math.abs(hero.y - s.y) > 8) return false;
+  // Moeda só sai com o herói quase parado: passar pela porta não pode custar dinheiro.
+  if (hero.vx * hero.vx + hero.vy * hero.vy > 4) return false;
+  let best: BasePad | null = null;
+  let bestD = 0.9 * m.cfg.pad.radius * m.cfg.pad.radius;
+  for (const p of basePads(m, e.id)) {
+    const d = (hero.x - p.x) * (hero.x - p.x) + (hero.y - p.y) * (hero.y - p.y);
+    if (d <= bestD) {
+      bestD = d;
+      best = p;
+    }
+  }
+  if (!best) return false;
+  const pad: BasePad = best;
+  if (!armed(m, e, 50000 + (pad.kind === 'house' ? 0 : pad.kind === 'wall' ? 1 : 2 + pad.door))) return true;
+  const sec = pad.kind === 'house' ? m.cfg.throne.buildSec : m.cfg.wall.buildSec;
+  const p = advance(m, e, 'coin', pad.cost, sec, pad.progress, pad.x, pad.y);
+  const done = p >= 1;
+  if (pad.kind === 'house') e.work.house = done ? 0 : p;
+  else if (pad.kind === 'wall') e.work.wall = done ? 0 : p;
+  else e.work.doors[pad.door] = done ? 0 : p;
+  if (!done) return true;
+  if (pad.kind === 'house') raiseHouse(m, e.id);
+  else if (pad.kind === 'wall') raiseWall(m, e.id, Math.min(e.wall + 1, m.cfg.wall.hp.length), e.door);
+  else {
+    // O que já tinha ido para as outras portas volta para o bolso.
+    e.work.doors.forEach((part, d) => {
+      if (d !== pad.door) e.coin += Math.floor(part * pad.cost + 1e-6);
+    });
+    e.work.doors = [0, 0, 0];
+    raiseWall(m, e.id, 1, pad.door);
+  }
+  return true;
+}
+
+function build(m: Match, e: Empire, site: Site, kind: 'post' | 'tower' | 'corner'): void {
   if (site.payer !== e.id) {
     // Quem chegou antes e ainda está em cima tem a vez.
     if (site.payer !== NEUTRAL && m.empires[site.payer].alive) {
@@ -87,11 +132,13 @@ function build(m: Match, e: Empire, site: Site, kind: 'post' | 'tower'): void {
     site.payer = e.id;
     site.progress = 0;
   }
-  const p = kind === 'post' ? site : padOf(m, site);
+  const p = kind === 'tower' ? padOf(m, site) : site;
   site.progress =
     kind === 'post'
       ? advance(m, e, 'wood', postCost(m, e.id), m.cfg.post.buildSec, site.progress, p.x, p.y)
-      : advance(m, e, 'stone', m.cfg.tower.costStone, m.cfg.tower.buildSec, site.progress, p.x, p.y);
+      : kind === 'corner'
+        ? advance(m, e, 'coin', m.cfg.tower.costCoin, m.cfg.tower.buildSec, site.progress, p.x, p.y)
+        : advance(m, e, 'stone', m.cfg.tower.costStone, m.cfg.tower.buildSec, site.progress, p.x, p.y);
   if (site.progress < 1) return;
   site.progress = 0;
   site.payer = NEUTRAL;
@@ -101,10 +148,12 @@ function build(m: Match, e: Empire, site: Site, kind: 'post' | 'tower'): void {
     m.events.push({ type: 'built', empire: e.id, site: site.id, level: 1 });
     claimAround(m, site);
   } else {
+    site.owner = e.id;
     site.level = 2;
-    site.hp += m.cfg.tower.hp - site.maxHp;
     site.maxHp = m.cfg.tower.hp;
+    site.hp = site.maxHp;
     e.stats.towersBuilt++;
+    recountPosts(m);
     m.events.push({ type: 'built', empire: e.id, site: site.id, level: 2 });
   }
 }
@@ -149,8 +198,10 @@ function choosePad(m: Match, e: Empire, hero: Unit): boolean {
       if (w.hunt < 1) return true;
       w.alive = false;
       e.food += c.huntFood;
+      e.coin += c.huntCoin;
+      e.stats.coins += c.huntCoin;
       e.stats.hunted++;
-      m.events.push({ type: 'hunt', unit: w.id, empire: e.id, x: w.x, y: w.y, food: c.huntFood });
+      m.events.push({ type: 'hunt', unit: w.id, empire: e.id, x: w.x, y: w.y, food: c.huntFood, coin: c.huntCoin });
       m.wildRespawns.push(m.tick + ticks(c.respawnSec));
       return true;
     }

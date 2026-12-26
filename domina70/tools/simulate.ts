@@ -31,6 +31,9 @@ interface Result {
   towers: number;
   recruited: number;
   thrones: number;
+  house: number;
+  wall: number;
+  coins: number;
   leadAt: number[];
   neutralAt: number[];
   armyAt: number[];
@@ -51,6 +54,7 @@ function play(seed: number, job: Job): Result {
   };
   const m = createMatch(setup);
   const bots = m.empires.map((e) => new Bot(e.id, BOT_PROFILES.equilibrado, e.id === 0 && job.player ? job.player : job.bots, seed));
+  let walls = 0;
   let firstPost = 0;
   let firstFall = 0;
   let neutralGone = 0;
@@ -64,12 +68,13 @@ function play(seed: number, job: Job): Result {
     step(m, bots.map((b) => b.command(m)));
     for (const ev of m.events) {
       if (ev.type === 'built' && !firstPost && ev.empire === 0) firstPost = m.tick / TICK_RATE;
+      if (ev.type === 'wall' && ev.level === 1) walls++;
       if (ev.type === 'eliminated') {
         if (!firstFall) firstFall = m.tick / TICK_RATE;
         if (ev.empire === 0) playerOut = m.tick / TICK_RATE;
       }
     }
-    if (!neutralGone && m.sites.every((s) => s.owner >= 0)) neutralGone = m.tick / TICK_RATE;
+    if (!neutralGone && m.sites.every((s) => s.owner >= 0 || s.kind === 'corner')) neutralGone = m.tick / TICK_RATE;
     maxUnits = Math.max(maxUnits, m.units.length);
     if (m.tick % (60 * TICK_RATE) === 0) {
       const cells = m.empires.map((e) => e.cells);
@@ -91,6 +96,9 @@ function play(seed: number, job: Job): Result {
     towers: sum((e) => e.stats.towersBuilt),
     recruited: sum((e) => e.stats.recruited),
     thrones: sum((e) => e.stats.thronesTaken),
+    house: Math.max(...m.empires.map((e) => e.house)),
+    wall: walls / m.empires.length,
+    coins: sum((e) => e.stats.coins),
     heroDeaths: sum((e) => e.stats.heroDeaths),
     leadAt,
     neutralAt,
@@ -112,13 +120,16 @@ function report(rs: Result[], job: Job): void {
   const by = (c: string) => rs.filter((r) => r.cause === c).length;
   const seen = (f: (r: Result) => number) => clock(avg(f, rs.filter((r) => f(r) > 0)));
   console.log(`${n} partidas, ${job.empires} impérios, bots ${job.bots}${job.player ? `, lugar da pessoa: ${job.player}` : ''}`);
-  console.log(`  fim por 70% ${pct(by('share'))}, por ser o último de pé ${pct(by('last'))}, por tempo ${pct(by('time'))}`);
+  console.log(`  fim por 80% ${pct(by('share'))}, por ser o último de pé ${pct(by('last'))}, por tempo ${pct(by('time'))}`);
   console.log(`  duração média    ${clock(avg((r) => r.sec))}   maior território no fim ${(avg((r) => r.share) * 100).toFixed(0)}%`);
+  const spread = (f: (r: Result) => number) => rs.map(f).filter((v) => v > 0).sort((a, b) => a - b).map(clock).join(' ');
+  console.log(`  durações: ${spread((r) => r.sec)}\n  1ª casa cai: ${spread((r) => r.firstFall)}`);
   console.log(`  1º posto ${seen((r) => r.firstPost)} | terrenos livres acabam ${seen((r) => r.neutralGone)} | 1º trono cai ${seen((r) => r.firstFall)}`);
   console.log(`  por partida: postos ${avg((r) => r.built).toFixed(0)}, torres ${avg((r) => r.towers).toFixed(0)}, soldados ${avg((r) => r.recruited).toFixed(0)}, tronos ${avg((r) => r.thrones).toFixed(1)}, quedas de herói ${avg((r) => r.heroDeaths).toFixed(0)}`);
   const curve = (f: (r: Result) => number[], k: number) =>
-    [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (avg((r) => f(r)[i], rs.filter((r) => f(r)[i] !== undefined)) * k).toFixed(0).padStart(3)).join(' ');
-  console.log(`  a cada minuto: líder % ${curve((r) => r.leadAt, 100)} | neutro % ${curve((r) => r.neutralAt, 100)} | exército ${curve((r) => r.armyAt, 1)}`);
+    [1, 3, 5, 7, 9, 11, 13, 15, 17, 19].map((i) => (avg((r) => f(r)[i], rs.filter((r) => f(r)[i] !== undefined)) * k).toFixed(0).padStart(3)).join(' ');
+  console.log(`  nos minutos 2, 4, 6…: líder % ${curve((r) => r.leadAt, 100)} | neutro % ${curve((r) => r.neutralAt, 100)} | exército ${curve((r) => r.armyAt, 1)}`);
+  console.log(`  maior casa: nível ${avg((r) => r.house).toFixed(1)}, impérios com muralha ${(avg((r) => r.wall) * 100).toFixed(0)}%, moedas por partida ${avg((r) => r.coins).toFixed(0)}`);
   const h = avg((r) => r.hunted);
   const t = avg((r) => r.tamed);
   console.log(`  caçar ${h.toFixed(1)} / domar ${t.toFixed(1)} (domar ${((t / (h + t || 1)) * 100).toFixed(0)}%)`);

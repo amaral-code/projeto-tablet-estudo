@@ -11,9 +11,10 @@ async function playUntilEnd(page: Page, limitSec: number): Promise<void> {
     const s = await page.evaluate(() => {
       const d = (window as any).domina;
       if (d.app.state !== 'playing') return null;
-      return d.pilot.command(d.app.current.match) as { dx: number; dy: number };
+      return d.pilot.command(d.app.current.match) as { dx: number; dy: number; tool: string };
     });
     if (!s) return;
+    await page.evaluate((i) => ((window as any).domina.app.controls.command.tool = i), s.tool);
     await touch('touchMove', 195 + s.dx * 56, 640 + s.dy * 56);
     await page.waitForTimeout(40);
   }
@@ -61,7 +62,7 @@ test('partida acelerada chega à tela final e joga de novo', async ({ page }) =>
   await page.evaluate(() => {
     const d = (window as any).domina;
     d.app.start(3);
-    d.stage.speed = 12;
+    d.stage.speed = 30;
     d.pilot = new d.Bot(0, d.BOT_PROFILES.equilibrado, 'normal', 5);
   });
   await playUntilEnd(page, 90);
@@ -72,7 +73,7 @@ test('partida acelerada chega à tela final e joga de novo', async ({ page }) =>
   await page.evaluate(() => ((window as any).domina.stage.speed = 1));
   await page.locator('.result .cta').click();
   await expect(page.locator('.hud.on')).toBeVisible();
-  await expect(page.locator('.clock')).toHaveText(/^(8:00|7:5\d)$/);
+  await expect(page.locator('.clock')).toHaveText(/^(20:00|19:5\d)$/);
 });
 
 test('pausar para o relógio e continuar volta', async ({ page }) => {

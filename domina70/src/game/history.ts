@@ -19,12 +19,11 @@ export class History {
   record(m: Match): void {
     this.lastTick = m.tick;
     for (const e of m.events) {
-      if (e.type !== 'claim' && e.type !== 'release') continue;
-      const owner = e.type === 'claim' ? e.empire : -1;
+      if (e.type !== 'claim') continue;
       for (const c of e.cells) {
         this.tick.push(m.tick);
         this.cell.push(c);
-        this.owner.push(owner);
+        this.owner.push(e.empire);
       }
     }
   }

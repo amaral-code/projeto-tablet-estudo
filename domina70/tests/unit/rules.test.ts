@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE, TICK_RATE } from '../../src/config/balance';
-import { attackUnit, damageSite } from '../../src/sim/combat';
+import { basePads, hitWall, houseOf, raiseHouse, raiseWall, ring } from '../../src/sim/base';
+import { attackUnit, damageSite, siege } from '../../src/sim/combat';
 import { createMatch, fingerprint, step } from '../../src/sim/match';
 import { postCost, tameCost } from '../../src/sim/pads';
 import { share } from '../../src/sim/territory';
@@ -14,7 +15,7 @@ function count(m: Match, owner: number): number {
 function freeSite(m: Match) {
   const t = m.sites[m.empires[0].throneSite];
   return m.sites
-    .filter((s) => s.owner === NEUTRAL)
+    .filter((s) => s.owner === NEUTRAL && s.kind === 'post')
     .sort((a, b) => (a.x - t.x) ** 2 + (a.y - t.y) ** 2 - ((b.x - t.x) ** 2 + (b.y - t.y) ** 2))[0];
 }
 /** Um lobo selvagem sozinho, em chão aberto e longe de qualquer terreno marcado. */
@@ -82,10 +83,11 @@ describe('território', () => {
     e.wood = cost - 5;
     run(m, 40);
     expect(s.owner).toBe(0);
-    expect(e.wood).toBe(0);
+    // O posto pronto já pode render a primeira madeira.
+    expect(e.wood).toBeLessThanOrEqual(1);
   });
 
-  it('derrubar um posto libera a área', () => {
+  it('posto não apanha: a terra só muda de dono quando a casa cai', () => {
     const m = newMatch();
     const s = freeSite(m);
     m.empires[0].wood = 50;
@@ -93,13 +95,27 @@ describe('território', () => {
     run(m, 40);
     const held = m.empires[0].cells;
     damageSite(m, s, 1, 9999);
-    expect(s.owner).toBe(NEUTRAL);
-    expect(m.empires[0].cells).toBeLessThan(held);
-    expect(m.empires[0].cells).toBe(count(m, 0));
-    expect(m.empires[1].wood).toBe(BALANCE.post.lootWood);
+    expect(s.owner).toBe(0);
+    expect(m.empires[0].cells).toBe(held);
   });
 
-  it('derrubar o trono elimina o império e entrega exatamente metade das células', () => {
+  it('torre derrubada volta a ser posto e dá dinheiro a quem derrubou', () => {
+    const m = newMatch();
+    const s = freeSite(m);
+    m.empires[0].wood = 50;
+    m.empires[0].stone = 50;
+    teleport(m, 0, s.x, s.y);
+    run(m, 40);
+    teleport(m, 0, s.x, s.y + BALANCE.pad.offset);
+    run(m, 45);
+    expect(s.level).toBe(2);
+    damageSite(m, s, 1, 99999);
+    expect(s.level).toBe(1);
+    expect(s.owner).toBe(0);
+    expect(m.empires[1].coin).toBe(BALANCE.tower.lootCoin);
+  });
+
+  it('quebrar a casa elimina o império e entrega toda a terra e o cofre', () => {
     const m = newMatch(5);
     const bots = botsFor(m, 5);
     for (let i = 0; i < 70 * TICK_RATE; i++) step(m, bots.map((b) => b.command(m)));
@@ -108,11 +124,16 @@ describe('território', () => {
     const lost = loser.cells;
     const had = winner.cells;
     const neutral = count(m, NEUTRAL);
+    loser.coin = 40;
+    winner.coin = 5;
     damageSite(m, m.sites[loser.throneSite], 1, 999999);
     expect(loser.alive).toBe(false);
     expect(loser.cells).toBe(0);
-    expect(winner.cells).toBe(had + Math.ceil(lost / 2));
-    expect(count(m, NEUTRAL)).toBe(neutral + Math.floor(lost / 2));
+    expect(winner.cells).toBe(had + lost);
+    expect(winner.cells).toBe(count(m, 1));
+    expect(count(m, NEUTRAL)).toBe(neutral);
+    expect(winner.coin).toBe(45);
+    expect(m.walls.some((w) => w.empire === 2)).toBe(false);
     expect(m.sites.some((s) => s.owner === 2)).toBe(false);
     expect(m.units.some((u) => u.owner === 2 && u.alive)).toBe(false);
     // O herói caído continua consultável: a câmera da pessoa eliminada ainda olha para ele.
@@ -122,15 +143,15 @@ describe('território', () => {
 });
 
 describe('fim de partida', () => {
-  it('70% das células encerra com vitória', () => {
+  it('80% das células encerra com vitória', () => {
     const m = newMatch();
-    for (let i = 0; i < m.owner.length && share(m, 0) < 0.71; i++) {
+    for (let i = 0; i < m.owner.length && share(m, 0) < 0.81; i++) {
       if (m.map.terrain[i] !== LAND || m.owner[i] !== NEUTRAL) continue;
       m.owner[i] = 0;
       m.empires[0].cells++;
     }
     // Completa com terra dos outros, se faltar.
-    for (let i = 0; i < m.owner.length && share(m, 0) < 0.71; i++) {
+    for (let i = 0; i < m.owner.length && share(m, 0) < 0.81; i++) {
       if (m.owner[i] <= 0) continue;
       m.empires[m.owner[i]].cells--;
       m.owner[i] = 0;
@@ -154,12 +175,40 @@ describe('fim de partida', () => {
 });
 
 describe('herói', () => {
-  it('corta a árvore só de encostar', () => {
+  it('com o machado na mão, corta a árvore só de encostar', () => {
     const m = newMatch();
     const n = m.nodes.find((k) => k.kind === 'wood')!;
     teleport(m, 0, n.x, n.y + 0.85);
     const ev = run(m, 5 * TICK_RATE);
     expect(ev.filter((e) => e.type === 'gather' && e.empire === 0 && e.kind === 'wood').length).toBeGreaterThanOrEqual(BALANCE.nodes.wood.amount);
+  });
+
+  it.each(['sword', 'bow'] as const)('com %s na mão não corta árvore, avisa e ainda colhe comida', (tool) => {
+    const m = newMatch();
+    const n = m.nodes.find((k) => k.kind === 'wood')!;
+    teleport(m, 0, n.x, n.y + 0.85);
+    const ev = run(m, 3 * TICK_RATE, () => ({ dx: 0, dy: 0, tool }));
+    expect(m.empires[0].wood).toBe(0);
+    expect(ev.some((e) => e.type === 'wrongTool' && e.empire === 0)).toBe(true);
+    const f = m.nodes.find((k) => k.kind === 'food')!;
+    teleport(m, 0, f.x, f.y + 0.85);
+    run(m, 3 * TICK_RATE, () => ({ dx: 0, dy: 0, tool }));
+    expect(m.empires[0].food).toBeGreaterThan(0);
+  });
+
+  it('o arco acerta de longe; a espada só de perto e com mais força', () => {
+    const shoot = (tool: 'sword' | 'bow', gap: number) => {
+      const m = newMatch();
+      const w = wolfInTheOpen(m);
+      teleport(m, 0, w.x, w.y + gap);
+      const ev = run(m, 2, () => ({ dx: 0, dy: 0, tool }));
+      const hp = w.maxHp - w.hp;
+      run(m, 8, () => ({ dx: 0, dy: 0, tool }));
+      return { early: hp, dealt: w.maxHp - w.hp, arrows: ev.length };
+    };
+    expect(shoot('bow', 4).dealt).toBeGreaterThan(0);
+    expect(shoot('sword', 4).dealt).toBe(0);
+    expect(shoot('sword', 1).dealt).toBeGreaterThan(shoot('bow', 1).dealt);
   });
 
   it('caído, volta ao trono em 5 segundos', () => {
@@ -184,6 +233,80 @@ describe('herói', () => {
       if (i % 30) continue;
       for (const u of m.units) if (u.alive) expect(m.map.terrain[Math.floor(u.y) * m.map.w + Math.floor(u.x)]).toBe(LAND);
     }
+  });
+});
+
+describe('base: casa, muralha e porta', () => {
+  it.each([0, 1, 2])('porta %i: a muralha fecha tudo menos a porta escolhida', (door) => {
+    const m = newMatch();
+    const e = m.empires[0];
+    const c = BALANCE.wall;
+    const s = houseOf(m, 0);
+    const pad = basePads(m, 0).find((p) => p.kind === 'door' && p.door === door)!;
+    e.coin = 200;
+    teleport(m, 0, pad.x, pad.y);
+    run(m, 3 * TICK_RATE);
+    expect(e.wall).toBe(1);
+    expect(e.door).toBe(door);
+    const full = ring(c, s.cx, s.cy).length;
+    expect(m.walls.filter((w) => w.empire === 0)).toHaveLength(full - 3);
+    // Pela porta passa; pelos outros lados não.
+    const open = s.cx + c.doors[door];
+    expect(m.paths.clear(open + 0.5, s.cy + c.down + 1.5, open + 0.5, s.cy + c.down - 0.5)).toBe(true);
+    expect(m.paths.walkable(s.cx - c.side + 0.5, s.y)).toBe(false);
+    expect(m.paths.find(s.x, s.y + 3, s.x, s.cy - c.up - 1.5)!.length).toBeGreaterThan(c.up + c.down);
+  });
+
+  it('a muralha segura o herói e cede depois de apanhar', () => {
+    const m = newMatch();
+    raiseWall(m, 1, 1, 1);
+    const s = houseOf(m, 1);
+    const x = s.cx + BALANCE.wall.side + 1.4;
+    m.siteNear.fill(-1);
+    for (const u of m.units) if (u.kind === 'wolf') u.alive = false;
+    const w = m.walls.find((k) => k.cell === s.cy * m.map.w + s.cx + BALANCE.wall.side)!;
+    teleport(m, 0, x + 0.3, s.y);
+    run(m, 20, () => ({ dx: -1, dy: 0, tool: 'axe' }));
+    expect(heroOf(m, 0).x).toBeGreaterThan(s.cx + BALANCE.wall.side + 1);
+    expect(w.hp).toBeLessThan(w.maxHp);
+    hitWall(m, w, 0, 9999);
+    expect(m.wallAt[w.cell]).toBe(-1);
+    expect(m.paths.walkable(w.x, w.y)).toBe(true);
+  });
+
+  it('subir a casa custa moedas e aumenta a vida', () => {
+    const m = newMatch();
+    const e = m.empires[0];
+    const s = houseOf(m, 0);
+    const before = s.maxHp;
+    const pad = basePads(m, 0).find((p) => p.kind === 'house')!;
+    e.coin = pad.cost;
+    teleport(m, 0, pad.x, pad.y);
+    run(m, 3 * TICK_RATE);
+    expect(e.house).toBe(2);
+    expect(e.coin).toBeLessThan(5);
+    expect(s.maxHp).toBeGreaterThan(before);
+    for (let i = 0; i < 3; i++) raiseHouse(m, 0);
+    expect(basePads(m, 0).some((p) => p.kind === 'house')).toBe(false);
+  });
+
+  it('bater na casa inimiga já rouba parte do cofre', () => {
+    const m = newMatch();
+    const s = houseOf(m, 1);
+    m.empires[1].coin = 100;
+    teleport(m, 0, s.x, s.y - 1.6);
+    heroOf(m, 0).hp = heroOf(m, 0).maxHp = 9999;
+    teleport(m, 1, 5, 5);
+    run(m, 2 * TICK_RATE);
+    expect(m.empires[0].coin).toBeGreaterThan(0);
+    expect(m.empires[0].stats.looted).toBeGreaterThan(0);
+  });
+
+  it('na hora do cerco as construções apanham mais', () => {
+    const m = newMatch();
+    expect(siege(m)).toBe(1);
+    m.tick = BALANCE.match.siegeFullSec * TICK_RATE;
+    expect(siege(m)).toBe(BALANCE.match.siegeMax);
   });
 });
 
@@ -233,6 +356,7 @@ describe('lobo: caçar ou domar', () => {
     const m = newMatch();
     const w = weaken(m);
     teleport(m, 0, m.sites[m.empires[0].throneSite].x, m.sites[m.empires[0].throneSite].y + 3);
+    m.units = m.units.filter((u) => u.kind !== 'wolf' || u === w);
     run(m, (BALANCE.wolf.weakSec + 1) * TICK_RATE);
     expect(w.mood).toBe('calm');
     expect(w.owner).toBe(NEUTRAL);

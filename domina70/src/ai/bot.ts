@@ -1,12 +1,14 @@
 import { TICK_RATE } from '../config/balance';
 import { DIFFICULTY, type BotProfile, type Difficulty } from '../config/bots';
+import { basePads, type BasePad } from '../sim/base';
+import { attackable, siege } from '../sim/combat';
 import { postCost, sitePad, soldierCap, tameCost } from '../sim/pads';
 import { Rng } from '../sim/rng';
 import { share } from '../sim/territory';
 import { heroOf, padOf } from '../sim/units';
-import { NEUTRAL, RESOURCES, type Command, type Match, type ResourceKind, type Site, type Unit } from '../sim/types';
+import { NEUTRAL, RESOURCES, type Command, type Match, type ResourceKind, type Site, type Tool, type Unit } from '../sim/types';
 
-type GoalKind = 'gather' | 'build' | 'tower' | 'recruit' | 'wolf' | 'attack' | 'defend' | 'home' | 'idle';
+type GoalKind = 'gather' | 'build' | 'tower' | 'recruit' | 'wolf' | 'attack' | 'defend' | 'home' | 'base' | 'corner' | 'idle';
 
 interface Goal {
   kind: GoalKind;
@@ -19,7 +21,7 @@ const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
 
 /**
  * Bot por valor: olha as opções, dá nota a cada uma e segue a melhor, com um pouco de variação.
- * Só devolve um vetor de movimento, a mesma coisa que o dedo da pessoa faz.
+ * Só devolve direção e ferramenta, a mesma coisa que os dedos da pessoa fazem.
  */
 export class Bot {
   goal: Goal = IDLE;
@@ -35,6 +37,10 @@ export class Bot {
   private lastY = 0;
   private dodgeUntil = 0;
   private dodge = 1;
+  private tool: Tool = 'axe';
+  private toolAt = 0;
+  /** Porta preferida deste bot na partida. */
+  private readonly door: number;
 
   constructor(
     readonly empire: number,
@@ -44,6 +50,7 @@ export class Bot {
   ) {
     this.rng = new Rng(seed * 31 + empire * 977 + 5);
     this.thinkAt = this.rng.int(20);
+    this.door = this.rng.int(3);
   }
 
   command(m: Match): Command {
@@ -66,8 +73,38 @@ export class Bot {
         this.goal = IDLE;
       }
     }
-    return this.steer(m, hero);
+    const cmd = this.steer(m, hero);
+    cmd.tool = this.pickTool(m, hero);
+    return cmd;
   }
+
+  /** Machado para coletar e derrubar construção, espada de perto, arco enquanto o inimigo ainda está longe. */
+  private pickTool(m: Match, hero: Unit): Tool {
+    if (m.tick < this.toolAt) return this.tool;
+    this.toolAt = m.tick + 12;
+    let foe = Infinity;
+    let site = false;
+    for (const u of m.units) {
+      if (!u.alive || u.owner === this.empire) continue;
+      if (u.owner === NEUTRAL && (this.goal.kind !== 'wolf' || u.id !== this.goal.id || u.mood === 'weak')) continue;
+      foe = Math.min(foe, (u.x - hero.x) * (u.x - hero.x) + (u.y - hero.y) * (u.y - hero.y));
+    }
+    for (const s of m.sites) {
+      if (attackable(s, this.empire) && (s.x - hero.x) * (s.x - hero.x) + (s.y - hero.y) * (s.y - hero.y) < 9) site = true;
+    }
+    if (foe < 6) this.tool = 'sword';
+    else if (foe < 34 && !(site && this.goal.kind === 'attack')) this.tool = 'bow';
+    else this.tool = 'axe';
+    return this.tool;
+  }
+
+  /** Obra da base que este bot quer fazer agora: casa, porta escolhida ou muralha. */
+  private basePad(m: Match, id: number): BasePad | null {
+    const pads = basePads(m, this.empire);
+    if (id === 0) return pads.find((p) => p.kind === 'house') ?? null;
+    return pads.find((p) => (p.kind === 'door' && p.door === this.door) || p.kind === 'wall') ?? null;
+  }
+
 
   private stillValid(m: Match): boolean {
     const g = this.goal;
@@ -75,7 +112,9 @@ export class Bot {
     if (g.kind === 'gather') return m.nodes[g.id].left > 0;
     if (g.kind === 'build') return m.sites[g.id].owner === NEUTRAL;
     if (g.kind === 'tower') return m.sites[g.id].owner === this.empire && m.sites[g.id].level === 1;
-    if (g.kind === 'attack') return m.sites[g.id].owner !== NEUTRAL && m.sites[g.id].owner !== this.empire;
+    if (g.kind === 'attack') return attackable(m.sites[g.id], this.empire);
+    if (g.kind === 'base') return this.basePad(m, g.id) !== null;
+    if (g.kind === 'corner') return m.sites[g.id].level === 0;
     if (g.kind === 'wolf') {
       const w = m.byId.get(g.id);
       return !!w && w.alive && w.owner === NEUTRAL;
@@ -105,7 +144,7 @@ export class Bot {
     let freeSite = false;
     let nearFree = Infinity;
     for (const s of m.sites) {
-      if (s.owner !== NEUTRAL) continue;
+      if (s.owner !== NEUTRAL || s.kind === 'corner') continue;
       freeSite = true;
       const d = far(s.x, s.y);
       nearFree = Math.min(nearFree, d);
@@ -129,6 +168,18 @@ export class Bot {
         if (s.owner !== this.empire || s.level !== 1) continue;
         const pad = padOf(m, s);
         consider('tower', s.id, p.upgrade * (5.2 + this.risk(m, s) * 1.6 - far(pad.x, pad.y) * 0.24));
+      }
+    }
+
+    const home = m.sites[e.throneSite];
+    for (let id = 0; id < 2; id++) {
+      const pad = this.basePad(m, id);
+      if (!pad || e.coin < pad.cost * (1 - pad.progress)) continue;
+      consider('base', id, p.upgrade * ((id === 0 ? 7.4 : e.wall === 0 ? 7 : 5.6) - far(pad.x, pad.y) * 0.1));
+    }
+    if (e.wall > 0 && e.coin >= m.cfg.tower.costCoin) {
+      for (const s of m.sites) {
+        if (s.kind === 'corner' && s.base === home.id && s.level === 0) consider('corner', s.id, p.upgrade * (6 - far(s.x, s.y) * 0.1));
       }
     }
 
@@ -170,9 +221,13 @@ export class Bot {
     // Guerra: compara a força do bando com o que espera do outro lado.
     const late = m.tick / (m.cfg.match.durationSec * TICK_RATE);
     const ready = power * wounded;
+    const sec = m.tick / TICK_RATE;
+    const push = siege(m);
+    // No começo ninguém arrisca o bando; na hora do cerco todo mundo ataca.
+    const courage = p.courage * (1 + clamp01(1 - sec / p.patienceSec) * 1.8) * (push > 1 ? 0.9 : 1);
     const alive = m.empires.filter((o) => o.alive).length;
     for (const s of m.sites) {
-      if (s.owner === NEUTRAL) continue;
+      if (s.owner === NEUTRAL || s.level < 2) continue;
       const d = far(s.x, s.y);
       if (s.owner === this.empire) {
         if (m.tick - s.lastHit < 4 * TICK_RATE) {
@@ -182,16 +237,16 @@ export class Bot {
         }
         continue;
       }
-      const wall = s.throne ? 2 + s.hp / 160 : (s.level === 2 ? 3.8 : 0.8) * (0.5 + 0.5 * (s.hp / s.maxHp));
+      const wall = s.throne ? 2 + s.hp / (160 * push) : 3.8 * (0.5 + 0.5 * (s.hp / s.maxHp));
       const guards = d < 14 ? this.strength(m, s.x, s.y, 7, false) : 1.5;
       const ratio = ready / (wall + guards);
-      if (ratio < p.courage) continue;
+      if (ratio < courage) continue;
       const leader = share(m, s.owner) > 0.4 ? 1.2 : 0;
-      const prize = s.throne ? (alive <= 3 ? 4.5 : 3) : s.level === 2 ? 1 : 1.4;
+      const prize = s.throne ? (alive <= 3 ? 5 : 3.6) + Math.min(1.5, m.empires[s.owner].coin / 60) : 0.4;
       consider(
         'attack',
         s.id,
-        p.attack * (2.6 + prize + leader + Math.min(2.5, ratio - p.courage) + late * 1.5 + (freeSite && nearFree < 14 ? 0 : 2.6) - d * 0.17),
+        p.attack * (2.6 + prize + leader + Math.min(2.5, ratio - courage) + late * 1.5 + (freeSite && nearFree < 14 ? 0 : 2.6) - d * 0.17),
       );
     }
     return best;
@@ -247,6 +302,12 @@ export class Bot {
         return { x: m.nodes[g.id].x, y: m.nodes[g.id].y, stop: 0.9 };
       case 'build':
         return { x: m.sites[g.id].x, y: m.sites[g.id].y, stop: 0.35 };
+      case 'corner':
+        return { x: m.sites[g.id].x, y: m.sites[g.id].y, stop: 0.35 };
+      case 'base': {
+        const p = this.basePad(m, g.id);
+        return p ? { x: p.x, y: p.y, stop: 0.3 } : null;
+      }
       case 'tower':
       case 'recruit': {
         const p = padOf(m, m.sites[g.id]);

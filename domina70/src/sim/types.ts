@@ -1,4 +1,4 @@
-import type { Balance } from '../config/balance';
+import type { Balance, Tool } from '../config/balance';
 import type { CivId } from '../config/civs';
 import type { Rng } from './rng';
 import type { PathFinder } from './path';
@@ -11,11 +11,16 @@ export const NEUTRAL = -1;
 export type ResourceKind = 'wood' | 'stone' | 'food';
 export const RESOURCES: readonly ResourceKind[] = ['wood', 'stone', 'food'];
 
-/** A única entrada do jogo, igual para pessoa e bot. Vetor com tamanho de 0 a 1. */
+/** O que se gasta e se ganha: os recursos do mapa e o dinheiro. */
+export type Good = ResourceKind | 'coin';
+
+/** A única entrada do jogo, igual para pessoa e bot: direção (tamanho de 0 a 1) e o que levar na mão. */
 export interface Command {
   dx: number;
   dy: number;
+  tool?: Tool;
 }
+export type { Tool };
 
 export interface GameMap {
   seed: number;
@@ -38,7 +43,11 @@ export interface Site {
   x: number;
   y: number;
   owner: number;
-  /** 0 vazio, 1 posto, 2 torre. O trono também usa 2. */
+  /** Terreno do mapa, casa do império ou canto da base (só para torre). */
+  kind: 'post' | 'house' | 'corner';
+  /** Casa a que o canto pertence, ou -1. */
+  base: number;
+  /** 0 vazio, 1 posto, 2 torre. A casa também usa 2. */
   level: 0 | 1 | 2;
   throne: boolean;
   hp: number;
@@ -62,6 +71,18 @@ export interface ResourceNode {
   left: number;
   max: number;
   regrowAt: number;
+}
+
+/** Um pedaço de muralha: ocupa uma célula inteira. */
+export interface Wall {
+  id: number;
+  empire: number;
+  cell: number;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  lastHit: number;
 }
 
 export type UnitKind = 'hero' | 'soldier' | 'wolf';
@@ -88,6 +109,8 @@ export interface Unit {
   reviveAt: number;
   readyAt: number;
   lastHurt: number;
+  /** O que o herói leva na mão. */
+  tool: Tool;
   target: number;
   targetSite: number;
   path: number[] | null;
@@ -120,6 +143,13 @@ export interface Empire {
   wood: number;
   stone: number;
   food: number;
+  coin: number;
+  /** Nível da casa (1 a 5), da muralha (0 a 3) e a porta escolhida (0 esquerda, 1 meio, 2 direita). */
+  house: number;
+  wall: number;
+  door: number;
+  /** Obras da base em andamento, de 0 a 1. */
+  work: { house: number; wall: number; doors: [number, number, number] };
   cells: number;
   posts: number;
   soldiers: number;
@@ -142,8 +172,10 @@ export interface EmpireStats {
   recruited: number;
   hunted: number;
   tamed: number;
-  postsTaken: number;
+  towersTaken: number;
   thronesTaken: number;
+  coins: number;
+  looted: number;
   heroDeaths: number;
 }
 
@@ -152,12 +184,18 @@ export type EndCause = 'share' | 'time' | 'last' | 'throne';
 export type SimEvent =
   | { type: 'gather'; empire: number; unit: number; node: number; kind: ResourceKind; amount: number; depleted: boolean }
   | { type: 'regrow'; node: number }
-  | { type: 'pay'; empire: number; kind: ResourceKind; x: number; y: number }
+  | { type: 'pay'; empire: number; kind: Good; x: number; y: number }
   | { type: 'built'; empire: number; site: number; level: 1 | 2 }
   | { type: 'claim'; empire: number; x: number; y: number; cells: number[] }
-  | { type: 'release'; site: number; empire: number; by: number; cells: number[] }
-  | { type: 'income'; empire: number; site: number; kind: ResourceKind }
-  | { type: 'loot'; empire: number; x: number; y: number; wood: number }
+  | { type: 'income'; empire: number; site: number; kind: Good }
+  | { type: 'loot'; empire: number; from: number; x: number; y: number; coin: number }
+  | { type: 'house'; empire: number; level: number; x: number; y: number }
+  | { type: 'wall'; empire: number; level: number; door: number; x: number; y: number }
+  | { type: 'hitWall'; wall: number; by: number; damage: number }
+  | { type: 'wallDown'; empire: number; by: number; x: number; y: number }
+  | { type: 'towerDown'; empire: number; by: number; site: number }
+  | { type: 'arrow'; unit: number; x: number; y: number }
+  | { type: 'wrongTool'; empire: number; node: number; kind: ResourceKind }
   | { type: 'recruit'; empire: number; unit: number }
   | { type: 'hit'; unit: number; by: number; x: number; y: number; damage: number }
   | { type: 'hitSite'; site: number; by: number; damage: number }
@@ -166,7 +204,7 @@ export type SimEvent =
   | { type: 'back'; unit: number; empire: number }
   | { type: 'weak'; unit: number; empire: number }
   | { type: 'recovered'; unit: number }
-  | { type: 'hunt'; unit: number; empire: number; x: number; y: number; food: number }
+  | { type: 'hunt'; unit: number; empire: number; x: number; y: number; food: number; coin: number }
   | { type: 'tame'; unit: number; empire: number; x: number; y: number }
   | { type: 'eliminated'; empire: number; by: number; x: number; y: number }
   | { type: 'end'; winner: number; cause: EndCause };
@@ -190,6 +228,9 @@ export interface Match {
   nodeAt: Int16Array;
   siteNear: Int16Array;
   nearBlocked: Uint8Array;
+  /** Muralha em cada célula, ou -1. */
+  wallAt: Int16Array;
+  walls: Wall[];
   sites: Site[];
   nodes: ResourceNode[];
   units: Unit[];

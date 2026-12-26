@@ -5,9 +5,13 @@ import { Miniature } from '../render/miniature';
 import { soldierCap } from '../sim/pads';
 import { share } from '../sim/territory';
 import { secondsLeft } from '../sim/match';
-import type { Match } from '../sim/types';
+import { TOOLS } from '../config/balance';
+import type { Match, Tool } from '../sim/types';
 import { heroOf } from '../sim/units';
 import type { Hint } from './guide';
+
+type ResId = 'wood' | 'stone' | 'food' | 'coin' | 'soldier' | 'wolf';
+const TOOL_TEXT = { axe: 'toolAxe', sword: 'toolSword', bow: 'toolBow' } as const;
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -25,7 +29,7 @@ export function empireTag(id: number, bot: boolean): string {
   return `<b class="tag" style="--c:${l.color};--d:${l.dark}">${symbolSvg(l.symbol)}${empireName(id)}${bot ? `<em>${t('bot')}</em>` : ''}</b>`;
 }
 
-/** Placar da partida: porcentagem grande, corrida até 70%, recursos, tempo, minimapa, dica e avisos. */
+/** Placar da partida: porcentagem grande, corrida até a meta, recursos, tempo, minimapa, dica e avisos. */
 export class Hud {
   readonly root = el('div', 'hud');
   readonly pauseButton = el('button', 'pause', '<i></i><i></i>');
@@ -34,7 +38,10 @@ export class Hud {
   private readonly pct = el('div', 'pct', '<strong>0</strong><span>%</span>');
   private readonly goal = el('div', 'goal-text');
   private readonly clock = el('div', 'clock');
-  private readonly res: Record<'wood' | 'stone' | 'food' | 'soldier' | 'wolf', HTMLElement>;
+  private readonly res: Record<ResId, HTMLElement>;
+  private readonly arsenal = el('div', 'arsenal');
+  private readonly tools = new Map<Tool, HTMLButtonElement>();
+  onTool: (tool: Tool) => void = () => {};
   private readonly hint = el('div', 'hint');
   private readonly toasts = el('div', 'toasts');
   private readonly map = el('canvas', 'minimap');
@@ -45,10 +52,10 @@ export class Hud {
   private toastKeys = new Map<string, number>();
 
   constructor(looks: readonly EmpireLook[]) {
-    const box = (id: 'wood' | 'stone' | 'food' | 'soldier' | 'wolf') => el('div', `res ${id}`, `${iconSvg(id)}<b>0</b>`);
-    this.res = { wood: box('wood'), stone: box('stone'), food: box('food'), soldier: box('soldier'), wolf: box('wolf') };
+    const box = (id: ResId) => el('div', `res ${id}`, `${iconSvg(id)}<b>0</b>`);
+    this.res = { wood: box('wood'), stone: box('stone'), food: box('food'), coin: box('coin'), soldier: box('soldier'), wolf: box('wolf') };
     const left = el('div', 'left');
-    left.append(this.res.wood, this.res.stone, this.res.food, this.res.soldier, this.res.wolf);
+    left.append(this.res.wood, this.res.stone, this.res.food, this.res.coin, this.res.soldier, this.res.wolf);
     const right = el('div', 'right');
     right.append(this.clock, this.map);
     const middle = el('div', 'middle');
@@ -63,7 +70,19 @@ export class Hud {
       this.race.append(b);
     }
     this.race.append(el('u', 'finish', iconSvg('crown')));
-    this.root.append(this.race, row, this.toasts, this.pauseButton);
+    right.append(this.pauseButton);
+    TOOLS.forEach((id, i) => {
+      const b = el('button', 'tool', `${iconSvg(id)}<small>${i + 1}</small>`);
+      // No toque, a troca vale na hora em que o dedo encosta: funciona com o outro dedo no direcional.
+      b.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        this.onTool(id);
+      });
+      b.onclick = () => this.onTool(id);
+      this.tools.set(id, b);
+      this.arsenal.append(b);
+    });
+    this.root.append(this.race, row, this.toasts, this.arsenal);
   }
 
   open(m: Match): void {
@@ -71,6 +90,7 @@ export class Hud {
     this.race.style.setProperty('--goal', `${m.cfg.match.winShare * 100}%`);
     this.goal.textContent = t('ofGoal', { goal: Math.round(m.cfg.match.winShare * 100) });
     this.pauseButton.setAttribute('aria-label', t('pause'));
+    for (const [id, b] of this.tools) b.setAttribute('aria-label', t(TOOL_TEXT[id]));
     this.toasts.replaceChildren();
     this.toastKeys.clear();
     this.hint.className = 'hint';
@@ -86,6 +106,7 @@ export class Hud {
     this.text('wood', this.res.wood, String(e.wood));
     this.text('stone', this.res.stone, String(e.stone));
     this.text('food', this.res.food, String(e.food));
+    this.text('coin', this.res.coin, String(e.coin));
     this.text('soldier', this.res.soldier, `${e.soldiers}/${soldierCap(m, me)}`);
     this.text('wolf', this.res.wolf, String(e.wolves));
     this.res.wolf.hidden = e.wolves === 0;
@@ -117,8 +138,25 @@ export class Hud {
       this.bars[o.id].classList.toggle('thin', part < 6);
     }
     this.mini!.paint(m.owner);
+    // Onde ficam as casas dos outros: é lá que se ganha terra.
+    for (const o of m.empires) {
+      const s = m.sites[o.throneSite];
+      if (o.alive) this.mini!.mark(o.id, s.x, s.y, o.id === me ? 9 : 7.5);
+    }
     const h = heroOf(m, me);
     if (h.alive) this.mini!.dot(h.x, h.y);
+  }
+
+  setTool(tool: Tool): void {
+    for (const [id, b] of this.tools) {
+      b.classList.toggle('on', id === tool);
+      b.setAttribute('aria-pressed', String(id === tool));
+      if (id === tool) b.classList.remove('want');
+    }
+  }
+  /** Chama atenção para a ferramenta que falta na mão. */
+  want(tool: Tool | null): void {
+    for (const [id, b] of this.tools) b.classList.toggle('want', id === tool && !b.classList.contains('on'));
   }
 
   setHint(h: Hint | null): void {

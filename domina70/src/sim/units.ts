@@ -1,8 +1,9 @@
 import { TICK_RATE } from '../config/balance';
 import { CIVS } from '../config/civs';
 import type { SpatialGrid } from './grid';
-import { attackSite, attackUnit, gatherHit } from './combat';
-import { LAND, NEUTRAL, type Command, type Match, type Site, type Unit, type UnitKind } from './types';
+import { wallInReach, hitWall } from './base';
+import { attackable, attackSite, attackUnit, gatherHit } from './combat';
+import { NEUTRAL, type Command, type Match, type Site, type Unit, type UnitKind } from './types';
 
 const DT = 1 / TICK_RATE;
 export const ticks = (sec: number): number => Math.max(1, Math.round(sec * TICK_RATE));
@@ -27,6 +28,7 @@ export function spawnUnit(m: Match, kind: UnitKind, owner: number, x: number, y:
     reviveAt: 0,
     readyAt: 0,
     lastHurt: -10000,
+    tool: 'axe',
     target: -1,
     targetSite: -1,
     path: null,
@@ -82,7 +84,8 @@ function move(m: Match, u: Unit, vx: number, vy: number): void {
 }
 
 export function settle(m: Match, u: Unit): void {
-  const { w, h, terrain } = m.map;
+  const { w, h } = m.map;
+  const { blocked } = m.paths;
   u.x = Math.min(w - 0.5, Math.max(0.5, u.x));
   u.y = Math.min(h - 0.5, Math.max(0.5, u.y));
   const cx = Math.floor(u.x);
@@ -104,7 +107,7 @@ export function settle(m: Match, u: Unit): void {
   if (!m.nearBlocked[cell]) return;
   for (let y = Math.max(0, cy - 1); y <= Math.min(h - 1, cy + 1); y++) {
     for (let x = Math.max(0, cx - 1); x <= Math.min(w - 1, cx + 1); x++) {
-      if (terrain[y * w + x] === LAND) continue;
+      if (!blocked[y * w + x]) continue;
       const qx = Math.min(x + 1, Math.max(x, u.x));
       const qy = Math.min(y + 1, Math.max(y, u.y));
       const dx = u.x - qx;
@@ -117,7 +120,7 @@ export function settle(m: Match, u: Unit): void {
         u.x += dx * k;
         u.y += dy * k;
       } else {
-        // Centro dentro da água: volta para a última posição boa.
+        // Centro dentro da água ou do muro: volta para a última posição boa.
         u.x = u.px;
         u.y = u.py;
       }
@@ -153,27 +156,49 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
   const home = ownerAt(m, u.x, u.y) === u.owner ? CIVS[m.empires[u.owner].civ].homeSpeedFactor : 1;
   move(m, u, dx * c.speed * home, dy * c.speed * home);
 
+  if (cmd.tool && cmd.tool !== u.tool) {
+    u.tool = cmd.tool;
+    // Trocar de ferramenta custa um instante: não dá para somar dois golpes no mesmo segundo.
+    u.readyAt = Math.max(u.readyAt, m.tick + 6);
+  }
   if (m.tick < u.readyAt) return;
-  const foe = nearestFoe(m, grid, u, c.reach + 0.35, true);
+  const t = m.cfg.tools[u.tool];
+  const strike = (x: number) => {
+    u.readyAt = m.tick + ticks(t.everySec);
+    face(u, x);
+  };
+  const far = Math.max(c.reach + 0.35, t.range);
+  const foe = nearestFoe(m, grid, u, far, true);
   if (foe) {
-    u.readyAt = m.tick + ticks(c.attackEverySec);
-    face(u, foe.x);
-    attackUnit(m, u, foe, c.damage);
+    strike(foe.x);
+    if (t.range > 0) m.events.push({ type: 'arrow', unit: u.id, x: foe.x, y: foe.y });
+    attackUnit(m, u, foe, t.damage);
     return;
   }
-  const site = enemySiteInReach(m, u, c.reach);
+  const site = enemySiteInReach(m, u, Math.max(c.reach, t.range - 1));
   if (site) {
-    u.readyAt = m.tick + ticks(c.attackEverySec);
-    face(u, site.x);
-    attackSite(m, u, site, c.damage);
+    strike(site.x);
+    if (t.range > 0) m.events.push({ type: 'arrow', unit: u.id, x: site.x, y: site.y - 0.4 });
+    attackSite(m, u, site, t.site);
+    return;
+  }
+  const wall = t.range > 0 ? null : wallInReach(m, u.x, u.y, u.owner, c.reach);
+  if (wall) {
+    strike(wall.x);
+    hitWall(m, wall, u.owner, t.site);
     return;
   }
   const node = nodeInReach(m, u, c.reach);
-  if (node >= 0) {
-    u.readyAt = m.tick + ticks(c.attackEverySec);
-    face(u, m.nodes[node].x);
-    gatherHit(m, u, m.nodes[node]);
+  if (node < 0) return;
+  const n = m.nodes[node];
+  if (n.kind !== 'food' && u.tool !== 'axe') {
+    // Árvore e pedra só com o machado na mão. O aviso não repete a cada golpe.
+    u.readyAt = m.tick + ticks(0.8);
+    m.events.push({ type: 'wrongTool', empire: u.owner, node, kind: n.kind });
+    return;
   }
+  strike(n.x);
+  gatherHit(m, u, n);
 }
 
 function face(u: Unit, x: number): void {
@@ -198,7 +223,7 @@ function enemySiteInReach(m: Match, u: Unit, reach: number): Site | null {
   const id = m.siteNear[Math.floor(u.y) * m.map.w + Math.floor(u.x)];
   if (id < 0) return null;
   const s = m.sites[id];
-  if (s.owner === NEUTRAL || s.owner === u.owner) return null;
+  if (!attackable(s, u.owner)) return null;
   const r = reach + m.cfg.building.solidRadius;
   return (s.x - u.x) * (s.x - u.x) + (s.y - u.y) * (s.y - u.y) <= r * r ? s : null;
 }
@@ -242,7 +267,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
   u.target = -1;
   if (u.targetSite >= 0) {
     const s = m.sites[u.targetSite];
-    if (s.owner !== NEUTRAL && s.owner !== u.owner) {
+    if (attackable(s, u.owner)) {
       const reach = m.cfg.building.solidRadius + c.reach * 0.8;
       chase(m, u, s.x, s.y, reach, c.speed, () => attackSite(m, u, s, c.damage), c.attackEverySec);
       return;
@@ -298,7 +323,7 @@ function pickTarget(
   const reach = sight + 0.8;
   let bestD = reach * reach;
   for (const s of m.sites) {
-    if (s.owner === NEUTRAL || s.owner === u.owner) continue;
+    if (!attackable(s, u.owner)) continue;
     const d2 = (s.x - u.x) * (s.x - u.x) + (s.y - u.y) * (s.y - u.y);
     const h2 = (s.x - rally.x) * (s.x - rally.x) + (s.y - rally.y) * (s.y - rally.y);
     if (d2 < bestD && h2 < 25) {

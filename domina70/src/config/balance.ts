@@ -1,14 +1,18 @@
 /** Todo número de regra do jogo mora aqui. Distâncias em células, tempos em segundos. */
 export const BALANCE = {
   match: {
-    durationSec: 480,
-    winShare: 0.7,
+    durationSec: 1200,
+    winShare: 0.8,
+    /** Hora do cerco: a partir daqui o dano em construção cresce até `siegeMax`, e a partida caminha para o fim. */
+    siegeFromSec: 480,
+    siegeFullSec: 960,
+    siegeMax: 4,
     minEmpires: 2,
     maxEmpires: 30,
   },
   map: {
     /** Área por império: o mapa cresce com o número de impérios. */
-    cellsPerEmpire: 400,
+    cellsPerEmpire: 800,
     /** Largura dividida por altura. Em pé, como o celular e o vídeo vertical. */
     aspect: 2 / 3,
     siteSpacing: 6.9,
@@ -23,11 +27,15 @@ export const BALANCE = {
     hp: 100,
     speed: 5.2,
     radius: 0.36,
-    damage: 9,
-    attackEverySec: 0.38,
     reach: 1.15,
     respawnSec: 5,
     healPerSec: 9,
+  },
+  /** O arsenal do herói. `site` é o dano em construção. Árvore e pedra só cedem ao machado. */
+  tools: {
+    axe: { damage: 6, site: 13, everySec: 0.38, range: 0 },
+    sword: { damage: 13, site: 9, everySec: 0.38, range: 0 },
+    bow: { damage: 9, site: 4, everySec: 0.62, range: 5.4 },
   },
   soldier: {
     hp: 42,
@@ -42,9 +50,10 @@ export const BALANCE = {
     leash: 6,
     costFood: 5,
     recruitSec: 0.55,
-    capBase: 4,
-    capPerPost: 1,
-    capMax: 28,
+    capBase: 2,
+    capPerPost: 0.5,
+    capPerHouseLevel: 3,
+    capMax: 30,
     /** Coleta de ajudante, quando não há briga por perto. */
     gatherEverySec: 1.5,
     gatherRange: 3.2,
@@ -70,6 +79,7 @@ export const BALANCE = {
     weakAt: 0.34,
     weakSec: 12,
     huntFood: 8,
+    huntCoin: 6,
     huntSec: 0.7,
     tameCostBase: 6,
     tameCostStep: 2,
@@ -88,33 +98,62 @@ export const BALANCE = {
   },
   post: {
     hp: 200,
-    /** Madeira que cai quando o posto é derrubado: ajuda quem venceu a erguer o seu no lugar. */
-    lootWood: 14,
     claimRadius: 5,
     costWood: 12,
     costWoodStep: 1.8,
     costWoodMax: 26,
     buildSec: 1,
     regenPerSec: 5,
-    /** Cada posto rende um recurso por vez, alternando madeira e comida. Quem é maior cresce mais rápido. */
-    incomeEverySec: 3.5,
+    /** Cada posto rende uma coisa por vez, na ordem de `INCOME`. Quem é maior cresce mais rápido. */
+    incomeEverySec: 4,
   },
   tower: {
     hp: 420,
     costStone: 12,
+    /** Torre de canto da base: custa dinheiro. */
+    costCoin: 25,
+    lootCoin: 10,
     buildSec: 1,
     damage: 7,
     attackEverySec: 0.95,
     range: 4.8,
   },
+  /** A casa do império. Cair é perder tudo, então cada nível vale mais que um posto. */
   throne: {
-    /** O trono é tão forte quanto o império: fogueira frágil no começo, palácio com muitos postos. */
-    hp: 520,
-    hpPerPost: 80,
-    hpMax: 1700,
-    damage: 12,
+    hp: [800, 1200, 1700, 2300, 3000],
+    damage: [12, 14, 17, 20, 24],
+    costCoin: [30, 80, 170, 300],
+    buildSec: 1.4,
     attackEverySec: 0.75,
     range: 5.2,
+    claimRadius: 8.2,
+    /** Segundos entre uma moeda e outra no nível 1. No nível 4 vem quatro vezes mais rápido. */
+    coinEverySec: 6,
+    /** Parte do cofre que cai a cada pancada na casa. */
+    lootPerHit: 0.02,
+  },
+  /**
+   * Muralha em volta da casa, em células a partir dela. A porta fica sempre aberta, no lado de baixo:
+   * esquerda, meio ou direita.
+   */
+  wall: {
+    side: 5,
+    up: 5,
+    down: 6,
+    doorHalf: 1,
+    doors: [-3, 0, 3],
+    hp: [180, 320, 520],
+    costCoin: [35, 90, 180],
+    buildSec: 1.2,
+    regenPerSec: 4,
+    /** Torres nos cantos de dentro, longe de qualquer uma das portas. */
+    corners: [
+      [-4, -4],
+      [4, -4],
+      [-4, 3],
+      [4, 3],
+    ],
+    padSide: 2.75,
   },
   pad: {
     radius: 1,
@@ -127,4 +166,7 @@ export const BALANCE = {
 };
 
 export type Balance = typeof BALANCE;
+export type Tool = keyof Balance['tools'];
+export const TOOLS: readonly Tool[] = ['axe', 'sword', 'bow'];
+export const INCOME = ['wood', 'food', 'coin', 'wood', 'food'] as const;
 export const TICK_RATE = 30;

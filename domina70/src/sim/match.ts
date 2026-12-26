@@ -5,7 +5,8 @@ import { generateMap } from './map';
 import { stepPads } from './pads';
 import { PathFinder } from './path';
 import { Rng } from './rng';
-import { claimAround, inheritHalf, recountPosts, share } from './territory';
+import { dropBase } from './base';
+import { claimAround, inheritAll, recountPosts, share } from './territory';
 import { heal, heroOf, padOf, separate, spawnUnit, stepAlly, stepHero, stepWild, ticks } from './units';
 import {
   LAND,
@@ -42,8 +43,12 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     nodeAt,
     siteNear: new Int16Array(size).fill(-1),
     nearBlocked: new Uint8Array(size),
+    wallAt: new Int16Array(size).fill(-1),
+    walls: [],
     sites: map.sites.map((s, id) => ({
       id,
+      kind: 'post',
+      base: -1,
       cx: s.cx,
       cy: s.cy,
       x: s.cx + 0.5,
@@ -80,6 +85,13 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     events: [],
     over: null,
   };
+  // Cantos da base, onde a casa ganha torres depois da muralha.
+  for (const t of map.thrones) {
+    for (const [dx, dy] of cfg.wall.corners) {
+      const h = m.sites[t];
+      m.sites.push({ ...h, id: m.sites.length, kind: 'corner', base: t, cx: h.cx + dx, cy: h.cy + dy, x: h.x + dx, y: h.y + dy });
+    }
+  }
   indexCells(m);
 
   // Quem começa em qual trono muda a cada partida, mesmo com o mapa igual.
@@ -90,7 +102,8 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     s.owner = e.id;
     s.level = 2;
     s.throne = true;
-    s.maxHp = cfg.throne.hp;
+    s.kind = 'house';
+    s.maxHp = cfg.throne.hp[0];
     s.hp = s.maxHp;
     claimAround(m, s);
     const p = padOf(m, s);
@@ -138,6 +151,11 @@ function newEmpire(id: number, civ: Empire['civ'], bot: boolean, throneSite: num
     wood: 0,
     stone: 0,
     food: 0,
+    coin: 0,
+    house: 1,
+    wall: 0,
+    door: 1,
+    work: { house: 0, wall: 0, doors: [0, 0, 0] },
     cells: 0,
     posts: 0,
     soldiers: 0,
@@ -155,8 +173,10 @@ function newEmpire(id: number, civ: Empire['civ'], bot: boolean, throneSite: num
       recruited: 0,
       hunted: 0,
       tamed: 0,
-      postsTaken: 0,
+      towersTaken: 0,
       thronesTaken: 0,
+      coins: 0,
+      looted: 0,
       heroDeaths: 0,
     },
   };
@@ -238,13 +258,14 @@ function bury(m: Match): void {
   m.units.length = k;
 }
 
-/** O trono caiu: metade do território para quem derrubou, soldados somem, lobos voltam a ser livres. */
+/** A casa caiu: o território inteiro para quem a quebrou, soldados somem, lobos voltam a ser livres. */
 export function eliminate(m: Match, loser: number, by: number, throne: Site): void {
   const e = m.empires[loser];
   e.bestShare = Math.max(e.bestShare, share(m, loser));
   e.place = m.empires.filter((o) => o.alive).length;
   e.alive = false;
-  inheritHalf(m, loser, by, throne);
+  dropBase(m, loser);
+  inheritAll(m, loser, by, throne);
   for (const u of m.units) {
     if (u.owner !== loser) continue;
     if (u.kind === 'wolf' && u.alive) {
@@ -321,6 +342,7 @@ export function fingerprint(m: Match): string {
     mix(e.wood);
     mix(e.stone);
     mix(e.food);
+    mix(e.coin);
   }
   return (h >>> 0).toString(16);
 }

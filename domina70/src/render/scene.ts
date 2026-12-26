@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { EmpireLook } from '../config/empires';
 import type { Session } from '../game/session';
+import { basePads } from '../sim/base';
 import { postCost, sitePad, soldierCap, tameCost } from '../sim/pads';
 import { LAND, MOUNTAIN, NEUTRAL, WATER, type Match, type ResourceKind, type SimEvent, type Site, type Unit } from '../sim/types';
 import { heroOf } from '../sim/units';
@@ -23,15 +24,33 @@ interface UnitView {
   lungeX: number;
   hop: number;
   seen: number;
+  /** Só o herói: o que leva na mão e a etiqueta BOT. */
+  tool: Phaser.GameObjects.Image | null;
+  toolFrame: string;
+  tag: Phaser.GameObjects.Image | null;
 }
 interface SiteView {
   building: Phaser.GameObjects.Image | null;
   frame: string;
   pop: number;
   shake: number;
-  pad: Phaser.GameObjects.Image | null;
-  padIcon: Phaser.GameObjects.Image | null;
+}
+interface PadView {
+  pad: Phaser.GameObjects.Image;
+  icon: Phaser.GameObjects.Image;
   cost: Label;
+  seen: number;
+}
+/** O que um terreno de obra mostra: ícone, preço, quanto já foi pago e se dá para pagar agora. */
+interface PadLook {
+  x: number;
+  y: number;
+  icon: string;
+  text: string;
+  progress: number;
+  can: boolean;
+  full?: boolean;
+  size: number;
 }
 interface ChoiceView {
   pads: Phaser.GameObjects.Image[];
@@ -54,6 +73,9 @@ export class Stage extends Phaser.Scene {
   private nodes: Phaser.GameObjects.Image[] = [];
   private nodeShake: number[] = [];
   private sites: SiteView[] = [];
+  private pads = new Map<string, PadView>();
+  private walls = new Map<number, { img: Phaser.GameObjects.Image; shake: number; born: number; seen: number }>();
+  private gates: Phaser.GameObjects.Image[] = [];
   private decor: Phaser.GameObjects.Image[] = [];
   private choices = new Map<number, ChoiceView>();
   private bars: { back: Phaser.GameObjects.Image; fill: Phaser.GameObjects.Image }[] = [];
@@ -110,7 +132,7 @@ export class Stage extends Phaser.Scene {
       this.nodeShake.push(0);
     }
     for (let i = 0; i < m.sites.length; i++) {
-      this.sites.push({ building: null, frame: '', pop: 9, shake: 9, pad: null, padIcon: null, cost: new Label(this.pool) });
+      this.sites.push({ building: null, frame: '', pop: 9, shake: 9 });
     }
     const start = heroOf(m, Math.max(0, human));
     this.camX = start.x;
@@ -121,20 +143,20 @@ export class Stage extends Phaser.Scene {
     this.ground?.destroy();
     this.ground = null;
     this.fx.clear();
-    for (const v of this.units.values()) {
-      this.pool.give(v.body);
-      this.pool.give(v.shadow);
-    }
+    for (const v of this.units.values()) this.dropUnit(v);
     this.units.clear();
+    for (const w of this.walls.values()) this.pool.give(w.img);
+    this.walls.clear();
+    for (const p of this.pads.values()) this.dropPad(p);
+    this.pads.clear();
+    for (const g of this.gates) this.pool.give(g);
+    this.gates = [];
     for (const img of [...this.nodes, ...this.decor, ...this.markers]) this.pool.give(img);
     this.nodes = [];
     this.nodeShake = [];
     this.decor = [];
     this.markers = [];
-    for (const s of this.sites) {
-      for (const img of [s.building, s.pad, s.padIcon]) if (img) this.pool.give(img);
-      s.cost.clear();
-    }
+    for (const s of this.sites) if (s.building) this.pool.give(s.building);
     this.sites = [];
     for (const id of [...this.choices.keys()]) this.dropChoice(id);
     for (const b of this.bars) {
@@ -183,6 +205,8 @@ export class Stage extends Phaser.Scene {
     this.drawUnits(m, alpha, dt);
     this.drawNodes(m, dt);
     this.drawSites(m, dt);
+    this.drawWalls(m, dt);
+    this.drawPads(m);
     this.drawChoices(m);
     this.drawMarkers(m);
     for (let i = this.barCount; i < this.bars.length; i++) {
@@ -273,6 +297,9 @@ export class Stage extends Phaser.Scene {
           lungeX: 0,
           hop: 0,
           seen: 0,
+          tool: null,
+          toolFrame: '',
+          tag: null,
         };
         this.units.set(u.id, v);
       }
@@ -314,6 +341,7 @@ export class Stage extends Phaser.Scene {
         .setScale(SCALE * pop * (u.kind === 'hero' ? 1.15 : u.kind === 'wolf' ? 1.15 : 0.8) * (1 - hop * 0.4))
         .setDepth(-4);
 
+      if (u.kind === 'hero') this.dressHero(m, u, v, x, y - bob - hop, size);
       if (u.kind === 'hero') this.bar(x, y - 1.75, 1.1, u.hp / u.maxHp, u.owner === this.human ? 0x57e07a : 0xff6a5e, u.hp < u.maxHp);
       else if (u.owner === NEUTRAL && u.mood === 'angry') this.bar(x, y - 1.35, 0.9, u.hp / u.maxHp, 0xffc21a, true);
       if (weak && this.frameNo % 14 === 0 && this.onScreen(x, y)) {
@@ -325,10 +353,39 @@ export class Stage extends Phaser.Scene {
     }
     for (const [id, v] of this.units) {
       if (v.seen === this.frameNo) continue;
-      this.pool.give(v.body);
-      this.pool.give(v.shadow);
+      this.dropUnit(v);
       this.units.delete(id);
     }
+  }
+
+  private dropUnit(v: UnitView): void {
+    for (const img of [v.body, v.shadow, v.tool, v.tag]) if (img) this.pool.give(img);
+  }
+
+  /** A ferramenta fica na mão e gira no golpe. Herói de bot leva a etiqueta em cima da cabeça. */
+  private dressHero(m: Match, u: Unit, v: UnitView, x: number, y: number, size: number): void {
+    const frame = `tool-${u.tool}`;
+    v.tool ??= this.pool.take(frame);
+    if (v.toolFrame !== frame) {
+      v.toolFrame = frame;
+      this.pool.dress(v.tool, frame);
+    }
+    const swing = Math.sin(v.lunge * Math.PI);
+    const side = u.face < 0 ? -1 : 1;
+    const rest = u.tool === 'bow' ? 0 : u.tool === 'sword' ? 28 : 18;
+    const turn = u.tool === 'bow' ? -12 * swing : rest + swing * 88 - (v.lunge > 0.7 ? 40 : 0);
+    const f = this.atlas.frames.get(frame)!;
+    v.tool
+      .setPosition((x + side * (0.42 + swing * 0.2) + v.lungeX * swing * 0.2) * CELL, (y - 0.42 + swing * 0.06) * CELL)
+      .setFlipX(side < 0)
+      .setOrigin(side < 0 ? 1 - f.ox : f.ox, f.oy)
+      .setAngle(turn * side)
+      .setScale(size * 1.08)
+      .setDepth(v.body.depth + 0.05)
+      .setVisible(this.onScreen(x, y, 2));
+    if (!m.empires[u.owner].bot) return;
+    v.tag ??= this.pool.take(`bot${u.owner}`);
+    v.tag.setPosition(x * CELL, (y - 2.12) * CELL).setDepth(TOP - 3).setScale(SCALE).setVisible(this.onScreen(x, y, 2));
   }
 
   private bar(x: number, y: number, width: number, part: number, color: number, show: boolean): void {
@@ -375,7 +432,6 @@ export class Stage extends Phaser.Scene {
   }
 
   private drawSites(m: Match, dt: number): void {
-    const me = this.human >= 0 ? m.empires[this.human] : null;
     for (const s of m.sites) {
       const v = this.sites[s.id];
       const frame = this.buildingFrame(m, s);
@@ -395,53 +451,150 @@ export class Stage extends Phaser.Scene {
           .setPosition((s.x + Math.sin(v.shake * 20) * 0.07 * v.shake) * CELL, (s.y + 0.35 - drop) * CELL)
           .setScale(SCALE * (2 - squash), SCALE * squash);
         if (s.hp < s.maxHp - 0.5) {
-          this.bar(s.x, s.y + 0.98, s.throne ? 1.9 : 1.4, s.hp / s.maxHp, s.owner === this.human ? 0x57e07a : 0xff6a5e, true);
+          this.bar(s.x, s.y + 0.98, s.throne ? 2.2 : 1.4, s.hp / s.maxHp, s.owner === this.human ? 0x57e07a : 0xff6a5e, true);
         }
       }
-      this.drawPad(m, s, v, me !== null && me.alive);
     }
   }
 
   private buildingFrame(m: Match, s: Site): string {
     if (s.owner === NEUTRAL) return '';
-    if (s.throne) {
-      const posts = m.empires[s.owner].posts;
-      return `${posts < 4 ? 'camp' : posts < 10 ? 'tent' : 'palace'}${s.owner}`;
-    }
+    if (s.throne) return `house${s.owner}-${m.empires[s.owner].house}`;
     return `${s.level === 2 ? 'tower' : 'post'}${s.owner}`;
   }
 
-  /** O terreno marcado mostra ícone, quanto falta e um anel que enche. */
-  private drawPad(m: Match, s: Site, v: SiteView, show: boolean): void {
-    const pad = show ? sitePad(m, s, this.human) : null;
-    if (!pad || !this.onScreen(pad.x, pad.y, 2)) {
-      if (v.pad) {
-        this.pool.give(v.pad);
-        this.pool.give(v.padIcon!);
-        v.pad = v.padIcon = null;
-        v.cost.clear();
+  /** Muralhas: uma imagem por pedaço, mais os dois batentes da porta. */
+  private drawWalls(m: Match, dt: number): void {
+    for (const w of m.walls) {
+      let v = this.walls.get(w.id);
+      const level = Math.max(1, m.empires[w.empire].wall);
+      if (!v) {
+        v = { img: this.pool.take(`wall${level}`), shake: 0, born: 0, seen: 0 };
+        this.walls.set(w.id, v);
       }
-      return;
+      v.seen = this.frameNo;
+      v.shake = Math.max(0, v.shake - dt * 5);
+      v.born += dt;
+      const show = this.onScreen(w.x, w.y, 1.5);
+      v.img.setVisible(show);
+      if (!show) continue;
+      const pop = v.born < 0.3 ? popScale(v.born / 0.3) : 1;
+      this.pool.dress(v.img, `wall${level}${w.hp < w.maxHp * 0.55 ? 'b' : ''}`);
+      v.img
+        .setPosition((w.x + Math.sin(v.shake * 20) * 0.07 * v.shake) * CELL, w.y * CELL)
+        .setScale(SCALE * 0.985, SCALE * pop)
+        .setDepth(depthAt(w.y + 0.3));
+      if (w.hp < w.maxHp && m.tick - w.lastHit < 90) this.bar(w.x, w.y - 1.1, 0.8, w.hp / w.maxHp, w.empire === this.human ? 0x57e07a : 0xff6a5e, true);
     }
-    const e = m.empires[this.human];
-    const full = pad.kind === 'recruit' && e.soldiers >= soldierCap(m, this.human);
-    const kind: ResourceKind = pad.kind === 'post' ? 'wood' : pad.kind === 'tower' ? 'stone' : 'food';
-    const cost = pad.kind === 'post' ? postCost(m, this.human) : pad.kind === 'tower' ? m.cfg.tower.costStone : m.cfg.soldier.costFood;
-    const progress = pad.kind === 'recruit' ? e.recruit : s.payer === this.human ? s.progress : 0;
-    const left = Math.max(0, cost - Math.floor(progress * cost + 1e-6));
-    const can = !full && e[kind] >= Math.min(left, cost) && left > 0;
-    const big = pad.kind === 'post' ? 1 : 0.82;
-    v.pad ??= this.pool.take('pad');
-    v.padIcon ??= this.pool.take('i-wood');
-    this.pool.dress(v.pad, can || progress > 0 ? 'padReady' : 'pad');
-    const pulse = can ? 1 + Math.sin(this.clock * 5) * 0.05 : 1;
-    v.pad.setPosition(pad.x * CELL, pad.y * CELL).setScale(SCALE * pulse * big).setDepth(-6).setAlpha(full ? 0.5 : 1);
-    this.pool.dress(v.padIcon, pad.kind === 'recruit' ? 'i-soldier' : `i-${kind}`);
-    const lift = can ? Math.abs(Math.sin(this.clock * 3)) * 0.06 : 0;
-    v.padIcon.setPosition(pad.x * CELL, (pad.y - 0.2 - lift) * CELL).setScale(SCALE * big).setDepth(-3).setAlpha(full ? 0.5 : 1);
-    if (full) v.cost.set(`${e.soldiers}/${soldierCap(m, this.human)}`, pad.x * CELL, (pad.y + 0.4) * CELL, 0.5, -2, 0.9);
-    else v.cost.set(String(left), pad.x * CELL, (pad.y + 0.38) * CELL, 0.62 * big, -2, 1, can || progress > 0 ? 0xffffff : 0xffd9c9);
-    if (progress > 0) this.ring(pad.x, pad.y, 0.92 * big, progress, 0x2f5bea);
+    for (const [id, v] of this.walls) {
+      if (v.seen === this.frameNo) continue;
+      this.pool.give(v.img);
+      this.walls.delete(id);
+    }
+    let n = 0;
+    const c = m.cfg.wall;
+    for (const e of m.empires) {
+      if (!e.alive || e.wall === 0) continue;
+      const s = m.sites[e.throneSite];
+      for (const side of [-1, 1]) {
+        const x = s.x + c.doors[e.door] + side * (c.doorHalf + 0.62);
+        const y = s.y + c.down;
+        this.gates[n] ??= this.pool.take(`gate${e.id}`);
+        this.pool.dress(this.gates[n], `gate${e.id}`);
+        this.gates[n].setVisible(this.onScreen(x, y, 2)).setPosition(x * CELL, y * CELL).setDepth(depthAt(y + 0.34));
+        n++;
+      }
+    }
+    for (; n < this.gates.length; n++) this.gates[n].setVisible(false);
+  }
+
+  /** Terrenos de obra perto da pessoa: postos, torres, recrutar, casa, porta e muralha. */
+  private drawPads(m: Match): void {
+    const e = this.human >= 0 ? m.empires[this.human] : null;
+    if (e?.alive) {
+      for (const s of m.sites) {
+        if (!this.onScreen(s.x, s.y, 3)) continue;
+        const pad = sitePad(m, s, this.human);
+        if (!pad) continue;
+        const full = pad.kind === 'recruit' && e.soldiers >= soldierCap(m, this.human);
+        const kind = ({ post: 'wood', tower: 'stone', recruit: 'food', corner: 'coin' } as const)[pad.kind];
+        const cost =
+          pad.kind === 'post' ? postCost(m, this.human) : pad.kind === 'tower' ? m.cfg.tower.costStone : pad.kind === 'corner' ? m.cfg.tower.costCoin : m.cfg.soldier.costFood;
+        const progress = pad.kind === 'recruit' ? e.recruit : s.payer === this.human ? s.progress : 0;
+        const left = Math.max(0, cost - Math.floor(progress * cost + 1e-6));
+        this.drawPad(`s${s.id}`, {
+          x: pad.x,
+          y: pad.y,
+          icon: pad.kind === 'recruit' ? 'i-soldier' : pad.kind === 'corner' ? 'i-tower' : `i-${kind}`,
+          text: full ? `${e.soldiers}/${soldierCap(m, this.human)}` : String(left),
+          progress,
+          can: !full && e[kind] >= left && left > 0,
+          full,
+          size: pad.kind === 'post' ? 1 : 0.82,
+        });
+      }
+      for (const p of basePads(m, this.human)) {
+        const left = Math.max(0, p.cost - Math.floor(p.progress * p.cost + 1e-6));
+        this.drawPad(`b${p.kind}${p.door}`, {
+          x: p.x,
+          y: p.y,
+          icon: `i-${p.kind}`,
+          text: String(left),
+          progress: p.progress,
+          can: e.coin >= left,
+          size: 0.86,
+        });
+      }
+      if (e.wall === 0) this.planWall(m, this.human);
+    }
+    for (const [key, v] of this.pads) {
+      if (v.seen === this.frameNo) continue;
+      this.dropPad(v);
+      this.pads.delete(key);
+    }
+  }
+
+  /** Antes da muralha: linha tracejada mostra onde ela vai passar. */
+  private planWall(m: Match, empire: number): void {
+    const s = m.sites[m.empires[empire].throneSite];
+    const c = m.cfg.wall;
+    this.lines.lineStyle(CELL * 0.09, 0x2a1636, 0.32);
+    const run = (x0: number, y0: number, x1: number, y1: number) => {
+      const n = Math.round((Math.abs(x1 - x0) + Math.abs(y1 - y0)) / 0.8);
+      for (let i = 0; i < n; i++) {
+        const a = i / n;
+        const b = (i + 0.55) / n;
+        this.lines.lineBetween((x0 + (x1 - x0) * a) * CELL, (y0 + (y1 - y0) * a) * CELL, (x0 + (x1 - x0) * b) * CELL, (y0 + (y1 - y0) * b) * CELL);
+      }
+    };
+    run(s.x - c.side, s.y - c.up, s.x + c.side, s.y - c.up);
+    run(s.x + c.side, s.y - c.up, s.x + c.side, s.y + c.down);
+    run(s.x + c.side, s.y + c.down, s.x - c.side, s.y + c.down);
+    run(s.x - c.side, s.y + c.down, s.x - c.side, s.y - c.up);
+  }
+
+  private dropPad(v: PadView): void {
+    this.pool.give(v.pad);
+    this.pool.give(v.icon);
+    v.cost.clear();
+  }
+
+  /** O terreno marcado mostra ícone, quanto falta e um anel que enche. */
+  private drawPad(key: string, p: PadLook): void {
+    let v = this.pads.get(key);
+    if (!v) {
+      v = { pad: this.pool.take('pad'), icon: this.pool.take(p.icon), cost: new Label(this.pool), seen: 0 };
+      this.pads.set(key, v);
+    }
+    v.seen = this.frameNo;
+    this.pool.dress(v.pad, p.can || p.progress > 0 ? 'padReady' : 'pad');
+    const pulse = p.can ? 1 + Math.sin(this.clock * 5) * 0.05 : 1;
+    v.pad.setPosition(p.x * CELL, p.y * CELL).setScale(SCALE * pulse * p.size).setDepth(-6).setAlpha(p.full ? 0.5 : 1);
+    this.pool.dress(v.icon, p.icon);
+    const lift = p.can ? Math.abs(Math.sin(this.clock * 3)) * 0.06 : 0;
+    v.icon.setPosition(p.x * CELL, (p.y - 0.2 - lift) * CELL).setScale(SCALE * p.size).setDepth(-3).setAlpha(p.full ? 0.5 : 1);
+    v.cost.set(p.text, p.x * CELL, (p.y + 0.39) * CELL, (p.full ? 0.5 : 0.62) * p.size, -2, 1, p.full || p.can || p.progress > 0 ? 0xffffff : 0xffd9c9);
+    if (p.progress > 0) this.ring(p.x, p.y, 0.92 * p.size, p.progress, 0x2f5bea);
   }
 
   private ring(x: number, y: number, r: number, part: number, color: number): void {
@@ -554,11 +707,6 @@ export class Stage extends Phaser.Scene {
         case 'claim':
           g.spread(e.cells, e.empire, e.x, e.y);
           break;
-        case 'release':
-          g.spread(e.cells, NEUTRAL, m.sites[e.site].x, m.sites[e.site].y);
-          this.fx.dust(m.sites[e.site].x, m.sites[e.site].y - 0.3, true);
-          if (mine(e.by) || mine(e.empire)) this.shake(0.4);
-          break;
         case 'gather': {
           const n = m.nodes[e.node];
           this.lungeTo(e.unit, n.x);
@@ -591,8 +739,54 @@ export class Stage extends Phaser.Scene {
           break;
         }
         case 'loot':
-          if (mine(e.empire)) this.fx.number(`+${e.wood}`, e.x, e.y - 1.4, 'i-wood', 0.9);
+          if (mine(e.empire)) this.fx.number(`+${e.coin}`, e.x, e.y - 1.4, 'i-coin', 0.9);
+          else if (mine(e.from)) this.fx.number(`-${e.coin}`, e.x, e.y - 1.4, 'i-coin', 0.8, 0xff8a7a);
+          if (this.onScreen(e.x, e.y)) {
+            const h = heroOf(m, e.empire);
+            for (let k = 0; k < Math.min(6, e.coin); k++) this.fx.fly('i-coin', e.x, e.y - 0.6, h.x, h.y - 0.7, 0.32 + k * 0.05, 0.9);
+          }
           break;
+        case 'house':
+          this.fx.dust(e.x, e.y + 0.2, true);
+          if (this.onScreen(e.x, e.y)) this.fx.burst('spark', e.x, e.y - 1, 18, { speed: 4.2, up: 1.6, life: 0.8, from: 1.3, to: 0.1 });
+          if (mine(e.empire)) {
+            this.shake(0.4);
+            this.zoomKick = 0.14;
+          }
+          break;
+        case 'wall':
+          if (mine(e.empire)) this.shake(0.4);
+          for (const w of m.walls) if (w.empire === e.empire && w.id % 3 === 0 && this.onScreen(w.x, w.y)) this.fx.dust(w.x, w.y);
+          break;
+        case 'hitWall': {
+          const v = this.walls.get(e.wall);
+          if (v) v.shake = 1;
+          const w = m.walls.find((k) => k.id === e.wall);
+          if (w && this.onScreen(w.x, w.y)) this.fx.burst(m.empires[w.empire].wall === 1 ? 'chipWood' : 'chipStone', w.x, w.y - 0.3, 3, { speed: 1.6, up: 2.2, gravity: 9, life: 0.4, from: 1, to: 0.4 });
+          break;
+        }
+        case 'wallDown':
+          if (this.onScreen(e.x, e.y)) {
+            this.fx.dust(e.x, e.y, true);
+            this.shake(0.25);
+          }
+          break;
+        case 'towerDown':
+          this.fx.dust(m.sites[e.site].x, m.sites[e.site].y - 0.5, true);
+          if (mine(e.by) || mine(e.empire)) this.shake(0.4);
+          break;
+        case 'arrow': {
+          const u = m.byId.get(e.unit);
+          if (u && this.onScreen(u.x, u.y, 4)) this.fx.fly('arrowShot', u.x + u.face * 0.5, u.y - 0.5, e.x, e.y - 0.4, 0.14, 0.12, true);
+          if (u) this.lungeTo(e.unit, e.x);
+          break;
+        }
+        case 'wrongTool': {
+          const n = m.nodes[e.node];
+          this.nodeShake[n.id] = Math.max(this.nodeShake[n.id], 0.35);
+          if (mine(e.empire)) this.fx.number('!', n.x, n.y - 1.1, 'i-axe', 0.8, 0xffe08a);
+          break;
+        }
         case 'income':
           if (mine(e.empire) && this.onScreen(m.sites[e.site].x, m.sites[e.site].y)) {
             this.fx.number('+1', m.sites[e.site].x, m.sites[e.site].y - 1.3, `i-${e.kind}`, 0.42);
@@ -631,7 +825,10 @@ export class Stage extends Phaser.Scene {
           break;
         case 'hunt':
           this.fx.dust(e.x, e.y - 0.4);
-          if (mine(e.empire)) this.fx.number(`+${e.food}`, e.x, e.y - 1, 'i-food', 1);
+          if (mine(e.empire)) {
+            this.fx.number(`+${e.food}`, e.x, e.y - 1, 'i-food', 1);
+            this.fx.number(`+${e.coin}`, e.x, e.y - 0.3, 'i-coin', 0.8);
+          }
           break;
         case 'tame': {
           const v = this.units.get(e.unit);

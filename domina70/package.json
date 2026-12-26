@@ -1,9 +1,9 @@
 {
   "name": "domina-70",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
-  "description": "Domina 80 (nome provisório): tome 80% do mapa em até 20 minutos.",
+  "description": "Domina 80 (nome provisório): tome 80% do mapa em até 15 minutos.",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
+    "apk": "vite build && cap sync android && cd android && ./gradlew assembleDebug",
     "simulate": "rolldown tools/simulate.ts --platform node --format esm --file out/simulate.mjs --log-level silent && node out/simulate.mjs",
     "check": "npm run typecheck && npm run test && npm run build"
   },
@@ -20,6 +21,9 @@
     "phaser": "4.3.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/core": "^9.2.1",
     "@playwright/test": "1.63.0",
     "@types/node": "22.20.8",
     "tsx": "4.23.16",

@@ -1,0 +1,10 @@
+{
+  "appId": "app.domina80.teste",
+  "appName": "Domina 80 (teste)",
+  "webDir": "dist",
+  "backgroundColor": "#1C8AB2",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": true
+  }
+}

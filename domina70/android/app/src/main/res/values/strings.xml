@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Domina 80 (teste)</string>
+    <string name="title_activity_main">Domina 80 (teste)</string>
+    <string name="package_name">app.domina80.teste</string>
+    <string name="custom_url_scheme">app.domina80.teste</string>
+</resources>

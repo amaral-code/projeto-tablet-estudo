@@ -1,0 +1,154 @@
+import { LAND } from './types';
+
+/** Busca de caminho A* na grade, com 8 direções e sem cortar canto. Reaproveita a memória entre buscas. */
+export class PathFinder {
+  private readonly g: Float64Array;
+  private readonly f: Float64Array;
+  private readonly from: Int32Array;
+  private readonly stamp: Int32Array;
+  private readonly closed: Int32Array;
+  private readonly heap: Int32Array;
+  private heapSize = 0;
+  private run = 0;
+
+  constructor(
+    private readonly w: number,
+    private readonly h: number,
+    private readonly terrain: Uint8Array,
+    private readonly nodeAt: Int16Array,
+  ) {
+    const n = w * h;
+    this.g = new Float64Array(n);
+    this.f = new Float64Array(n);
+    this.from = new Int32Array(n);
+    this.stamp = new Int32Array(n);
+    this.closed = new Int32Array(n);
+    this.heap = new Int32Array(n * 8);
+  }
+
+  walkable(x: number, y: number): boolean {
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    return cx >= 0 && cy >= 0 && cx < this.w && cy < this.h && this.terrain[cy * this.w + cx] === LAND;
+  }
+
+  /** Linha reta livre de água e montanha, com folga para o corpo. */
+  clear(x0: number, y0: number, x1: number, y1: number): boolean {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 0.01) return true;
+    const steps = Math.ceil(len / 0.4);
+    const ox = (-dy / len) * 0.32;
+    const oy = (dx / len) * 0.32;
+    for (let i = 1; i <= steps; i++) {
+      const x = x0 + (dx * i) / steps;
+      const y = y0 + (dy * i) / steps;
+      if (!this.walkable(x + ox, y + oy) || !this.walkable(x - ox, y - oy)) return false;
+    }
+    return true;
+  }
+
+  /** Lista de células do início ao destino, ou null se não há caminho. */
+  find(sx: number, sy: number, tx: number, ty: number): number[] | null {
+    const { w, h, terrain, g, f, from, stamp, closed } = this;
+    const start = this.nearestLand(sx, sy);
+    const goal = this.nearestLand(tx, ty);
+    if (start < 0 || goal < 0) return null;
+    if (start === goal) return [goal];
+    const run = ++this.run;
+    this.heapSize = 0;
+    const gx = goal % w;
+    const gy = (goal - gx) / w;
+    stamp[start] = run;
+    g[start] = 0;
+    from[start] = -1;
+    f[start] = this.guess(start % w, Math.floor(start / w), gx, gy);
+    this.push(start);
+    while (this.heapSize > 0) {
+      const c = this.pop();
+      if (closed[c] === run) continue;
+      closed[c] = run;
+      if (c === goal) {
+        const out: number[] = [];
+        for (let k = c; k !== -1; k = from[k]) out.push(k);
+        return out.reverse();
+      }
+      const cx = c % w;
+      const cy = (c - cx) / w;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const n = ny * w + nx;
+          if (terrain[n] !== LAND || closed[n] === run) continue;
+          const diagonal = dx !== 0 && dy !== 0;
+          if (diagonal && (terrain[cy * w + nx] !== LAND || terrain[ny * w + cx] !== LAND)) continue;
+          const cost = g[c] + (diagonal ? 1.41421356 : 1) + (this.nodeAt[n] >= 0 ? 3 : 0);
+          if (stamp[n] === run && cost >= g[n]) continue;
+          stamp[n] = run;
+          g[n] = cost;
+          from[n] = c;
+          f[n] = cost + this.guess(nx, ny, gx, gy);
+          this.push(n);
+        }
+      }
+    }
+    return null;
+  }
+
+  private nearestLand(x: number, y: number): number {
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    for (let r = 0; r <= 3; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx >= 0 && ny >= 0 && nx < this.w && ny < this.h && this.terrain[ny * this.w + nx] === LAND) {
+            return ny * this.w + nx;
+          }
+        }
+      }
+    }
+    return -1;
+  }
+
+  private guess(x: number, y: number, gx: number, gy: number): number {
+    const dx = Math.abs(x - gx);
+    const dy = Math.abs(y - gy);
+    return dx > dy ? dx + 0.41421356 * dy : dy + 0.41421356 * dx;
+  }
+
+  private push(c: number): void {
+    const { heap, f } = this;
+    let i = this.heapSize++;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (f[heap[p]] <= f[c]) break;
+      heap[i] = heap[p];
+      i = p;
+    }
+    heap[i] = c;
+  }
+
+  private pop(): number {
+    const { heap, f } = this;
+    const top = heap[0];
+    const last = heap[--this.heapSize];
+    let i = 0;
+    for (;;) {
+      let k = i * 2 + 1;
+      if (k >= this.heapSize) break;
+      if (k + 1 < this.heapSize && f[heap[k + 1]] < f[heap[k]]) k++;
+      if (f[heap[k]] >= f[last]) break;
+      heap[i] = heap[k];
+      i = k;
+    }
+    heap[i] = last;
+    return top;
+  }
+}

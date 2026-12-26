@@ -1,0 +1,171 @@
+import { CIVS } from '../config/civs';
+import { claimAround, recountPosts } from './territory';
+import { heroOf, padOf, spawnUnit, ticks } from './units';
+import { NEUTRAL, type Empire, type Match, type ResourceKind, type Site, type Unit } from './types';
+
+export function postCost(m: Match, empire: number): number {
+  const c = m.cfg.post;
+  return Math.round(Math.min(c.costWoodMax, c.costWood + c.costWoodStep * m.empires[empire].posts));
+}
+
+export function tameCost(m: Match, empire: number): number {
+  const c = m.cfg.wolf;
+  const e = m.empires[empire];
+  return Math.round((c.tameCostBase + c.tameCostStep * e.wolves) * CIVS[e.civ].tameCostFactor);
+}
+
+export function soldierCap(m: Match, empire: number): number {
+  const c = m.cfg.soldier;
+  return Math.min(c.capMax, Math.floor(c.capBase + c.capPerPost * m.empires[empire].posts));
+}
+
+export type Pad =
+  | { kind: 'post'; site: Site; x: number; y: number }
+  | { kind: 'tower'; site: Site; x: number; y: number }
+  | { kind: 'recruit'; site: Site; x: number; y: number };
+
+/** O terreno que este lugar oferece ao império agora, se houver. */
+export function sitePad(m: Match, site: Site, empire: number): Pad | null {
+  if (site.owner === NEUTRAL) return { kind: 'post', site, x: site.x, y: site.y };
+  if (site.owner !== empire) return null;
+  const p = padOf(m, site);
+  return { kind: site.level === 1 ? 'tower' : 'recruit', site, x: p.x, y: p.y };
+}
+
+/** Ficar parado sobre um terreno é a única forma de gastar. Cada recurso sai um a um. */
+export function stepPads(m: Match): void {
+  for (const e of m.empires) {
+    if (!e.alive) continue;
+    const hero = heroOf(m, e.id);
+    if (!hero.alive) continue;
+    if (choosePad(m, e, hero)) continue;
+
+    const near = m.siteNear[Math.floor(hero.y) * m.map.w + Math.floor(hero.x)];
+    const pad = near >= 0 ? sitePad(m, m.sites[near], e.id) : null;
+    const r = m.cfg.pad.radius;
+    if (!pad || (hero.x - pad.x) * (hero.x - pad.x) + (hero.y - pad.y) * (hero.y - pad.y) > r * r) {
+      e.padKey = -1;
+      continue;
+    }
+    if (!armed(m, e, pad.site.id * 4 + pad.site.level)) continue;
+    if (pad.kind === 'recruit') recruit(m, e, pad.site);
+    else build(m, e, pad.site, pad.kind);
+  }
+}
+
+/** Passar correndo por cima não gasta: precisa de um instante no lugar. */
+function armed(m: Match, e: Empire, key: number): boolean {
+  if (e.padKey !== key) {
+    e.padKey = key;
+    e.padSince = m.tick;
+  }
+  return m.tick - e.padSince >= ticks(m.cfg.pad.armSec);
+}
+
+/** Anda o progresso conforme o bolso deixa, tirando um recurso por vez. */
+function advance(m: Match, e: Empire, kind: ResourceKind, cost: number, sec: number, from: number, x: number, y: number): number {
+  const to = Math.min(1, from + 1 / ticks(sec));
+  const paid = Math.floor(from * cost + 1e-6);
+  const due = to >= 1 ? cost : Math.floor(to * cost + 1e-6);
+  for (let k = paid; k < due; k++) {
+    if (e[kind] < 1) return from;
+    e[kind]--;
+    m.events.push({ type: 'pay', empire: e.id, kind, x, y });
+    from = Math.max(from, (k + 1) / cost);
+  }
+  return to;
+}
+
+function build(m: Match, e: Empire, site: Site, kind: 'post' | 'tower'): void {
+  if (site.payer !== e.id) {
+    // Quem chegou antes e ainda está em cima tem a vez.
+    if (site.payer !== NEUTRAL && m.empires[site.payer].alive) {
+      const other = heroOf(m, site.payer);
+      const r = m.cfg.pad.radius;
+      if (other.alive && (other.x - site.x) * (other.x - site.x) + (other.y - site.y) * (other.y - site.y) <= r * r) return;
+    }
+    site.payer = e.id;
+    site.progress = 0;
+  }
+  const p = kind === 'post' ? site : padOf(m, site);
+  site.progress =
+    kind === 'post'
+      ? advance(m, e, 'wood', postCost(m, e.id), m.cfg.post.buildSec, site.progress, p.x, p.y)
+      : advance(m, e, 'stone', m.cfg.tower.costStone, m.cfg.tower.buildSec, site.progress, p.x, p.y);
+  if (site.progress < 1) return;
+  site.progress = 0;
+  site.payer = NEUTRAL;
+  if (kind === 'post') {
+    foundPost(m, site, e.id);
+    e.stats.postsBuilt++;
+    m.events.push({ type: 'built', empire: e.id, site: site.id, level: 1 });
+    claimAround(m, site);
+  } else {
+    site.level = 2;
+    site.hp += m.cfg.tower.hp - site.maxHp;
+    site.maxHp = m.cfg.tower.hp;
+    e.stats.towersBuilt++;
+    m.events.push({ type: 'built', empire: e.id, site: site.id, level: 2 });
+  }
+}
+
+export function foundPost(m: Match, site: Site, empire: number): void {
+  site.owner = empire;
+  site.level = 1;
+  site.maxHp = m.cfg.post.hp;
+  site.hp = site.maxHp;
+  site.lastHit = -10000;
+  recountPosts(m);
+}
+
+function recruit(m: Match, e: Empire, site: Site): void {
+  if (e.soldiers >= soldierCap(m, e.id)) return;
+  const c = m.cfg.soldier;
+  const p = padOf(m, site);
+  e.recruit = advance(m, e, 'food', c.costFood, c.recruitSec, e.recruit, p.x, p.y);
+  if (e.recruit < 1) return;
+  e.recruit = 0;
+  const side = m.rng.range(-0.8, 0.8);
+  const u = spawnUnit(m, 'soldier', e.id, p.x + side, p.y - 0.7);
+  e.soldiers++;
+  e.stats.recruited++;
+  m.events.push({ type: 'recruit', empire: e.id, unit: u.id });
+}
+
+/** Terrenos de caçar e domar ao lado do lobo rendido. */
+function choosePad(m: Match, e: Empire, hero: Unit): boolean {
+  const c = m.cfg.wolf;
+  const r2 = c.choiceRadius * c.choiceRadius;
+  for (const w of m.units) {
+    if (!w.alive || w.owner !== NEUTRAL || w.mood !== 'weak' || w.captor !== e.id) continue;
+    const onHunt = (hero.x - w.huntX) * (hero.x - w.huntX) + (hero.y - w.huntY) * (hero.y - w.huntY) <= r2;
+    const onTame = (hero.x - w.tameX) * (hero.x - w.tameX) + (hero.y - w.tameY) * (hero.y - w.tameY) <= r2;
+    if (!onHunt && !onTame) continue;
+    if (!armed(m, e, 100000 + w.id * 2 + (onTame ? 1 : 0))) return true;
+    // Enquanto alguém decide, o lobo não se recupera.
+    w.moodUntil = Math.max(w.moodUntil, m.tick + ticks(1.5));
+    if (onHunt) {
+      w.hunt += 1 / ticks(c.huntSec);
+      if (w.hunt < 1) return true;
+      w.alive = false;
+      e.food += c.huntFood;
+      e.stats.hunted++;
+      m.events.push({ type: 'hunt', unit: w.id, empire: e.id, x: w.x, y: w.y, food: c.huntFood });
+      m.wildRespawns.push(m.tick + ticks(c.respawnSec));
+      return true;
+    }
+    w.tame = advance(m, e, 'food', tameCost(m, e.id), c.tameSec, w.tame, w.x, w.y);
+    if (w.tame < 1) return true;
+    w.owner = e.id;
+    w.mood = 'calm';
+    w.captor = NEUTRAL;
+    w.hp = w.maxHp;
+    e.wolves++;
+    e.tamed++;
+    e.stats.tamed++;
+    m.events.push({ type: 'tame', unit: w.id, empire: e.id, x: w.x, y: w.y });
+    m.wildRespawns.push(m.tick + ticks(c.respawnSec));
+    return true;
+  }
+  return false;
+}

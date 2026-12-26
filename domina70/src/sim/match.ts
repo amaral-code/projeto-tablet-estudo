@@ -1,0 +1,328 @@
+import { BALANCE, TICK_RATE, type Balance } from '../config/balance';
+import { regrow, stepSites } from './combat';
+import { SpatialGrid } from './grid';
+import { generateMap } from './map';
+import { stepPads } from './pads';
+import { PathFinder } from './path';
+import { Rng } from './rng';
+import { claimAround, inheritHalf, recountPosts, share } from './territory';
+import { heal, heroOf, padOf, separate, spawnUnit, stepAlly, stepHero, stepWild, ticks } from './units';
+import {
+  LAND,
+  NEUTRAL,
+  type Command,
+  type Empire,
+  type EndCause,
+  type Match,
+  type MatchSetup,
+  type Site,
+  type Unit,
+} from './types';
+
+const STILL: Command = { dx: 0, dy: 0 };
+const grids = new WeakMap<Match, SpatialGrid>();
+
+export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
+  const n = setup.empires.length;
+  if (n < cfg.match.minEmpires || n > cfg.match.maxEmpires) throw new Error(`número de impérios inválido: ${n}`);
+  const map = generateMap(setup.mapSeed, n, cfg);
+  const size = map.w * map.h;
+  const rng = new Rng(setup.seed);
+  const nodeAt = new Int16Array(size).fill(-1);
+  map.nodes.forEach((nd, i) => (nodeAt[nd.cy * map.w + nd.cx] = i));
+
+  const m: Match = {
+    cfg,
+    setup,
+    tick: 0,
+    rng,
+    map,
+    owner: new Int8Array(size).fill(NEUTRAL),
+    claim: new Int16Array(size).fill(-1),
+    nodeAt,
+    siteNear: new Int16Array(size).fill(-1),
+    nearBlocked: new Uint8Array(size),
+    sites: map.sites.map((s, id) => ({
+      id,
+      cx: s.cx,
+      cy: s.cy,
+      x: s.cx + 0.5,
+      y: s.cy + 0.5,
+      owner: NEUTRAL,
+      level: 0,
+      throne: false,
+      hp: 0,
+      maxHp: 0,
+      cells: 0,
+      payer: NEUTRAL,
+      progress: 0,
+      lastHit: -10000,
+      lastHitBy: NEUTRAL,
+      readyAt: 0,
+    })),
+    nodes: map.nodes.map((nd, id) => ({
+      id,
+      kind: nd.kind,
+      cx: nd.cx,
+      cy: nd.cy,
+      x: nd.cx + 0.5,
+      y: nd.cy + 0.5,
+      left: cfg.nodes[nd.kind].amount,
+      max: cfg.nodes[nd.kind].amount,
+      regrowAt: 0,
+    })),
+    units: [],
+    byId: new Map(),
+    empires: [],
+    paths: new PathFinder(map.w, map.h, map.terrain, nodeAt),
+    nextUnitId: 1,
+    wildRespawns: [],
+    events: [],
+    over: null,
+  };
+  indexCells(m);
+
+  // Quem começa em qual trono muda a cada partida, mesmo com o mapa igual.
+  const seats = rng.shuffle(map.thrones.slice());
+  setup.empires.forEach((e, id) => m.empires.push(newEmpire(id, e.civ, e.bot, seats[id])));
+  for (const e of m.empires) {
+    const s = m.sites[e.throneSite];
+    s.owner = e.id;
+    s.level = 2;
+    s.throne = true;
+    s.maxHp = cfg.throne.hp;
+    s.hp = s.maxHp;
+    claimAround(m, s);
+    const p = padOf(m, s);
+    e.heroId = spawnUnit(m, 'hero', e.id, p.x, p.y + 0.9).id;
+  }
+  recountPosts(m);
+  const wild = Math.min(map.dens.length, Math.round(n * cfg.wolf.perEmpire));
+  for (let i = 0; i < wild; i++) spawnUnit(m, 'wolf', NEUTRAL, map.dens[i].x, map.dens[i].y);
+  grids.set(m, new SpatialGrid(map.w, map.h));
+  return m;
+}
+
+function indexCells(m: Match): void {
+  const { w, h, terrain } = m.map;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || terrain[ny * w + nx] !== LAND) m.nearBlocked[i] = 1;
+        }
+      }
+      let bestD = 3.6 * 3.6;
+      for (const s of m.sites) {
+        const d = (s.cx - x) * (s.cx - x) + (s.cy - y) * (s.cy - y);
+        if (d < bestD) {
+          bestD = d;
+          m.siteNear[i] = s.id;
+        }
+      }
+    }
+  }
+}
+
+function newEmpire(id: number, civ: Empire['civ'], bot: boolean, throneSite: number): Empire {
+  return {
+    id,
+    civ,
+    bot,
+    alive: true,
+    heroId: -1,
+    throneSite,
+    wood: 0,
+    stone: 0,
+    food: 0,
+    cells: 0,
+    posts: 0,
+    soldiers: 0,
+    wolves: 0,
+    tamed: 0,
+    recruit: 0,
+    padSince: 0,
+    padKey: -1,
+    bestShare: 0,
+    place: 0,
+    stats: {
+      gathered: { wood: 0, stone: 0, food: 0 },
+      postsBuilt: 0,
+      towersBuilt: 0,
+      recruited: 0,
+      hunted: 0,
+      tamed: 0,
+      postsTaken: 0,
+      thronesTaken: 0,
+      heroDeaths: 0,
+    },
+  };
+}
+
+/** Avança um passo fixo. `commands[i]` é o comando do império i; ausente quer dizer parado. */
+export function step(m: Match, commands: readonly (Command | undefined)[]): void {
+  m.events.length = 0;
+  if (m.over) return;
+  m.tick++;
+  const grid = grids.get(m)!;
+  for (const u of m.units) {
+    u.px = u.x;
+    u.py = u.y;
+  }
+  revive(m);
+  grid.rebuild(m.units);
+
+  // Copiar o tamanho evita agir com quem nasceu neste mesmo passo.
+  const count = m.units.length;
+  // Alterna a ordem de ação para ninguém ter vantagem por ser o primeiro da lista.
+  const flip = m.tick % 2 === 0;
+  for (let k = 0; k < count; k++) {
+    const u = m.units[flip ? count - 1 - k : k];
+    if (!u.alive) continue;
+    if (u.owner === NEUTRAL) stepWild(m, u);
+    else if (u.kind === 'hero') stepHero(m, grid, u, commands[u.owner] ?? STILL);
+    else stepAlly(m, grid, u);
+    if (m.over) return;
+  }
+  separate(m, grid);
+  stepSites(m, grid);
+  stepPads(m);
+  heal(m);
+  regrow(m);
+  respawnWild(m);
+  bury(m);
+  checkEnd(m);
+}
+
+function revive(m: Match): void {
+  for (const u of m.units) {
+    if (u.alive || u.reviveAt === 0 || m.tick < u.reviveAt) continue;
+    const e = m.empires[u.owner];
+    const p = padOf(m, m.sites[e.throneSite]);
+    u.alive = true;
+    u.reviveAt = 0;
+    u.hp = u.maxHp;
+    u.x = p.x;
+    u.y = p.y + (u.kind === 'hero' ? 0.9 : 0.4);
+    u.px = u.x;
+    u.py = u.y;
+    u.lastHurt = -10000;
+    m.events.push({ type: 'back', unit: u.id, empire: u.owner });
+  }
+}
+
+function respawnWild(m: Match): void {
+  if (m.wildRespawns.length === 0 || m.tick < m.wildRespawns[0]) return;
+  m.wildRespawns.shift();
+  const free = m.map.dens.filter(
+    (d) => !m.units.some((u) => u.alive && (u.x - d.x) * (u.x - d.x) + (u.y - d.y) * (u.y - d.y) < 36),
+  );
+  if (free.length === 0) {
+    m.wildRespawns.push(m.tick + ticks(5));
+    return;
+  }
+  const d = free[m.rng.int(free.length)];
+  spawnUnit(m, 'wolf', NEUTRAL, d.x, d.y);
+}
+
+/** Tira da lista quem não volta mais. */
+function bury(m: Match): void {
+  let k = 0;
+  for (const u of m.units) {
+    if (u.alive || u.reviveAt > 0) m.units[k++] = u;
+    else m.byId.delete(u.id);
+  }
+  m.units.length = k;
+}
+
+/** O trono caiu: metade do território para quem derrubou, soldados somem, lobos voltam a ser livres. */
+export function eliminate(m: Match, loser: number, by: number, throne: Site): void {
+  const e = m.empires[loser];
+  e.bestShare = Math.max(e.bestShare, share(m, loser));
+  e.place = m.empires.filter((o) => o.alive).length;
+  e.alive = false;
+  inheritHalf(m, loser, by, throne);
+  for (const u of m.units) {
+    if (u.owner !== loser) continue;
+    if (u.kind === 'wolf' && u.alive) {
+      setFree(u);
+      continue;
+    }
+    if (u.alive) {
+      m.events.push({ type: 'down', unit: u.id, kind: u.kind, empire: loser, by, x: u.x, y: u.y, returns: false });
+    }
+    u.alive = false;
+    u.reviveAt = 0;
+  }
+  e.soldiers = 0;
+  e.wolves = 0;
+  m.events.push({ type: 'eliminated', empire: loser, by, x: throne.x, y: throne.y });
+}
+
+function setFree(u: Unit): void {
+  u.owner = NEUTRAL;
+  u.mood = 'calm';
+  u.captor = NEUTRAL;
+  u.target = -1;
+  u.targetSite = -1;
+  u.homeX = u.x;
+  u.homeY = u.y;
+  u.goX = u.x;
+  u.goY = u.y;
+}
+
+function checkEnd(m: Match): void {
+  let leader = -1;
+  let alive = 0;
+  for (const e of m.empires) {
+    if (!e.alive) continue;
+    alive++;
+    const s = share(m, e.id);
+    if (s > e.bestShare) e.bestShare = s;
+    if (leader < 0 || e.cells > m.empires[leader].cells) leader = e.id;
+  }
+  if (share(m, leader) >= m.cfg.match.winShare) finish(m, leader, 'share');
+  else if (alive === 1) finish(m, leader, 'last');
+  else if (m.tick >= m.cfg.match.durationSec * TICK_RATE) finish(m, leader, 'time');
+}
+
+function finish(m: Match, winner: number, cause: EndCause): void {
+  const alive = m.empires.filter((e) => e.alive).sort((a, b) => b.cells - a.cells || a.id - b.id);
+  alive.forEach((e, i) => (e.place = i + 1));
+  m.over = { winner, cause };
+  m.events.push({ type: 'end', winner, cause });
+}
+
+export function secondsLeft(m: Match): number {
+  return Math.max(0, m.cfg.match.durationSec - m.tick / TICK_RATE);
+}
+
+/** Impressão digital do estado: igual em dois aparelhos quando a partida é igual. */
+export function fingerprint(m: Match): string {
+  let h = 2166136261;
+  const mix = (v: number) => {
+    h = Math.imul(h ^ (v | 0), 16777619);
+    h ^= h >>> 13;
+  };
+  mix(m.tick);
+  mix(m.rng.state);
+  for (let i = 0; i < m.owner.length; i++) mix(m.owner[i]);
+  for (const u of m.units) {
+    mix(u.id);
+    mix(u.x * 4096);
+    mix(u.y * 4096);
+    mix(u.hp * 256);
+    mix(u.owner);
+  }
+  for (const e of m.empires) {
+    mix(e.wood);
+    mix(e.stone);
+    mix(e.food);
+  }
+  return (h >>> 0).toString(16);
+}
+
+export { heroOf };

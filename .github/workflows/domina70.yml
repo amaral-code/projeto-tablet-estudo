@@ -1,0 +1,48 @@
+name: Domina 70
+
+on:
+  push:
+    paths: ['domina70/**', '.github/workflows/domina70.yml']
+  pull_request:
+    paths: ['domina70/**', '.github/workflows/domina70.yml']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: domina70
+
+jobs:
+  regras:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: domina70/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  navegador:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: domina70/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: capturas
+          path: domina70/test-results

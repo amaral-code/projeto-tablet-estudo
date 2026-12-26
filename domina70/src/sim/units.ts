@@ -1,0 +1,455 @@
+import { TICK_RATE } from '../config/balance';
+import { CIVS } from '../config/civs';
+import type { SpatialGrid } from './grid';
+import { attackSite, attackUnit, gatherHit } from './combat';
+import { LAND, NEUTRAL, type Command, type Match, type Site, type Unit, type UnitKind } from './types';
+
+const DT = 1 / TICK_RATE;
+export const ticks = (sec: number): number => Math.max(1, Math.round(sec * TICK_RATE));
+
+export function spawnUnit(m: Match, kind: UnitKind, owner: number, x: number, y: number): Unit {
+  const c = m.cfg[kind];
+  const u: Unit = {
+    id: m.nextUnitId++,
+    kind,
+    owner,
+    x,
+    y,
+    px: x,
+    py: y,
+    vx: 0,
+    vy: 0,
+    face: 1,
+    hp: c.hp,
+    maxHp: c.hp,
+    radius: c.radius,
+    alive: true,
+    reviveAt: 0,
+    readyAt: 0,
+    lastHurt: -10000,
+    target: -1,
+    targetSite: -1,
+    path: null,
+    pathAt: 0,
+    repathAt: 0,
+    mood: 'calm',
+    moodUntil: 0,
+    foe: -1,
+    captor: NEUTRAL,
+    huntX: 0,
+    huntY: 0,
+    tameX: 0,
+    tameY: 0,
+    hunt: 0,
+    tame: 0,
+    homeX: x,
+    homeY: y,
+    goX: x,
+    goY: y,
+  };
+  m.units.push(u);
+  m.byId.set(u.id, u);
+  return u;
+}
+
+export function heroOf(m: Match, empire: number): Unit {
+  return m.byId.get(m.empires[empire].heroId)!;
+}
+
+/** Frente do trono: onde o herói nasce, o exército se reúne e se recruta. */
+export function padOf(m: Match, s: Site): { x: number; y: number } {
+  return { x: s.x, y: s.y + m.cfg.pad.offset };
+}
+
+export function ownerAt(m: Match, x: number, y: number): number {
+  const cx = Math.floor(x);
+  const cy = Math.floor(y);
+  if (cx < 0 || cy < 0 || cx >= m.map.w || cy >= m.map.h) return NEUTRAL;
+  return m.owner[cy * m.map.w + cx];
+}
+
+/** Anda e resolve água, montanha, construções e, para o herói, recursos sólidos. */
+function move(m: Match, u: Unit, vx: number, vy: number): void {
+  u.vx = vx;
+  u.vy = vy;
+  if (vx > 0.3) u.face = 1;
+  else if (vx < -0.3) u.face = -1;
+  if (vx !== 0 || vy !== 0) {
+    u.x += vx * DT;
+    u.y += vy * DT;
+  }
+  settle(m, u);
+}
+
+export function settle(m: Match, u: Unit): void {
+  const { w, h, terrain } = m.map;
+  u.x = Math.min(w - 0.5, Math.max(0.5, u.x));
+  u.y = Math.min(h - 0.5, Math.max(0.5, u.y));
+  const cx = Math.floor(u.x);
+  const cy = Math.floor(u.y);
+  const cell = cy * w + cx;
+
+  const near = m.siteNear[cell];
+  if (near >= 0 && m.sites[near].owner !== NEUTRAL) {
+    pushOut(u, m.sites[near].x, m.sites[near].y, m.cfg.building.solidRadius + u.radius);
+  }
+  if (u.kind === 'hero') {
+    for (let y = Math.max(0, cy - 1); y <= Math.min(h - 1, cy + 1); y++) {
+      for (let x = Math.max(0, cx - 1); x <= Math.min(w - 1, cx + 1); x++) {
+        const n = m.nodeAt[y * w + x];
+        if (n >= 0 && m.nodes[n].left > 0) pushOut(u, m.nodes[n].x, m.nodes[n].y, m.cfg.nodes.radius + u.radius);
+      }
+    }
+  }
+  if (!m.nearBlocked[cell]) return;
+  for (let y = Math.max(0, cy - 1); y <= Math.min(h - 1, cy + 1); y++) {
+    for (let x = Math.max(0, cx - 1); x <= Math.min(w - 1, cx + 1); x++) {
+      if (terrain[y * w + x] === LAND) continue;
+      const qx = Math.min(x + 1, Math.max(x, u.x));
+      const qy = Math.min(y + 1, Math.max(y, u.y));
+      const dx = u.x - qx;
+      const dy = u.y - qy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= u.radius * u.radius) continue;
+      if (d2 > 1e-9) {
+        const d = Math.sqrt(d2);
+        const k = (u.radius - d) / d;
+        u.x += dx * k;
+        u.y += dy * k;
+      } else {
+        // Centro dentro da água: volta para a última posição boa.
+        u.x = u.px;
+        u.y = u.py;
+      }
+    }
+  }
+}
+
+function pushOut(u: Unit, x: number, y: number, r: number): void {
+  const dx = u.x - x;
+  const dy = u.y - y;
+  const d2 = dx * dx + dy * dy;
+  if (d2 >= r * r) return;
+  if (d2 < 1e-6) {
+    u.y = y + r;
+    return;
+  }
+  const k = r / Math.sqrt(d2);
+  u.x = x + dx * k;
+  u.y = y + dy * k;
+}
+
+export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): void {
+  const c = m.cfg.hero;
+  let { dx, dy } = cmd;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (!(len > 0.05)) {
+    dx = 0;
+    dy = 0;
+  } else if (len > 1) {
+    dx /= len;
+    dy /= len;
+  }
+  const home = ownerAt(m, u.x, u.y) === u.owner ? CIVS[m.empires[u.owner].civ].homeSpeedFactor : 1;
+  move(m, u, dx * c.speed * home, dy * c.speed * home);
+
+  if (m.tick < u.readyAt) return;
+  const foe = nearestFoe(m, grid, u, c.reach + 0.35, true);
+  if (foe) {
+    u.readyAt = m.tick + ticks(c.attackEverySec);
+    face(u, foe.x);
+    attackUnit(m, u, foe, c.damage);
+    return;
+  }
+  const site = enemySiteInReach(m, u, c.reach);
+  if (site) {
+    u.readyAt = m.tick + ticks(c.attackEverySec);
+    face(u, site.x);
+    attackSite(m, u, site, c.damage);
+    return;
+  }
+  const node = nodeInReach(m, u, c.reach);
+  if (node >= 0) {
+    u.readyAt = m.tick + ticks(c.attackEverySec);
+    face(u, m.nodes[node].x);
+    gatherHit(m, u, m.nodes[node]);
+  }
+}
+
+function face(u: Unit, x: number): void {
+  if (x > u.x + 0.05) u.face = 1;
+  else if (x < u.x - 0.05) u.face = -1;
+}
+
+function nearestFoe(m: Match, grid: SpatialGrid, u: Unit, r: number, animals: boolean): Unit | null {
+  let best: Unit | null = null;
+  let bestD = Infinity;
+  grid.forNear(u.x, u.y, r, (o, d2) => {
+    if (o.owner === u.owner || d2 >= bestD) return;
+    if (o.owner === NEUTRAL && (!animals || o.mood === 'weak')) return;
+    best = o;
+    bestD = d2;
+  });
+  void m;
+  return best;
+}
+
+function enemySiteInReach(m: Match, u: Unit, reach: number): Site | null {
+  const id = m.siteNear[Math.floor(u.y) * m.map.w + Math.floor(u.x)];
+  if (id < 0) return null;
+  const s = m.sites[id];
+  if (s.owner === NEUTRAL || s.owner === u.owner) return null;
+  const r = reach + m.cfg.building.solidRadius;
+  return (s.x - u.x) * (s.x - u.x) + (s.y - u.y) * (s.y - u.y) <= r * r ? s : null;
+}
+
+export function nodeInReach(m: Match, u: Unit, reach: number): number {
+  const { w, h } = m.map;
+  const r = Math.ceil(reach);
+  const cx = Math.floor(u.x);
+  const cy = Math.floor(u.y);
+  let best = -1;
+  let bestD = reach * reach;
+  for (let y = Math.max(0, cy - r); y <= Math.min(h - 1, cy + r); y++) {
+    for (let x = Math.max(0, cx - r); x <= Math.min(w - 1, cx + r); x++) {
+      const n = m.nodeAt[y * w + x];
+      if (n < 0 || m.nodes[n].left <= 0) continue;
+      const d2 = (m.nodes[n].x - u.x) * (m.nodes[n].x - u.x) + (m.nodes[n].y - u.y) * (m.nodes[n].y - u.y);
+      if (d2 < bestD) {
+        bestD = d2;
+        best = n;
+      }
+    }
+  }
+  return best;
+}
+
+/** Soldado e lobo domado: brigam perto do herói, ajudam a coletar e seguem o bando. */
+export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
+  const e = m.empires[u.owner];
+  const hero = heroOf(m, u.owner);
+  const c = m.cfg[u.kind as 'soldier' | 'wolf'];
+  const rally = hero.alive ? hero : padOf(m, m.sites[e.throneSite]);
+  const fromHero2 = (u.x - rally.x) * (u.x - rally.x) + (u.y - rally.y) * (u.y - rally.y);
+
+  if ((m.tick + u.id) % 6 === 0) pickTarget(m, grid, u, c.sight, c.leash, fromHero2, rally);
+
+  const foe = u.target >= 0 ? m.byId.get(u.target) : undefined;
+  if (foe && foe.alive && foe.owner !== u.owner) {
+    chase(m, u, foe.x, foe.y, c.reach + foe.radius * 0.5, c.speed, () => attackUnit(m, u, foe, c.damage), c.attackEverySec);
+    return;
+  }
+  u.target = -1;
+  if (u.targetSite >= 0) {
+    const s = m.sites[u.targetSite];
+    if (s.owner !== NEUTRAL && s.owner !== u.owner) {
+      const reach = m.cfg.building.solidRadius + c.reach * 0.8;
+      chase(m, u, s.x, s.y, reach, c.speed, () => attackSite(m, u, s, c.damage), c.attackEverySec);
+      return;
+    }
+    u.targetSite = -1;
+  }
+
+  if (u.kind === 'soldier' && hero.alive && m.tick >= u.readyAt && fromHero2 < 16) {
+    const n = nodeInReach(m, u, m.cfg.soldier.gatherRange);
+    // Só ajuda no que o herói está perto de fazer, para o bando não se espalhar.
+    if (n >= 0) {
+      const node = m.nodes[n];
+      const heroNear = (node.x - hero.x) * (node.x - hero.x) + (node.y - hero.y) * (node.y - hero.y) < 4;
+      if (heroNear) {
+        chase(m, u, node.x, node.y, 1, c.speed, () => gatherHit(m, u, node), m.cfg.soldier.gatherEverySec);
+        return;
+      }
+    }
+  }
+
+  // Seguir: cada um para num anel que cresce com o tamanho do bando.
+  const crowd = 1.1 + 0.28 * Math.sqrt(e.soldiers + e.wolves);
+  const stop = crowd + (u.kind === 'wolf' ? 0.5 : 0);
+  if (fromHero2 <= stop * stop) {
+    u.path = null;
+    move(m, u, 0, 0);
+    return;
+  }
+  const hurry = fromHero2 > 36 ? 1.3 : 1;
+  walkTo(m, u, rally.x, rally.y, c.speed * hurry);
+}
+
+function pickTarget(
+  m: Match,
+  grid: SpatialGrid,
+  u: Unit,
+  sight: number,
+  leash: number,
+  fromHero2: number,
+  rally: { x: number; y: number },
+): void {
+  u.target = -1;
+  u.targetSite = -1;
+  if (fromHero2 > leash * leash) return;
+  const foe = nearestFoe(m, grid, u, sight, false);
+  if (foe) {
+    const d2 = (foe.x - rally.x) * (foe.x - rally.x) + (foe.y - rally.y) * (foe.y - rally.y);
+    if (d2 <= leash * leash) {
+      u.target = foe.id;
+      return;
+    }
+  }
+  const reach = sight + 0.8;
+  let bestD = reach * reach;
+  for (const s of m.sites) {
+    if (s.owner === NEUTRAL || s.owner === u.owner) continue;
+    const d2 = (s.x - u.x) * (s.x - u.x) + (s.y - u.y) * (s.y - u.y);
+    const h2 = (s.x - rally.x) * (s.x - rally.x) + (s.y - rally.y) * (s.y - rally.y);
+    if (d2 < bestD && h2 < 25) {
+      bestD = d2;
+      u.targetSite = s.id;
+    }
+  }
+}
+
+function chase(
+  m: Match,
+  u: Unit,
+  x: number,
+  y: number,
+  reach: number,
+  speed: number,
+  act: () => void,
+  everySec: number,
+): void {
+  const d2 = (x - u.x) * (x - u.x) + (y - u.y) * (y - u.y);
+  if (d2 > reach * reach) {
+    walkTo(m, u, x, y, speed);
+    return;
+  }
+  move(m, u, 0, 0);
+  if (m.tick < u.readyAt) return;
+  u.readyAt = m.tick + ticks(everySec);
+  face(u, x);
+  act();
+}
+
+/** Vai em linha reta quando dá; quando há água ou montanha no meio, procura caminho uma vez por segundo. */
+export function walkTo(m: Match, u: Unit, x: number, y: number, speed: number): void {
+  if ((m.tick + u.id) % 5 === 0 || u.repathAt === 0) {
+    if (m.paths.clear(u.x, u.y, x, y)) {
+      u.path = null;
+      u.repathAt = m.tick + 5;
+    } else if (!u.path || m.tick >= u.repathAt) {
+      u.path = m.paths.find(u.x, u.y, x, y);
+      u.pathAt = 0;
+      u.repathAt = m.tick + 30 + (u.id % 11);
+    }
+  }
+  let tx = x;
+  let ty = y;
+  if (u.path) {
+    const next = advance(m, u, u.path);
+    if (next) {
+      tx = next.x;
+      ty = next.y;
+    }
+  }
+  const dx = tx - u.x;
+  const dy = ty - u.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 0.02) {
+    move(m, u, 0, 0);
+    return;
+  }
+  const v = Math.min(speed, d * TICK_RATE);
+  move(m, u, (dx / d) * v, (dy / d) * v);
+}
+
+function advance(m: Match, u: Unit, path: number[]): { x: number; y: number } | null {
+  const { w } = m.map;
+  while (u.pathAt < path.length) {
+    const c = path[u.pathAt];
+    const x = (c % w) + 0.5;
+    const y = Math.floor(c / w) + 0.5;
+    const close = (x - u.x) * (x - u.x) + (y - u.y) * (y - u.y) < 0.3;
+    if (!close) return { x, y };
+    u.pathAt++;
+  }
+  u.path = null;
+  return null;
+}
+
+/** Lobo selvagem: passeia, revida e, enfraquecido, espera a decisão do herói. */
+export function stepWild(m: Match, u: Unit): void {
+  const c = m.cfg.wolf;
+  if (u.mood === 'weak') {
+    move(m, u, 0, 0);
+    if (m.tick >= u.moodUntil) {
+      u.mood = 'calm';
+      u.hp = u.maxHp;
+      u.captor = NEUTRAL;
+      u.hunt = 0;
+      u.tame = 0;
+      m.events.push({ type: 'recovered', unit: u.id });
+    }
+    return;
+  }
+  if (u.mood === 'angry') {
+    const foe = m.byId.get(u.foe);
+    const away2 = (u.x - u.homeX) * (u.x - u.homeX) + (u.y - u.homeY) * (u.y - u.homeY);
+    if (!foe || !foe.alive || m.tick >= u.moodUntil || away2 > 100) {
+      u.mood = 'calm';
+      u.goX = u.homeX;
+      u.goY = u.homeY;
+    } else {
+      chase(m, u, foe.x, foe.y, c.reach, c.wildSpeed, () => attackUnit(m, u, foe, c.wildDamage), c.wildAttackEverySec);
+      return;
+    }
+  }
+  if (u.hp < u.maxHp && m.tick - u.lastHurt > ticks(8)) u.hp = Math.min(u.maxHp, u.hp + 0.3);
+  if ((m.tick + u.id * 7) % 90 === 0) {
+    const x = u.homeX + m.rng.range(-2.4, 2.4);
+    const y = u.homeY + m.rng.range(-2.4, 2.4);
+    if (m.paths.clear(u.x, u.y, x, y)) {
+      u.goX = x;
+      u.goY = y;
+    }
+  }
+  const dx = u.goX - u.x;
+  const dy = u.goY - u.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 0.15) move(m, u, 0, 0);
+  else move(m, u, (dx / d) * c.calmSpeed, (dy / d) * c.calmSpeed);
+}
+
+/** Afasta quem está encostado, para o bando não virar um ponto só. */
+export function separate(m: Match, grid: SpatialGrid): void {
+  for (const u of m.units) {
+    if (!u.alive || u.kind === 'hero' || (u.owner === NEUTRAL && u.mood === 'weak')) continue;
+    let px = 0;
+    let py = 0;
+    grid.forNear(u.x, u.y, 0.75, (o, d2) => {
+      if (o === u) return;
+      const r = u.radius + o.radius + 0.08;
+      if (d2 >= r * r) return;
+      if (d2 < 1e-6) {
+        px += u.id > o.id ? 0.05 : -0.05;
+        return;
+      }
+      const d = Math.sqrt(d2);
+      const k = ((r - d) / d) * 0.45;
+      px += (u.x - o.x) * k;
+      py += (u.y - o.y) * k;
+    });
+    if (px === 0 && py === 0) continue;
+    u.x += Math.min(0.12, Math.max(-0.12, px));
+    u.y += Math.min(0.12, Math.max(-0.12, py));
+    settle(m, u);
+  }
+}
+
+export function heal(m: Match): void {
+  const calm = ticks(m.cfg.calmBeforeHealSec);
+  for (const u of m.units) {
+    if (!u.alive || u.owner === NEUTRAL || u.hp >= u.maxHp || m.tick - u.lastHurt < calm) continue;
+    if (ownerAt(m, u.x, u.y) !== u.owner) continue;
+    u.hp = Math.min(u.maxHp, u.hp + m.cfg[u.kind].healPerSec * DT);
+  }
+}

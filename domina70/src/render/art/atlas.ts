@@ -52,7 +52,8 @@ export interface AtlasSink {
   page(i: number, canvas: HTMLCanvasElement): void;
   frame(name: string, f: Frame): void;
   drop(name: string, f: Frame): void;
-  upload(i: number): void;
+  /** Leva para a placa só um canto da folha: `part` tem o tamanho exato do que mudou. A folha inteira são 4 MB. */
+  patch(i: number, part: HTMLCanvasElement, x: number, y: number): void;
 }
 
 interface Piece {
@@ -205,7 +206,9 @@ export class Atlas {
   private readonly pieces: Map<string, Piece>;
   private readonly pages: Page[] = [];
   private readonly free: Room[] = [];
-  private readonly dirty = new Set<number>();
+  /** Prancheta do tamanho da peça: pinta aqui, copia para a folha e manda só isto para a placa. */
+  private readonly part = document.createElement('canvas');
+  private readonly partInk = this.part.getContext('2d', { willReadFrequently: true })!;
   private cast: readonly Dressed[] = [];
 
   constructor(
@@ -235,7 +238,10 @@ export class Atlas {
   put(name: string, canvas: HTMLCanvasElement): Frame {
     this.release(name);
     const f = this.place(name, canvas.width, canvas.height, 0.5, 0.5);
-    this.pages[f.page].c.drawImage(canvas, f.x, f.y);
+    this.part.width = f.room.w;
+    this.part.height = f.room.h;
+    this.partInk.drawImage(canvas, 0, 0);
+    this.send(f);
     return f;
   }
   /** Devolve o lugar de uma peça que não vai mais aparecer. */
@@ -254,33 +260,30 @@ export class Atlas {
       if (f) this.paint(f, this.pieces.get(name)!);
     }
   }
-  /** Manda para a placa as folhas que ganharam desenho. Uma vez por quadro, antes de desenhar. */
-  flush(): void {
-    if (this.dirty.size === 0) return;
-    for (const i of this.dirty) this.sink.upload(i);
-    this.dirty.clear();
-  }
-
   private paint(f: Frame, p: Piece): void {
-    const { c } = this.pages[f.page];
-    c.save();
+    const c = this.partInk;
+    // Mudar o tamanho já limpa a prancheta.
+    this.part.width = f.room.w;
+    this.part.height = f.room.h;
     c.beginPath();
-    c.rect(f.x, f.y, f.w, f.h);
+    c.rect(0, 0, f.w, f.h);
     c.clip();
-    c.clearRect(f.x, f.y, f.w, f.h);
-    c.translate(f.x - p.box[0] * ART, f.y - p.box[1] * ART);
+    c.translate(-p.box[0] * ART, -p.box[1] * ART);
     c.scale(ART, ART);
     p.paint(c);
-    c.restore();
-    this.dirty.add(f.page);
+    this.send(f);
+  }
+  private send(f: Frame): void {
+    const { page, x, y, w, h } = f.room;
+    this.pages[page].c.clearRect(x, y, w, h);
+    this.pages[page].c.drawImage(this.part, x, y);
+    this.sink.patch(page, this.part, x, y);
   }
 
   private place(name: string, w: number, h: number, ox: number, oy: number): Frame {
     const r = this.reuse(w, h) ?? this.fit(w, h);
     const f: Frame = { page: r.page, x: r.x, y: r.y, w, h, ox, oy, room: r };
     this.frames.set(name, f);
-    this.dirty.add(f.page);
-    this.pages[f.page].c.clearRect(r.x, r.y, r.w, r.h);
     this.sink.frame(name, f);
     return f;
   }
@@ -314,7 +317,7 @@ export class Atlas {
     const canvas = document.createElement('canvas');
     canvas.width = PAGE.w;
     canvas.height = PAGE.h;
-    this.pages.push({ canvas, c: canvas.getContext('2d')!, shelves: [], end: GAP });
+    this.pages.push({ canvas, c: canvas.getContext('2d', { willReadFrequently: true })!, shelves: [], end: GAP });
     this.sink.page(this.pages.length - 1, canvas);
     return this.fit(w, h);
   }

@@ -257,6 +257,18 @@ export function canvasTexture(scene: Phaser.Scene, key: string, canvas: HTMLCanv
   scene.textures.create(key, canvas as unknown as HTMLImageElement, canvas.width, canvas.height)!.add('__BASE', 0, 0, 0, canvas.width, canvas.height);
 }
 
+/** Troca só um canto da imagem que já está na placa de vídeo, em vez de mandar a folha inteira de novo. */
+export function patchTexture(scene: Phaser.Scene, key: string, part: HTMLCanvasElement, x: number, y: number): void {
+  const source = scene.textures.get(key).source[0];
+  const tex = source.glTexture as unknown as { flipY: boolean; pma: boolean; height: number; format: number } | null;
+  const renderer = scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
+  if (!tex || !renderer.gl) return;
+  const { gl } = renderer;
+  renderer.glTextureUnits.bind(tex as never, 0);
+  renderer.glWrapper.updateTexturing({ texturing: { flipY: tex.flipY, premultiplyAlpha: tex.pma } } as never);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, x, tex.flipY ? tex.height - y - part.height : y, tex.format, gl.UNSIGNED_BYTE, part);
+}
+
 /** Lado da textura de sorteios. Potência de dois, para poder se repetir. */
 const SPECKLE = 256;
 /** Sorteios prontos, dois por ponto. O shader lê daqui em vez de fazer a conta: é a parte mais pesada do chão em celular simples. */

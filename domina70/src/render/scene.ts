@@ -21,7 +21,7 @@ import { worksNear, type WorkKind } from '../sim/works';
 import { ART, Atlas } from './art/atlas';
 import { nickPlate } from './art/pieces';
 import { Effects, Label, pageKey, Pool, SCALE } from './fx';
-import { canvasTexture, CELL, Ground } from './ground';
+import { canvasTexture, CELL, Ground, patchTexture } from './ground';
 import { Scenery, type Prop } from './scenery';
 import { Storm } from './storm';
 import { Wake } from './wake';
@@ -204,7 +204,7 @@ export class Stage extends Phaser.Scene {
       page: (i, canvas) => canvasTexture(this, pageKey(i), canvas),
       frame: (name, f) => this.textures.get(pageKey(f.page)).add(name, 0, f.x, f.y, f.w, f.h),
       drop: (name, f) => this.textures.get(pageKey(f.page)).remove(name),
-      upload: (i) => this.textures.get(pageKey(i)).source[0].update(),
+      patch: (i, part, x, y) => patchTexture(this, pageKey(i), part, x, y),
     });
     this.pool = new Pool(this, this.atlas);
     this.fx = new Effects(this.pool);
@@ -407,7 +407,6 @@ export class Stage extends Phaser.Scene {
     this.moveCamera(m, alpha, dt);
     this.ground.flood = this.finale;
     this.ground.update(dt, alpha);
-    this.atlas.flush();
   }
 
   /** Neve caindo e fagulhas subindo, só onde a câmera está vendo a região. */

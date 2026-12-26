@@ -14,6 +14,7 @@ npm run test:e2e     # joga no navegador em 390 x 844 (Playwright; rode o build 
 npm run simulate -- --matches 160 --vs out/antes.json   # partidas só de bots, antes e depois nas mesmas sementes
 npm run check        # tipos + testes + build, obrigatório antes de cada commit
 node tools/perf.mjs --qualidade low --lotado 200   # tempo por quadro, memória e abertura, com o processador 6x mais lento
+npx tsx tools/carga.ts --partidas 60     # quantas partidas cabem num servidor ao mesmo tempo, se um dia houver um
 npm run apk          # APK de teste em android/app/build/outputs/apk/debug (precisa do SDK do Android; docs/APK.md)
 
 cd admin             # painel: leia docs/ADMIN_PLAN.md antes

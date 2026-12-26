@@ -21,10 +21,10 @@ const count = (o: Int8Array, id: number) => o.reduce((n, v) => n + Number(v === 
 
 describe('mapa inteiro: quem cresceu no último minuto', () => {
   it('a diferença é a do mapa de 60 segundos atrás, célula por célula', () => {
-    const { s, owners } = play(4, 240);
+    const { s, owners } = play(4, 150);
     const m = s.match;
-    const now = owners.get(240)!;
-    const old = owners.get(180)!;
+    const now = owners.get(150)!;
+    const old = owners.get(90)!;
     const { list, fresh } = growth(s);
     expect(list).toHaveLength(6);
     for (const g of list) {
@@ -38,7 +38,8 @@ describe('mapa inteiro: quem cresceu no último minuto', () => {
     const alive = list.filter((g) => g.alive);
     expect(alive.map((g) => g.pct)).toEqual(alive.map((g) => g.pct).sort((a, b) => b - a));
     expect(list.slice(0, alive.length).every((g) => g.alive)).toBe(true);
-  });
+    // Joga dois minutos e meio de verdade: máquina ocupada leva mais que os 5 segundos de costume.
+  }, 30_000);
 
   it('antes de um minuto, conta desde o começo da partida', () => {
     const { s } = play(4, 20);

@@ -1,5 +1,91 @@
 # Medições de base
 
+## Versão 0.4.0, depois da etapa 1 da versão 3
+
+Mesmas 400 sementes da tabela de baixo, 50 por mapa, com relíquias, mercador e onda final.
+
+| Medida | Antes (0.3.0) | Depois (0.4.0) |
+|---|---|---|
+| Duração média (meta: 9 a 13 min) | 11:39 | **11:23** |
+| Partidas entre 9 e 13 min | 68% | 77% |
+| Minutos parados | 0% | 0% |
+| Acabam pelo relógio | 8% | 7% |
+| Acabam por 80% do mapa | 9% | 10% |
+| Fatia do vencedor no fim | 62% | **89%** |
+| Primeira casa cai | 6:42 | 6:36 |
+| Relíquias por império | | 3,4 |
+| Vitórias do Novato (o justo é 17%) | 16% | 13% |
+
+A fatia do vencedor sobe por causa da onda final: a terra dos vencidos vira do vencedor. Nos oito mapas, a média ficou entre 10:38 e 12:05.
+
+### Cada relíquia sozinha (meta: 12% a 22%)
+
+1.200 partidas em que cada império recebe uma relíquia sorteada e nada mais, sementes 1001 a 2200. O justo é 17%; a margem é de uns 3 pontos. A segunda coluna é a partida de verdade (400), já descontado que quem vai ganhando junta mais relíquias.
+
+| Relíquia | Sozinha | Na partida de verdade |
+|---|---|---|
+| Torre dobrada | 21% | 19% |
+| Estouro | 19% | 17% |
+| Pressa | 19% | 17% |
+| Marreta | 18% | 18% |
+| Alcateia | 18% | 16% |
+| Enxame | 17% | 16% |
+| Terra viva | 17% | 18% |
+| Espinhos | 17% | 18% |
+| Vampiro | 16% | 16% |
+| Corrente | 15% | 16% |
+| Rastro de fogo | 14% | 17% |
+| Colheita | 14% | 14% |
+| Fúria | 13% | 16% |
+| Segunda chance | 13% | 14% |
+
+### Os 91 pares (meta: nenhum acima de 30%)
+
+3.500 partidas com um par por império. Os extremos e as combinações:
+
+| Par | Vitórias | Margem |
+|---|---|---|
+| Estouro + Marreta | 22% | 3 |
+| Colheita + Torre dobrada | 21% | 6 |
+| Estouro + Pressa | 20% | 6 |
+| Colheita + Terra viva | 20% | 3 |
+| Pressa + Terra viva | 20% | 6 |
+| … | | |
+| Espinhos + Rastro de fogo | 11% | 4 |
+| Fúria + Pressa | 11% | 4 |
+| Segunda chance + Colheita | 10% | 4 |
+
+| Combinação | Par | Vitórias | Margem |
+|---|---|---|---|
+| Fogos de artifício | Enxame + Estouro | 19% | 6 |
+| Tempestade | Corrente + Fúria | 16% | 3 |
+| Cometa | Pressa + Rastro de fogo | 16% | 3 |
+| Fortaleza viva | Espinhos + Torre dobrada | 17% | 3 |
+| Matilha faminta | Alcateia + Vampiro | 17% | 5 |
+
+A tabela inteira (a estrela marca combinação; a margem passa de 5 pontos na maioria dos pares):
+
+| | Corrente | Rastro de fogo | Estouro | Espinhos | Segunda chance | Vampiro | Fúria | Pressa | Alcateia | Enxame | Torre dobrada | Marreta | Colheita | Terra viva |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Corrente** | · | 14 | 16 | 15 | 16 | 20 | 16* | 16 | 19 | 15 | 17 | 19 | 13 | 15 |
+| **Rastro de fogo** | 14 | · | 13 | 11 | 15 | 14 | 20 | 16* | 18 | 16 | 19 | 18 | 16 | 18 |
+| **Estouro** | 16 | 13 | · | 18 | 17 | 18 | 17 | 20 | 17 | 19* | 19 | 22 | 18 | 19 |
+| **Espinhos** | 15 | 11 | 18 | · | 16 | 15 | 15 | 17 | 16 | 15 | 17* | 16 | 19 | 13 |
+| **Segunda chance** | 16 | 15 | 17 | 16 | · | 13 | 13 | 16 | 15 | 18 | 14 | 17 | 10 | 13 |
+| **Vampiro** | 20 | 14 | 18 | 15 | 13 | · | 14 | 15 | 17* | 15 | 16 | 19 | 15 | 19 |
+| **Fúria** | 16* | 20 | 17 | 15 | 13 | 14 | · | 11 | 19 | 16 | 18 | 18 | 13 | 18 |
+| **Pressa** | 16 | 16* | 20 | 17 | 16 | 15 | 11 | · | 13 | 16 | 13 | 20 | 19 | 20 |
+| **Alcateia** | 19 | 18 | 17 | 16 | 15 | 17* | 19 | 13 | · | 15 | 12 | 12 | 16 | 17 |
+| **Enxame** | 15 | 16 | 19* | 15 | 18 | 15 | 16 | 16 | 15 | · | 19 | 20 | 17 | 18 |
+| **Torre dobrada** | 17 | 19 | 19 | 17* | 14 | 16 | 18 | 13 | 12 | 19 | · | 18 | 21 | 17 |
+| **Marreta** | 19 | 18 | 22 | 16 | 17 | 19 | 18 | 20 | 12 | 20 | 18 | · | 18 | 17 |
+| **Colheita** | 13 | 16 | 18 | 19 | 10 | 15 | 13 | 19 | 16 | 17 | 21 | 18 | · | 20 |
+| **Terra viva** | 15 | 18 | 19 | 13 | 13 | 19 | 18 | 20 | 17 | 18 | 17 | 17 | 20 | · |
+
+**O que esses números não dizem:** quem escolhe e joga são os bots. Eles não sabem planejar uma combinação como uma pessoa sabe. Só gente jogando confirma o equilíbrio e os "menos de 5 segundos" para entender a escolha; o jogo já mede esse tempo para quem aceitar a contagem.
+
+**Fica para a etapa 2:** com 400 partidas a Arqueira vence 22%, o Novato 13% e o Domador 12% (margem de 4). Nas partidas de uma relíquia só, com três vezes mais amostra, os oito heróis ficam juntos.
+
 ## Versão 0.3.0, antes da versão 3
 
 Feita em 26/12/2026 no commit `c9acb25`: 400 partidas só de bots, 6 impérios, sementes 1 a 400, 50 em cada um dos 8 mapas. É a régua da versão 3.

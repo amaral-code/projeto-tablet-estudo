@@ -1,5 +1,7 @@
 import type { EmpireLook } from '../config/empires';
+import type { GameMap } from '../sim/types';
 import { SYMBOLS, INK } from './art/icons';
+import { waterKinds } from './water';
 
 /** Pinta o mapa inteiro pequeno, com a mesma borda lisa do jogo. Serve ao minimapa e ao replay final. */
 export class Miniature {
@@ -7,15 +9,16 @@ export class Miniature {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly rgb: Uint32Array;
   private readonly dark: Uint32Array;
+  private readonly water: Uint8Array;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
-    private readonly terrain: Uint8Array,
-    private readonly w: number,
-    private readonly h: number,
+    private readonly map: GameMap,
     private readonly k: number,
     private readonly looks: readonly EmpireLook[],
   ) {
+    const { w, h } = map;
+    this.water = waterKinds(map);
     canvas.width = w * k;
     canvas.height = h * k;
     this.ctx = canvas.getContext('2d')!;
@@ -25,7 +28,8 @@ export class Miniature {
   }
 
   paint(owner: Int8Array): void {
-    const { w, h, k, terrain } = this;
+    const { k } = this;
+    const { w, h, terrain, biome } = this.map;
     const px = new Uint32Array(this.image.data.buffer);
     let at = 0;
     for (let y = 0; y < h * k; y++) {
@@ -48,14 +52,16 @@ export class Miniature {
         const w1 = fx * (1 - fy);
         const w2 = (1 - fx) * fy;
         const w3 = fx * fy;
+        const near = fx < 0.5 ? (fy < 0.5 ? c0 : c2) : fy < 0.5 ? c1 : c3;
+        const kind = biome[near];
         const water = (terrain[c0] === 1 ? w0 : 0) + (terrain[c1] === 1 ? w1 : 0) + (terrain[c2] === 1 ? w2 : 0) + (terrain[c3] === 1 ? w3 : 0);
         if (water > 0.5) {
-          px[at++] = SEA;
+          px[at++] = WET[Math.max(this.water[c0], this.water[c1], this.water[c2], this.water[c3])];
           continue;
         }
         const rock = (terrain[c0] === 2 ? w0 : 0) + (terrain[c1] === 2 ? w1 : 0) + (terrain[c2] === 2 ? w2 : 0) + (terrain[c3] === 2 ? w3 : 0);
         if (rock > 0.5) {
-          px[at++] = ROCK;
+          px[at++] = ROCK[kind];
           continue;
         }
         let best = -1;
@@ -71,7 +77,7 @@ export class Miniature {
         // Junto da água a tinta vai até a margem.
         const land = 1 - water - rock;
         if (best >= 0 && bestW > land * 0.5) px[at++] = bestW < land * 0.78 ? this.dark[best] : this.rgb[best];
-        else px[at++] = SAND;
+        else px[at++] = SOIL[kind];
       }
     }
     this.ctx.putImageData(this.image, 0, 0);
@@ -111,6 +117,8 @@ function pack(hex: string): number {
   const v = parseInt(hex.slice(1), 16);
   return ((255 << 24) | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0;
 }
-const SEA = pack('#3FB8AF');
-const ROCK = pack('#B4603F');
-const SAND = pack('#F0D59A');
+/** Mar, gelo e lava, na ordem de `water.ts`. */
+const WET = ['#1C8AB2', '#5BABD8', '#E8501F'].map(pack);
+/** Montanha e chão de cada região, na ordem de `config/biomes.ts`. */
+const ROCK = ['#8C7258', '#C06C44', '#A9C4DE', '#5E7358', '#3A2A42'].map(pack);
+const SOIL = ['#92C660', '#F0D08A', '#E9F1F8', '#549048', '#5E4D5F'].map(pack);

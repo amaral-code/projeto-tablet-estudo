@@ -1,4 +1,6 @@
 import { BALANCE, TICK_RATE, type Balance } from '../config/balance';
+import { HEROES } from '../config/heroes';
+import { GIANT } from '../config/species';
 import { regrow, stepSites } from './combat';
 import { SpatialGrid } from './grid';
 import { generateMap } from './map';
@@ -13,6 +15,7 @@ import {
   NEUTRAL,
   type Command,
   type Empire,
+  type EmpireSetup,
   type EndCause,
   type Match,
   type MatchSetup,
@@ -96,7 +99,7 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
 
   // Quem começa em qual trono muda a cada partida, mesmo com o mapa igual.
   const seats = rng.shuffle(map.thrones.slice());
-  setup.empires.forEach((e, id) => m.empires.push(newEmpire(id, e.civ, e.bot, seats[id])));
+  setup.empires.forEach((e, id) => m.empires.push(newEmpire(id, e, seats[id])));
   for (const e of m.empires) {
     const s = m.sites[e.throneSite];
     s.owner = e.id;
@@ -110,8 +113,8 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     e.heroId = spawnUnit(m, 'hero', e.id, p.x, p.y + 0.9).id;
   }
   recountPosts(m);
-  const wild = Math.min(map.dens.length, Math.round(n * cfg.wolf.perEmpire));
-  for (let i = 0; i < wild; i++) spawnUnit(m, 'wolf', NEUTRAL, map.dens[i].x, map.dens[i].y);
+  const small = map.dens.filter((d) => !d.giant).slice(0, Math.round(n * cfg.beast.perEmpire));
+  for (const d of [...small, ...map.dens.filter((k) => k.giant)]) spawnUnit(m, 'beast', NEUTRAL, d.x, d.y, d.species, d.giant);
   grids.set(m, new SpatialGrid(map.w, map.h));
   return m;
 }
@@ -140,11 +143,18 @@ function indexCells(m: Match): void {
   }
 }
 
-function newEmpire(id: number, civ: Empire['civ'], bot: boolean, throneSite: number): Empire {
+function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
+  const hero = setup.hero ?? 'novato';
   return {
     id,
-    civ,
-    bot,
+    civ: setup.civ,
+    bot: setup.bot,
+    hero,
+    outfit: setup.outfit ?? 0,
+    fast: setup.fast === true,
+    // O primeiro uso já vem com meia recarga: ninguém começa a partida soltando poder.
+    powerAt: Math.round(HEROES[hero].cooldownSec * 0.5 * TICK_RATE),
+    hasteUntil: -1,
     alive: true,
     heroId: -1,
     throneSite,
@@ -159,7 +169,7 @@ function newEmpire(id: number, civ: Empire['civ'], bot: boolean, throneSite: num
     cells: 0,
     posts: 0,
     soldiers: 0,
-    wolves: 0,
+    pets: 0,
     tamed: 0,
     recruit: 0,
     padSince: 0,
@@ -167,6 +177,7 @@ function newEmpire(id: number, civ: Empire['civ'], bot: boolean, throneSite: num
     bestShare: 0,
     place: 0,
     stats: {
+      powers: 0,
       gathered: { wood: 0, stone: 0, food: 0 },
       postsBuilt: 0,
       towersBuilt: 0,
@@ -202,6 +213,10 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
   for (let k = 0; k < count; k++) {
     const u = m.units[flip ? count - 1 - k : k];
     if (!u.alive) continue;
+    if (m.tick < u.frozenUntil) {
+      u.vx = u.vy = 0;
+      continue;
+    }
     if (u.owner === NEUTRAL) stepWild(m, u);
     else if (u.kind === 'hero') stepHero(m, grid, u, commands[u.owner] ?? STILL);
     else stepAlly(m, grid, u);
@@ -235,17 +250,25 @@ function revive(m: Match): void {
 }
 
 function respawnWild(m: Match): void {
-  if (m.wildRespawns.length === 0 || m.tick < m.wildRespawns[0]) return;
-  m.wildRespawns.shift();
+  if (m.wildRespawns.length === 0) return;
+  const i = m.wildRespawns.findIndex((r) => m.tick >= r.at);
+  if (i < 0) return;
+  const { giant } = m.wildRespawns[i];
+  m.wildRespawns.splice(i, 1);
   const free = m.map.dens.filter(
-    (d) => !m.units.some((u) => u.alive && (u.x - d.x) * (u.x - d.x) + (u.y - d.y) * (u.y - d.y) < 36),
+    (d) => d.giant === giant && !m.units.some((u) => u.alive && (u.x - d.x) * (u.x - d.x) + (u.y - d.y) * (u.y - d.y) < 36),
   );
   if (free.length === 0) {
-    m.wildRespawns.push(m.tick + ticks(5));
+    m.wildRespawns.push({ at: m.tick + ticks(5), giant });
     return;
   }
   const d = free[m.rng.int(free.length)];
-  spawnUnit(m, 'wolf', NEUTRAL, d.x, d.y);
+  spawnUnit(m, 'beast', NEUTRAL, d.x, d.y, d.species, d.giant);
+}
+
+/** Quando o próximo animal nasce, depois de um caçado ou domado. */
+export function scheduleWild(m: Match, giant: boolean): void {
+  m.wildRespawns.push({ at: m.tick + ticks(giant ? GIANT.respawnSec : m.cfg.beast.respawnSec), giant });
 }
 
 /** Tira da lista quem não volta mais. O herói fica, mesmo eliminado: a tela e os bots ainda perguntam por ele. */
@@ -268,7 +291,7 @@ export function eliminate(m: Match, loser: number, by: number, throne: Site): vo
   inheritAll(m, loser, by, throne);
   for (const u of m.units) {
     if (u.owner !== loser) continue;
-    if (u.kind === 'wolf' && u.alive) {
+    if (u.kind === 'beast' && u.alive) {
       setFree(u);
       continue;
     }
@@ -279,7 +302,7 @@ export function eliminate(m: Match, loser: number, by: number, throne: Site): vo
     u.reviveAt = 0;
   }
   e.soldiers = 0;
-  e.wolves = 0;
+  e.pets = 0;
   m.events.push({ type: 'eliminated', empire: loser, by, x: throne.x, y: throne.y });
 }
 

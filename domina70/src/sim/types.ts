@@ -1,5 +1,7 @@
 import type { Balance, Tool } from '../config/balance';
 import type { CivId } from '../config/civs';
+import type { HeroId } from '../config/heroes';
+import type { SpeciesId } from '../config/species';
 import type { Rng } from './rng';
 import type { PathFinder } from './path';
 
@@ -19,6 +21,8 @@ export interface Command {
   dx: number;
   dy: number;
   tool?: Tool;
+  /** Usar o poder do herói, se já estiver pronto. */
+  power?: boolean;
 }
 export type { Tool };
 
@@ -27,12 +31,14 @@ export interface GameMap {
   w: number;
   h: number;
   terrain: Uint8Array;
+  /** Região de cada célula: ver `config/biomes.ts`. */
+  biome: Uint8Array;
   /** Células de terra: as que contam para a porcentagem. */
   conquerable: number;
   sites: { cx: number; cy: number }[];
   thrones: number[];
   nodes: { kind: ResourceKind; cx: number; cy: number }[];
-  dens: { x: number; y: number }[];
+  dens: { x: number; y: number; species: SpeciesId; giant: boolean }[];
 }
 
 export interface Site {
@@ -85,7 +91,7 @@ export interface Wall {
   lastHit: number;
 }
 
-export type UnitKind = 'hero' | 'soldier' | 'wolf';
+export type UnitKind = 'hero' | 'soldier' | 'beast';
 export type Mood = 'calm' | 'angry' | 'weak';
 
 export interface Unit {
@@ -109,6 +115,11 @@ export interface Unit {
   reviveAt: number;
   readyAt: number;
   lastHurt: number;
+  /** Só animais. */
+  species: SpeciesId;
+  giant: boolean;
+  /** Congelado até este passo. */
+  frozenUntil: number;
   /** O que o herói leva na mão. */
   tool: Tool;
   target: number;
@@ -139,6 +150,12 @@ export interface Empire {
   bot: boolean;
   alive: boolean;
   heroId: number;
+  hero: HeroId;
+  outfit: number;
+  fast: boolean;
+  /** Passo em que o poder fica pronto de novo, e até quando dura a pressa. */
+  powerAt: number;
+  hasteUntil: number;
   throneSite: number;
   wood: number;
   stone: number;
@@ -153,7 +170,7 @@ export interface Empire {
   cells: number;
   posts: number;
   soldiers: number;
-  wolves: number;
+  pets: number;
   tamed: number;
   recruit: number;
   /** Desde quando o herói pisa no terreno atual. */
@@ -166,6 +183,8 @@ export interface Empire {
 }
 
 export interface EmpireStats {
+  /** Vezes que usou o poder do herói. */
+  powers: number;
   gathered: Record<ResourceKind, number>;
   postsBuilt: number;
   towersBuilt: number;
@@ -195,6 +214,7 @@ export type SimEvent =
   | { type: 'wallDown'; empire: number; by: number; x: number; y: number }
   | { type: 'towerDown'; empire: number; by: number; site: number }
   | { type: 'arrow'; unit: number; x: number; y: number }
+  | { type: 'power'; empire: number; hero: HeroId; x: number; y: number; radius: number }
   | { type: 'wrongTool'; empire: number; node: number; kind: ResourceKind }
   | { type: 'recruit'; empire: number; unit: number }
   | { type: 'hit'; unit: number; by: number; x: number; y: number; damage: number }
@@ -209,10 +229,20 @@ export type SimEvent =
   | { type: 'eliminated'; empire: number; by: number; x: number; y: number }
   | { type: 'end'; winner: number; cause: EndCause };
 
+export interface EmpireSetup {
+  civ: CivId;
+  bot: boolean;
+  hero?: HeroId;
+  /** Roupa: só aparência. */
+  outfit?: number;
+  /** Bônus de velocidade ganho na loja. */
+  fast?: boolean;
+}
+
 export interface MatchSetup {
   mapSeed: number;
   seed: number;
-  empires: { civ: CivId; bot: boolean }[];
+  empires: EmpireSetup[];
 }
 
 export interface Match {
@@ -238,7 +268,7 @@ export interface Match {
   empires: Empire[];
   paths: PathFinder;
   nextUnitId: number;
-  wildRespawns: number[];
+  wildRespawns: { at: number; giant: boolean }[];
   events: SimEvent[];
   over: { winner: number; cause: EndCause } | null;
 }

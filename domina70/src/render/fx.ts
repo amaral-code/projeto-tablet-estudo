@@ -107,7 +107,7 @@ export class Effects {
 
   constructor(private readonly pool: Pool) {}
 
-  burst(frame: string, x: number, y: number, n: number, o: { speed: number; up?: number; life?: number; from?: number; to?: number; gravity?: number }): void {
+  burst(frame: string, x: number, y: number, n: number, o: { speed: number; up?: number; life?: number; from?: number; to?: number; gravity?: number; height?: number }): void {
     if (this.bits.length > 260) return;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -117,7 +117,7 @@ export class Effects {
         img,
         x: x * CELL,
         y: y * CELL,
-        z: 0,
+        z: (o.height ?? 0) * CELL,
         vx: Math.cos(a) * v,
         vy: Math.sin(a) * v * 0.6,
         vz: (o.up ?? 0) * CELL * (0.7 + Math.random() * 0.6),

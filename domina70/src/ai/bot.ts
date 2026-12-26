@@ -1,4 +1,5 @@
 import { TICK_RATE } from '../config/balance';
+import { HEROES } from '../config/heroes';
 import { DIFFICULTY, type BotProfile, type Difficulty } from '../config/bots';
 import { basePads, type BasePad } from '../sim/base';
 import { attackable, siege } from '../sim/combat';
@@ -75,7 +76,34 @@ export class Bot {
     }
     const cmd = this.steer(m, hero);
     cmd.tool = this.pickTool(m, hero);
+    if (m.tick >= e.powerAt && m.tick % 8 === 0 && this.powerHelps(m, hero)) cmd.power = true;
     return cmd;
+  }
+
+  /** O poder vale a pena agora? Cada herói tem o seu momento. */
+  private powerHelps(m: Match, hero: Unit): boolean {
+    const id = m.empires[this.empire].hero;
+    const r = HEROES[id].radius;
+    const near = (x: number, y: number, d: number) => (x - hero.x) * (x - hero.x) + (y - hero.y) * (y - hero.y) <= d * d;
+    const foes = () => m.units.filter((u) => u.alive && u.owner !== NEUTRAL && u.owner !== this.empire && near(u.x, u.y, r * 0.9)).length;
+    switch (id) {
+      case 'novato':
+        return hero.hp < hero.maxHp * 0.5;
+      case 'lenhadora':
+        return m.nodes.filter((n) => n.left > 2 && near(n.x, n.y, r)).length >= 3;
+      case 'gladiador':
+      case 'arqueira':
+      case 'maga':
+        return foes() >= 2;
+      case 'domador': {
+        const w = this.goal.kind === 'wolf' ? m.byId.get(this.goal.id) : undefined;
+        return !!w && w.alive && w.mood !== 'weak' && near(w.x, w.y, r * 0.9);
+      }
+      case 'demolidor':
+        return m.sites.some((s) => attackable(s, this.empire) && near(s.x, s.y, r)) || m.walls.some((w) => w.empire !== this.empire && near(w.x, w.y, r * 0.7));
+      case 'ventania':
+        return this.goal.kind === 'attack' || this.goal.kind === 'home' || this.goal.kind === 'defend';
+    }
   }
 
   /** Machado para coletar e derrubar construção, espada de perto, arco enquanto o inimigo ainda está longe. */
@@ -214,7 +242,9 @@ export class Bot {
         continue;
       }
       if (wounded < 0.6) continue;
-      const useful = e.food >= tame ? 5.6 : 3.4;
+      // Gigante só com bando: sozinho o herói perde.
+      if (u.giant && power < 7) continue;
+      const useful = (e.food >= tameCost(m, this.empire, u) ? 5.6 : 3.4) + (u.giant ? 2.4 : 0);
       consider('wolf', u.id, p.tame * (useful - d * 0.24 - (this.enemyLand(m, u.x, u.y) ? 1.5 : 0)));
     }
 
@@ -240,7 +270,7 @@ export class Bot {
       const wall = s.throne ? 2 + s.hp / (160 * push) : 3.8 * (0.5 + 0.5 * (s.hp / s.maxHp));
       const guards = d < 14 ? this.strength(m, s.x, s.y, 7, false) : 1.5;
       const ratio = ready / (wall + guards);
-      if (ratio < courage) continue;
+      if (ratio < (m.empires[s.owner]?.bot === false ? courage * DIFFICULTY[this.difficulty].mercy : courage)) continue;
       const leader = share(m, s.owner) > 0.4 ? 1.2 : 0;
       const prize = s.throne ? (alive <= 3 ? 5 : 3.6) + Math.min(1.5, m.empires[s.owner].coin / 60) : 0.4;
       consider(
@@ -252,13 +282,13 @@ export class Bot {
     return best;
   }
 
-  /** Força em volta de um ponto: herói vale 2, soldado 1, lobo 1,4. */
+  /** Força em volta de um ponto: herói vale 2, soldado 1, animal 1,7 e gigante 6. */
   private strength(m: Match, x: number, y: number, r: number, mine: boolean): number {
     let total = 0;
     for (const u of m.units) {
       if (!u.alive || u.owner === NEUTRAL || (u.owner === this.empire) !== mine) continue;
       if ((u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) > r * r) continue;
-      total += (u.kind === 'hero' ? 2 : u.kind === 'wolf' ? 1.4 : 1) * (0.4 + 0.6 * (u.hp / u.maxHp));
+      total += (u.kind === 'hero' ? 2 : u.kind === 'beast' ? (u.giant ? 6 : 1.7) : 1) * (0.4 + 0.6 * (u.hp / u.maxHp));
     }
     return total;
   }
@@ -336,7 +366,7 @@ export class Bot {
         let tame = this.wantsTame.get(w.id);
         if (tame === undefined) {
           const e = m.empires[this.empire];
-          tame = e.food >= tameCost(m, this.empire) && this.rng.chance(this.profile.tameChance);
+          tame = e.food >= tameCost(m, this.empire, w) && this.rng.chance(this.profile.tameChance);
           this.wantsTame.set(w.id, tame);
         }
         return tame ? { x: w.tameX, y: w.tameY, stop: 0.3 } : { x: w.huntX, y: w.huntY, stop: 0.3 };

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { EmpireLook } from '../config/empires';
 import { LAND, NEUTRAL, WATER, type Match } from '../sim/types';
 import { buildSymbolStrip } from './art/atlas';
+import { waterKinds } from './water';
 
 /** Unidades do mundo do Phaser por célula. */
 export const CELL = 64;
@@ -40,8 +41,12 @@ export class Ground {
     this.h = h;
     this.data = new Uint8Array(w * h * 4);
     this.shown = m.owner.slice();
+    const kinds = waterKinds(m.map);
     for (let i = 0; i < w * h; i++) {
-      this.data[i * 4 + 2] = m.map.terrain[i] * 100;
+      // 0 terra, 1 montanha, 2 água, 3 gelo, 4 lava; o resto da conta é a região.
+      const t = m.map.terrain[i];
+      const cover = t === LAND ? 0 : t === WATER ? 2 + kinds[i] : 1;
+      this.data[i * 4 + 2] = (cover * 5 + m.map.biome[i]) * 10;
       this.data[i * 4 + 3] = 255;
     }
     for (let i = 0; i < w * h; i++) this.paint(i, 255);
@@ -179,8 +184,6 @@ function palette(looks: readonly EmpireLook[]): Uint8Array {
   return out;
 }
 
-void WATER;
-
 const FRAGMENT = `
 #pragma phaserTemplate(shaderName)
 precision highp float;
@@ -194,14 +197,55 @@ uniform float uTime;
 uniform float uPixel;
 varying vec2 outTexCoord;
 
+// Fora do mapa é sempre água, com o clima da beirada mais próxima.
 vec4 cell(vec2 c) {
-  if (c.x < 0.0 || c.y < 0.0 || c.x >= uSize.x || c.y >= uSize.y) return vec4(0.0, 1.0, 100.0 / 255.0, 1.0);
-  return texture2D(uMap, vec2((c.x + 0.5) / uSize.x, 1.0 - (c.y + 0.5) / uSize.y));
+  vec2 k = clamp(c, vec2(0.0), uSize - 1.0);
+  vec4 t = texture2D(uMap, vec2((k.x + 0.5) / uSize.x, 1.0 - (k.y + 0.5) / uSize.y));
+  if (k == c) return t;
+  float code = floor(t.b * 25.5 + 0.5);
+  return vec4(0.0, 1.0, (10.0 + mod(code, 5.0)) / 25.5, 1.0);
 }
 vec3 pal(float owner, float row) {
   return texture2D(uPalette, vec2((owner - 0.5) / 32.0, 1.0 - (row + 0.5) / 4.0)).rgb;
 }
 float same(float a, float b) { return step(abs(a - b), 0.5); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.85); }
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// O chão de cada região: duas cores em manchas e um desenho próprio.
+vec3 soil(float b, vec2 p) {
+  float spots = smoothstep(0.46, 0.54, noise(p * 0.42 + b * 7.0));
+  float fine = noise(p * 1.9 + b * 3.0);
+  if (b < 0.5) {
+    vec3 c = mix(vec3(0.596, 0.800, 0.400), vec3(0.541, 0.757, 0.357), spots);
+    return mix(c, vec3(0.675, 0.855, 0.467), smoothstep(0.76, 0.80, fine));
+  }
+  if (b < 1.5) {
+    vec3 c = mix(vec3(0.949, 0.831, 0.573), vec3(0.918, 0.784, 0.498), spots);
+    float dune = sin(p.y * 2.1 + sin(p.x * 0.7) * 1.3 + sin(p.x * 0.23 + p.y * 0.17) * 3.0);
+    return mix(c, vec3(0.835, 0.678, 0.400), smoothstep(0.93, 0.97, dune) * smoothstep(0.42, 0.62, noise(p * 0.6)));
+  }
+  if (b < 2.5) {
+    vec3 c = mix(vec3(0.941, 0.965, 0.988), vec3(0.863, 0.918, 0.961), spots);
+    return mix(c, vec3(0.773, 0.859, 0.929), smoothstep(0.93, 0.97, sin(p.y * 1.7 + sin(p.x * 0.5) * 2.0)) * smoothstep(0.5, 0.65, noise(p * 0.5 + 9.0)));
+  }
+  if (b < 3.5) {
+    vec3 c = mix(vec3(0.357, 0.600, 0.318), vec3(0.302, 0.533, 0.278), spots);
+    c = mix(c, vec3(0.545, 0.427, 0.290), smoothstep(0.70, 0.74, noise(p * 0.33 + 21.0)) * 0.75);
+    return mix(c, vec3(0.427, 0.678, 0.369), smoothstep(0.76, 0.80, fine));
+  }
+  vec3 c = mix(vec3(0.396, 0.329, 0.396), vec3(0.341, 0.278, 0.345), spots);
+  // Rachaduras acesas, só em algumas manchas.
+  float crack = abs(noise(p * 0.95 + 31.0) - 0.5);
+  float hot = smoothstep(0.56, 0.68, noise(p * 0.21 + 4.0));
+  c = mix(c, vec3(0.255, 0.196, 0.271), smoothstep(0.050, 0.030, crack));
+  return mix(c, vec3(0.98, 0.50, 0.16) * (0.92 + 0.08 * sin(uTime * 2.0 + p.x)), smoothstep(0.026, 0.012, crack) * hot);
+}
 
 void main() {
   // Posição em células, y para baixo.
@@ -216,14 +260,16 @@ void main() {
   vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
   vec4 own = floor(vec4(a.r, b.r, c.r, d.r) * 255.0 + 0.5);
   vec4 grow = vec4(a.g, b.g, c.g, d.g);
-  vec4 ter = floor(vec4(a.b, b.b, c.b, d.b) * 2.55 + 0.5);
-  float water = dot(w, vec4(same(ter.x, 1.0), same(ter.y, 1.0), same(ter.z, 1.0), same(ter.w, 1.0)));
+  vec4 code = floor(vec4(a.b, b.b, c.b, d.b) * 25.5 + 0.5);
+  vec4 ter = floor(code / 5.0 + 0.01);
+  float water = dot(w, step(1.5, ter));
+  float kind = max(max(ter.x, ter.y), max(ter.z, ter.w));
 
-  // Areia com dunas de traço fino.
-  vec3 sand = mix(vec3(0.941, 0.835, 0.604), vec3(0.910, 0.788, 0.522), smoothstep(0.2, 0.8, 0.5 + 0.5 * sin(p.x * 0.31 + sin(p.y * 0.23) * 2.0)));
-  float dune = sin(p.y * 2.1 + sin(p.x * 0.7) * 1.3 + sin(p.x * 0.23 + p.y * 0.17) * 3.0);
-  float gate = smoothstep(0.1, 0.5, sin(p.x * 0.9 + p.y * 0.35) * sin(p.y * 0.61 - p.x * 0.2));
-  vec3 color = mix(sand, vec3(0.855, 0.714, 0.443), smoothstep(0.955, 0.985, dune) * gate);
+  // Região: a divisa é ondulada e dissolve em cima de um passo de célula.
+  vec2 bend = vec2(noise(p * 0.8), noise(p * 0.8 + 40.0)) - 0.5;
+  vec2 far = vec2(noise(p * 2.7 + 11.0), noise(p * 2.7 + 70.0)) - 0.5;
+  float biome = mod(floor(cell(floor(p + bend * 2.6 + far * 0.9)).b * 25.5 + 0.5), 5.0);
+  vec3 color = soil(biome, p);
 
   // Dono com mais peso entre as quatro células em volta.
   vec4 weight = w * grow * step(0.5, own);
@@ -247,33 +293,50 @@ void main() {
     vec3 main = pal(owner, 0.0);
     vec3 dark = pal(owner, 1.0);
     vec3 light = pal(owner, 2.0);
-    vec3 fill = mix(light, main, 0.42);
+    // A terra continua aparecendo por baixo: a cor do império é uma tinta, nunca uma chapa que parece água.
+    float lum = dot(color, vec3(0.3, 0.59, 0.11));
+    vec3 tint = mix(main, light, clamp(lum * 1.3 - 0.35, 0.0, 0.8));
+    vec3 fill = mix(color, tint, 0.27);
     // Símbolo do império repetido como estampa.
     vec2 g = p / 2.6;
     g.x += 0.5 * mod(floor(g.y), 2.0);
     vec2 t = fract(g);
     float mark = texture2D(uSymbols, vec2((owner - 1.0 + t.x) / 32.0, 1.0 - t.y)).a;
-    fill = mix(fill, main, mark * 0.55);
-    // Beira escura, faixa clara por dentro.
-    fill = mix(fill, main, smoothstep(0.62, 0.5, edge) * 0.65);
-    fill = mix(dark, fill, smoothstep(0.17 - aa, 0.17 + aa, edge));
+    fill = mix(fill, main, mark * 0.62);
+    // Beira escura, faixa cheia por dentro.
+    fill = mix(fill, main, smoothstep(0.98, 0.60, edge) * 0.92);
+    fill = mix(dark, fill, smoothstep(0.21 - aa, 0.21 + aa, edge));
     // Frente da onda: tinta fresca.
     float fresh = 1.0 - dot(w, grow);
     fill = mix(fill, vec3(1.0), clamp(fresh * 1.1, 0.0, 0.8));
     color = mix(color, fill, smoothstep(-aa, aa, edge));
   }
 
-  // Margem molhada, espuma e água com ondinhas.
+  // Margem molhada, espuma e ondas. No vulcão é lava, na neve é água gelada com placas.
   float aw = uPixel * 1.2;
-  color = mix(color, color * vec3(0.80, 0.74, 0.70), smoothstep(0.30 - aw, 0.30 + aw, water));
-  float lap = 0.035 * sin(uTime * 1.6 + p.x * 1.3 + p.y * 1.7);
+  bool lava = kind > 3.5;
+  bool ice = kind > 2.5 && kind < 3.5;
+  color = mix(color, color * (lava ? vec3(0.62, 0.42, 0.42) : vec3(0.80, 0.74, 0.70)), smoothstep(0.28 - aw, 0.28 + aw, water));
+  float lap = 0.045 * sin(uTime * 1.6 + p.x * 1.3 + p.y * 1.7);
   if (water > 0.42) {
-    vec3 sea = vec3(0.247, 0.722, 0.686);
-    float ripple = sin(p.y * 2.6 + sin(p.x * 0.8 + uTime * 0.5) * 1.1 + uTime * 0.35);
-    float patchy = smoothstep(0.25, 0.6, sin(p.x * 0.8 - p.y * 0.3) * sin(p.y * 0.5 + p.x * 0.27 + 1.0));
-    sea = mix(sea, vec3(0.42, 0.82, 0.77), smoothstep(0.94, 0.98, ripple) * patchy);
+    vec3 deep = lava ? vec3(0.91, 0.31, 0.12) : ice ? vec3(0.357, 0.671, 0.847) : vec3(0.110, 0.541, 0.698);
+    vec3 crest = lava ? vec3(1.0, 0.74, 0.22) : ice ? vec3(0.62, 0.84, 0.94) : vec3(0.32, 0.74, 0.82);
+    vec3 rim = lava ? vec3(1.0, 0.86, 0.40) : vec3(0.93, 0.985, 0.98);
+    float slow = uTime * (lava ? 0.16 : 0.4);
+    vec3 sea = mix(deep, deep * 0.90, smoothstep(0.45, 0.55, noise(p * 0.5 + slow * 0.3)));
+    float ripple = sin(p.y * 3.2 + sin(p.x * 1.1 + slow) * 1.2 + slow * 1.4);
+    float patchy = smoothstep(0.52, 0.60, noise(p * 0.75 + vec2(slow * 0.4, 0.0)));
+    sea = mix(sea, crest, smoothstep(0.86, 0.94, ripple) * patchy);
+    if (lava) sea = mix(sea, vec3(0.42, 0.14, 0.16), smoothstep(0.66, 0.70, noise(p * 1.1 + vec2(0.0, slow * 0.5))));
+    if (ice) {
+      float slab = noise(floor(p * 0.55) * 3.1 + 5.0);
+      vec2 r = fract(p * 0.55) - 0.5;
+      sea = mix(sea, vec3(0.92, 0.97, 1.0), step(0.72, slab) * smoothstep(0.36, 0.33, length(r * vec2(1.0, 1.25)) + (far.x + far.y) * 0.12) * step(0.97, water));
+    }
+    // Duas linhas de espuma acompanham a margem.
     float foam = smoothstep(0.66 + lap + aw, 0.66 + lap - aw, water);
-    sea = mix(sea, vec3(0.847, 0.961, 0.902), foam);
+    foam = max(foam, smoothstep(0.05, 0.03, abs(water - 0.86 - lap)) * step(0.5, noise(p * 2.2 + 3.0)) * 0.7);
+    sea = mix(sea, rim, foam);
     color = mix(color, sea, smoothstep(0.5 - aw, 0.5 + aw, water));
     color = mix(vec3(0.165, 0.086, 0.212), color, smoothstep(0.0, 0.035, abs(water - 0.5)));
   }

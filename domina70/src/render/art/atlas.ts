@@ -1,5 +1,11 @@
 import type { EmpireLook } from '../../config/empires';
+import { BIOMES } from '../../config/biomes';
+import type { HeroId } from '../../config/heroes';
+import { SPECIES_IDS } from '../../config/species';
+import { beast } from './beasts';
 import { INK, type IconId } from './icons';
+import * as N from './nature';
+import { hero, soldier } from './people';
 import * as P from './pieces';
 
 /** Pixels por célula dentro do atlas. A tela mostra entre 34 e 110, então 80 fica nítido sem gastar memória. */
@@ -26,26 +32,21 @@ interface Piece {
   paint: (c: CanvasRenderingContext2D) => void;
 }
 
+type Box = Piece['box'];
+/** O vão do herói é sempre o mesmo: a cada partida o boneco é repintado nele. */
+const HERO_BOX: Box = [-1.05, -2.45, 1.05, 0.12];
+const BEAST_BOX: Box = [-1.35, -1.75, 1.35, 0.12];
+
 export const GLYPHS = '0123456789+-/x!';
 
 /** Desenha todas as peças numa única textura: tudo que se move sai num só lote. */
 export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
   const pieces: Piece[] = [
-    { name: 'palm0', box: [-1.15, -1.95, 1.25, 0.2], paint: (c) => P.palm(c, 0) },
-    { name: 'palm1', box: [-1.25, -1.95, 1.15, 0.2], paint: (c) => P.palm(c, 1) },
-    { name: 'stump', box: [-0.3, -0.35, 0.3, 0.15], paint: P.stump },
-    { name: 'rock0', box: [-0.75, -0.75, 0.8, 0.3], paint: (c) => P.rock(c, 0) },
-    { name: 'rock1', box: [-0.8, -0.75, 0.75, 0.3], paint: (c) => P.rock(c, 1) },
-    { name: 'rubble', box: [-0.4, -0.2, 0.4, 0.2], paint: P.rubble },
-    { name: 'bush0', box: [-0.8, -0.95, 0.8, 0.2], paint: (c) => P.bush(c, 0) },
-    { name: 'bush1', box: [-0.8, -0.95, 0.8, 0.2], paint: (c) => P.bush(c, 1) },
-    { name: 'twig', box: [-0.45, -0.35, 0.45, 0.2], paint: P.twig },
-    { name: 'mesa0', box: [-1, -1, 1, 0.55], paint: (c) => P.mesa(c, 0) },
-    { name: 'mesa1', box: [-1, -1.4, 1, 0.55], paint: (c) => P.mesa(c, 1) },
-    { name: 'mesa2', box: [-1, -1, 1, 0.55], paint: (c) => P.mesa(c, 2) },
-    { name: 'reeds', box: [-0.5, -1.25, 0.6, 0.15], paint: P.reeds },
-    { name: 'pebbles', box: [-0.3, -0.2, 0.3, 0.2], paint: P.pebbles },
-    { name: 'wild', box: [-1.05, -1.55, 1.15, 0.1], paint: (c) => P.wolf(c, null) },
+    { name: 'stump', box: [-0.35, -0.4, 0.35, 0.2], paint: N.stump },
+    { name: 'rubble', box: [-0.4, -0.2, 0.4, 0.2], paint: N.rubble },
+    { name: 'twig', box: [-0.45, -0.35, 0.45, 0.2], paint: N.twig },
+    { name: 'flake', box: [-0.12, -0.12, 0.12, 0.12], paint: P.flake },
+    { name: 'ember', box: [-0.12, -0.12, 0.12, 0.12], paint: P.ember },
     { name: 'pad', box: [-1.05, -1.05, 1.05, 1.05], paint: (c) => P.pad(c, 'rgba(255,248,231,.55)', 'rgba(42,22,54,.55)') },
     { name: 'padReady', box: [-1.05, -1.05, 1.05, 1.05], paint: (c) => P.pad(c, 'rgba(255,214,74,.8)', INK) },
     { name: 'padTame', box: [-1.05, -1.05, 1.05, 1.05], paint: (c) => P.pad(c, '#FF9BBB', INK) },
@@ -80,11 +81,24 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
       pieces.push({ name: `wall${level}${broken ? 'b' : ''}`, box: [-0.6, -1.25, 0.6, 0.5], paint: (c) => P.wall(c, level, broken) });
     }
   }
+  BIOMES.forEach((_, b) => {
+    for (const v of [0, 1]) {
+      pieces.push(
+        { name: `tree${b}-${v}`, box: [-1.3, -2.15, 1.3, 0.2], paint: (c) => N.tree(c, b, v) },
+        { name: `rock${b}-${v}`, box: [-0.8, -0.8, 0.8, 0.3], paint: (c) => N.rock(c, b, v) },
+        { name: `bush${b}-${v}`, box: [-0.95, -1.25, 0.95, 0.2], paint: (c) => N.bush(c, b, v) },
+        { name: `deco${b}-${v}`, box: [-0.45, -0.45, 0.45, 0.25], paint: (c) => N.deco(c, b, v) },
+      );
+    }
+    for (const v of [0, 1, 2]) pieces.push({ name: `mesa${b}-${v}`, box: [-1, -1.4, 1, 0.55], paint: (c) => N.mesa(c, b, v) });
+    pieces.push({ name: `shore${b}`, box: [-0.5, -1.25, 0.6, 0.2], paint: (c) => N.shore(c, b) });
+  });
+  for (const id of SPECIES_IDS) pieces.push({ name: `wild-${id}`, box: BEAST_BOX, paint: (c) => beast(c, id, null) });
   looks.forEach((look, i) => {
+    for (const id of SPECIES_IDS) pieces.push({ name: `beast${i}-${id}`, box: BEAST_BOX, paint: (c) => beast(c, id, look) });
     pieces.push(
-      { name: `hero${i}`, box: [-0.8, -1.95, 0.8, 0.1], paint: (c) => P.hero(c, look) },
-      { name: `soldier${i}`, box: [-0.6, -1.4, 0.6, 0.1], paint: (c) => P.soldier(c, look) },
-      { name: `wolf${i}`, box: [-1.05, -1.55, 1.15, 0.1], paint: (c) => P.wolf(c, look) },
+      { name: `hero${i}`, box: HERO_BOX, paint: (c) => hero(c, look, 'novato', 0) },
+      { name: `soldier${i}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look) },
       { name: `post${i}`, box: [-1, -1.75, 1.4, 0.45], paint: (c) => P.post(c, look) },
       { name: `tower${i}`, box: [-1.05, -2.7, 1.1, 0.5], paint: (c) => P.tower(c, look) },
       { name: `house${i}-1`, box: [-1.05, -1.75, 1.6, 0.5], paint: (c) => P.house(c, look, 1) },
@@ -143,6 +157,43 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
     frames.set(p.name, { x, y, w, h, ox: -p.box[0] / (p.box[2] - p.box[0]), oy: -p.box[1] / (p.box[3] - p.box[1]) });
   });
   return { canvas, frames };
+}
+
+/** Veste os heróis da partida no lugar já reservado para cada império. */
+export function paintHeroes(atlas: Atlas, looks: readonly EmpireLook[], cast: readonly { hero: HeroId; outfit: number }[]): void {
+  const c = atlas.canvas.getContext('2d')!;
+  cast.forEach((e, i) => {
+    const f = atlas.frames.get(`hero${i}`)!;
+    c.save();
+    c.beginPath();
+    c.rect(f.x, f.y, f.w, f.h);
+    c.clip();
+    c.clearRect(f.x, f.y, f.w, f.h);
+    c.translate(f.x - HERO_BOX[0] * ART, f.y - HERO_BOX[1] * ART);
+    c.scale(ART, ART);
+    hero(c, looks[i], e.hero, e.outfit);
+    c.restore();
+  });
+}
+
+const portraits = new Map<string, string>();
+/** Retrato do herói para a loja e as telas em HTML. */
+export function heroPortrait(look: EmpireLook, id: HeroId, outfit: number): string {
+  const key = `${look.symbol}-${id}-${outfit}`;
+  let src = portraits.get(key);
+  if (!src) {
+    const k = 110;
+    const canvas = document.createElement('canvas');
+    canvas.width = (HERO_BOX[2] - HERO_BOX[0]) * k;
+    canvas.height = (HERO_BOX[3] - HERO_BOX[1]) * k;
+    const c = canvas.getContext('2d')!;
+    c.scale(k, k);
+    c.translate(-HERO_BOX[0], -HERO_BOX[1]);
+    hero(c, look, id, outfit);
+    src = canvas.toDataURL();
+    portraits.set(key, src);
+  }
+  return `<img class="portrait" src="${src}" alt="" draggable="false">`;
 }
 
 function glyph(c: CanvasRenderingContext2D, ch: string): void {

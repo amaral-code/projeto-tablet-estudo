@@ -3,10 +3,14 @@ import { EASY_MATCHES } from '../config/bots';
 import { EMPIRE_LOOKS } from '../config/empires';
 import { Session } from '../game/session';
 import { detectLang, getLang, setLang, t } from '../i18n';
-import { wolfName } from '../i18n/names';
+import { heroName, petName, speciesName } from '../i18n/names';
+import { Wardrobe } from '../game/wardrobe';
+import { heroPortrait } from '../render/art/atlas';
+import { DemoAds } from './demo-ad';
+import { ShopScreen } from './shop';
 import { GAME_NAME } from '../config/game';
 import { BALANCE } from '../config/balance';
-import { SYMBOLS } from '../render/art/icons';
+import { iconSvg, SYMBOLS } from '../render/art/icons';
 import type { Stage } from '../render/scene';
 import type { Storage } from '../services/storage';
 import { share } from '../sim/territory';
@@ -27,6 +31,8 @@ export class App {
   private readonly pauseBox = el('div', 'pausebox');
   private readonly controls: Controls;
   private readonly save;
+  private readonly wardrobe: Wardrobe;
+  private readonly shop: ShopScreen;
   private session!: Session;
   private playing = false;
   private moved = false;
@@ -47,9 +53,13 @@ export class App {
   ) {
     this.save = storage.load();
     setLang(this.save.lang ?? detectLang());
-    stage.effectsOn = this.save.shake;
+    this.wardrobe = new Wardrobe(this.save);
+    this.shop = new ShopScreen(this.wardrobe, new DemoAds(root));
+    this.shop.onChange = () => storage.save(this.save);
+    this.shop.onClose = () => this.showTitle();
+    stage.shakeOn = this.save.shake;
     this.controls = new Controls(root, () => stage.heroOnScreen());
-    root.append(this.hud.root, this.title, this.pauseBox, this.result.root);
+    root.append(this.hud.root, this.title, this.pauseBox, this.result.root, this.shop.root);
     this.hud.pauseButton.onclick = () => this.pause();
     // Com um dedo no direcional, o navegador não gera clique para o segundo: a pausa escuta o toque.
     this.hud.pauseButton.addEventListener('pointerdown', (e) => {
@@ -57,13 +67,20 @@ export class App {
     });
     this.hud.onTool = (tool) => this.pickTool(tool);
     this.controls.onTool = (tool) => this.pickTool(tool);
+    this.hud.onPower = this.controls.onPower = () => {
+      if (this.controls.enabled) this.controls.command.power = true;
+    };
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'Escape' && e.code !== 'KeyP') return;
       if (this.pauseBox.classList.contains('on')) this.resume();
       else this.pause();
     });
     this.result.onAgain = () => this.start();
-    for (const box of [this.hud.pauseButton, this.title, this.pauseBox, this.result.root]) {
+    this.result.onShop = () => {
+      this.result.hide();
+      this.shop.open();
+    };
+    for (const box of [this.hud.pauseButton, this.title, this.pauseBox, this.result.root, this.shop.root]) {
       // Toque em botão não vira joystick.
       box.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
@@ -95,15 +112,20 @@ export class App {
     this.pauseBox.classList.remove('on');
     this.stage.guide = null;
     this.stage.running = true;
-    this.session = new Session(seedNow(), 'normal', false);
+    this.session = new Session(seedNow(), 'normal', null);
     // Começa com os impérios já de pé, para a primeira imagem ser o mapa tomado de cor.
     this.session.advance(0, () => {});
     for (let i = 0; i < 70 * TICK_RATE; i += 7) this.session.advance(7 / TICK_RATE, () => {});
     this.stage.open(this.session, -1);
+    const me = this.wardrobe.loadout;
     const logo = `<h1 class="logo"><span>${GAME_NAME.word}</span><strong>${GAME_NAME.number}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
-    this.title.innerHTML = `${logo}<div class="bottom"><p>${t('goalLine', { goal: BALANCE.match.winShare * 100, min: BALANCE.match.durationSec / 60 })}</p><button class="cta play">${t('play')}</button><button class="lang" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div>`;
+    this.title.innerHTML = `${logo}<div class="bottom"><p>${t('goalLine', { goal: BALANCE.match.winShare * 100, min: BALANCE.match.durationSec / 60 })}</p><button class="cta play">${t('play')}</button><button class="open-shop">${heroPortrait(EMPIRE_LOOKS[ME], me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><button class="lang" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div>`;
     this.title.classList.add('on');
     (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => this.start();
+    (this.title.querySelector('.open-shop') as HTMLButtonElement).onclick = () => {
+      this.title.classList.remove('on');
+      this.shop.open();
+    };
     (this.title.querySelector('.lang') as HTMLButtonElement).onclick = () => {
       setLang(getLang() === 'pt' ? 'en' : 'pt');
       this.save.lang = getLang();
@@ -116,7 +138,7 @@ export class App {
     this.title.classList.remove('on');
     this.result.hide();
     this.pauseBox.classList.remove('on');
-    this.session = new Session(seed, this.save.matches < EASY_MATCHES ? 'facil' : 'normal', true);
+    this.session = new Session(seed, this.save.matches < EASY_MATCHES ? 'facil' : 'normal', this.wardrobe.loadout);
     this.stage.running = true;
     this.stage.open(this.session, ME);
     const h = heroOf(this.session.match, ME);
@@ -132,6 +154,7 @@ export class App {
     this.siege = false;
     this.hud.open(this.session.match);
     this.pickTool('axe');
+    this.controls.command.power = false;
     this.hud.root.classList.add('on');
     this.controls.enabled = true;
     this.playing = true;
@@ -163,7 +186,7 @@ export class App {
     const b = this.pauseBox.querySelector('.shake') as HTMLButtonElement;
     b.onclick = () => {
       this.save.shake = !this.save.shake;
-      this.stage.effectsOn = this.save.shake;
+      this.stage.shakeOn = this.save.shake;
       this.storage.save(this.save);
       b.textContent = shake();
     };
@@ -223,8 +246,19 @@ export class App {
           if (e.empire === ME) this.hud.toast(t('hunted', { food: e.food, coin: e.coin }), 'good');
           break;
         case 'tame':
-          if (e.empire === ME) this.hud.toast(t('tamed', { name: `<b>${wolfName(e.unit)}</b>` }), 'good');
+          {
+            const u = m.byId.get(e.unit);
+            if (!u) break;
+            const species = speciesName(u.species, u.giant);
+            if (e.empire === ME) this.hud.toast(t('tamed', { name: `<b>${petName(e.unit)}</b>`, species }), 'good');
+            else if (u.giant) this.hud.toast(t('bigTaken', { name: empireTag(e.empire, true), species }), 'info', 'gigante', 8);
+          }
           break;
+        case 'power': {
+          const h = heroOf(m, ME);
+          if (e.empire !== ME && e.hero === 'maga' && h.alive && h.frozenUntil > m.tick) this.hud.toast(t('frozen'), 'bad', 'gelo', 3);
+          break;
+        }
         case 'down':
           if (e.empire === ME && e.kind === 'hero') this.hud.toast(t('heroDown', { sec: m.cfg.hero.respawnSec }), 'bad');
           break;
@@ -286,8 +320,9 @@ export class App {
     this.save.matches++;
     if (this.outcome!.won) this.save.wins++;
     this.save.best = Math.max(this.save.best, best);
+    const gold = this.wardrobe.reward(m, ME, this.outcome!.won);
     this.storage.save(this.save);
-    this.result.show(m, this.session.history, ME, this.outcome!, record);
+    this.result.show(m, this.session.history, ME, this.outcome!, record, gold);
   }
 }
 

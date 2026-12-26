@@ -94,3 +94,53 @@ test('troca de idioma na tela inicial', async ({ page }) => {
   await page.locator('.lang').click();
   await expect(page.locator('.play')).toHaveText('Play');
 });
+
+test('a tela não treme: câmera parada com o herói parado, mesmo com tremor pedido', async ({ page }) => {
+  await page.locator('.play').dispatchEvent('click');
+  await page.waitForTimeout(1500);
+  const spread = await page.evaluate(async () => {
+    const s = (window as any).domina.stage;
+    const seen: number[] = [];
+    for (let k = 0; k < 20; k++) {
+      s.shake(1);
+      await new Promise((ok) => requestAnimationFrame(ok));
+      seen.push(s.cameras.main.scrollX);
+    }
+    return Math.max(...seen) - Math.min(...seen);
+  });
+  expect(spread).toBeLessThan(1);
+});
+
+test('loja: anúncio de demonstração veste o novato e tudo fica salvo', async ({ page }) => {
+  await page.locator('.open-shop').click();
+  await expect(page.locator('.shop.on .card-hero')).toHaveCount(8);
+  // Sem ouro não compra.
+  await page.locator('[data-hero=maga]').click();
+  await expect(page.locator('.shop-act .cta')).toBeDisabled();
+  // Fechar antes do fim não libera nada.
+  await page.locator('.watch').click();
+  await page.locator('.ad-close').click();
+  const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('domina70') ?? '{}'));
+  expect((await save()).ads).toBe(0);
+  await page.locator('.watch').click();
+  await expect(page.locator('.ad')).toHaveCount(0, { timeout: 9000 });
+  expect(await save()).toMatchObject({ ads: 1, hero: 'novato', outfit: 1 });
+  await page.reload();
+  await page.waitForSelector('.title.on');
+  const cast = await page.evaluate(() => {
+    const d = (window as any).domina;
+    d.app.start(3);
+    return d.app.current.match.empires[0];
+  });
+  expect(cast).toMatchObject({ hero: 'novato', outfit: 1, fast: false });
+});
+
+test('botão de poder solta o poder e entra em recarga', async ({ page }) => {
+  await page.locator('.play').dispatchEvent('click');
+  await page.evaluate(() => ((window as any).domina.app.current.match.empires[0].powerAt = 0));
+  await expect(page.locator('.power.ready')).toBeVisible();
+  await page.locator('.power').dispatchEvent('pointerdown');
+  await expect(page.locator('.power.ready')).toHaveCount(0);
+  await expect(page.locator('.power b')).toHaveText(/^2\d$/);
+  expect(await page.evaluate(() => (window as any).domina.app.current.match.empires[0].stats.powers)).toBe(1);
+});

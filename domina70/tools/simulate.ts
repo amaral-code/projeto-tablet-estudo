@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { TICK_RATE } from '../src/config/balance';
 import { BOT_PROFILES, type Difficulty } from '../src/config/bots';
-import { PHASE1 } from '../src/config/empires';
+import { MAPS, PHASE1 } from '../src/config/empires';
+import { HERO_IDS } from '../src/config/heroes';
 import { Bot } from '../src/ai/bot';
 import { createMatch, step } from '../src/sim/match';
 
@@ -17,6 +18,8 @@ interface Job {
   seeds: number[];
   empires: number;
   mapSeed: number | null;
+  /** Roda os mapas que o jogo sorteia. */
+  official: boolean;
   player: Difficulty | null;
   bots: Difficulty;
 }
@@ -42,15 +45,16 @@ interface Result {
   neutralGone: number;
   heroDeaths: number;
   playerOut: number;
+  hero: string;
   maxUnits: number;
   msPerTick: number;
 }
 
 function play(seed: number, job: Job): Result {
   const setup = {
-    mapSeed: job.mapSeed ?? seed,
+    mapSeed: job.official ? MAPS[seed % MAPS.length] : (job.mapSeed ?? seed),
     seed,
-    empires: Array.from({ length: job.empires }, () => ({ civ: 'egito' as const, bot: true })),
+    empires: Array.from({ length: job.empires }, (_, i) => ({ civ: 'egito' as const, bot: !(job.player && i === 0), hero: HERO_IDS[(seed + i) % HERO_IDS.length] })),
   };
   const m = createMatch(setup);
   const bots = m.empires.map((e) => new Bot(e.id, BOT_PROFILES.equilibrado, e.id === 0 && job.player ? job.player : job.bots, seed));
@@ -81,7 +85,7 @@ function play(seed: number, job: Job): Result {
       leadAt.push(Math.max(...cells) / m.map.conquerable);
       neutralAt.push(1 - cells.reduce((a, b) => a + b, 0) / m.map.conquerable);
       const live = m.empires.filter((e) => e.alive);
-      armyAt.push(live.reduce((a, e) => a + e.soldiers + e.wolves, 0) / live.length);
+      armyAt.push(live.reduce((a, e) => a + e.soldiers + e.pets, 0) / live.length);
     }
   }
   const sum = (f: (e: (typeof m.empires)[number]) => number) => m.empires.reduce((a, e) => a + f(e), 0);
@@ -107,6 +111,7 @@ function play(seed: number, job: Job): Result {
     firstFall,
     neutralGone,
     playerOut,
+    hero: m.empires[m.over.winner].hero,
     maxUnits,
     msPerTick: (performance.now() - t0) / m.tick,
   };
@@ -134,6 +139,9 @@ function report(rs: Result[], job: Job): void {
   const t = avg((r) => r.tamed);
   console.log(`  caçar ${h.toFixed(1)} / domar ${t.toFixed(1)} (domar ${((t / (h + t || 1)) * 100).toFixed(0)}%)`);
   console.log(`  lugar 0 vence ${pct(rs.filter((r) => r.winner === 0).length)}, é eliminado em ${pct(rs.filter((r) => r.playerOut > 0).length)} (média ${seen((r) => r.playerOut)})`);
+  const wins = new Map<string, number>();
+  for (const r of rs) wins.set(r.hero, (wins.get(r.hero) ?? 0) + 1);
+  console.log(`  vitórias por herói: ${HERO_IDS.map((h) => `${h} ${wins.get(h) ?? 0}`).join(', ')}`);
   console.log(`  unidades no pico ${Math.max(...rs.map((r) => r.maxUnits))}, ${avg((r) => r.msPerTick).toFixed(3)} ms por passo`);
 }
 
@@ -143,10 +151,11 @@ if (isMainThread) {
     return i > 0 ? process.argv[i + 1] : fallback;
   };
   const matches = Number(arg('matches', '60'));
-  const map = arg('map', String(PHASE1.mapSeed));
+  const map = arg('map', 'oficiais');
   const job: Omit<Job, 'seeds'> = {
     empires: Number(arg('empires', String(PHASE1.empires))),
-    mapSeed: map === 'random' ? null : Number(map),
+    official: map === 'oficiais',
+    mapSeed: map === 'random' || map === 'oficiais' ? null : Number(map),
     player: (arg('player', '') || null) as Difficulty | null,
     bots: arg('bots', 'normal') as Difficulty,
   };

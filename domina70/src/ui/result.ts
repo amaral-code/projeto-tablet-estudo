@@ -2,6 +2,7 @@ import { TICK_RATE } from '../config/balance';
 import { EMPIRE_LOOKS } from '../config/empires';
 import type { History } from '../game/history';
 import { t } from '../i18n';
+import { iconSvg } from '../render/art/icons';
 import { Miniature } from '../render/miniature';
 import type { EndCause, Match } from '../sim/types';
 import { el, empireName, empireTag } from './hud';
@@ -19,9 +20,10 @@ const REPLAY_SEC = 7;
 export class ResultScreen {
   readonly root = el('div', 'result');
   onAgain: () => void = () => {};
+  onShop: () => void = () => {};
   private raf = 0;
 
-  show(m: Match, history: History, me: number, out: Outcome, record: boolean): void {
+  show(m: Match, history: History, me: number, out: Outcome, record: boolean, gold: number): void {
     const e = m.empires[me];
     const best = Math.floor(e.bestShare * 100);
     const sec = Math.floor(m.tick / TICK_RATE);
@@ -56,7 +58,9 @@ export class ResultScreen {
     const side = el('div', 'side');
     side.append(el('ol', 'rank', rank), stats);
     mid.append(canvas, side);
-    card.append(mid, again);
+    const shop = el('button', 'plain', t('shopOpen'));
+    shop.onclick = () => this.onShop();
+    card.append(mid, el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), again, shop);
     this.root.replaceChildren(card);
     this.root.classList.add('on');
     this.play(m, history, canvas);
@@ -70,7 +74,7 @@ export class ResultScreen {
   }
 
   private play(m: Match, history: History, canvas: HTMLCanvasElement): void {
-    const mini = new Miniature(canvas, m.map.terrain, m.map.w, m.map.h, 5, EMPIRE_LOOKS);
+    const mini = new Miniature(canvas, m.map, 5, EMPIRE_LOOKS);
     const owner = new Int8Array(history.start);
     const thrones = m.empires.map((e) => m.sites[e.throneSite]);
     let at = 0;

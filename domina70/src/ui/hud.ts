@@ -1,11 +1,13 @@
 import { EMPIRE_LOOKS, type EmpireLook } from '../config/empires';
 import { t } from '../i18n';
+import { HEROES } from '../config/heroes';
+import { powerName } from '../i18n/names';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { Miniature } from '../render/miniature';
 import { soldierCap } from '../sim/pads';
 import { share } from '../sim/territory';
 import { secondsLeft } from '../sim/match';
-import { TOOLS } from '../config/balance';
+import { TICK_RATE, TOOLS } from '../config/balance';
 import type { Match, Tool } from '../sim/types';
 import { heroOf } from '../sim/units';
 import type { Hint } from './guide';
@@ -42,6 +44,9 @@ export class Hud {
   private readonly arsenal = el('div', 'arsenal');
   private readonly tools = new Map<Tool, HTMLButtonElement>();
   onTool: (tool: Tool) => void = () => {};
+  /** Botão do poder do herói, com a recarga em volta. */
+  private readonly power = el('button', 'tool power', '<span></span><b></b><small>E</small>');
+  onPower: () => void = () => {};
   private readonly hint = el('div', 'hint');
   private readonly toasts = el('div', 'toasts');
   private readonly map = el('canvas', 'minimap');
@@ -71,6 +76,11 @@ export class Hud {
     }
     this.race.append(el('u', 'finish', iconSvg('crown')));
     right.append(this.pauseButton);
+    this.power.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      this.onPower();
+    });
+    this.arsenal.append(this.power);
     TOOLS.forEach((id, i) => {
       const b = el('button', 'tool', `${iconSvg(id)}<small>${i + 1}</small>`);
       // No toque, a troca vale na hora em que o dedo encosta: funciona com o outro dedo no direcional.
@@ -86,11 +96,14 @@ export class Hud {
   }
 
   open(m: Match): void {
-    this.mini = new Miniature(this.map, m.map.terrain, m.map.w, m.map.h, 3, EMPIRE_LOOKS);
+    this.mini = new Miniature(this.map, m.map, 3, EMPIRE_LOOKS);
     this.race.style.setProperty('--goal', `${m.cfg.match.winShare * 100}%`);
     this.goal.textContent = t('ofGoal', { goal: Math.round(m.cfg.match.winShare * 100) });
     this.pauseButton.setAttribute('aria-label', t('pause'));
     for (const [id, b] of this.tools) b.setAttribute('aria-label', t(TOOL_TEXT[id]));
+    const { hero } = m.empires[0];
+    this.power.firstElementChild!.innerHTML = iconSvg(`p-${hero}`);
+    this.power.setAttribute('aria-label', t('usePower', { power: powerName(hero) }));
     this.toasts.replaceChildren();
     this.toastKeys.clear();
     this.hint.className = 'hint';
@@ -108,8 +121,8 @@ export class Hud {
     this.text('food', this.res.food, String(e.food));
     this.text('coin', this.res.coin, String(e.coin));
     this.text('soldier', this.res.soldier, `${e.soldiers}/${soldierCap(m, me)}`);
-    this.text('wolf', this.res.wolf, String(e.wolves));
-    this.res.wolf.hidden = e.wolves === 0;
+    this.text('wolf', this.res.wolf, String(e.pets));
+    this.res.wolf.hidden = e.pets === 0;
     const pct = String(Math.floor(share(m, me) * 100));
     if (this.last.pct !== pct) {
       const up = Number(pct) > Number(this.last.pct ?? 0);
@@ -124,6 +137,15 @@ export class Hud {
       this.clock.textContent = clock;
       this.clock.classList.toggle('late', s <= 60);
     }
+
+    const wait = Math.max(0, e.powerAt - m.tick) / TICK_RATE;
+    const rest = wait > 0 ? String(Math.ceil(wait)) : '';
+    if (this.last.power !== rest) {
+      this.last.power = rest;
+      this.power.querySelector('b')!.textContent = rest;
+      this.power.classList.toggle('ready', !rest);
+    }
+    this.power.style.setProperty('--wait', `${(wait / HEROES[e.hero].cooldownSec) * 360}deg`);
 
     this.slow -= dt;
     if (this.slow > 0) return;
@@ -164,7 +186,7 @@ export class Hud {
     if (key !== this.hintKey) {
       this.hintKey = key;
       if (h) {
-        this.hint.innerHTML = `${iconSvg(h.icon)}<span>${t(h.text)}</span>${h.need ? '<b></b>' : ''}`;
+        this.hint.innerHTML = `${iconSvg(h.icon)}<span>${t(h.text, h.values)}</span>${h.need ? '<b></b>' : ''}`;
         this.hint.classList.add('on');
         replay(this.hint, 'pop');
       } else this.hint.classList.remove('on');

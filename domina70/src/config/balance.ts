@@ -4,6 +4,8 @@ export const BALANCE = {
     durationSec: 1200,
     winShare: 0.8,
     /** Hora do cerco: a partir daqui o dano em construção cresce até `siegeMax`, e a partida caminha para o fim. */
+    /** No começo as casas são mais firmes: ninguém é eliminado antes de aprender a jogar. */
+    siegeStart: 0.5,
     siegeFromSec: 480,
     siegeFullSec: 960,
     siegeMax: 4,
@@ -58,35 +60,26 @@ export const BALANCE = {
     gatherEverySec: 1.5,
     gatherRange: 3.2,
   },
-  wolf: {
-    hp: 55,
-    speed: 7,
-    radius: 0.34,
-    damage: 7,
-    attackEverySec: 0.55,
-    reach: 0.95,
+  /** O que vale para todo animal. Vida, dano e preço de cada um ficam em `species.ts`. */
+  beast: {
     healPerSec: 5,
     sight: 6.5,
     leash: 9,
-    /** Lobo domado desmaia e volta ao trono. */
+    /** Animal domado desmaia e volta para casa. */
     reviveSec: 14,
-    wildDamage: 4,
     wildAttackEverySec: 0.9,
-    wildSpeed: 3.4,
     calmSpeed: 0.9,
     angrySec: 6,
-    /** Abaixo desta fração da vida o lobo se rende e a escolha aparece. */
+    /** Abaixo desta fração da vida o animal se rende e a escolha aparece. */
     weakAt: 0.34,
     weakSec: 12,
-    huntFood: 8,
-    huntCoin: 6,
     huntSec: 0.7,
-    tameCostBase: 6,
-    tameCostStep: 2,
+    /** Cada animal do bando encarece o próximo. */
+    tameCostStep: 1.5,
     tameSec: 0.9,
     choiceOffset: 1.75,
     choiceRadius: 0.95,
-    perEmpire: 1.6,
+    perEmpire: 2.8,
     respawnSec: 16,
   },
   nodes: {

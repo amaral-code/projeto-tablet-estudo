@@ -1,34 +1,23 @@
-# Contrato entre os agentes
+# Contrato entre as partes
 
 Este arquivo diz o que cada parte promete às outras. Quem mudar uma promessa muda este arquivo no mesmo commit.
 
 ## 1. Direção de arte
 
-O jogo deixa de ser cartoon. O alvo é **3D realista pré-renderizado**, como os clássicos de estratégia vistos de cima: volume, material crível (tecido, couro, bronze, pelo, pedra, areia, neve), luz de sol com sombra, cor natural. Sem contorno preto. Sem sangue: quem cai some numa nuvem de poeira.
+**Desenho de cartoon feito por código** (`src/render/art/`): contorno escuro único, cor viva, luz em cima à esquerda e sombra embaixo à direita (`brush.ts`). O dono do jogo recusou o 3D realista em 26/12/2026: nada de `tools/bake/` entra no jogo.
 
-- Tudo é original. Os modelos são construídos por código em `tools/bake/` e renderizados com Blender (Cycles). Nada de imagem baixada.
-- Civilizações com respeito: roupa e arquitetura inspiradas em referência histórica, sem caricatura, sem divindade como inimigo ou piada, sem símbolo religioso ou político moderno.
-- Proporção humana realista (cerca de 6,5 cabeças; mãos e arma um pouco maiores para ler em tela pequena).
-- Leitura vem antes do detalhe: a peça precisa ser reconhecida com 100 pixels de altura, em cima de qualquer bioma.
+- Tudo é original e desenhado no repositório. Nada de imagem baixada.
+- Civilizações com respeito: sem caricatura, sem divindade como inimigo ou piada, sem símbolo religioso ou político moderno.
+- Leitura vem antes do detalhe: a peça precisa ser reconhecida pequena, em cima de qualquer região.
+- **Nada treme.** Tremor da câmera nasce desligado, passo leve, golpe com no máximo três clarões por segundo. `tools/qa/tremor-tela.cjs` mede.
 
-## 2. Sprites
+## 2. Peças
 
-Tudo sai de `tools/bake/kit.py`: mesma câmera, mesma luz, mesma escala para todos.
-
-| Item | Valor |
-|---|---|
-| Escala | 80 pixels por célula do mapa. 1 unidade do Blender = 1 célula |
-| Câmera | ortográfica, 50 graus acima do horizonte, olhando do sul para o norte |
-| Sol | da esquerda, um pouco à frente; a sombra cai para a direita e um pouco para trás |
-| Apoio | a origem (0,0,0) do Blender é o ponto que encosta no chão |
-| Altura | herói 1,55 célula; soldado 1,4; lobo 0,85 na cernelha |
-| Direções | `s`, `se`, `e`, `ne`, `n`. As outras três são espelhadas pelo jogo |
-| Animações de unidade | `idle` 1 quadro ou mais, `walk` 8, `attack` 6. Fera também `weak` 1 |
-| Cor do império | material `kit.cloth()`: sai numa camada separada, em cinza, que o jogo pinta |
-
-Cada modelo é um arquivo `tools/bake/models/<nome>.py` e gera `art/<nome>.webp` mais `art/<nome>.json`. `tools/bake/pack.py` junta todos em `src/assets/art/`. Nome de quadro: `<nome>/<anim>/<dir>/<i>` para unidade, `<nome>` para peça parada. Sufixo `~c` é a camada de cor do império; `~s` é a sombra no chão.
+Escala de 80 pixels por célula, apoio em (0, 0), tudo num atlas (`atlas.ts`). O herói de cada império é repintado no começo da partida (`paintHeroes`). Região `b` e variação `v` entram no nome: `tree{b}-{v}`, `rock`, `bush`, `mesa`, `deco`, `shore`. Animal solto é `wild-{especie}`, domado é `beast{imperio}-{especie}`.
 
 ## 3. Mundo
+
+> O que existe hoje: `biome` com cinco regiões (`config/biomes.ts`), um animal e um gigante domável por região (`config/species.ts`), oito heróis com poder (`config/heroes.ts`). Cavernas, baús e gelo que escorrega ainda são plano.
 
 `GameMap` ganha:
 

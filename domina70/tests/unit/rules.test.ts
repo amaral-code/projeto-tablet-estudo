@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE, TICK_RATE } from '../../src/config/balance';
+import { BIOMES } from '../../src/config/biomes';
 import { basePads, hitWall, houseOf, raiseHouse, raiseWall, ring } from '../../src/sim/base';
+import { SPECIES, SPECIES_IDS } from '../../src/config/species';
+import { HERO_IDS, HEROES } from '../../src/config/heroes';
 import { attackUnit, damageSite, siege } from '../../src/sim/combat';
 import { createMatch, fingerprint, step } from '../../src/sim/match';
 import { postCost, tameCost } from '../../src/sim/pads';
@@ -30,7 +33,7 @@ function wolfInTheOpen(m: Match) {
           ok = m.map.terrain[c] === LAND && m.nodeAt[c] < 0;
         }
       }
-      if (ok && m.units.every((u) => (u.x - x) ** 2 + (u.y - y) ** 2 > 12)) return spawnUnit(m, 'wolf', NEUTRAL, x, y);
+      if (ok && m.units.every((u) => (u.x - x) ** 2 + (u.y - y) ** 2 > 12)) return spawnUnit(m, 'beast', NEUTRAL, x, y);
     }
   }
   throw new Error('sem espaço aberto');
@@ -263,7 +266,7 @@ describe('base: casa, muralha e porta', () => {
     const s = houseOf(m, 1);
     const x = s.cx + BALANCE.wall.side + 1.4;
     m.siteNear.fill(-1);
-    for (const u of m.units) if (u.kind === 'wolf') u.alive = false;
+    for (const u of m.units) if (u.kind === 'beast') u.alive = false;
     const w = m.walls.find((k) => k.cell === s.cy * m.map.w + s.cx + BALANCE.wall.side)!;
     teleport(m, 0, x + 0.3, s.y);
     run(m, 20, () => ({ dx: -1, dy: 0, tool: 'axe' }));
@@ -304,6 +307,8 @@ describe('base: casa, muralha e porta', () => {
 
   it('na hora do cerco as construções apanham mais', () => {
     const m = newMatch();
+    expect(siege(m)).toBe(BALANCE.match.siegeStart);
+    m.tick = BALANCE.match.siegeFromSec * TICK_RATE;
     expect(siege(m)).toBe(1);
     m.tick = BALANCE.match.siegeFullSec * TICK_RATE;
     expect(siege(m)).toBe(BALANCE.match.siegeMax);
@@ -338,7 +343,7 @@ describe('lobo: caçar ou domar', () => {
     teleport(m, 0, w.tameX, w.tameY);
     run(m, 1.5 * TICK_RATE);
     expect(w.owner).toBe(0);
-    expect(e.wolves).toBe(1);
+    expect(e.pets).toBe(1);
     expect(e.food).toBe(50 - cost);
     expect(tameCost(m, 0)).toBeGreaterThan(cost);
   });
@@ -349,15 +354,16 @@ describe('lobo: caçar ou domar', () => {
     teleport(m, 0, w.huntX, w.huntY);
     run(m, 1.5 * TICK_RATE);
     expect(w.alive).toBe(false);
-    expect(m.empires[0].food).toBe(BALANCE.wolf.huntFood);
+    expect(m.empires[0].food).toBe(SPECIES.lobo.huntFood);
+    expect(m.empires[0].coin).toBeGreaterThanOrEqual(SPECIES.lobo.huntCoin);
   });
 
   it('sem decisão, o lobo se recupera e segue livre', () => {
     const m = newMatch();
     const w = weaken(m);
     teleport(m, 0, m.sites[m.empires[0].throneSite].x, m.sites[m.empires[0].throneSite].y + 3);
-    m.units = m.units.filter((u) => u.kind !== 'wolf' || u === w);
-    run(m, (BALANCE.wolf.weakSec + 1) * TICK_RATE);
+    m.units = m.units.filter((u) => u.kind !== 'beast' || u === w);
+    run(m, (BALANCE.beast.weakSec + 1) * TICK_RATE);
     expect(w.mood).toBe('calm');
     expect(w.owner).toBe(NEUTRAL);
   });
@@ -365,16 +371,93 @@ describe('lobo: caçar ou domar', () => {
   it('lobo domado desmaia e volta; soldado some de vez', () => {
     const m = newMatch();
     const t = m.sites[m.empires[0].throneSite];
-    const w = spawnUnit(m, 'wolf', 0, t.x + 1.5, t.y + 2);
+    const w = spawnUnit(m, 'beast', 0, t.x + 1.5, t.y + 2);
     const s = spawnUnit(m, 'soldier', 0, t.x - 1.5, t.y + 2);
-    m.empires[0].wolves = 1;
+    m.empires[0].pets = 1;
     m.empires[0].soldiers = 1;
     attackUnit(m, heroOf(m, 1), w, 999);
     attackUnit(m, heroOf(m, 1), s, 999);
     expect(m.empires[0].soldiers).toBe(0);
-    run(m, (BALANCE.wolf.reviveSec + 1) * TICK_RATE);
+    run(m, (BALANCE.beast.reviveSec + 1) * TICK_RATE);
     expect(w.alive).toBe(true);
     expect(m.units.includes(s)).toBe(false);
+  });
+});
+
+describe('animais e gigantes', () => {
+  it.each(SPECIES_IDS.flatMap((s) => [[s, false], [s, true]] as const))('%s (gigante: %s) se rende e pode ser domado', (species, giant) => {
+    const m = newMatch();
+    const at = wolfInTheOpen(m);
+    at.alive = false;
+    const w = spawnUnit(m, 'beast', NEUTRAL, at.x, at.y, species, giant);
+    const e = m.empires[0];
+    teleport(m, 0, w.x, w.y + 1);
+    attackUnit(m, heroOf(m, 0), w, w.maxHp * 0.7);
+    expect(w.mood).toBe('weak');
+    e.food = 500;
+    const cost = tameCost(m, 0, w);
+    teleport(m, 0, w.tameX, w.tameY);
+    run(m, 3 * TICK_RATE);
+    expect(w.owner).toBe(0);
+    expect(e.food).toBe(500 - cost);
+    if (giant) expect(cost).toBeGreaterThan(tameCost(newMatch(), 0, { species, giant: false }) * 2);
+  });
+
+  it('cada animal nasce na sua região e toda região tem um gigante', () => {
+    const m = newMatch();
+    for (const d of m.map.dens) expect(BIOMES[m.map.biome[Math.floor(d.y) * m.map.w + Math.floor(d.x)]]).toBe(SPECIES[d.species].biome);
+    expect(new Set(m.map.dens.filter((d) => d.giant).map((d) => d.species)).size).toBe(5);
+  });
+});
+
+describe('poder do herói', () => {
+  const armed = (hero: (typeof HERO_IDS)[number]) => {
+    const m = createMatch({ mapSeed: 7, seed: 1, empires: Array.from({ length: 6 }, (_, i) => ({ civ: 'egito' as const, bot: i > 0, hero: i ? undefined : hero })) });
+    m.empires[0].powerAt = 0;
+    return m;
+  };
+  const use = (m: Match) => run(m, 1, () => ({ dx: 0, dy: 0, power: true }));
+
+  it.each(HERO_IDS)('%s: tem efeito e recarrega', (hero) => {
+    const m = armed(hero);
+    const h = heroOf(m, 0);
+    const foe = wolfInTheOpen(m);
+    teleport(m, 0, foe.x, foe.y + 1.6);
+    h.hp = 40;
+    const n = m.nodes[0];
+    n.x = h.x + 2;
+    n.y = h.y;
+    raiseWall(m, 1, 1, 1);
+    const w = m.walls[0];
+    w.x = h.x - 2;
+    w.y = h.y;
+    const left = n.left;
+    const events = use(m);
+    expect(events.some((e) => e.type === 'power' && e.hero === hero)).toBe(true);
+    const effect = {
+      novato: h.hp > 70,
+      lenhadora: n.left < left,
+      gladiador: foe.hp < foe.maxHp,
+      arqueira: foe.hp < foe.maxHp,
+      maga: foe.frozenUntil > m.tick + 60,
+      domador: foe.mood === 'weak' && foe.captor === 0,
+      demolidor: w.hp < w.maxHp,
+      ventania: m.empires[0].hasteUntil > m.tick,
+    };
+    expect(effect[hero]).toBe(true);
+    // Em recarga não solta de novo.
+    expect(use(m).some((e) => e.type === 'power')).toBe(false);
+    expect(m.empires[0].powerAt).toBe(m.tick - 1 + HEROES[hero].cooldownSec * TICK_RATE);
+  });
+
+  it('congelado não anda nem bate', () => {
+    const m = armed('maga');
+    const foe = heroOf(m, 1);
+    teleport(m, 1, heroOf(m, 0).x + 2, heroOf(m, 0).y);
+    use(m);
+    const x = foe.x;
+    for (let i = 0; i < 30; i++) step(m, [undefined, { dx: 1, dy: 0 }]);
+    expect(foe.x).toBeCloseTo(x, 1);
   });
 });
 

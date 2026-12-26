@@ -1,5 +1,5 @@
 /**
- * Pesos de decisão dos bots. A dificuldade muda só a velocidade de decisão, nunca recurso ou força.
+ * Pesos de decisão dos bots. A dificuldade muda a velocidade de decisão e a coragem contra a pessoa, nunca recurso ou força.
  * A fase 1 usa um único perfil; as quatro personalidades entram na fase 2 como novos perfis.
  */
 export interface BotProfile {
@@ -30,16 +30,17 @@ export const BOT_PROFILES = {
     attack: 1,
     defend: 1,
     courage: 1.15,
-    patienceSec: 420,
+    patienceSec: 480,
     tameChance: 0.7,
   },
 } satisfies Record<string, BotProfile>;
 
 export type Difficulty = 'facil' | 'normal';
 
-export const DIFFICULTY: Record<Difficulty, { decideSec: number; jitterSec: number }> = {
-  facil: { decideSec: 2.6, jitterSec: 1.2 },
-  normal: { decideSec: 0.9, jitterSec: 0.4 },
+/** `mercy`: quantas vezes mais forte o bot quer estar para atacar uma pessoa. Só as primeiras partidas têm. */
+export const DIFFICULTY: Record<Difficulty, { decideSec: number; jitterSec: number; mercy: number }> = {
+  facil: { decideSec: 2.6, jitterSec: 1.2, mercy: 2.4 },
+  normal: { decideSec: 0.9, jitterSec: 0.4, mercy: 1 },
 };
 
 /** As três primeiras partidas da pessoa são fáceis. */

@@ -1,12 +1,21 @@
 import { Bot } from '../ai/bot';
 import { TICK_RATE } from '../config/balance';
 import { BOT_PROFILES, type Difficulty } from '../config/bots';
-import { PHASE1 } from '../config/empires';
+import { MAPS, PHASE1 } from '../config/empires';
+import { HERO_IDS, OUTFITS, type HeroId } from '../config/heroes';
+import { Rng } from '../sim/rng';
 import { createMatch, step } from '../sim/match';
-import type { Command, Match, SimEvent } from '../sim/types';
+import type { Command, EmpireSetup, Match, SimEvent } from '../sim/types';
 import { History } from './history';
 
 const STILL: Command = { dx: 0, dy: 0 };
+
+/** O que a pessoa leva da loja para a partida. */
+export interface Loadout {
+  hero: HeroId;
+  outfit: number;
+  fast: boolean;
+}
 
 /** Uma partida em andamento: regras, bots e gravação. Não sabe nada de tela. */
 export class Session {
@@ -17,11 +26,11 @@ export class Session {
   input: Command = STILL;
   private debt = 0;
 
-  constructor(seed: number, difficulty: Difficulty, human: boolean, empires = PHASE1.empires, mapSeed = PHASE1.mapSeed) {
+  constructor(seed: number, difficulty: Difficulty, me: Loadout | null, empires = PHASE1.empires, mapSeed = MAPS[(seed >>> 0) % MAPS.length]) {
     this.match = createMatch({
       mapSeed,
       seed,
-      empires: Array.from({ length: empires }, (_, i) => ({ civ: 'egito' as const, bot: !human || i > 0 })),
+      empires: cast(seed, me, empires),
     });
     this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES.equilibrado, difficulty, seed) : null));
     this.history = new History(this.match);
@@ -34,9 +43,21 @@ export class Session {
       this.debt -= 1;
       if (this.match.over) continue;
       step(this.match, this.bots.map((b) => (b ? b.command(this.match) : this.input)));
+      // O poder vale um toque: o próximo passo já não repete.
+      this.input.power = false;
       this.history.record(this.match);
       if (this.match.events.length) onEvents(this.match.events);
     }
     return this.debt;
   }
+}
+
+/** Cada bot sorteia um herói diferente, com uma roupa qualquer. */
+function cast(seed: number, me: Loadout | null, empires: number): EmpireSetup[] {
+  const rng = new Rng(seed * 17 + 3);
+  const pool = rng.shuffle(HERO_IDS.filter((h) => h !== 'novato' && h !== me?.hero));
+  return Array.from({ length: empires }, (_, i) => {
+    if (me && i === 0) return { civ: 'egito' as const, bot: false, ...me };
+    return { civ: 'egito' as const, bot: true, hero: pool[i % pool.length], outfit: rng.int(OUTFITS) };
+  });
 }

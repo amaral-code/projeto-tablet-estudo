@@ -1,5 +1,7 @@
 # Plano
 
+> Mudou em 26/12/2026: meta de 80%, partida de 10 a 20 minutos, base com muralha, cinco regiões, heróis com poder e loja. Ver `DECISIONS.md`.
+
 Objetivo: uma fogueira, um herói, uma alcateia e 70% do mapa em até 8 minutos. O que aparece em qualquer vídeo é o que se joga.
 
 ## Estado das fases

@@ -10,6 +10,14 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 
 ## Regras do jogo
 
+- **Cada casa nasce no centro de uma região** (campo, deserto, neve, selva, vulcão), com fronteira torta. Lago inteiro é água, gelo ou lava, nunca misturado; na regra tudo isso só impede a passagem.
+- **Um gigante por região**, longe das casas. Vale muito, também pode ser domado e custa quatro vezes mais comida.
+- **O poder do herói é a única ação que não nasce do movimento.** O comando é `{ dx, dy, tool, power }`, igual para pessoa e bot. Um toque, um efeito, recarga de 15 a 28 segundos.
+- **Casa firme no começo.** O dano em construção começa pela metade, chega ao normal aos 8 minutos e quadruplica até os 16. É o que segura a partida entre 10 e 20 minutos.
+- **Primeiras partidas fáceis:** o bot decide devagar e só ataca a pessoa quando está bem mais forte. Não ganha nem perde recurso.
+- **Loja vende aparência e variedade.** Ouro vem de jogar. O bônus de velocidade dos anúncios é de 8% e só vale contra bots; quando houver partida entre pessoas, ele fica de fora.
+- **Anúncio é demonstração**, escrito na tela. A troca por AdMob acontece atrás de `services/ads.ts`.
+
 - **Tudo nasce do movimento.** Construir, recrutar, caçar e domar são lugares onde o herói fica parado. Assim o jogo inteiro cabe em um dedo, e o comando de cada império é só um vetor.
 - **Postos em lugares marcados.** O mapa traz os terrenos prontos, a cerca de 7 células um do outro. A pessoa vê para onde crescer, o bot não precisa inventar posição e o mapa fica legível.
 - **Posto só toma célula neutra.** Para tomar terra alheia é preciso derrubar o posto. A fronteira só muda quando algo visível acontece.

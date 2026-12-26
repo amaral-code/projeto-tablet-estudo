@@ -20,3 +20,6 @@ export const EMPIRE_LOOKS: EmpireLook[] = [
 ];
 
 export const PHASE1 = { empires: 6, mapSeed: 7 };
+
+/** Mapas conferidos: os cinco gigantes nascem, sobra pouco canto sem dono e abrem rápido. Cada partida sorteia um. */
+export const MAPS = [4, 10, 20, 23, 30, 33, 37, 51];

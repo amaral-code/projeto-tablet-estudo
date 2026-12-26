@@ -1,4 +1,4 @@
-# Domina 70
+# Domina 80
 
 Jogo de conquista de território para celular na vertical. TypeScript estrito, Phaser 4, Vite. Leia `docs/PLAN.md` para saber a fase atual e `docs/DECISIONS.md` antes de mudar uma decisão.
 
@@ -21,7 +21,8 @@ npm run check        # tipos + testes + build, obrigatório antes de cada commit
 |---|---|---|
 | `src/config/` | todo número de balanceamento | nada |
 | `src/sim/` | regras, passo fixo de 30 Hz, com semente | `config` |
-| `src/ai/` | bots: leem o estado e devolvem só um vetor de movimento | `sim`, `config` |
+| `src/ai/` | bots: leem o estado e devolvem o mesmo comando que uma pessoa | `sim`, `config` |
+| `src/game/` | sessão da partida, gravação e regras da loja | `sim`, `ai`, `config` |
 | `src/render/` | desenha o estado com Phaser, não decide regra | `sim`, `config` |
 | `src/ui/` | placar, dicas e telas em HTML | `sim`, `config`, `i18n` |
 | `src/services/` | salvamento; anúncios, compras e métricas entram na fase 3 | nada |
@@ -30,7 +31,9 @@ npm run check        # tipos + testes + build, obrigatório antes de cada commit
 ## Regras
 
 - `src/sim/` e `src/ai/` não usam Phaser, DOM, `Math.random`, `Date` nem `Math.sin/cos/atan2/pow/exp/log`: esses variam entre aparelhos e quebram a repetição exata. Só `+ - * /` e `Math.sqrt`. O teste `tests/unit/architecture.test.ts` cobra isso.
-- Toda ação do jogo nasce do movimento do herói. O comando de um império é `{ dx, dy }`, igual para pessoa e bot.
+- As ações do jogo nascem do movimento do herói. O comando de um império é `{ dx, dy, tool, power }`, igual para pessoa e bot.
+- Arte só em desenho de cartoon por código. O 3D realista foi recusado.
+- Nada treme na tela sem a pessoa ligar.
 - Número de balanceamento só em `src/config/`.
 - Texto visível só em `src/i18n/`, sempre em português do Brasil e inglês.
 - Bot sempre aparece com a etiqueta BOT.

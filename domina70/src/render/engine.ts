@@ -19,7 +19,7 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
     parent,
     width: first.w,
     height: first.h,
-    backgroundColor: '#3FB8AF',
+    backgroundColor: '#1C8AB2',
     banner: false,
     disableContextMenu: true,
     audio: { noAudio: true },

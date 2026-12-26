@@ -1,4 +1,6 @@
 import { CIVS } from '../config/civs';
+import { GIANT, SPECIES, type SpeciesId } from '../config/species';
+import { scheduleWild } from './match';
 import { basePads, raiseHouse, raiseWall, type BasePad } from './base';
 import { claimAround, recountPosts } from './territory';
 import { heroOf, padOf, spawnUnit, ticks } from './units';
@@ -9,10 +11,16 @@ export function postCost(m: Match, empire: number): number {
   return Math.round(Math.min(c.costWoodMax, c.costWood + c.costWoodStep * m.empires[empire].posts));
 }
 
-export function tameCost(m: Match, empire: number): number {
-  const c = m.cfg.wolf;
+/** Comida para domar este animal: cada espécie tem o seu preço, e o bando grande encarece o próximo. */
+export function tameCost(m: Match, empire: number, beast: { species: SpeciesId; giant: boolean } = { species: 'lobo', giant: false }): number {
   const e = m.empires[empire];
-  return Math.round((c.tameCostBase + c.tameCostStep * e.wolves) * CIVS[e.civ].tameCostFactor);
+  const base = SPECIES[beast.species].tameCost * (beast.giant ? GIANT.tameCost : 1);
+  return Math.round((base + m.cfg.beast.tameCostStep * e.pets) * CIVS[e.civ].tameCostFactor);
+}
+
+export function huntPrize(beast: { species: SpeciesId; giant: boolean }): { food: number; coin: number } {
+  const s = SPECIES[beast.species];
+  return { food: s.huntFood * (beast.giant ? GIANT.huntFood : 1), coin: s.huntCoin * (beast.giant ? GIANT.huntCoin : 1) };
 }
 
 export function soldierCap(m: Match, empire: number): number {
@@ -183,7 +191,7 @@ function recruit(m: Match, e: Empire, site: Site): void {
 
 /** Terrenos de caçar e domar ao lado do lobo rendido. */
 function choosePad(m: Match, e: Empire, hero: Unit): boolean {
-  const c = m.cfg.wolf;
+  const c = m.cfg.beast;
   const r2 = c.choiceRadius * c.choiceRadius;
   for (const w of m.units) {
     if (!w.alive || w.owner !== NEUTRAL || w.mood !== 'weak' || w.captor !== e.id) continue;
@@ -197,25 +205,26 @@ function choosePad(m: Match, e: Empire, hero: Unit): boolean {
       w.hunt += 1 / ticks(c.huntSec);
       if (w.hunt < 1) return true;
       w.alive = false;
-      e.food += c.huntFood;
-      e.coin += c.huntCoin;
-      e.stats.coins += c.huntCoin;
+      const prize = huntPrize(w);
+      e.food += prize.food;
+      e.coin += prize.coin;
+      e.stats.coins += prize.coin;
       e.stats.hunted++;
-      m.events.push({ type: 'hunt', unit: w.id, empire: e.id, x: w.x, y: w.y, food: c.huntFood, coin: c.huntCoin });
-      m.wildRespawns.push(m.tick + ticks(c.respawnSec));
+      m.events.push({ type: 'hunt', unit: w.id, empire: e.id, x: w.x, y: w.y, food: prize.food, coin: prize.coin });
+      scheduleWild(m, w.giant);
       return true;
     }
-    w.tame = advance(m, e, 'food', tameCost(m, e.id), c.tameSec, w.tame, w.x, w.y);
+    w.tame = advance(m, e, 'food', tameCost(m, e.id, w), c.tameSec * (w.giant ? 1.8 : 1), w.tame, w.x, w.y);
     if (w.tame < 1) return true;
     w.owner = e.id;
     w.mood = 'calm';
     w.captor = NEUTRAL;
     w.hp = w.maxHp;
-    e.wolves++;
+    e.pets++;
     e.tamed++;
     e.stats.tamed++;
     m.events.push({ type: 'tame', unit: w.id, empire: e.id, x: w.x, y: w.y });
-    m.wildRespawns.push(m.tick + ticks(c.respawnSec));
+    scheduleWild(m, w.giant);
     return true;
   }
   return false;

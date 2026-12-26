@@ -48,11 +48,11 @@ export function attackUnit(m: Match, by: Unit, target: Unit, damage: number): vo
     target.hp -= damage;
     target.lastHurt = m.tick;
     m.events.push({ type: 'hit', unit: target.id, by: by.id, x: by.x, y: by.y, damage });
-    if (target.hp <= target.maxHp * m.cfg.wolf.weakAt) surrender(m, target, by);
+    if (target.hp <= target.maxHp * m.cfg.beast.weakAt) surrender(m, target, by);
     else {
       target.mood = 'angry';
       target.foe = by.id;
-      target.moodUntil = m.tick + ticks(m.cfg.wolf.angrySec);
+      target.moodUntil = m.tick + ticks(m.cfg.beast.angrySec);
     }
     return;
   }
@@ -78,8 +78,8 @@ export function knockOut(m: Match, u: Unit, by: number): void {
     u.reviveAt = m.tick + ticks(m.cfg.hero.respawnSec);
     e.stats.heroDeaths++;
     returns = true;
-  } else if (u.kind === 'wolf') {
-    u.reviveAt = m.tick + ticks(m.cfg.wolf.reviveSec);
+  } else if (u.kind === 'beast') {
+    u.reviveAt = m.tick + ticks(m.cfg.beast.reviveSec);
     returns = true;
   } else {
     e.soldiers--;
@@ -87,9 +87,9 @@ export function knockOut(m: Match, u: Unit, by: number): void {
   m.events.push({ type: 'down', unit: u.id, kind: u.kind, empire: u.owner, by, x: u.x, y: u.y, returns });
 }
 
-/** O lobo se rende. Os dois terrenos de escolha surgem de lado, à mesma distância do herói. */
-function surrender(m: Match, wolf: Unit, by: Unit): void {
-  const c = m.cfg.wolf;
+/** O animal se rende. Os dois terrenos de escolha surgem de lado, à mesma distância do herói. */
+export function surrender(m: Match, wolf: Unit, by: Unit): void {
+  const c = m.cfg.beast;
   wolf.hp = Math.max(1, wolf.hp);
   wolf.mood = 'weak';
   wolf.moodUntil = m.tick + ticks(c.weakSec);
@@ -119,7 +119,7 @@ function surrender(m: Match, wolf: Unit, by: Unit): void {
     [-1, 0],
     [0, 1],
   ];
-  const o = c.choiceOffset;
+  const o = c.choiceOffset * (wolf.giant ? 1.35 : 1);
   for (const [x, y] of tries) {
     // Espelha o segundo terreno em relação à linha herói-lobo.
     const along = x * dx + y * dy;
@@ -155,10 +155,12 @@ function steal(m: Match, from: number, to: number, part: number, at: { x: number
   m.events.push({ type: 'loot', empire: to, from, x: at.x, y: at.y, coin: amount });
 }
 
-/** Quanto o dano em construção já cresceu: 1 no começo, `siegeMax` no fim. */
+/** Força do dano em construção: `siegeStart` no começo, 1 na hora do cerco, `siegeMax` no fim. */
 export function siege(m: Match): number {
   const c = m.cfg.match;
-  const k = (m.tick / TICK_RATE - c.siegeFromSec) / (c.siegeFullSec - c.siegeFromSec);
+  const sec = m.tick / TICK_RATE;
+  if (sec < c.siegeFromSec) return c.siegeStart + (1 - c.siegeStart) * (sec / c.siegeFromSec);
+  const k = (sec - c.siegeFromSec) / (c.siegeFullSec - c.siegeFromSec);
   return 1 + Math.min(1, Math.max(0, k)) * (c.siegeMax - 1);
 }
 

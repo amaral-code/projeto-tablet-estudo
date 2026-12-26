@@ -1,4 +1,6 @@
 import type { Balance } from '../config/balance';
+import { BIOMES, FIELD, JUNGLE, LAVA } from '../config/biomes';
+import { SPECIES, SPECIES_IDS, type SpeciesId } from '../config/species';
 import { Rng, valueNoise } from './rng';
 import { LAND, MOUNTAIN, WATER, type GameMap, type ResourceKind } from './types';
 
@@ -24,6 +26,8 @@ function tryGenerate(seed: number, empires: number, cfg: Balance): GameMap | nul
   const homes = pickHomes(terrain, w, h, empires, cfg);
   if (!homes) return null;
   for (const c of homes) flatten(terrain, w, c, cfg);
+  const biome = paintBiomes(seed, w, h, homes, rng);
+  digLakes(seed, terrain, biome, w, h, homes, cfg);
   keepLargestLand(terrain, w, h);
   if (homes.some((c) => terrain[c.cy * w + c.cx] !== LAND)) return null;
 
@@ -35,12 +39,12 @@ function tryGenerate(seed: number, empires: number, cfg: Balance): GameMap | nul
   const sites = placeSites(terrain, w, h, cfg, rng, homes);
   if (sites.length < empires * 4) return null;
   const thrones = homes.map((_, i) => i);
-  if (coverage({ terrain, w, h, sites, thrones }, cfg) < 0.96) return null;
+  if (coverage({ terrain, w, h, sites, thrones }, cfg) < 0.95) return null;
 
   const nodes = placeNodes(terrain, w, h, sites, thrones, cfg, rng);
-  const dens = placeDens(terrain, w, h, sites, thrones, cfg, rng);
+  const dens = placeDens(terrain, w, h, sites, thrones, biome, cfg, rng);
   if (dens.length < empires) return null;
-  return { seed, w, h, terrain, conquerable, sites, thrones, nodes, dens };
+  return { seed, w, h, terrain, biome, conquerable, sites, thrones, nodes, dens };
 }
 
 function carveTerrain(seed: number, w: number, h: number, m: Balance['map']): Uint8Array {
@@ -65,6 +69,47 @@ function carveTerrain(seed: number, w: number, h: number, m: Balance['map']): Ui
     }
   }
   return terrain;
+}
+
+/** Cada casa nasce numa região: a fronteira entre elas é torta, feita com ruído. */
+function paintBiomes(seed: number, w: number, h: number, homes: GameMap['sites'], rng: Rng): Uint8Array {
+  const biome = new Uint8Array(w * h);
+  // Todos os biomas aparecem antes de algum repetir; o campo é o que repete primeiro.
+  const kinds: number[] = [];
+  while (kinds.length < homes.length) {
+    const round = rng.shuffle([1, 2, 3, 4]);
+    kinds.push(FIELD, ...round);
+  }
+  const mine = rng.shuffle(kinds.slice(0, homes.length));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const wx = x + (valueNoise(seed + 51, x * 0.13, y * 0.13) - 0.5) * 9;
+      const wy = y + (valueNoise(seed + 67, x * 0.13, y * 0.13) - 0.5) * 9;
+      let best = 0;
+      let bestD = Infinity;
+      for (let k = 0; k < homes.length; k++) {
+        const d = (homes[k].cx - wx) * (homes[k].cx - wx) + (homes[k].cy - wy) * (homes[k].cy - wy);
+        if (d < bestD) {
+          bestD = d;
+          best = k;
+        }
+      }
+      biome[y * w + x] = mine[best];
+    }
+  }
+  return biome;
+}
+
+/** A selva ganha lagoas e o vulcão ganha poças de lava. Na regra, tudo é água: não se atravessa. */
+function digLakes(seed: number, terrain: Uint8Array, biome: Uint8Array, w: number, h: number, homes: GameMap['sites'], cfg: Balance): void {
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (terrain[i] !== LAND || (biome[i] !== JUNGLE && biome[i] !== LAVA)) continue;
+      if (homes.some((c) => inBase(cfg, c, x, y, 3))) continue;
+      if (valueNoise(seed + 83, x * 0.27, y * 0.27) > 0.79) terrain[i] = WATER;
+    }
+  }
 }
 
 /** Terra isolada vira água: ninguém fica com célula que não dá para alcançar. */
@@ -322,10 +367,13 @@ function placeDens(
   h: number,
   sites: GameMap['sites'],
   thrones: number[],
+  biome: Uint8Array,
   cfg: Balance,
   rng: Rng,
 ): GameMap['dens'] {
   const dens: GameMap['dens'] = [];
+  const speciesAt = (x: number, y: number): SpeciesId => SPECIES_IDS.find((id) => SPECIES[id].biome === BIOMES[biome[y * w + x]])!;
+  const add = (x: number, y: number, giant: boolean) => dens.push({ x: x + 0.5, y: y + 0.5, species: speciesAt(x, y), giant });
   const open = (x: number, y: number, minThrone: number) => {
     for (let yy = y - 1; yy <= y + 1; yy++) {
       for (let xx = x - 1; xx <= x + 1; xx++) {
@@ -336,22 +384,40 @@ function placeDens(
     for (const t of thrones) if (inBase(cfg, sites[t], x, y, minThrone)) return false;
     return dens.every((d) => (d.x - x) * (d.x - x) + (d.y - y) * (d.y - y) > 16);
   };
-  // Um lobo ao alcance de cada trono, e o resto espalhado.
+  // Um animal ao alcance de cada casa, e o resto espalhado.
   for (const t of thrones) {
     for (let k = 0; k < 200; k++) {
       const x = Math.floor(sites[t].cx + rng.range(-12, 12));
       const y = Math.floor(sites[t].cy + rng.range(-13, 13));
       if (open(x, y, 3)) {
-        dens.push({ x: x + 0.5, y: y + 0.5 });
+        add(x, y, false);
         break;
       }
     }
   }
-  const want = thrones.length * 3;
+  // Um gigante por região, o mais longe das casas que der.
+  for (let b = 0; b < BIOMES.length; b++) {
+    let best: { x: number; y: number } | null = null;
+    let bestD = 0;
+    for (let k = 0; k < 1200; k++) {
+      const x = rng.int(w);
+      const y = rng.int(h);
+      // Região apertada: na segunda metade das tentativas aceita mais perto de uma base.
+      if (biome[y * w + x] !== b || !open(x, y, k < 600 || best ? 4 : 1)) continue;
+      let d = Infinity;
+      for (const t of thrones) d = Math.min(d, d2(sites[t], { cx: x, cy: y }));
+      if (d > bestD) {
+        bestD = d;
+        best = { x, y };
+      }
+    }
+    if (best) add(best.x, best.y, true);
+  }
+  const want = thrones.length * 5;
   for (let k = 0; k < 600 && dens.length < want; k++) {
     const x = rng.int(w);
     const y = rng.int(h);
-    if (open(x, y, 5)) dens.push({ x: x + 0.5, y: y + 0.5 });
+    if (open(x, y, 5)) add(x, y, false);
   }
   return dens;
 }

@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Folha de peças</title>
+<style>body{margin:0;background:#F0D59A}canvas{display:block}</style>
+<script type="module">
+import '@fontsource/lalezar/400.css';
+import { buildAtlas, ART } from '/src/render/art/atlas.ts';
+import { EMPIRE_LOOKS } from '/src/config/empires.ts';
+await document.fonts.load('72px Lalezar', '0123');
+const { canvas, frames } = buildAtlas(EMPIRE_LOOKS);
+const names = ['hero0','soldier0','wolf0','wild','camp0','tent0','palace0','post0','tower0','hero1','soldier1','post1','tower3','palace4','palm0','palm1','stump','rock0','rock1','rubble','bush0','bush1','twig','mesa0','mesa1','mesa2','reeds','pad','padReady','padTame','padHunt','arrow','dart','puff','spark','heart','i-wood','i-stone','i-food','i-soldier','i-wolf','i-tower','g1','g2','g3','g+','g-','g/','gx'];
+const out = document.createElement('canvas'); out.width = 1500; out.height = 1150; document.body.append(out);
+const c = out.getContext('2d'); const k = 1.15;
+let x = 90, y = 240; let n = 0;
+for (const name of names) { const f = frames.get(name); if (x + f.w*k > 1500) { x = 90; y += 260; }
+  c.fillStyle = n++ % 2 ? '#7FA0FF55' : '#0000'; 
+  c.drawImage(canvas, f.x, f.y, f.w, f.h, x - f.ox*f.w*k + 40, y - f.oy*f.h*k, f.w*k, f.h*k); x += f.w*k + 14; }
+document.title = 'pronto';
+</script>

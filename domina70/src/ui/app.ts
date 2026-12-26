@@ -1,0 +1,250 @@
+import { TICK_RATE } from '../config/balance';
+import { EASY_MATCHES } from '../config/bots';
+import { EMPIRE_LOOKS } from '../config/empires';
+import { Session } from '../game/session';
+import { detectLang, getLang, setLang, t } from '../i18n';
+import { wolfName } from '../i18n/names';
+import { SYMBOLS } from '../render/art/icons';
+import type { Stage } from '../render/scene';
+import type { Storage } from '../services/storage';
+import { share } from '../sim/territory';
+import type { SimEvent } from '../sim/types';
+import { heroOf } from '../sim/units';
+import { nextHint, type Hint } from './guide';
+import { el, empireName, empireTag, Hud } from './hud';
+import { Controls } from './input';
+import { ResultScreen, type Outcome } from './result';
+
+const ME = 0;
+
+/** Junta tudo: vitrine, partida, pausa e resultado. */
+export class App {
+  private readonly hud = new Hud(EMPIRE_LOOKS);
+  private readonly result = new ResultScreen();
+  private readonly title = el('div', 'title');
+  private readonly pauseBox = el('div', 'pausebox');
+  private readonly controls: Controls;
+  private readonly save;
+  private session!: Session;
+  private playing = false;
+  private moved = false;
+  private startX = 0;
+  private startY = 0;
+  private hintIn = 0;
+  private hint: Hint | null = null;
+  private endIn = -1;
+  private outcome: Outcome | null = null;
+  private warned = 0;
+  private lastMinute = false;
+
+  constructor(
+    root: HTMLElement,
+    private readonly stage: Stage,
+    private readonly storage: Storage,
+  ) {
+    this.save = storage.load();
+    setLang(this.save.lang ?? detectLang());
+    stage.effectsOn = this.save.shake;
+    this.controls = new Controls(root, () => stage.heroOnScreen());
+    root.append(this.hud.root, this.title, this.pauseBox, this.result.root);
+    this.hud.pauseButton.onclick = () => this.pause();
+    this.result.onAgain = () => this.start();
+    for (const box of [this.hud.pauseButton, this.title, this.pauseBox, this.result.root]) {
+      // Toque em botão não vira joystick.
+      box.addEventListener('pointerdown', (e) => e.stopPropagation());
+    }
+    stage.onEvents = (ev) => this.listen(ev);
+    stage.onFrame = (dt) => this.frame(dt);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.playing && this.endIn < 0) this.pause();
+    });
+    this.showTitle();
+  }
+
+  get state(): 'title' | 'playing' | 'result' {
+    return this.playing ? 'playing' : this.result.root.classList.contains('on') ? 'result' : 'title';
+  }
+  get current(): Session {
+    return this.session;
+  }
+  get currentHint(): Hint | null {
+    return this.hint;
+  }
+
+  // ------------------------------------------------------------ telas
+
+  /** A vitrine é o jogo de verdade: seis bots jogando ao fundo. */
+  private showTitle(): void {
+    this.playing = false;
+    this.controls.enabled = false;
+    this.hud.root.classList.remove('on');
+    this.pauseBox.classList.remove('on');
+    this.stage.guide = null;
+    this.stage.running = true;
+    this.session = new Session(seedNow(), 'normal', false);
+    // Começa com os impérios já de pé, para a primeira imagem ser o mapa tomado de cor.
+    this.session.advance(0, () => {});
+    for (let i = 0; i < 70 * TICK_RATE; i += 7) this.session.advance(7 / TICK_RATE, () => {});
+    this.stage.open(this.session, -1);
+    const logo = `<h1 class="logo"><span>Domina</span><strong>70<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
+    this.title.innerHTML = `${logo}<div class="bottom"><p>${t('goalLine', { goal: 70 })}</p><button class="cta play">${t('play')}</button><button class="lang" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div>`;
+    this.title.classList.add('on');
+    (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => this.start();
+    (this.title.querySelector('.lang') as HTMLButtonElement).onclick = () => {
+      setLang(getLang() === 'pt' ? 'en' : 'pt');
+      this.save.lang = getLang();
+      this.storage.save(this.save);
+      this.showTitle();
+    };
+  }
+
+  start(seed = seedNow()): void {
+    this.title.classList.remove('on');
+    this.result.hide();
+    this.pauseBox.classList.remove('on');
+    this.session = new Session(seed, this.save.matches < EASY_MATCHES ? 'facil' : 'normal', true);
+    this.stage.running = true;
+    this.stage.open(this.session, ME);
+    const h = heroOf(this.session.match, ME);
+    this.startX = h.x;
+    this.startY = h.y;
+    this.moved = false;
+    this.hint = null;
+    this.hintIn = 0;
+    this.endIn = -1;
+    this.outcome = null;
+    this.warned = 0;
+    this.lastMinute = false;
+    this.hud.open(this.session.match);
+    this.hud.root.classList.add('on');
+    this.controls.enabled = true;
+    this.playing = true;
+  }
+
+  private pause(): void {
+    if (!this.playing) return;
+    this.stage.running = false;
+    this.controls.enabled = false;
+    this.controls.release();
+    const shake = () => `${t('effects')}: ${this.save.shake ? t('on') : t('off')}`;
+    this.pauseBox.innerHTML = `<div class="card"><h2>${t('paused')}</h2><button class="cta resume">${t('resume')}</button><button class="plain shake">${shake()}</button><button class="plain quit">${t('quit')}</button></div>`;
+    this.pauseBox.classList.add('on');
+    (this.pauseBox.querySelector('.resume') as HTMLButtonElement).onclick = () => {
+      this.pauseBox.classList.remove('on');
+      this.stage.running = true;
+      this.controls.enabled = true;
+    };
+    const b = this.pauseBox.querySelector('.shake') as HTMLButtonElement;
+    b.onclick = () => {
+      this.save.shake = !this.save.shake;
+      this.stage.effectsOn = this.save.shake;
+      this.storage.save(this.save);
+      b.textContent = shake();
+    };
+    (this.pauseBox.querySelector('.quit') as HTMLButtonElement).onclick = () => this.showTitle();
+  }
+
+  // ------------------------------------------------------------ durante a partida
+
+  private frame(dt: number): void {
+    if (!this.playing) return;
+    const m = this.session.match;
+    this.session.input = this.controls.read();
+    this.hud.update(m, ME, dt);
+
+    if (this.endIn >= 0) {
+      this.endIn -= dt;
+      if (this.endIn < 0) this.finish();
+      return;
+    }
+    if (!this.moved) {
+      const h = heroOf(m, ME);
+      this.moved = (h.x - this.startX) * (h.x - this.startX) + (h.y - this.startY) * (h.y - this.startY) > 1.2;
+    }
+    this.hintIn -= dt;
+    if (this.hintIn <= 0) {
+      this.hintIn = 0.3;
+      this.hint = nextHint(m, ME, this.moved, this.controls.mode === 'touch');
+      this.hud.setHint(this.hint);
+    }
+    this.stage.guide = this.hint?.at ?? null;
+
+    if (!this.lastMinute && m.tick > (m.cfg.match.durationSec - 60) * TICK_RATE) {
+      this.lastMinute = true;
+      this.hud.toast(t('lastMinute'), 'info');
+    }
+    if (m.tick % 30 === 0) {
+      const lead = m.empires.reduce((a, b) => (b.cells > a.cells ? b : a));
+      const pct = Math.floor(share(m, lead.id) * 100);
+      if (lead.id !== ME && pct >= 50 && pct >= this.warned + 5) {
+        this.warned = pct;
+        this.hud.toast(t('leaderWarning', { name: empireTag(lead.id, lead.bot), pct }), 'bad');
+      }
+    }
+  }
+
+  private listen(events: readonly SimEvent[]): void {
+    if (!this.playing || this.endIn >= 0) return;
+    const m = this.session.match;
+    for (const e of events) {
+      switch (e.type) {
+        case 'tame':
+          if (e.empire === ME) this.hud.toast(t('tamed', { name: `<b>${wolfName(e.unit)}</b>` }), 'good');
+          break;
+        case 'down':
+          if (e.empire === ME && e.kind === 'hero') this.hud.toast(t('heroDown', { sec: m.cfg.hero.respawnSec }), 'bad');
+          break;
+        case 'hitSite': {
+          const s = m.sites[e.site];
+          if (s.owner !== ME) break;
+          if (s.throne) this.hud.toast(t('throneAttacked'), 'bad', 'trono', 6);
+          else this.hud.toast(t('postAttacked'), 'bad', 'posto', 12);
+          break;
+        }
+        case 'release':
+          if (e.empire === ME && m.empires[ME].alive) this.hud.toast(t('postLost'), 'bad', 'perdeu', 3);
+          break;
+        case 'eliminated':
+          if (e.empire === ME) this.close({ won: false, cause: 'throne', by: e.by });
+          else if (e.by === ME) this.hud.toast(t('youTookThrone', { name: empireTag(e.empire, true) }), 'good');
+          else this.hud.toast(t('empireFell', { name: empireTag(e.empire, true) }), 'info');
+          break;
+        case 'end':
+          if (this.endIn < 0) this.close({ won: e.winner === ME, cause: e.cause, by: e.winner });
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  /** Deixa a última cena respirar antes da tela final. */
+  private close(out: Outcome): void {
+    this.outcome = out;
+    this.endIn = 1.6;
+    this.controls.enabled = false;
+    this.controls.release();
+    this.hud.setHint(null);
+    this.stage.guide = null;
+  }
+
+  private finish(): void {
+    const m = this.session.match;
+    this.playing = false;
+    this.stage.running = false;
+    this.hud.root.classList.remove('on');
+    const best = m.empires[ME].bestShare;
+    const record = best > this.save.best;
+    this.save.matches++;
+    if (this.outcome!.won) this.save.wins++;
+    this.save.best = Math.max(this.save.best, best);
+    this.storage.save(this.save);
+    this.result.show(m, this.session.history, ME, this.outcome!, record);
+  }
+}
+
+export { empireName };
+
+function seedNow(): number {
+  return (Date.now() ^ (Math.random() * 0x7fffffff)) | 0;
+}

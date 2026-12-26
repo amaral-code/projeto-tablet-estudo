@@ -1,0 +1,670 @@
+import Phaser from 'phaser';
+import type { EmpireLook } from '../config/empires';
+import type { Session } from '../game/session';
+import { postCost, sitePad, soldierCap, tameCost } from '../sim/pads';
+import { LAND, MOUNTAIN, NEUTRAL, WATER, type Match, type ResourceKind, type SimEvent, type Site, type Unit } from '../sim/types';
+import { heroOf } from '../sim/units';
+import { buildAtlas, type Atlas } from './art/atlas';
+import { Effects, Label, Pool, SCALE } from './fx';
+import { CELL, Ground } from './ground';
+
+/** Quanto do mapa cabe na tela: células na largura (celular) e na altura (computador). */
+const VIEW = { across: 11.5, down: 16 };
+const TOP = 1e6;
+
+interface UnitView {
+  body: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image;
+  frame: string;
+  walk: number;
+  born: number;
+  flash: number;
+  lunge: number;
+  lungeX: number;
+  hop: number;
+  seen: number;
+}
+interface SiteView {
+  building: Phaser.GameObjects.Image | null;
+  frame: string;
+  pop: number;
+  shake: number;
+  pad: Phaser.GameObjects.Image | null;
+  padIcon: Phaser.GameObjects.Image | null;
+  cost: Label;
+}
+interface ChoiceView {
+  pads: Phaser.GameObjects.Image[];
+  icons: Phaser.GameObjects.Image[];
+  labels: Label[];
+}
+
+/** O que a pessoa sente em cada momento forte. A tela de texto e a vibração escutam daqui. */
+export type StageEvent = SimEvent;
+
+export class Stage extends Phaser.Scene {
+  private atlas!: Atlas;
+  private pool!: Pool;
+  private fx!: Effects;
+  private lines!: Phaser.GameObjects.Graphics;
+  private session: Session | null = null;
+  private ground: Ground | null = null;
+  private groundId = 0;
+  private units = new Map<number, UnitView>();
+  private nodes: Phaser.GameObjects.Image[] = [];
+  private nodeShake: number[] = [];
+  private sites: SiteView[] = [];
+  private decor: Phaser.GameObjects.Image[] = [];
+  private choices = new Map<number, ChoiceView>();
+  private bars: { back: Phaser.GameObjects.Image; fill: Phaser.GameObjects.Image }[] = [];
+  private barCount = 0;
+  private markers: Phaser.GameObjects.Image[] = [];
+  private human = 0;
+  private clock = 0;
+  private frameNo = 0;
+  private camX = 0;
+  private camY = 0;
+  private zoomKick = 0;
+  private shakeLeft = 0;
+  private slowLeft = 0;
+  private ready!: () => void;
+
+  /** Ligações com o resto do aplicativo. */
+  readonly whenReady = new Promise<void>((ok) => (this.ready = ok));
+  onEvents: (events: readonly StageEvent[]) => void = () => {};
+  onFrame: (dt: number) => void = () => {};
+  /** Alvo da seta de ajuda, em células. */
+  guide: { x: number; y: number } | null = null;
+  effectsOn = true;
+  running = true;
+  /** Só para teste e desenvolvimento: acelera a partida inteira. */
+  speed = 1;
+
+  constructor(private readonly looks: readonly EmpireLook[]) {
+    super('partida');
+  }
+
+  create(): void {
+    this.atlas = buildAtlas(this.looks);
+    const tex = this.textures.addCanvas('atlas', this.atlas.canvas)!;
+    for (const [name, f] of this.atlas.frames) tex.add(name, 0, f.x, f.y, f.w, f.h);
+    this.pool = new Pool(this, 'atlas', this.atlas);
+    this.fx = new Effects(this.pool);
+    this.lines = this.add.graphics().setDepth(-5);
+    this.cameras.main.setBackgroundColor('#3FB8AF');
+    this.ready();
+  }
+
+  /** Troca de partida. `human` é o império da pessoa, ou -1 na vitrine da tela inicial. */
+  open(session: Session, human: number): void {
+    this.close();
+    this.session = session;
+    this.human = human;
+    const m = session.match;
+    this.ground = new Ground(this, m, this.looks, ++this.groundId);
+    this.plantDecor(m);
+    for (const n of m.nodes) {
+      const img = this.pool.take(nodeFrame(n.kind, n.id, n.left > 0));
+      img.setPosition(n.x * CELL, (n.y + 0.25) * CELL).setDepth(depthAt(n.y + 0.25));
+      this.nodes.push(img);
+      this.nodeShake.push(0);
+    }
+    for (let i = 0; i < m.sites.length; i++) {
+      this.sites.push({ building: null, frame: '', pop: 9, shake: 9, pad: null, padIcon: null, cost: new Label(this.pool) });
+    }
+    const start = heroOf(m, Math.max(0, human));
+    this.camX = start.x;
+    this.camY = start.y;
+  }
+
+  private close(): void {
+    this.ground?.destroy();
+    this.ground = null;
+    this.fx.clear();
+    for (const v of this.units.values()) {
+      this.pool.give(v.body);
+      this.pool.give(v.shadow);
+    }
+    this.units.clear();
+    for (const img of [...this.nodes, ...this.decor, ...this.markers]) this.pool.give(img);
+    this.nodes = [];
+    this.nodeShake = [];
+    this.decor = [];
+    this.markers = [];
+    for (const s of this.sites) {
+      for (const img of [s.building, s.pad, s.padIcon]) if (img) this.pool.give(img);
+      s.cost.clear();
+    }
+    this.sites = [];
+    for (const id of [...this.choices.keys()]) this.dropChoice(id);
+    for (const b of this.bars) {
+      b.back.setVisible(false);
+      b.fill.setVisible(false);
+    }
+  }
+
+  private plantDecor(m: Match): void {
+    const { w, h, terrain } = m.map;
+    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? WATER : terrain[y * w + x]);
+    const put = (frame: string, x: number, y: number, scale = 1, depth = depthAt(y)) => {
+      this.decor.push(this.pool.take(frame).setPosition(x * CELL, y * CELL).setScale(SCALE * scale).setDepth(depth));
+    };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const r = (Math.imul(x + 3, 73856093) ^ Math.imul(y + 7, 19349663)) >>> 0;
+        const t = terrain[y * w + x];
+        if (t === MOUNTAIN) {
+          put(`mesa${r % 3}`, x + 0.5 + ((r >> 4) % 10) / 60 - 0.08, y + 0.72, 0.84 + ((r >> 8) % 10) / 45);
+        } else if (t === LAND && m.siteNear[y * w + x] < 0 && r % 17 === 0) {
+          put('pebbles', x + 0.5, y + 0.5, 1, -900);
+        } else if (t === WATER && r % 5 === 0 && (at(x - 1, y) === LAND || at(x + 1, y) === LAND || at(x, y - 1) === LAND)) {
+          put('reeds', x + (at(x - 1, y) === LAND ? 0.2 : at(x + 1, y) === LAND ? 0.8 : 0.5), y + 0.35, 0.9);
+        }
+      }
+    }
+  }
+
+  override update(_time: number, deltaMs: number): void {
+    const dt = Math.min(deltaMs / 1000, 0.1);
+    this.clock += dt;
+    this.frameNo++;
+    const s = this.session;
+    if (!s || !this.ground) return;
+    this.onFrame(dt);
+
+    // Domar passa em câmera lenta por um instante.
+    this.slowLeft = Math.max(0, this.slowLeft - dt);
+    const pace = (this.slowLeft > 0 ? 0.3 : 1) * this.speed;
+    const alpha = this.running ? s.advance(dt * pace, (ev) => this.react(ev)) : 1;
+
+    const m = s.match;
+    this.lines.clear();
+    this.barCount = 0;
+    this.drawUnits(m, alpha, dt);
+    this.drawNodes(m, dt);
+    this.drawSites(m, dt);
+    this.drawChoices(m);
+    this.drawMarkers(m);
+    for (let i = this.barCount; i < this.bars.length; i++) {
+      this.bars[i].back.setVisible(false);
+      this.bars[i].fill.setVisible(false);
+    }
+    this.fx.update(dt);
+    this.moveCamera(m, alpha, dt);
+    this.ground.update(dt);
+  }
+
+  // ------------------------------------------------------------ câmera
+
+  private moveCamera(m: Match, alpha: number, dt: number): void {
+    const cam = this.cameras.main;
+    const base = Math.min(cam.width / VIEW.across, cam.height / VIEW.down) / CELL;
+    this.zoomKick = Math.max(0, this.zoomKick - dt * 0.35);
+    cam.setZoom(base * (this.human < 0 ? 0.62 : 1) * (1 + this.zoomKick));
+
+    let tx: number;
+    let ty: number;
+    if (this.human < 0) {
+      // Vitrine: segue de leve quem está na frente.
+      const lead = m.empires.reduce((a, b) => (b.cells > a.cells ? b : a));
+      const h = heroOf(m, lead.id);
+      tx = h.x;
+      ty = h.y;
+    } else {
+      const h = heroOf(m, this.human);
+      const at = h.alive || !m.empires[this.human].alive ? h : m.sites[m.empires[this.human].throneSite];
+      tx = at === h ? h.px + (h.x - h.px) * alpha + h.vx * 0.16 : at.x;
+      ty = at === h ? h.py + (h.y - h.py) * alpha + h.vy * 0.16 : at.y;
+    }
+    const k = 1 - Math.pow(this.human < 0 ? 0.55 : 0.0009, dt);
+    this.camX += (tx - this.camX) * k;
+    this.camY += (ty - this.camY) * k;
+    // O herói fica um pouco abaixo do meio, porque o placar ocupa o topo.
+    const lift = (cam.height * 0.035) / (cam.zoom * CELL);
+    // Perto da borda a câmera para: sobra só uma faixa de água, e no topo o espaço do placar.
+    const halfW = cam.width / cam.zoom / 2;
+    const halfH = cam.height / cam.zoom / 2;
+    const side = CELL * 1.2;
+    const head = this.human < 0 ? side : halfH * 0.44;
+    let x = clamp(this.camX * CELL, halfW - side, m.map.w * CELL - halfW + side);
+    let y = clamp((this.camY - lift) * CELL, halfH - head, m.map.h * CELL - halfH + side * 1.6);
+    this.shakeLeft = Math.max(0, this.shakeLeft - dt);
+    if (this.effectsOn && this.shakeLeft > 0) {
+      x += (Math.random() - 0.5) * 22 * this.shakeLeft;
+      y += (Math.random() - 0.5) * 22 * this.shakeLeft;
+    }
+    cam.centerOn(x, y);
+  }
+
+  private shake(sec: number): void {
+    this.shakeLeft = Math.max(this.shakeLeft, sec);
+  }
+
+  private onScreen(x: number, y: number, pad = 1): boolean {
+    const v = this.cameras.main.worldView;
+    return x * CELL > v.x - pad * CELL && x * CELL < v.right + pad * CELL && y * CELL > v.y - pad * CELL && y * CELL < v.bottom + pad * CELL;
+  }
+
+  /** Posição do herói na tela, em pixels de CSS, para o mouse mirar. */
+  heroOnScreen(): { x: number; y: number } | null {
+    if (!this.session || this.human < 0) return null;
+    const h = heroOf(this.session.match, this.human);
+    const cam = this.cameras.main;
+    const ratio = this.scale.displaySize.width / this.scale.width;
+    return { x: (h.x * CELL - cam.worldView.x) * cam.zoom * ratio, y: ((h.y - 0.6) * CELL - cam.worldView.y) * cam.zoom * ratio };
+  }
+
+  // ------------------------------------------------------------ unidades
+
+  private drawUnits(m: Match, alpha: number, dt: number): void {
+    for (const u of m.units) {
+      let v = this.units.get(u.id);
+      if (!u.alive) continue;
+      const frame = u.kind === 'wolf' && u.owner === NEUTRAL ? 'wild' : `${u.kind}${u.owner}`;
+      if (!v) {
+        v = {
+          body: this.pool.take(frame),
+          shadow: this.pool.take('shadow'),
+          frame,
+          walk: (u.id * 0.7) % 6,
+          born: 0,
+          flash: 0,
+          lunge: 0,
+          lungeX: 0,
+          hop: 0,
+          seen: 0,
+        };
+        this.units.set(u.id, v);
+      }
+      if (v.frame !== frame) {
+        v.frame = frame;
+        this.pool.dress(v.body, frame);
+      }
+      v.seen = this.frameNo;
+      v.born += dt;
+      v.flash = Math.max(0, v.flash - dt);
+      v.lunge = Math.max(0, v.lunge - dt * 5);
+      v.hop = Math.max(0, v.hop - dt);
+
+      const x = u.px + (u.x - u.px) * alpha;
+      const y = u.py + (u.y - u.py) * alpha;
+      const speed = Math.sqrt(u.vx * u.vx + u.vy * u.vy);
+      v.walk += dt * (speed > 0.2 ? 9 + speed : 2.2);
+      const moving = speed > 0.2;
+      const bob = moving ? Math.abs(Math.sin(v.walk)) * 0.13 : 0;
+      const hop = v.hop > 0 ? Math.abs(Math.sin(v.hop * 9)) * 0.7 : 0;
+      const breathe = moving ? 0 : Math.sin(v.walk) * 0.018;
+      const pop = v.born < 0.32 ? popScale(v.born / 0.32) : 1;
+      const weak = u.owner === NEUTRAL && u.mood === 'weak';
+      const push = Math.sin(v.lunge * Math.PI) * 0.26;
+      const size = SCALE * pop * (u.kind === 'hero' ? 0.92 : 1);
+      v.body
+        .setPosition((x + v.lungeX * push) * CELL, (y + 0.12 - bob - hop) * CELL)
+        .setDepth(depthAt(y + 0.12))
+        .setFlipX(u.face < 0)
+        .setScale(size * (1 - breathe * 0.6), size * (1 + breathe) * (weak ? 0.84 : 1))
+        .setAngle(weak ? Math.sin(this.clock * 5) * 5 : moving ? Math.sin(v.walk) * 4.5 : v.lunge * 10 * v.lungeX);
+      // O apoio também espelha, para o pé não escorregar ao virar.
+      const f = this.atlas.frames.get(frame)!;
+      v.body.setOrigin(u.face < 0 ? 1 - f.ox : f.ox, f.oy);
+      if (v.flash > 0) v.body.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+      else v.body.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+      v.shadow
+        .setPosition(x * CELL, (y + 0.12) * CELL)
+        .setScale(SCALE * pop * (u.kind === 'hero' ? 1.15 : u.kind === 'wolf' ? 1.15 : 0.8) * (1 - hop * 0.4))
+        .setDepth(-4);
+
+      if (u.kind === 'hero') this.bar(x, y - 1.75, 1.1, u.hp / u.maxHp, u.owner === this.human ? 0x57e07a : 0xff6a5e, u.hp < u.maxHp);
+      else if (u.owner === NEUTRAL && u.mood === 'angry') this.bar(x, y - 1.35, 0.9, u.hp / u.maxHp, 0xffc21a, true);
+      if (weak && this.frameNo % 14 === 0 && this.onScreen(x, y)) {
+        this.fx.burst('spark', x + 0.3 * u.face, y - 1.35, 1, { speed: 0.5, up: 0.4, life: 0.6, from: 0.7, to: 0.1 });
+      }
+      if (u.kind === 'hero' && moving && this.effectsOn && this.frameNo % 9 === 0 && u.owner === this.human) {
+        this.fx.burst('puff', x, y + 0.1, 1, { speed: 0.3, up: 0.2, life: 0.35, from: 0.4, to: 0.05 });
+      }
+    }
+    for (const [id, v] of this.units) {
+      if (v.seen === this.frameNo) continue;
+      this.pool.give(v.body);
+      this.pool.give(v.shadow);
+      this.units.delete(id);
+    }
+  }
+
+  private bar(x: number, y: number, width: number, part: number, color: number, show: boolean): void {
+    if (!show || !this.onScreen(x, y)) return;
+    let b = this.bars[this.barCount];
+    if (!b) {
+      b = { back: this.pool.take('dot').setOrigin(0, 0.5), fill: this.pool.take('dot').setOrigin(0, 0.5) };
+      this.bars.push(b);
+    }
+    this.barCount++;
+    const unit = CELL / 9.6;
+    const w = width * CELL;
+    const left = x * CELL - w / 2;
+    b.back.setVisible(true).setOrigin(0, 0.5).setTint(0x2a1636).setDepth(TOP - 2);
+    b.back.setPosition(left - 4, y * CELL).setDisplaySize(w + 8, unit * 2 + 4);
+    b.fill.setVisible(part > 0).setOrigin(0, 0.5).setTint(color).setDepth(TOP - 1);
+    b.fill.setPosition(left, y * CELL).setDisplaySize(Math.max(1, w * Math.min(1, part)), unit * 1.5);
+  }
+
+  // ------------------------------------------------------------ recursos e construções
+
+  private drawNodes(m: Match, dt: number): void {
+    for (let i = 0; i < this.nodes.length; i++) {
+      if (this.nodeShake[i] <= 0) continue;
+      this.nodeShake[i] = Math.max(0, this.nodeShake[i] - dt * 4);
+      const k = this.nodeShake[i];
+      this.nodes[i].setAngle(Math.sin(k * 14) * 7 * k).setScale(SCALE * (1 + k * 0.08), SCALE * (1 - k * 0.07));
+    }
+    void m;
+  }
+
+  private drawSites(m: Match, dt: number): void {
+    const me = this.human >= 0 ? m.empires[this.human] : null;
+    for (const s of m.sites) {
+      const v = this.sites[s.id];
+      const frame = this.buildingFrame(m, s);
+      if (frame !== v.frame) {
+        v.frame = frame;
+        v.pop = 0;
+        if (v.building) this.pool.give(v.building);
+        v.building = frame ? this.pool.take(frame).setPosition(s.x * CELL, (s.y + 0.35) * CELL).setDepth(depthAt(s.y + 0.35)) : null;
+      }
+      if (v.building) {
+        v.pop += dt;
+        v.shake = Math.max(0, v.shake - dt * 5);
+        const k = v.pop < 0.42 ? v.pop / 0.42 : 1;
+        const drop = k < 0.45 ? (1 - k / 0.45) * 1.6 : 0;
+        const squash = k < 0.45 ? 1 : 1 + Math.sin(((k - 0.45) / 0.55) * Math.PI * 2) * 0.13 * (1 - k);
+        v.building
+          .setPosition((s.x + Math.sin(v.shake * 20) * 0.07 * v.shake) * CELL, (s.y + 0.35 - drop) * CELL)
+          .setScale(SCALE * (2 - squash), SCALE * squash);
+        if (s.hp < s.maxHp - 0.5) {
+          this.bar(s.x, s.y + 0.98, s.throne ? 1.9 : 1.4, s.hp / s.maxHp, s.owner === this.human ? 0x57e07a : 0xff6a5e, true);
+        }
+      }
+      this.drawPad(m, s, v, me !== null && me.alive);
+    }
+  }
+
+  private buildingFrame(m: Match, s: Site): string {
+    if (s.owner === NEUTRAL) return '';
+    if (s.throne) {
+      const posts = m.empires[s.owner].posts;
+      return `${posts < 4 ? 'camp' : posts < 10 ? 'tent' : 'palace'}${s.owner}`;
+    }
+    return `${s.level === 2 ? 'tower' : 'post'}${s.owner}`;
+  }
+
+  /** O terreno marcado mostra ícone, quanto falta e um anel que enche. */
+  private drawPad(m: Match, s: Site, v: SiteView, show: boolean): void {
+    const pad = show ? sitePad(m, s, this.human) : null;
+    if (!pad || !this.onScreen(pad.x, pad.y, 2)) {
+      if (v.pad) {
+        this.pool.give(v.pad);
+        this.pool.give(v.padIcon!);
+        v.pad = v.padIcon = null;
+        v.cost.clear();
+      }
+      return;
+    }
+    const e = m.empires[this.human];
+    const full = pad.kind === 'recruit' && e.soldiers >= soldierCap(m, this.human);
+    const kind: ResourceKind = pad.kind === 'post' ? 'wood' : pad.kind === 'tower' ? 'stone' : 'food';
+    const cost = pad.kind === 'post' ? postCost(m, this.human) : pad.kind === 'tower' ? m.cfg.tower.costStone : m.cfg.soldier.costFood;
+    const progress = pad.kind === 'recruit' ? e.recruit : s.payer === this.human ? s.progress : 0;
+    const left = Math.max(0, cost - Math.floor(progress * cost + 1e-6));
+    const can = !full && e[kind] >= Math.min(left, cost) && left > 0;
+    const big = pad.kind === 'post' ? 1 : 0.82;
+    v.pad ??= this.pool.take('pad');
+    v.padIcon ??= this.pool.take('i-wood');
+    this.pool.dress(v.pad, can || progress > 0 ? 'padReady' : 'pad');
+    const pulse = can ? 1 + Math.sin(this.clock * 5) * 0.05 : 1;
+    v.pad.setPosition(pad.x * CELL, pad.y * CELL).setScale(SCALE * pulse * big).setDepth(-6).setAlpha(full ? 0.5 : 1);
+    this.pool.dress(v.padIcon, pad.kind === 'recruit' ? 'i-soldier' : `i-${kind}`);
+    const lift = can ? Math.abs(Math.sin(this.clock * 3)) * 0.06 : 0;
+    v.padIcon.setPosition(pad.x * CELL, (pad.y - 0.2 - lift) * CELL).setScale(SCALE * big).setDepth(-3).setAlpha(full ? 0.5 : 1);
+    if (full) v.cost.set(`${e.soldiers}/${soldierCap(m, this.human)}`, pad.x * CELL, (pad.y + 0.4) * CELL, 0.5, -2, 0.9);
+    else v.cost.set(String(left), pad.x * CELL, (pad.y + 0.38) * CELL, 0.62 * big, -2, 1, can || progress > 0 ? 0xffffff : 0xffd9c9);
+    if (progress > 0) this.ring(pad.x, pad.y, 0.92 * big, progress, 0x2f5bea);
+  }
+
+  private ring(x: number, y: number, r: number, part: number, color: number): void {
+    this.lines.lineStyle(CELL * 0.16, color, 1);
+    this.lines.beginPath();
+    this.lines.arc(x * CELL, y * CELL, r * CELL, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, part), false);
+    this.lines.strokePath();
+  }
+
+  // ------------------------------------------------------------ caçar ou domar
+
+  private drawChoices(m: Match): void {
+    const open = new Set<number>();
+    if (this.human >= 0) {
+      for (const u of m.units) {
+        if (!u.alive || u.owner !== NEUTRAL || u.mood !== 'weak' || u.captor !== this.human) continue;
+        open.add(u.id);
+        this.drawChoice(m, u);
+      }
+    }
+    for (const id of [...this.choices.keys()]) if (!open.has(id)) this.dropChoice(id);
+  }
+
+  private drawChoice(m: Match, u: Unit): void {
+    let v = this.choices.get(u.id);
+    if (!v) {
+      v = {
+        pads: [this.pool.take('padHunt'), this.pool.take('padTame')],
+        icons: [this.pool.take('i-food'), this.pool.take('i-heart')],
+        labels: [new Label(this.pool), new Label(this.pool)],
+      };
+      this.choices.set(u.id, v);
+    }
+    const cost = tameCost(m, this.human);
+    const left = cost - Math.floor(u.tame * cost + 1e-6);
+    const can = m.empires[this.human].food >= left;
+    const spots = [
+      { x: u.huntX, y: u.huntY, text: `+${m.cfg.wolf.huntFood}`, part: u.hunt, ok: true, color: 0xb4603f },
+      { x: u.tameX, y: u.tameY, text: `-${left}`, part: u.tame, ok: can, color: 0xc2185b },
+    ];
+    spots.forEach((s, i) => {
+      const pulse = s.ok ? 1 + Math.sin(this.clock * 6 + i * 2) * 0.05 : 0.94;
+      v.pads[i].setPosition(s.x * CELL, s.y * CELL).setScale(SCALE * 0.98 * pulse).setDepth(-6).setAlpha(s.ok ? 1 : 0.65);
+      v.icons[i].setPosition(s.x * CELL, (s.y - 0.22) * CELL).setScale(SCALE * 1.05 * pulse).setDepth(-3).setAlpha(s.ok ? 1 : 0.7);
+      v.labels[i].set(s.text, s.x * CELL, (s.y + 0.4) * CELL, 0.6, -2, 1, s.ok ? 0xffffff : 0xff8a7a);
+      if (s.part > 0) this.ring(s.x, s.y, 0.9, s.part, s.color);
+    });
+  }
+
+  private dropChoice(id: number): void {
+    const v = this.choices.get(id);
+    if (!v) return;
+    for (const img of [...v.pads, ...v.icons]) this.pool.give(img);
+    for (const l of v.labels) l.clear();
+    this.choices.delete(id);
+  }
+
+  // ------------------------------------------------------------ setas
+
+  private drawMarkers(m: Match): void {
+    const want: { x: number; y: number; tint: number }[] = [];
+    if (this.guide) want.push({ ...this.guide, tint: 0xffffff });
+    if (this.human >= 0) {
+      let alerts = 0;
+      for (const s of m.sites) {
+        if (s.owner !== this.human || m.tick - s.lastHit > 40 || this.onScreen(s.x, s.y, 0) || alerts >= 2) continue;
+        alerts++;
+        want.push({ x: s.x, y: s.y, tint: 0xff5a5a });
+      }
+    }
+    while (this.markers.length > want.length) this.pool.give(this.markers.pop()!);
+    while (this.markers.length < want.length) this.markers.push(this.pool.take('arrow'));
+    const v = this.cameras.main.worldView;
+    const pad = CELL * 1.1;
+    // O topo da tela é do placar: a seta para um pouco antes.
+    const head = v.height * 0.2;
+    want.forEach((w, i) => {
+      const img = this.markers[i];
+      const bounce = Math.abs(Math.sin(this.clock * 4.5)) * 0.28;
+      const wx = w.x * CELL;
+      const wy = w.y * CELL;
+      img.setDepth(TOP + 20).setTint(w.tint);
+      if (wx > v.x + pad && wx < v.right - pad && wy > v.y + head && wy < v.bottom - pad) {
+        img.setRotation(0).setPosition(wx, wy - (1.05 + bounce) * CELL).setScale(SCALE);
+        return;
+      }
+      const cx = v.centerX;
+      const cy = v.centerY;
+      const dx = wx - cx;
+      const dy = wy - cy;
+      const tx = (v.width / 2 - pad) / Math.max(1, Math.abs(dx));
+      const ty = (dy < 0 ? v.height / 2 - head : v.height / 2 - pad) / Math.max(1, Math.abs(dy));
+      const k = Math.min(tx, ty);
+      const a = Math.atan2(dy, dx);
+      img
+        .setRotation(a - Math.PI / 2)
+        .setPosition(cx + dx * k - Math.cos(a) * bounce * CELL, cy + dy * k - Math.sin(a) * bounce * CELL)
+        .setScale(SCALE * 1.05);
+    });
+  }
+
+  // ------------------------------------------------------------ resposta a cada evento da partida
+
+  private react(events: readonly SimEvent[]): void {
+    const m = this.session!.match;
+    const g = this.ground!;
+    const mine = (e: number) => e === this.human && this.human >= 0;
+    for (const e of events) {
+      switch (e.type) {
+        case 'claim':
+          g.spread(e.cells, e.empire, e.x, e.y);
+          break;
+        case 'release':
+          g.spread(e.cells, NEUTRAL, m.sites[e.site].x, m.sites[e.site].y);
+          this.fx.dust(m.sites[e.site].x, m.sites[e.site].y - 0.3, true);
+          if (mine(e.by) || mine(e.empire)) this.shake(0.4);
+          break;
+        case 'gather': {
+          const n = m.nodes[e.node];
+          this.lungeTo(e.unit, n.x);
+          this.nodeShake[n.id] = 1;
+          if (e.depleted) this.pool.dress(this.nodes[n.id], nodeFrame(n.kind, n.id, false));
+          if (!this.onScreen(n.x, n.y)) break;
+          this.fx.burst(CHIP[n.kind], n.x, n.y - 0.4, 3, { speed: 1.5, up: 2.6, gravity: 9, life: 0.45, from: 1, to: 0.5 });
+          if (mine(e.empire)) this.fx.number(`+${e.amount}`, n.x, n.y - 1.1, `i-${n.kind}`, 0.58);
+          break;
+        }
+        case 'regrow': {
+          const n = m.nodes[e.node];
+          this.pool.dress(this.nodes[n.id], nodeFrame(n.kind, n.id, true));
+          this.nodeShake[n.id] = 1;
+          break;
+        }
+        case 'pay': {
+          const h = heroOf(m, e.empire);
+          if (this.onScreen(e.x, e.y)) this.fx.fly(`i-${e.kind}`, h.x, h.y - 0.9, e.x, e.y, 0.26, 0.7);
+          break;
+        }
+        case 'built': {
+          const s = m.sites[e.site];
+          if (!this.onScreen(s.x, s.y)) break;
+          this.fx.dust(s.x, s.y + 0.2, true);
+          if (mine(e.empire)) {
+            this.shake(0.3);
+            this.fx.burst('spark', s.x, s.y - 0.8, 10, { speed: 3.4, up: 1.2, life: 0.6, from: 1, to: 0.1 });
+          }
+          break;
+        }
+        case 'loot':
+          if (mine(e.empire)) this.fx.number(`+${e.wood}`, e.x, e.y - 1.4, 'i-wood', 0.9);
+          break;
+        case 'income':
+          if (mine(e.empire) && this.onScreen(m.sites[e.site].x, m.sites[e.site].y)) {
+            this.fx.number('+1', m.sites[e.site].x, m.sites[e.site].y - 1.3, `i-${e.kind}`, 0.42);
+          }
+          break;
+        case 'hit': {
+          const u = m.byId.get(e.unit);
+          const v = this.units.get(e.unit);
+          if (v) v.flash = 0.07;
+          if (u && e.by >= 0) this.lungeTo(e.by, u.x);
+          if (!u || !this.onScreen(u.x, u.y)) break;
+          const by = m.byId.get(e.by);
+          if (by && mine(by.owner)) this.fx.number(String(e.damage), u.x, u.y - 1.2, null, 0.5, 0xffe08a);
+          else if (mine(u.owner) && u.kind === 'hero') {
+            this.fx.number(String(e.damage), u.x, u.y - 1.6, null, 0.55, 0xff8a7a);
+            this.shake(0.1);
+          }
+          break;
+        }
+        case 'hitSite': {
+          const s = m.sites[e.site];
+          this.sites[s.id].shake = 1;
+          if (this.onScreen(s.x, s.y)) {
+            this.fx.burst('chipStone', s.x, s.y - 0.5, 2, { speed: 1.8, up: 2.4, gravity: 9, life: 0.4, from: 0.9, to: 0.4 });
+          }
+          break;
+        }
+        case 'shot': {
+          const s = m.sites[e.site];
+          if (this.onScreen(s.x, s.y, 4)) this.fx.fly('dart', s.x, s.y - 1.4, e.x, e.y - 0.4, 0.16, 0.25, true);
+          break;
+        }
+        case 'down':
+          if (this.onScreen(e.x, e.y)) this.fx.dust(e.x, e.y - 0.4, e.kind === 'hero');
+          if (mine(e.empire) && e.kind === 'hero') this.shake(0.6);
+          break;
+        case 'hunt':
+          this.fx.dust(e.x, e.y - 0.4);
+          if (mine(e.empire)) this.fx.number(`+${e.food}`, e.x, e.y - 1, 'i-food', 1);
+          break;
+        case 'tame': {
+          const v = this.units.get(e.unit);
+          if (v) v.hop = 1.05;
+          if (!mine(e.empire)) break;
+          this.slowLeft = 0.75;
+          this.zoomKick = 0.22;
+          this.fx.burst('heart', e.x, e.y - 0.8, 16, { speed: 3.2, up: 2.6, gravity: 2, life: 1.1, from: 1.3, to: 0.3 });
+          this.fx.burst('spark', e.x, e.y - 0.5, 10, { speed: 4.5, up: 0.6, life: 0.6, from: 1.2, to: 0.1 });
+          break;
+        }
+        case 'eliminated':
+          this.fx.dust(e.x, e.y - 0.4, true);
+          this.fx.dust(e.x, e.y + 0.4, true);
+          if (this.onScreen(e.x, e.y)) this.shake(0.8);
+          break;
+        default:
+          break;
+      }
+    }
+    this.onEvents(events);
+  }
+
+  private lungeTo(unit: number, x: number): void {
+    const v = this.units.get(unit);
+    const u = this.session!.match.byId.get(unit);
+    if (!v || !u) return;
+    v.lunge = 1;
+    v.lungeX = x >= u.x ? 1 : -1;
+  }
+}
+
+const CHIP: Record<ResourceKind, string> = { wood: 'chipWood', stone: 'chipStone', food: 'chipFood' };
+
+function nodeFrame(kind: ResourceKind, id: number, full: boolean): string {
+  if (kind === 'wood') return full ? `palm${id % 2}` : 'stump';
+  if (kind === 'stone') return full ? `rock${id % 2}` : 'rubble';
+  return full ? `bush${id % 2}` : 'twig';
+}
+function clamp(v: number, min: number, max: number): number {
+  return max < min ? (min + max) / 2 : Math.min(max, Math.max(min, v));
+}
+function depthAt(y: number): number {
+  return y * 10;
+}
+function popScale(k: number): number {
+  const s = 1.7;
+  const t = k - 1;
+  return t * t * ((s + 1) * t + s) + 1;
+}

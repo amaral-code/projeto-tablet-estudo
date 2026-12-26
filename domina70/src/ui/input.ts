@@ -1,0 +1,149 @@
+import type { Command } from '../sim/types';
+
+const REACH = 56;
+const DEAD = 7;
+
+/** Um dedo em qualquer lugar vira joystick. No computador o herói segue o mouse, e WASD ou setas também andam. */
+export class Controls {
+  readonly command: Command = { dx: 0, dy: 0 };
+  /** Muda conforme o aparelho em uso, para a dica certa aparecer. */
+  mode: 'touch' | 'mouse' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
+  enabled = false;
+  private finger = -1;
+  private baseX = 0;
+  private baseY = 0;
+  private mouse: { x: number; y: number } | null = null;
+  private readonly keys = new Set<string>();
+  private readonly ring: HTMLElement;
+  private readonly knob: HTMLElement;
+
+  constructor(
+    area: HTMLElement,
+    private readonly hero: () => { x: number; y: number } | null,
+  ) {
+    this.ring = document.createElement('div');
+    this.ring.className = 'stick';
+    this.knob = document.createElement('i');
+    this.ring.append(this.knob);
+    area.append(this.ring);
+
+    area.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') {
+        this.mode = 'mouse';
+        this.aim(e);
+        return;
+      }
+      this.mode = 'touch';
+      this.mouse = null;
+      if (this.finger >= 0 || !this.enabled) return;
+      e.preventDefault();
+      this.finger = e.pointerId;
+      this.baseX = e.clientX;
+      this.baseY = e.clientY;
+      this.push(e.clientX, e.clientY);
+      this.ring.classList.add('on');
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse') this.aim(e);
+      else if (e.pointerId === this.finger) this.push(e.clientX, e.clientY);
+    });
+    const lift = (e: PointerEvent) => {
+      if (e.pointerId === this.finger) this.release();
+    };
+    window.addEventListener('pointerup', lift);
+    window.addEventListener('pointercancel', lift);
+    document.addEventListener('pointerleave', () => (this.mouse = null));
+    window.addEventListener('blur', () => {
+      this.release();
+      this.keys.clear();
+      this.mouse = null;
+    });
+    window.addEventListener('keydown', (e) => {
+      if (KEYS[e.code]) {
+        this.keys.add(e.code);
+        if (this.enabled) e.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    // Segurar o dedo não pode abrir menu nem rolar a página.
+    area.addEventListener('contextmenu', (e) => e.preventDefault());
+    area.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  }
+
+  /** Atualiza o comando uma vez por quadro. */
+  read(): Command {
+    if (!this.enabled) {
+      this.command.dx = this.command.dy = 0;
+      return this.command;
+    }
+    let kx = 0;
+    let ky = 0;
+    for (const k of this.keys) {
+      kx += KEYS[k][0];
+      ky += KEYS[k][1];
+    }
+    if (kx || ky) {
+      const d = Math.sqrt(kx * kx + ky * ky);
+      this.command.dx = kx / d;
+      this.command.dy = ky / d;
+    } else if (this.finger < 0) {
+      this.command.dx = this.command.dy = 0;
+      const h = this.mouse ? this.hero() : null;
+      if (h && this.mouse) {
+        const dx = this.mouse.x - h.x;
+        const dy = this.mouse.y - h.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d > 26) {
+          const k = Math.min(1, (d - 26) / 40 + 0.35);
+          this.command.dx = (dx / d) * k;
+          this.command.dy = (dy / d) * k;
+        }
+      }
+    }
+    return this.command;
+  }
+
+  release(): void {
+    this.finger = -1;
+    this.command.dx = this.command.dy = 0;
+    this.ring.classList.remove('on');
+  }
+
+  private aim(e: PointerEvent): void {
+    this.mode = 'mouse';
+    this.mouse = { x: e.clientX, y: e.clientY };
+  }
+
+  private push(x: number, y: number): void {
+    let dx = x - this.baseX;
+    let dy = y - this.baseY;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    // A base acompanha o dedo que passou do limite, e virar fica imediato.
+    if (d > REACH) {
+      this.baseX = x - (dx / d) * REACH;
+      this.baseY = y - (dy / d) * REACH;
+      dx = (dx / d) * REACH;
+      dy = (dy / d) * REACH;
+    }
+    const len = Math.min(REACH, d);
+    if (len < DEAD) this.command.dx = this.command.dy = 0;
+    else {
+      const k = Math.min(1, 0.35 + (len / REACH) * 0.75) / len;
+      this.command.dx = dx * k;
+      this.command.dy = dy * k;
+    }
+    this.ring.style.transform = `translate(${this.baseX}px, ${this.baseY}px)`;
+    this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+}
+
+const KEYS: Record<string, [number, number]> = {
+  KeyW: [0, -1],
+  ArrowUp: [0, -1],
+  KeyS: [0, 1],
+  ArrowDown: [0, 1],
+  KeyA: [-1, 0],
+  ArrowLeft: [-1, 0],
+  KeyD: [1, 0],
+  ArrowRight: [1, 0],
+};

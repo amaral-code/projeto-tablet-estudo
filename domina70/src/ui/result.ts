@@ -1,0 +1,106 @@
+import { TICK_RATE } from '../config/balance';
+import { EMPIRE_LOOKS } from '../config/empires';
+import type { History } from '../game/history';
+import { t } from '../i18n';
+import { Miniature } from '../render/miniature';
+import type { EndCause, Match } from '../sim/types';
+import { el, empireName, empireTag } from './hud';
+
+export interface Outcome {
+  won: boolean;
+  cause: EndCause;
+  /** Quem venceu ou quem derrubou o trono da pessoa. */
+  by: number;
+}
+
+const REPLAY_SEC = 7;
+
+/** Tela final: resultado, melhor porcentagem, replay do mapa mudando de cor e jogar de novo. */
+export class ResultScreen {
+  readonly root = el('div', 'result');
+  onAgain: () => void = () => {};
+  private raf = 0;
+
+  show(m: Match, history: History, me: number, out: Outcome, record: boolean): void {
+    const e = m.empires[me];
+    const best = Math.floor(e.bestShare * 100);
+    const sec = Math.floor(m.tick / TICK_RATE);
+    const card = el('div', `card ${out.won ? 'won' : 'lost'}`);
+    const canvas = el('canvas', 'replay');
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', t('replay'));
+    const rank = m.empires
+      .slice()
+      .sort((a, b) => Number(b.alive) - Number(a.alive) || b.cells - a.cells || a.place - b.place)
+      .map((o) => `<li class="${o.id === me ? 'me' : ''}">${empireTag(o.id, o.bot)}<span>${Math.floor((o.cells / m.map.conquerable) * 100)}%</span></li>`)
+      .join('');
+    const again = el('button', 'cta', t('again'));
+    again.onclick = () => this.onAgain();
+    card.append(
+      el('h1', '', title(out, e.place)),
+      el('div', 'best', `<strong>${best}<span>%</span></strong><small>${record ? t('record') : t('best')}</small>`),
+    );
+    const mid = el('div', 'mid');
+    const stats = el(
+      'div',
+      'stats',
+      [
+        [`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, t('statTime')],
+        [String(e.stats.postsBuilt), t('statPosts')],
+        [String(e.stats.tamed), t('statTamed')],
+        [String(e.stats.thronesTaken), t('statThrones')],
+      ]
+        .map(([n, label]) => `<p><b>${n}</b>${label}</p>`)
+        .join(''),
+    );
+    const side = el('div', 'side');
+    side.append(el('ol', 'rank', rank), stats);
+    mid.append(canvas, side);
+    card.append(mid, again);
+    this.root.replaceChildren(card);
+    this.root.classList.add('on');
+    this.play(m, history, canvas);
+    again.focus({ preventScroll: true });
+  }
+
+  hide(): void {
+    cancelAnimationFrame(this.raf);
+    this.root.classList.remove('on');
+    this.root.replaceChildren();
+  }
+
+  private play(m: Match, history: History, canvas: HTMLCanvasElement): void {
+    const mini = new Miniature(canvas, m.map.terrain, m.map.w, m.map.h, 5, EMPIRE_LOOKS);
+    const owner = new Int8Array(history.start);
+    const thrones = m.empires.map((e) => m.sites[e.throneSite]);
+    let at = 0;
+    let begin = performance.now();
+    let lastPaint = 0;
+    const frame = (now: number) => {
+      this.raf = requestAnimationFrame(frame);
+      if (now - lastPaint < 32) return;
+      lastPaint = now;
+      const k = (now - begin) / 1000 / REPLAY_SEC;
+      if (k > 1.25) {
+        // Segura o quadro final um instante e recomeça.
+        owner.set(history.start);
+        at = 0;
+        begin = now;
+        return;
+      }
+      at = history.play(owner, at, Math.min(1, k) * history.lastTick);
+      mini.paint(owner);
+      thrones.forEach((s, id) => {
+        if (owner[s.cy * m.map.w + s.cx] === id) mini.mark(id, s.x, s.y, 4.4);
+      });
+    };
+    this.raf = requestAnimationFrame(frame);
+  }
+}
+
+function title(out: Outcome, place: number): string {
+  if (out.won) return t(out.cause === 'share' ? 'winShare' : out.cause === 'last' ? 'winLast' : 'winTime');
+  if (out.cause === 'throne') return t('loseThroneBy', { name: empireName(out.by) });
+  if (out.cause === 'time') return t('loseTime', { place });
+  return t('loseShare', { name: empireName(out.by) });
+}

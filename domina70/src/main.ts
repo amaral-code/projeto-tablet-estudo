@@ -1,0 +1,34 @@
+import '@fontsource/lalezar/latin-400.css';
+import '@fontsource/lalezar/latin-ext-400.css';
+import '@fontsource-variable/cairo/index.css';
+import './ui/style.css';
+import { EMPIRE_LOOKS } from './config/empires';
+import { detectLang, setLang, t } from './i18n';
+import { startEngine } from './render/engine';
+import { localSave } from './services/storage';
+import { App } from './ui/app';
+
+async function boot(): Promise<void> {
+  const root = document.getElementById('app')!;
+  const stageBox = document.getElementById('stage')!;
+  const probe = document.createElement('canvas');
+  if (!probe.getContext('webgl')) {
+    setLang(detectLang());
+    root.textContent = t('noWebgl');
+    root.classList.add('blocked');
+    return;
+  }
+  // Os números do mapa usam a mesma letra do placar: espera a fonte antes de desenhar as peças.
+  await Promise.race([document.fonts.load('72px Lalezar', '0123456789'), new Promise((ok) => setTimeout(ok, 2500))]);
+  const stage = await startEngine(stageBox, EMPIRE_LOOKS);
+  const app = new App(root, stage, localSave);
+  document.body.classList.add('ready');
+  // Porta de teste: só existe com ?teste na URL. Não muda regra, só lê o estado e acelera o relógio.
+  if (new URLSearchParams(location.search).has('teste')) {
+    const { Bot } = await import('./ai/bot');
+    const { BOT_PROFILES } = await import('./config/bots');
+    Object.assign(window, { domina: { app, stage, Bot, BOT_PROFILES } });
+  }
+}
+
+void boot();

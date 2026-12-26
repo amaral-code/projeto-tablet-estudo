@@ -228,11 +228,11 @@ function respawnWild(m: Match): void {
   spawnUnit(m, 'wolf', NEUTRAL, d.x, d.y);
 }
 
-/** Tira da lista quem não volta mais. */
+/** Tira da lista quem não volta mais. O herói fica, mesmo eliminado: a tela e os bots ainda perguntam por ele. */
 function bury(m: Match): void {
   let k = 0;
   for (const u of m.units) {
-    if (u.alive || u.reviveAt > 0) m.units[k++] = u;
+    if (u.alive || u.reviveAt > 0 || u.kind === 'hero') m.units[k++] = u;
     else m.byId.delete(u.id);
   }
   m.units.length = k;

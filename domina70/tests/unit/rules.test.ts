@@ -115,6 +115,9 @@ describe('território', () => {
     expect(count(m, NEUTRAL)).toBe(neutral + Math.floor(lost / 2));
     expect(m.sites.some((s) => s.owner === 2)).toBe(false);
     expect(m.units.some((u) => u.owner === 2 && u.alive)).toBe(false);
+    // O herói caído continua consultável: a câmera da pessoa eliminada ainda olha para ele.
+    run(m, 10 * TICK_RATE);
+    expect(heroOf(m, 2).alive).toBe(false);
   });
 });
 

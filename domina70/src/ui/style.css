@@ -195,8 +195,8 @@ svg, .ico { display: block; }
 .relic-notes b { font-weight: 800; }
 
 /* ---------------------------------------------------------------- tela inicial */
-.title, .pausebox, .result, .shop, .relics { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
-.title.on, .pausebox.on, .result.on, .shop.on, .relics.on { opacity: 1; visibility: visible; }
+.title, .pausebox, .result, .shop, .relics, .accounts { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+.title.on, .pausebox.on, .result.on, .shop.on, .relics.on, .accounts.on { opacity: 1; visibility: visible; }
 .title.on { display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: calc(var(--top) + 5vh) 20px calc(var(--bottom) + 3vh); }
 .logo { font: 400 82px/.74 var(--big); color: var(--paper); text-align: center; -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 7px 0 var(--ink)); transform: rotate(-3deg); }
 .logo span { display: block; }
@@ -226,8 +226,41 @@ svg, .ico { display: block; }
 .pair { display: flex; gap: 10px; }
 .lang { min-height: 44px; padding: 0 18px; font-weight: 800; font-size: 16px; color: var(--ink); background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; }
 
+/* ---------------------------------------------------------------- conta */
+.account { max-width: 372px; padding: 20px 20px 18px; gap: 11px; text-align: center; transition: opacity .15s; }
+.account h2 { font-size: 33px; text-wrap: balance; }
+.account .why { font-size: 16px; line-height: 1.25; text-wrap: balance; }
+.account .why b { overflow-wrap: anywhere; }
+.account small { font-size: 13.5px; line-height: 1.3; opacity: .85; text-wrap: balance; }
+.account .wide { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 8px; font-size: 18px; background: #fff; box-shadow: 0 4px 0 var(--ink); }
+.account .wide:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.account .wide:disabled { background: #efe6cf; box-shadow: none; cursor: default; }
+.account .wide em { width: 100%; margin-top: -8px; font-size: 13px; font-weight: 700; }
+.account .wide .ico { width: 28px; height: 28px; }
+.google-box { width: 100%; min-height: 44px; display: grid; justify-items: center; }
+.account .or { display: flex; align-items: center; gap: 10px; width: 100%; font-style: normal; font-weight: 800; }
+.account .or::before, .account .or::after { content: ''; flex: 1; height: 3px; border-radius: 2px; background: var(--ink); opacity: .22; }
+.account form { width: 100%; display: grid; justify-items: center; gap: 12px; }
+.account input { width: 100%; min-height: 54px; padding: 0 14px; font: 700 18px/1 var(--small); color: var(--ink); background: #fff; border: 4px solid var(--ink); border-radius: 15px; outline: none; -webkit-user-select: text; user-select: text; }
+.account input:focus { box-shadow: 0 0 0 4px var(--gold); }
+.account input::placeholder { color: var(--ink); opacity: .45; }
+.account input.code { font: 400 40px/1 var(--big); letter-spacing: 10px; text-align: center; padding: 8px 0 0 10px; min-height: 66px; }
+.account .cta { font-size: 28px; padding: 15px 34px 9px; }
+.account .link { min-height: 44px; padding: 0 10px; font-weight: 800; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.account .link:disabled { text-decoration: none; opacity: .7; cursor: default; }
+.account .link + .link { margin-top: -10px; }
+.account .pair .link { margin: 0; }
+.account .say-so { min-height: 20px; font-weight: 800; color: #0d6b38; }
+.account .say-so.bad { color: #b3202e; }
+.account .say-so:empty { min-height: 0; margin-top: -11px; }
+.account .state { padding: 7px 14px; border-radius: 12px; background: #efe6cf; font-weight: 800; }
+.account .state.ok { background: #cdeed9; }
+/* Digitando, o cartão sobe: o teclado do celular tapa a metade de baixo. */
+.accounts:has(.mail, .code) { align-items: start; padding-top: calc(var(--top) + 4vh); }
+.accounts.busy .card { opacity: .6; pointer-events: none; }
+
 /* ---------------------------------------------------------------- pausa e resultado */
-.pausebox.on, .result.on { display: grid; place-items: center; padding: var(--top) 14px var(--bottom); background: rgba(42, 22, 54, .62); overflow-y: auto; touch-action: pan-y; }
+.pausebox.on, .result.on, .accounts.on { display: grid; place-items: center; padding: var(--top) 14px var(--bottom); background: rgba(42, 22, 54, .62); overflow-y: auto; touch-action: pan-y; }
 .card { width: 100%; max-width: 400px; padding: 20px 18px 24px; border-radius: 26px; background: var(--paper); border: 5px solid var(--ink); display: grid; justify-items: center; gap: 12px; animation: pop .4s cubic-bezier(.2, 1.5, .4, 1); }
 .card h2 { font: 400 40px/1 var(--big); padding-top: 6px; }
 /* Opções: linha inteira é o botão, e a chave mostra ligado pela posição e pela cor. */
@@ -416,6 +449,18 @@ svg, .ico { display: block; }
   .title:has(.ask) .logo { align-self: flex-start; font-size: 40px; -webkit-text-stroke-width: 9px; margin-top: 8px; }
   .title:has(.ask) .logo strong { font-size: 96px; padding-top: 7px; -webkit-text-stroke-width: 13px; }
   .title:has(.ask) .logo svg { width: 40px; height: 40px; right: -28px; }
+  .account { max-width: 560px; padding: 10px 20px 12px; gap: 8px; }
+  .account h2 { font-size: 27px; padding-top: 3px; }
+  .account .why, .account .wide { font-size: 15px; }
+  .account .wide { min-height: 46px; }
+  .account.door { grid-template-columns: 1fr 1fr; align-items: center; }
+  .account.door > :is(h2, .why, .or, .google-box, small, .say-so) { grid-column: 1 / -1; }
+  .account.door .google-box ~ .by-mail, .account.door > .by-mail:not(.by-google ~ .by-mail) { grid-column: 1 / -1; }
+  .account.door .or { display: none; }
+  .account.door .guest { grid-column: 1 / -1; }
+  .account form { grid-template-columns: 1fr auto; align-items: center; }
+  .account input.code { min-height: 54px; font-size: 32px; }
+  .account .cta { font-size: 23px; padding: 12px 24px 6px; }
   .pausebox .card { max-width: 640px; padding: 12px 18px 14px; gap: 8px; }
   .pausebox .card h2 { font-size: 30px; }
   .pausebox .cta { font-size: 26px; padding: 12px 34px 7px; }

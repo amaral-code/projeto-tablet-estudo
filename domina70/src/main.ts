@@ -5,11 +5,21 @@ import './ui/style.css';
 import { EMPIRE_LOOKS } from './config/empires';
 import { detectLang, setLang, t } from './i18n';
 import { startEngine } from './render/engine';
+import { Account } from './services/account';
 import { Metrics } from './services/metrics';
-import { localSave } from './services/storage';
+import { localSave, type Storage } from './services/storage';
 import { App } from './ui/app';
 
 const metrics = new Metrics();
+const account = new Account();
+/** Tudo o que é salvo no aparelho avisa a conta, que decide se há o que guardar. */
+const storage: Storage = {
+  ...localSave,
+  save(data) {
+    localSave.save(data);
+    account.touched();
+  },
+};
 
 async function boot(): Promise<void> {
   const root = document.getElementById('app')!;
@@ -25,7 +35,7 @@ async function boot(): Promise<void> {
   await Promise.race([document.fonts.load('72px Lalezar', '0123456789'), new Promise((ok) => setTimeout(ok, 2500))]);
   const engine = await startEngine(stageBox, EMPIRE_LOOKS);
   const { stage } = engine;
-  const app = new App(root, engine, localSave, metrics);
+  const app = new App(root, engine, storage, metrics, account);
   // Porta de teste: só existe com ?teste na URL. Não muda regra, só lê o estado e acelera o relógio.
   if (new URLSearchParams(location.search).has('teste')) {
     // `?teste&escolha=8` experimenta a escolha sem pausa, que é para partidas entre pessoas.

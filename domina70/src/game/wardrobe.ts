@@ -8,7 +8,11 @@ import type { Loadout } from './session';
 /** Regras da loja: o que a pessoa tem, quanto custa e o que cada anúncio libera. Não sabe nada de tela. */
 export class Wardrobe {
   constructor(private readonly save: SaveData) {
-    // Salvamento estragado ou antigo nunca deixa a pessoa sem herói.
+    this.mend();
+  }
+  /** Salvamento estragado, antigo ou vindo de outro aparelho nunca deixa a pessoa sem herói. */
+  mend(): void {
+    const { save } = this;
     if (!this.has('novato', 0)) save.owned.push(key('novato', 0));
     if (!HERO_IDS.includes(save.hero as HeroId) || !this.has(save.hero as HeroId, save.outfit)) {
       save.hero = 'novato';

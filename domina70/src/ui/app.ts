@@ -18,7 +18,10 @@ import { iconSvg, SYMBOLS } from '../render/art/icons';
 import type { Engine } from '../render/engine';
 import type { Stage } from '../render/scene';
 import type { Metrics } from '../services/metrics';
+import type { Account } from '../services/account';
+import { progressOf } from '../services/progress';
 import type { Storage } from '../services/storage';
+import { AccountScreen } from './account';
 import { autoTool } from '../sim/arsenal';
 import { mountNear } from '../sim/move';
 import { share } from '../sim/territory';
@@ -77,6 +80,7 @@ export class App {
   /** Partida guardada, já aberta e conferida. */
   private saved: Session | null = null;
   readonly sound = new Sound();
+  private readonly accounts: AccountScreen;
   private readonly stage: Stage;
   private readonly gallery = new Gallery(EMPIRE_LOOKS[ME]);
   /** Conta as trocas de cena: o fundo que ainda se montava quando a pessoa tocou em jogar é jogado fora. */
@@ -94,6 +98,7 @@ export class App {
     private readonly engine: Engine,
     private readonly storage: Storage,
     private readonly metrics: Metrics,
+    private readonly account: Account,
   ) {
     const stage = (this.stage = engine.stage);
     engine.cap = () => this.fps;
@@ -107,7 +112,19 @@ export class App {
     this.sound.music = this.save.music;
     this.sound.sound = this.save.sound;
     this.controls = new Controls(root, () => stage.heroOnScreen());
-    root.append(this.hud.root, this.title, this.relics.root, this.pauseBox, this.result.root, this.shop.root);
+    this.accounts = new AccountScreen(account);
+    this.accounts.onClose = () => this.rewrite();
+    account.progress = {
+      get: () => progressOf(this.save),
+      set: (p) => {
+        Object.assign(this.save, p);
+        this.wardrobe.mend();
+        storage.save(this.save);
+        this.rewrite();
+      },
+    };
+    account.onChange = () => this.accounts.refresh();
+    root.append(this.hud.root, this.title, this.relics.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
     this.hud.pauseButton.onclick = () => this.pause();
     // Com um dedo no direcional, o navegador não gera clique para o segundo: a pausa escuta o toque.
     this.hud.pauseButton.addEventListener('pointerdown', (e) => {
@@ -149,7 +166,7 @@ export class App {
       this.shop.onClose = () => this.showTitle();
       this.shop.open();
     };
-    for (const box of [this.hud.pauseButton, this.title, this.relics.root, this.pauseBox, this.result.root, this.shop.root]) {
+    for (const box of [this.hud.pauseButton, this.title, this.relics.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root]) {
       // Toque em botão não vira joystick.
       box.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
@@ -164,6 +181,8 @@ export class App {
     // Fechar de vez no iPhone às vezes só avisa por aqui.
     window.addEventListener('pagehide', () => this.keep());
     this.showTitle();
+    account.start();
+    if (account.mode !== 'off' && !account.asked) this.accounts.open();
   }
 
   get state(): 'title' | 'playing' | 'result' {
@@ -178,7 +197,8 @@ export class App {
 
   /** Fecha o que estiver aberto por cima, ou pausa. Diz se havia o que fazer. */
   private back(): boolean {
-    if (this.shop.isOpen) this.shop.close();
+    if (this.accounts.isOpen) this.accounts.back();
+    else if (this.shop.isOpen) this.shop.close();
     else if (this.pauseBox.classList.contains('on')) {
       if (this.playing) this.resume();
       else this.pauseBox.classList.remove('on');
@@ -288,6 +308,10 @@ export class App {
     this.reveal(true);
   }
 
+  /** O progresso ou a conta mudou: refaz o menu, se é ele que está à vista. */
+  private rewrite(): void {
+    if (this.title.classList.contains('on')) this.writeTitle();
+  }
   /** Só o que está escrito por cima. Trocar de idioma ou fechar a loja não refaz o mapa do fundo. */
   private writeTitle(): void {
     const me = this.wardrobe.loadout;
@@ -296,7 +320,7 @@ export class App {
     const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : t('goalLine', { goal: BALANCE.match.winShare * 100 });
     const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><button class="lang fresh">${t('newMatch')}</button>` : `<button class="cta play">${t('play')}</button>`;
     const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t('savedOld')}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
-    this.title.innerHTML = `${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small></p>${cta}<button class="open-shop">${portraitTag(me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><div class="pair"><button class="lang options">${t('options')}</button><button class="lang flip" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div></div>`;
+    this.title.innerHTML = `${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small></p>${cta}<button class="open-shop">${portraitTag(me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><div class="pair"><button class="lang options">${t('options')}</button>${this.account.mode === 'off' ? '' : `<button class="lang to-account">${t(this.account.inside ? 'accMineShort' : 'accOpen')}</button>`}<button class="lang flip" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div></div>`;
     if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
     this.title.classList.add('on');
     this.gallery.hang(this.title);
@@ -304,6 +328,8 @@ export class App {
     const fresh = this.title.querySelector<HTMLButtonElement>('.fresh');
     if (fresh) fresh.onclick = () => this.start();
     (this.title.querySelector('.options') as HTMLButtonElement).onclick = () => this.showOptions();
+    const mine = this.title.querySelector<HTMLButtonElement>('.to-account');
+    if (mine) mine.onclick = () => this.accounts.open();
     (this.title.querySelector('.open-shop') as HTMLButtonElement).onclick = () => {
       this.title.classList.remove('on');
       this.shop.onClose = () => this.writeTitle();

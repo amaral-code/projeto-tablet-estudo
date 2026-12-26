@@ -10,6 +10,7 @@ import { RELIC_ICONS, type RelicIconId } from './relicIcons';
 export type IconId =
   | 'wood' | 'stone' | 'food' | 'coin' | 'soldier' | 'wolf' | 'hammer' | 'heart' | 'crown' | 'tower' | 'skull' | 'clock'
   | 'axe' | 'sword' | 'bow' | 'house' | 'wall' | 'door'
+  | 'mail'
   | 'dash' | 'saddle' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve'
   | `p-${HeroId}`
   | RelicIconId;
@@ -100,6 +101,12 @@ export const ICONS: Record<IconId, Part[]> = {
     ['#7A4522', 'M11.2 8.2C11 5.8 10.6 4.2 9.4 2.8L11.6 2C12.8 3.6 13.2 5.6 13.2 8Z'],
     ['#E8362F', 'M12.2 7.6C8 5 3 7.4 3 13.2 3 18.6 7 22.6 9.8 22 11.2 21.7 12.8 21.7 14.2 22 17.4 22.6 21 18.4 21 13 21 7.4 16.4 5 12.2 7.6Z'],
     ['#4FB84A', 'M13 6.6C13.4 3 16.6 1.2 20.6 2 20.2 5.4 17 7.6 13 6.6Z'],
+  ],
+  // Carta fechada, com o selo dourado do jogo.
+  mail: [
+    ['#8FD0F2', 'M2.6 5.4 21.4 5.4 21.4 19 2.6 19Z'],
+    ['#D8F0FF', 'M2.6 5.4 12 13.6 21.4 5.4Z'],
+    ['#FFC21A', 'M12 10.4a2.7 2.7 0 1 0 .01 0Z', 1.2],
   ],
   coin: [
     ['#F2A71B', 'M12 2a10 10 0 1 0 .01 0Z'],

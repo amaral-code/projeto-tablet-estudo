@@ -10,6 +10,7 @@ import { hero, merchant, soldier } from './people';
 import * as P from './pieces';
 import { POWER_ICONS, type PowerIconId } from './powerIcons';
 import { HERO_IDS } from '../../config/heroes';
+import * as S from './storms';
 import { orb, orbRing, pedestal, weapon, WEAPON_BOX } from './weapons';
 
 /** Pixels por célula dentro do atlas. A tela mostra entre 34 e 110, então 80 fica nítido sem gastar memória. */
@@ -125,6 +126,9 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
   for (const id of Object.keys(POWER_ICONS).filter((k) => k.startsWith('p-')) as PowerIconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
+  for (const id of ['d-tsunami', 'd-meteoros', 'd-tornado', 'd-nevasca', 'gift', 'wheel'] satisfies IconId[]) {
+    pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
+  }
   for (const id of Object.keys(RELIC_ICONS) as RelicIconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
@@ -132,6 +136,10 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
     { name: 'orb', box: [-0.6, -1.45, 0.6, 0], paint: orb },
     { name: 'orbRing', box: [-0.8, -0.5, 0.8, 0.5], paint: orbRing },
     { name: 'pedestal', box: [-1.05, -0.55, 1.05, 0.7], paint: pedestal },
+    { name: 'gift', box: [-0.72, -1.3, 0.72, 0.12], paint: (c) => P.icon(c, 'gift', 0, -0.55, 1.2) },
+    { name: 'meteor', box: [-0.95, -2.8, 0.95, 0.68], paint: S.meteor },
+    { name: 'crater', box: [-1.3, -0.85, 1.32, 0.95], paint: S.crater },
+    { name: 'gust', box: [-1.06, -0.4, 1.06, 0.4], paint: S.gust },
   );
   for (const id of HERO_IDS) pieces.push({ name: `arm-${id}`, box: WEAPON_BOX, paint: (c) => weapon(c, id) });
   for (const level of [1, 2, 3]) {

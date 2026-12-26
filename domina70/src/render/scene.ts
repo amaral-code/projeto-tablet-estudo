@@ -22,6 +22,7 @@ import { nickPlate } from './art/pieces';
 import { Effects, Label, pageKey, Pool, SCALE } from './fx';
 import { canvasTexture, CELL, Ground } from './ground';
 import { Scenery, type Prop } from './scenery';
+import { Storm } from './storm';
 import { ICE, MAGMA, SEA, waterKinds } from '../sim/water';
 import { coast } from './coast';
 
@@ -50,6 +51,8 @@ interface UnitView {
   lunge: number;
   lungeX: number;
   hop: number;
+  /** Rodando no ar depois do tornado. */
+  whirl: number;
   /** Corpo esticado durante a arrancada. */
   rush: number;
   alpha: number;
@@ -107,6 +110,7 @@ export class Stage extends Phaser.Scene {
   private atlas!: Atlas;
   private pool!: Pool;
   private fx!: Effects;
+  private storm!: Storm;
   private lines!: Phaser.GameObjects.Graphics;
   /** Raios: por cima de todo mundo. */
   private sky!: Phaser.GameObjects.Graphics;
@@ -167,7 +171,7 @@ export class Stage extends Phaser.Scene {
   onEvents: (events: readonly StageEvent[]) => void = () => {};
   onFrame: (dt: number) => void = () => {};
   /** Alvo da seta de ajuda, em células. */
-  guide: { x: number; y: number } | null = null;
+  guide: { x: number; y: number; tint?: number } | null = null;
   /** Poeira, neve e fagulhas. */
   effectsOn = true;
   private shadows: 0 | 1 | 2 = 2;
@@ -198,6 +202,7 @@ export class Stage extends Phaser.Scene {
     this.scenery = new Scenery(this.pool);
     this.lines = this.add.graphics().setDepth(-5);
     this.sky = this.add.graphics().setDepth(TOP + 4);
+    this.storm = new Storm(this.pool, this.fx, this.lines, this.sky, this.add.graphics().setDepth(TOP - 4), (x, y, pad) => this.onScreen(x, y, pad));
     this.cameras.main.setBackgroundColor('#1C8AB2');
     this.ready();
   }
@@ -219,7 +224,7 @@ export class Stage extends Phaser.Scene {
     this.atlas.dress(m.empires);
     this.ground = new Ground(this, m, this.looks, ++this.groundId);
     this.ground.detail = this.groundDetail;
-    this.scenery.open(m.map.w, m.map.h);
+    this.scenery.open(m.map.w, m.map.h, m.tide);
     this.plantDecor(m);
     this.nicks = session.names.map((name, i) => {
       this.atlas.put(`apelido${i}`, nickPlate(name, this.looks[i], ART));
@@ -251,6 +256,7 @@ export class Stage extends Phaser.Scene {
     // As casas da partida que acabou devolvem o lugar delas nas folhas.
     for (let i = 0; i < this.looks.length; i++) for (let level = 2; level <= 5; level++) this.atlas.release(`house${i}-${level}`);
     this.fx.clear();
+    this.storm?.clear();
     for (const v of this.units.values()) this.dropUnit(v);
     this.units.clear();
     for (const w of this.walls.values()) if (w.img) this.pool.give(w.img);
@@ -376,6 +382,7 @@ export class Stage extends Phaser.Scene {
     this.drawPads(m);
     this.drawChoices(m);
     this.drawMarkers(m);
+    this.storm.draw(m, alpha, dt, this.clock, this.cameras.main.worldView, this.effectsOn);
     this.drawPulses(dt);
     this.drawBolts(dt);
     for (let i = this.barCount; i < this.bars.length; i++) {
@@ -385,7 +392,7 @@ export class Stage extends Phaser.Scene {
     this.fx.update(dt);
     this.moveCamera(m, alpha, dt);
     this.ground.flood = this.finale;
-    this.ground.update(dt);
+    this.ground.update(dt, alpha);
     this.atlas.flush();
   }
 
@@ -538,9 +545,10 @@ export class Stage extends Phaser.Scene {
       if (!this.onScreen(o.x, o.y, 2)) continue;
       here.add(o.id);
       const arm = o.kind === 'weapon';
+      const box = o.kind === 'gift';
       let v = this.orbs.get(o.id);
       if (!v) {
-        v = { base: this.pool.take(arm ? 'pedestal' : 'orbRing'), item: this.pool.take(arm ? `arm-${m.empires[Math.max(0, this.human)].hero}` : 'orb'), sign: arm ? this.pool.take('i-ad') : null };
+        v = { base: this.pool.take(arm ? 'pedestal' : box ? 'shadow' : 'orbRing'), item: this.pool.take(arm ? `arm-${m.empires[Math.max(0, this.human)].hero}` : box ? 'gift' : 'orb'), sign: arm ? this.pool.take('i-ad') : null };
         this.orbs.set(o.id, v);
       }
       const age = (m.tick - o.at) / TICK_RATE;
@@ -548,10 +556,10 @@ export class Stage extends Phaser.Scene {
       // Sobe e desce bem devagar, cada um no seu tempo.
       const lift = (1 + Math.sin(this.clock * 1.5 + o.id)) * 0.07;
       const x = o.x * CELL;
-      v.base.setVisible(true).setPosition(x, (o.y + (arm ? 0.05 : 0.12)) * CELL).setScale(SCALE * grow * (arm ? 1.1 : 1 - lift * 0.5)).setDepth(arm ? depthAt(o.y - 0.4) : -4);
+      v.base.setVisible(true).setPosition(x, (o.y + (arm ? 0.05 : 0.12)) * CELL).setScale(SCALE * grow * (arm ? 1.1 : box ? 1.5 : 1 - lift * 0.5)).setDepth(arm ? depthAt(o.y - 0.4) : -4);
       v.item
         .setVisible(true)
-        .setPosition(x, (o.y - (arm ? 0.62 : 0.1) - lift) * CELL)
+        .setPosition(x, (o.y - (arm ? 0.62 : box ? -0.1 : 0.1) - lift) * CELL)
         .setScale(SCALE * grow * (arm ? 1.15 : 1))
         .setDepth(depthAt(o.y + 0.12));
       v.sign?.setVisible(true).setPosition(x + 0.95 * CELL, (o.y - 0.35) * CELL).setScale(SCALE * 0.62 * grow).setDepth(depthAt(o.y + 0.2));
@@ -730,6 +738,7 @@ export class Stage extends Phaser.Scene {
           lunge: 0,
           lungeX: 0,
           hop: 0,
+          whirl: 0,
           rush: 0,
           alpha: 1,
           seen: 0,
@@ -754,6 +763,7 @@ export class Stage extends Phaser.Scene {
       v.calm -= dt;
       v.lunge = Math.max(0, v.lunge - dt * 5);
       v.hop = Math.max(0, v.hop - dt);
+      v.whirl = Math.max(0, v.whirl - dt);
       v.rush = Math.max(0, v.rush - dt);
 
       // Animal montado sai exatamente debaixo do herói.
@@ -798,7 +808,7 @@ export class Stage extends Phaser.Scene {
         .setAlpha(v.alpha)
         .setFlipX(u.face < 0)
         .setScale(size * (1 - breathe * 0.6) * long, (size * (1 + breathe) * (weak ? 0.84 : 1)) / long)
-        .setAngle(weak ? Math.sin(this.clock * 2.6) * 3 : moving ? Math.sin(v.walk) * 1.5 : v.lunge * 5 * v.lungeX);
+        .setAngle(v.whirl > 0 ? (v.whirl / WHIRL_SEC) * 720 * (v.lungeX || 1) : weak ? Math.sin(this.clock * 2.6) * 3 : moving ? Math.sin(v.walk) * 1.5 : v.lunge * 5 * v.lungeX);
       // O apoio também espelha, para o pé não escorregar ao virar.
       const f = this.atlas.need(frame);
       body.setOrigin(u.face < 0 ? 1 - f.ox : f.ox, f.oy);
@@ -1037,9 +1047,13 @@ export class Stage extends Phaser.Scene {
   /** Terra livre que você acabou de limpar e torre exposta: um anel que se fecha mostra quanto tempo resta. */
   private drawTimers(m: Match): void {
     for (const s of m.sites) {
+      // Debaixo d'água não há o que contar.
+      if (m.tide[s.cy * m.map.w + s.cx] === 1) continue;
       if (s.exposedUntil > m.tick && s.level > 0 && this.onScreen(s.x, s.y, 1)) this.ring(s.x, s.y + 0.25, 1.15, (s.exposedUntil - m.tick) / ticks(m.cfg.post.exposedSec), 0xe23d4b);
       if (s.owner === NEUTRAL && s.spoilBy === this.human && s.spoilUntil > m.tick && s.progress === 0 && this.onScreen(s.x, s.y, 1)) {
         this.ring(s.x, s.y, 1.12, Math.min(1, (s.spoilUntil - m.tick) / ticks(m.cfg.post.spoilSec)), 0xffc21a);
+      } else if (s.owner === NEUTRAL && s.richUntil > m.tick && s.progress === 0 && this.onScreen(s.x, s.y, 1)) {
+        this.ring(s.x, s.y, 1.12, Math.min(1, (s.richUntil - m.tick) / ticks(m.cfg.disasters.richSec)), 0x57e07a);
       }
     }
   }
@@ -1172,7 +1186,7 @@ export class Stage extends Phaser.Scene {
     // Na onda final não há mais o que construir: o mapa fica limpo.
     if (e?.alive && !m.wave) {
       for (const s of m.sites) {
-        if (!this.onScreen(s.x, s.y, 3)) continue;
+        if (!this.onScreen(s.x, s.y, 3) || m.tide[s.cy * m.map.w + s.cx] === 1) continue;
         const pad = sitePad(m, s, this.human);
         if (!pad || !padShown(m, e, pad)) continue;
         const full = pad.kind === 'recruit' && e.soldiers >= soldierCap(m, this.human);
@@ -1184,7 +1198,7 @@ export class Stage extends Phaser.Scene {
           icon: pad.kind === 'recruit' ? 'i-soldier' : pad.kind === 'corner' ? 'i-tower' : `i-${kind}`,
           text: full ? `${e.soldiers}/${soldierCap(m, this.human)}` : String(left),
           progress,
-          can: !full && e[kind] >= left && left > 0,
+          can: !full && e[kind] >= left && (left > 0 || (pad.kind === 'post' && e.freePosts > 0)),
           full,
           size: pad.kind === 'post' ? 1 : 0.82,
         });
@@ -1349,7 +1363,7 @@ export class Stage extends Phaser.Scene {
   private drawMarkers(m: Match): void {
     const want: { x: number; y: number; tint: number }[] = [];
     const me = this.human >= 0 ? heroOf(m, this.human) : null;
-    if (this.guide) want.push({ ...this.guide, tint: 0xffffff });
+    if (this.guide) want.push({ x: this.guide.x, y: this.guide.y, tint: this.guide.tint ?? 0xffffff });
     if (this.human >= 0) {
       let alerts = 0;
       for (const s of m.sites) {
@@ -1664,6 +1678,29 @@ export class Stage extends Phaser.Scene {
           }
           break;
         }
+        case 'tide':
+          this.scenery.soak(e.cells);
+          break;
+        case 'impact':
+          this.storm.hear(m, e, this.human);
+          if (this.onScreen(e.x, e.y, 2)) this.pulses.push({ x: e.x, y: e.y, r: e.radius * 1.3, age: 0, color: 0xff7a2b });
+          break;
+        case 'flew':
+        case 'swept':
+        case 'gift':
+          this.storm.hear(m, e, this.human);
+          break;
+        case 'tossed': {
+          const v = this.units.get(e.unit);
+          if (v) v.whirl = v.hop = WHIRL_SEC;
+          break;
+        }
+        case 'spin': {
+          const h = heroOf(m, e.empire);
+          this.pulses.push({ x: h.x, y: h.y, r: 3, age: 0, color: 0xffc21a });
+          for (const tint of [0xff6a7d, 0xffd84f, 0x6fd0ff]) this.fx.burst('spark', h.x, h.y - 1, 10, { speed: 4.6, up: 2.8, gravity: 4, life: 0.9, from: 1.3, to: 0.2, tint });
+          break;
+        }
         case 'wave':
           this.pulses.push({ x: e.x, y: e.y, r: 7, age: 0, color: parseInt(this.looks[e.empire].color.slice(1), 16) });
           break;
@@ -1736,6 +1773,8 @@ const WORK_ICON: Record<WorkKind, string> = { road: 'i-road', bridge: 'i-bridge'
 /** Quantas casas para baixo o seu herói continua desenhado por cima do que estiver na frente. */
 const ABOVE = 2.6;
 const RUSH_SEC = 0.26;
+/** Quanto dura a volta no ar de quem o tornado jogou. */
+const WHIRL_SEC = 0.8;
 const BOLT_SEC = 0.36;
 const wareIcon = (p: ShopPad): string => (p.ware === 'relic' ? 'i-relic' : p.ware === 'heal' ? 'i-heart' : `i-${p.kind}`);
 /** Cor da onda e das faíscas de cada poder. */

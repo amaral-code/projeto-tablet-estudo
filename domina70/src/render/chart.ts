@@ -4,7 +4,7 @@ import { MOUNTAIN, WATER, type Match } from '../sim/types';
 import { SEA, waterKinds } from '../sim/water';
 import { INK, paintIcon, type IconId } from './art/icons';
 import { coast } from './coast';
-import { DEPTH, pack, ROCK, SOIL, WET } from './miniature';
+import { DEPTH, pack, paintStorm, ROCK, SOIL, WET } from './miniature';
 
 const FOAM = pack('#D6F6EE');
 const SAND = pack('#F3DFA6');
@@ -28,6 +28,7 @@ export class Chart {
     canvas.height = h * k;
     this.ctx = canvas.getContext('2d')!;
     this.ground(fresh);
+    paintStorm(this.ctx, m, k);
     this.peaks();
   }
 

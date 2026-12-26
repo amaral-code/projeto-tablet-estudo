@@ -299,6 +299,45 @@ export const SOUNDS = {
     tone(o, { f: 330, to: 880, dur: 0.48, vol: 0.17, type: 'square', dull: 1700, attack: 0.05 });
     tone(o, { f: 82, to: 120, dur: 0.48, vol: 0.2, attack: 0.05 });
   },
+  // Desastre a caminho: duas subidas de sirene, claras no alto-falante do celular.
+  siren: (o: Out) =>
+    [0, 0.62].forEach((delay) => {
+      tone(o, { f: 440, to: 988, dur: 0.5, vol: 0.24, type: 'square', dull: 2200, attack: 0.05, delay });
+      tone(o, { f: 220, to: 494, dur: 0.5, vol: 0.14, attack: 0.05, delay });
+    }),
+  // A onda que chega: água grossa que cresce e estoura.
+  surge: (o: Out) => {
+    hiss(o, { f: 420, to: 1500, dur: 2.2, vol: 0.4, q: 0.5, attack: 0.9 });
+    hiss(o, { type: 'highpass', f: 2600, dur: 1.5, vol: 0.12, attack: 0.7, delay: 0.7 });
+    tone(o, { f: 90, to: 48, dur: 1.8, vol: 0.3, attack: 0.5 });
+  },
+  gale: (o: Out) => {
+    hiss(o, { f: 520, to: 1250, dur: 1.2, vol: 0.32, q: 1.5, attack: 0.5 });
+    hiss(o, { f: 1250, to: 600, dur: 1.2, vol: 0.28, q: 1.5, attack: 0.4, delay: 1 });
+  },
+  // Pedra do céu: assobio curto e pancada seca.
+  impact: (o: Out) => {
+    hiss(o, { f: 1300, to: 420, dur: 0.42, vol: 0.5, q: 0.7 });
+    tone(o, { f: 160, to: 45, dur: 0.38, vol: 0.45 });
+    tone(o, { f: 620, to: 260, dur: 0.12, vol: 0.28 });
+    crumbs(o, [1800, 1400, 1600, 1200], 0.2);
+  },
+  // Posto arrancado do chão: madeira estala e o vento leva.
+  lift: (o: Out) => {
+    crackle(o, 0.42, 5, 0.18);
+    tone(o, { f: 260, to: 1040, dur: 0.6, vol: 0.2, type: 'sine', attack: 0.05, delay: 0.12 });
+    hiss(o, { f: 600, to: 2400, dur: 0.7, vol: 0.2, attack: 0.25, delay: 0.1 });
+  },
+  // Lingueta da roda e o prêmio.
+  tick: (o: Out) => {
+    hiss(o, { f: 2300, dur: 0.022, vol: 0.34, q: 1.6 });
+    tone(o, { f: 900, to: 620, dur: 0.03, vol: 0.2 });
+  },
+  prize: (o: Out) => {
+    [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone(o, { f, dur: 0.32, vol: 0.2, type: 'square', dull: 2600, delay: i * 0.07 }));
+    [1046, 1318, 1568].forEach((f) => tone(o, { f, dur: 0.9, vol: 0.11, type: 'sine', delay: 0.46 }));
+    for (let i = 0; i < 8; i++) hiss(o, { f: 1700 + (i % 3) * 260, dur: 0.035, vol: 0.15, q: 1.4, delay: 0.5 + i * 0.1 });
+  },
   denied: (o: Out) => [0, 0.09].forEach((delay) => tone(o, { f: 440, to: 370, dur: 0.08, vol: 0.24, type: 'square', dull: 1700, delay })),
   alarm: (o: Out) => [0, 0.17].forEach((delay) => tone(o, { f: 660, to: 560, dur: 0.14, vol: 0.2, type: 'square', dull: 2000, delay })),
   heroDown: (o: Out) => {

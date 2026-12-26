@@ -8,7 +8,8 @@ import { share } from '../sim/territory';
 import { secondsLeft } from '../sim/match';
 import { TICK_RATE, TOOLS } from '../config/balance';
 import { RELICS, type ComboId, type RelicId } from '../config/relics';
-import { comboName, comboText, powerName, relicName } from '../i18n/names';
+import { comboName, comboText, disasterName, powerName, relicName } from '../i18n/names';
+import type { DisasterId } from '../config/disasters';
 import type { Match, Tool } from '../sim/types';
 import { cooldownOf } from '../sim/mods';
 import { heroOf } from '../sim/units';
@@ -51,6 +52,10 @@ export class Hud {
   onSpare: (index: number) => void = () => {};
   /** O mapa pequeno é um botão: abre o grande. */
   readonly mapButton = el('button', 'to-map');
+  /** Desastre da vez, em cima do mapinha: quanto falta para chegar. */
+  private readonly alert = el('span', 'storm-tag');
+  /** Roda da sorte à espera. */
+  readonly wheelButton = el('button', 'to-wheel', iconSvg('wheel'));
   /** Arrancada. Parado ao lado de um animal grande, vira sela. */
   private readonly dash = el('button', 'tool dash', `<span></span><small>${'\u2423'}</small>`);
   onDash: () => void = () => {};
@@ -73,7 +78,7 @@ export class Hud {
     const left = el('div', 'left');
     left.append(this.res.wood, this.res.stone, this.res.food, this.res.coin, this.res.soldier, this.res.wolf, this.relics);
     const right = el('div', 'right');
-    this.mapButton.append(this.map, el('i', '', iconSvg('map')));
+    this.mapButton.append(this.map, el('i', '', iconSvg('map')), this.alert);
     right.append(this.clock, this.mapButton);
     const middle = el('div', 'middle');
     middle.append(this.pct, this.goal, this.hint);
@@ -87,7 +92,8 @@ export class Hud {
       this.race.append(b);
     }
     this.race.append(el('u', 'finish', iconSvg('crown')));
-    right.append(this.pauseButton);
+    right.append(this.pauseButton, this.wheelButton);
+    this.wheelButton.hidden = true;
     this.power.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       this.onPower();
@@ -124,6 +130,8 @@ export class Hud {
     this.pauseButton.setAttribute('aria-label', t('pause'));
     for (const [id, b] of this.tools) b.setAttribute('aria-label', t(TOOL_TEXT[id]));
     this.mapButton.setAttribute('aria-label', t('openMap'));
+    this.wheelButton.setAttribute('aria-label', t('wheelOpen'));
+    this.alert.className = 'storm-tag';
     this.toasts.replaceChildren();
     this.toastKeys.clear();
     this.hint.className = 'hint';
@@ -183,6 +191,17 @@ export class Hud {
     this.dash.classList.toggle('ready', cool === 0 && !h0.raft);
     this.res.soldier.classList.toggle('fed', m.tick < e.feastUntil);
     this.showRelics(m, e.relics, e.charge.chanceAt);
+    if (this.wheelButton.hidden === e.spin.open) this.wheelButton.hidden = !e.spin.open;
+    const d = m.disaster;
+    const storm = d ? `${d.kind}:${Math.max(0, Math.ceil((d.from - m.tick) / TICK_RATE))}` : '';
+    if (this.last.storm !== storm) {
+      this.last.storm = storm;
+      this.alert.classList.toggle('on', d !== null);
+      if (d) {
+        const wait = storm.split(':')[1];
+        this.alert.innerHTML = `${iconSvg(`d-${d.kind}`)}${wait === '0' ? '' : `<b>${wait}</b>`}`;
+      }
+    }
 
     this.slow -= dt;
     if (this.slow > 0) return;
@@ -197,6 +216,7 @@ export class Hud {
       this.bars[o.id].classList.toggle('thin', part < 6);
     }
     this.mini!.paint(m.owner);
+    if (m.disaster) this.mini!.storm(m, 24);
     // Onde ficam as casas dos outros: é lá que se ganha terra.
     for (const o of m.empires) {
       const s = m.sites[o.throneSite];
@@ -204,7 +224,10 @@ export class Hud {
     }
     for (const o of m.orbs) if (o.kind === 'power') this.mini!.gem(o.x, o.y, '#8A5CF0');
     if (m.merchant) this.mini!.icon('merchant', m.merchant.x, m.merchant.y, 8);
-    for (const o of m.orbs) if (o.kind === 'weapon') this.mini!.icon('weapon', o.x, o.y, 10);
+    for (const o of m.orbs) {
+      if (o.kind === 'weapon') this.mini!.icon('weapon', o.x, o.y, 10);
+      else if (o.kind === 'gift') this.mini!.gem(o.x, o.y, '#FFC21A');
+    }
     const h = heroOf(m, me);
     if (h.alive) this.mini!.dot(h.x, h.y);
   }
@@ -240,7 +263,15 @@ export class Hud {
 
   /** Duas relíquias que se completam: nome grande e o que mudou, por alguns segundos. */
   combo(id: ComboId): void {
-    this.banner.innerHTML = `${iconSvg(`c-${id}`, 6)}<b>${comboName(id)}!</b><span>${comboText(id)}</span>`;
+    this.shout(iconSvg(`c-${id}`, 6), `${comboName(id)}!`, comboText(id), '');
+  }
+  /** Um desastre a caminho: nome grande, o que vem e para onde ir. Fica na tela por alguns segundos, sem parar a partida. */
+  storm(id: DisasterId, text: string): void {
+    this.shout(iconSvg(`d-${id}`, 6), `${disasterName(id)}!`, text, ` storm ${id}`);
+  }
+  private shout(icon: string, big: string, small: string, kind: string): void {
+    this.banner.innerHTML = `${icon}<b>${big}</b><span>${small}</span>`;
+    this.banner.className = `combo-banner${kind}`;
     replay(this.banner, 'on');
   }
 
@@ -275,17 +306,19 @@ export class Hud {
   }
 
   setHint(h: Hint | null): void {
-    const key = h ? h.text + (h.values?.power ?? '') : '';
+    const key = h ? h.text + (h.values?.power ?? '') + (h.count === undefined ? '' : '#') : '';
     if (key !== this.hintKey) {
       this.hintKey = key;
       if (h) {
-        this.hint.innerHTML = `${iconSvg(h.icon)}<span>${t(h.text, h.values)}</span>${h.need ? '<b></b>' : ''}`;
+        this.hint.innerHTML = `${iconSvg(h.icon)}<span>${t(h.text, h.values)}</span>${h.need || h.count !== undefined ? '<b></b>' : ''}`;
         this.hint.classList.add('on');
+        this.hint.classList.toggle('danger', h.danger === true);
         replay(this.hint, 'pop');
       } else this.hint.classList.remove('on');
       this.last.hint = '';
     }
     if (h?.need) this.text('hint', this.hint, `${h.have}/${h.need}`);
+    else if (h?.count !== undefined) this.text('hint', this.hint, `${h.count}s`);
   }
 
   /** Aviso curto. A mesma chave não repete antes de alguns segundos. */

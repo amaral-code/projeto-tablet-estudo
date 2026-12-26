@@ -9,6 +9,7 @@
  *   --only a+b,c+d...       estes pares em até três lugares por partida e pares quaisquer nos outros: muita amostra contra gente comum
  *   --relics nenhuma        partida sem relíquia
  *   --armed                 com --player: a pessoa pega a arma de herói aos dois minutos
+ *   --wheel 3               com --player: a pessoa gira a roda da sorte assim que ela abre, até tantas voltas
  *   --set relics.vampiro.part=0.15   número de relíquia
  *   --from 1000    primeira semente     --empires 6     --map 7 | random | oficiais     --player facil
  */
@@ -35,6 +36,8 @@ interface Job {
   player: Difficulty | null;
   /** O lugar da pessoa pega a arma de herói aos dois minutos. */
   armed: boolean;
+  /** Voltas na roda da sorte que o lugar da pessoa aproveita. */
+  wheel: number;
   bots: Difficulty;
   set: string;
   /** Vazio: partida de verdade, com escolhas. */
@@ -116,6 +119,11 @@ interface Result {
   powers?: string[][];
   used?: Record<string, number>;
   learnAt?: number[][];
+  /** Desastres da partida, postos que levaram, presentes pegos e prêmios da roda. */
+  storms?: Record<string, number>;
+  swept?: number;
+  presents?: number;
+  prizes?: string[];
   leadChanges: number;
   firstFight: number;
   firstPost: number;
@@ -139,6 +147,7 @@ function play(seed: number, job: Job): Result {
   const gift = gifts(seed, job);
   const m = createMatch({
     choices: job.relics === '',
+    wheel: job.wheel > 0,
     mapSeed: job.official ? MAPS[seed % MAPS.length] : (job.mapSeed ?? seed),
     seed,
     // Troca de herói a cada volta completa pelos mapas, para mapa e herói não andarem juntos.
@@ -154,6 +163,9 @@ function play(seed: number, job: Job): Result {
   const abroad = new Set<number>();
   r.isleAt = [];
   r.used = {};
+  r.storms = {};
+  r.swept = r.presents = 0;
+  r.prizes = [];
   r.learnAt = m.empires.map(() => []);
   const isle = [...m.map.land].flatMap((l, i) => (l > 1 ? [i] : []));
   let lead = -1;
@@ -163,7 +175,9 @@ function play(seed: number, job: Job): Result {
   const t0 = performance.now();
   while (!m.over) {
     if (job.armed && m.tick === 120 * TICK_RATE) m.empires[0].armed = true;
-    step(m, bots.map((b) => b.command(m)));
+    const orders = bots.map((b) => b.command(m));
+    if (job.wheel > 0 && m.empires[0].spin.open && m.empires[0].spin.used < job.wheel) orders[0] = { ...orders[0], spin: true };
+    step(m, orders);
     const sec = m.tick / TICK_RATE;
     for (const ev of m.events) {
       if (ev.type === 'built' && !r.firstPost && ev.empire === 0) r.firstPost = sec;
@@ -179,6 +193,10 @@ function play(seed: number, job: Job): Result {
       if (ev.type === 'built' && m.paths.landAt(m.sites[ev.site].x, m.sites[ev.site].y) > 1) abroad.add(ev.empire);
       if (ev.type === 'power') r.used[ev.power] = (r.used[ev.power] ?? 0) + 1;
       else if (ev.type === 'orb' && ev.power) r.learnAt[ev.empire].push(sec);
+      if (ev.type === 'warn') r.storms[ev.disaster] = (r.storms[ev.disaster] ?? 0) + 1;
+      else if (ev.type === 'swept') r.swept++;
+      else if (ev.type === 'gift') r.presents++;
+      else if (ev.type === 'spin') r.prizes.push(ev.prize);
       if (ev.type === 'postDown') r.postsLost++;
       else if (ev.type === 'trade') r.tradesByWare[ev.ware] = (r.tradesByWare[ev.ware] ?? 0) + 1;
     }
@@ -280,6 +298,9 @@ function table(rs: Result[]): [string, string][] {
     ['Terra livre nos minutos 3, 6 e 9', [3, 6, 9].map((k) => pct(at((r) => r.neutralAt, k))).join(', ')],
     ['Ilhas com dono nos minutos 3, 6 e 9', [3, 6, 9].map((k) => pct(at((r) => r.isleAt ?? [], k))).join(', ')],
     ['Impérios que ergueram posto em ilha', avg(rs.map((r) => r.sailors ?? 0)).toFixed(1)],
+    ['Desastres por partida', avg(rs.map((r) => Object.values(r.storms ?? {}).reduce((a, b) => a + b, 0))).toFixed(1)],
+    ['Postos que o desastre levou, presentes pegos', `${avg(rs.map((r) => r.swept ?? 0)).toFixed(0)}, ${avg(rs.map((r) => r.presents ?? 0)).toFixed(0)}`],
+    ['Voltas na roda', avg(rs.map((r) => r.prizes?.length ?? 0)).toFixed(1)],
     ['Milissegundos por passo', avg(rs.map((r) => r.msPerTick)).toFixed(2)],
   ];
 }
@@ -367,6 +388,7 @@ if (isMainThread) {
     set: arg('set', ''),
     relics: arg('relics', '') as Job['relics'],
     armed: process.argv.includes('--armed'),
+    wheel: Number(arg('wheel', '0')),
     only: arg('only', ''),
   };
   const threads = Math.min(matches, Math.max(1, Number(arg('threads', String(availableParallelism())))));

@@ -142,6 +142,8 @@ export interface Burst {
   gravity?: number;
   height?: number;
   tint?: number;
+  /** Empurrão de lado, em células por segundo. */
+  wind?: number;
 }
 
 /** Poeira, lascas, corações, números e coisas voando. Só enfeite: usa sorteio próprio, fora das regras. */
@@ -168,7 +170,7 @@ export class Effects {
       b.x = x * CELL;
       b.y = y * CELL;
       b.z = (o.height ?? 0) * CELL;
-      b.vx = Math.cos(a) * v;
+      b.vx = Math.cos(a) * v + (o.wind ?? 0) * CELL;
       b.vy = Math.sin(a) * v * 0.6;
       b.vz = (o.up ?? 0) * CELL * (0.7 + Math.random() * 0.6);
       b.spin = (Math.random() - 0.5) * 500;

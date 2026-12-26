@@ -51,6 +51,7 @@ test('todo som toca, não estoura e termina', async ({ page }) => {
 const IMPORTANT = [
   'chop', 'pick', 'swing', 'hitWood', 'hitStone', 'hitTower', 'hitWall', 'crack1', 'crack2', 'crack3', 'crash', 'houseDown', 'cheer', 'thud', 'hurt', 'heroDown',
   'alarm', 'warn', 'built', 'evolve', 'claim', 'recruit', 'coin', 'denied', 'bow', 'zap', 'relic', 'offer', 'dash', 'mount', 'win', 'lose', 'lost', 'tap',
+  'siren', 'surge', 'gale', 'impact', 'lift', 'tick', 'prize',
 ];
 test('no alto-falante do celular, que quase não toca abaixo de 400 Hz, todo som importante aparece', async ({ page }) => {
   await page.goto('/?teste');

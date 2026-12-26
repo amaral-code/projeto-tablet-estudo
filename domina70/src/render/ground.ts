@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import type { EmpireLook } from '../config/empires';
-import { LAND, NEUTRAL, WATER, type Match } from '../sim/types';
+import { DISASTER_COLOR } from '../config/disasters';
+import { dangerReach, frontOf, levelOf } from '../sim/disasters';
+import { LAND, NEUTRAL, WATER, type Disaster, type Match } from '../sim/types';
 import { buildSymbolStrip } from './art/atlas';
 import { waterKinds } from '../sim/water';
 import { coast, FAR } from './coast';
@@ -34,6 +36,13 @@ export class Ground {
   /** Quanto capricho o chão tem: 0 só as cores, 1 com o desenho de cada região, 2 com manchas finas e água viva. */
   detail = 2;
   private readonly keys: string[];
+  /** Desastre da vez: por célula, quando a frente chega e se está na região. Só sobe para a placa quando muda. */
+  private readonly front: Uint8Array;
+  private readonly frontTexture: Phaser.Textures.Texture;
+  private storm: Disaster | null = null;
+  /** Tipo, quanto já tomou, força do aviso e quantas células a frente anda. O shader só faz a conta com o tipo acima de 0. */
+  private readonly stormAt: [number, number, number, number] = [0, 0, 0, 1];
+  private stormColor: [number, number, number] = [1, 1, 1];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -61,7 +70,8 @@ export class Ground {
     const sym = `simbolos-${id}`;
     const spots = `manchas-${id}`;
     const shores = `margens-${id}`;
-    this.keys = [map, pal, sym, spots, shores];
+    const front = `frente-${id}`;
+    this.keys = [map, pal, sym, spots, shores, front];
     this.texture = scene.textures.addUint8Array(map, this.data, w, h)!;
     scene.textures.addUint8Array(pal, palette(looks), 32, 4);
     canvasTexture(scene, sym, buildSymbolStrip(looks));
@@ -72,6 +82,10 @@ export class Ground {
     const edge = scene.textures.addUint8Array(shores, margins(m), w, h)!;
     edge.setFilter(Phaser.Textures.FilterMode.LINEAR);
 
+    this.front = new Uint8Array(w * h * 4).fill(255);
+    this.frontTexture = scene.textures.addUint8Array(front, this.front, w, h)!;
+    this.frontTexture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+
     const fw = w + MARGIN * 2;
     const fh = h + MARGIN * 2;
     this.shader = scene.add
@@ -79,19 +93,21 @@ export class Ground {
         {
           name: 'Territorio',
           fragmentSource: FRAGMENT,
-          initialUniforms: { uMap: 0, uPalette: 1, uSymbols: 2, uSpots: 3, uCoast: 4, uSize: [w, h], uFull: [fw, fh], uMargin: MARGIN },
+          initialUniforms: { uMap: 0, uPalette: 1, uSymbols: 2, uSpots: 3, uCoast: 4, uFront: 5, uSize: [w, h], uFull: [fw, fh], uMargin: MARGIN },
           setupUniforms: (set: (name: string, value: unknown) => void) => {
             set('uTime', this.time);
             set('uPixel', 1 / (scene.cameras.main.zoom * CELL));
             set('uFlood', this.flood);
             set('uDetail', this.detail);
+            set('uStorm', this.stormAt);
+            set('uStormColor', this.stormColor);
           },
         },
         (w * CELL) / 2,
         (h * CELL) / 2,
         fw * CELL,
         fh * CELL,
-        [map, pal, sym, spots, shores],
+        [map, pal, sym, spots, shores, front],
       )
       .setDepth(-1000);
   }
@@ -117,8 +133,9 @@ export class Ground {
     }
   }
 
-  update(dt: number): void {
+  update(dt: number, ahead = 0): void {
     this.time += dt;
+    this.weather(dt, ahead);
     this.waves.forEach((wave, c) => {
       if (this.time < wave.at) return;
       const k = (this.time - wave.at) / GROW_SEC;
@@ -140,9 +157,46 @@ export class Ground {
     });
     if (!this.dirty) return;
     this.dirty = false;
-    const gl = this.texture.source[0].glTexture!;
     // Só a textura pequena do mapa sobe para a placa: poucos kilobytes, e só quando algo mudou.
-    gl.update(this.data as unknown as HTMLImageElement, this.w, this.h, gl.flipY, gl.wrapS, gl.wrapT, gl.minFilter, gl.magFilter, gl.format);
+    this.send(this.texture, this.data);
+  }
+  private send(texture: Phaser.Textures.Texture, data: Uint8Array): void {
+    const gl = texture.source[0].glTexture!;
+    gl.update(data as unknown as HTMLImageElement, this.w, this.h, gl.flipY, gl.wrapS, gl.wrapT, gl.minFilter, gl.magFilter, gl.format);
+  }
+
+  /** Região avisada, água, neve: o desenho de cada quadro sai de quatro números. */
+  private weather(dt: number, ahead: number): void {
+    const { m, stormAt } = this;
+    const d = m.disaster;
+    if (d && d !== this.storm) {
+      this.storm = d;
+      const f = d.kind === 'tsunami' || d.kind === 'nevasca' ? frontOf(m, d) : null;
+      for (let i = 0; i < this.w * this.h; i++) {
+        const dx = (i % this.w) + 0.5 - d.x;
+        const dy = Math.floor(i / this.w) + 0.5 - d.y;
+        this.front[i * 4] = f && f[i] < 1 ? Math.round(f[i] * 200) : 255;
+        // Meio tom bem na beira: é o que deixa o contorno redondo.
+        const deep = f ? (f[i] < 1 ? 1 : 0) : 0.5 + dangerReach(m, d) - Math.sqrt(dx * dx + dy * dy);
+        this.front[i * 4 + 1] = Math.round(Math.min(1, Math.max(0, deep)) * 255);
+      }
+      this.send(this.frontTexture, this.front);
+      const v = parseInt(DISASTER_COLOR[d.kind].slice(1), 16);
+      this.stormColor = [(v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+      stormAt[0] = d.kind === 'tsunami' ? 1 : d.kind === 'nevasca' ? 2 : 3;
+      stormAt[2] = 0;
+      stormAt[3] = d.kind === 'tsunami' ? (d.side < 2 ? d.box[3] - d.box[1] : d.box[2] - d.box[0]) : d.radius;
+    }
+    if (stormAt[0] === 0) return;
+    const wet = d !== null && (d.kind === 'tsunami' || d.kind === 'nevasca');
+    stormAt[1] = wet ? levelOf(m, d, ahead) : 0;
+    // O aviso aparece aos poucos e some quando a água já tomou tudo; nos meteoros fica até o último cair.
+    const warn = d !== null && (m.tick < d.from || d.kind === 'meteoros' || (d.kind === 'tsunami' && stormAt[1] < 1 && m.tick < d.from + 300));
+    stormAt[2] = Math.max(0, Math.min(1, stormAt[2] + (warn ? dt : -dt) * 1.6));
+    if (!d && stormAt[2] === 0) {
+      stormAt[0] = 0;
+      this.storm = null;
+    }
   }
 
   destroy(): void {
@@ -253,6 +307,9 @@ uniform sampler2D uPalette;
 uniform sampler2D uSymbols;
 uniform sampler2D uSpots;
 uniform sampler2D uCoast;
+uniform sampler2D uFront;
+uniform vec4 uStorm;
+uniform vec3 uStormColor;
 uniform vec2 uSize;
 uniform vec2 uFull;
 uniform float uMargin;
@@ -460,6 +517,49 @@ void main() {
     sea = mix(sea, rim, foam);
     color = mix(color, sea, smoothstep(0.5 - aw, 0.5 + aw, water));
     color = mix(vec3(0.165, 0.086, 0.212), color, smoothstep(0.0, 0.035, abs(water - 0.5)));
+  }
+  // Desastre: a região avisada em listras que andam, a água que sobe e a neve que congela o mar.
+  if (uStorm.x > 0.5 && p.x > 0.0 && p.y > 0.0 && p.x < uSize.x && p.y < uSize.y) {
+    vec2 zone = texture2D(uFront, vec2(p.x / uSize.x, 1.0 - p.y / uSize.y)).rg;
+    float when = zone.r * 1.275 + (noise(p * 0.9 + uTime * 0.12) - 0.5) * 0.9 / uStorm.w;
+    // Distância até a frente, em células: positiva onde ela já passou.
+    float past = (uStorm.y * 1.03 - when) * uStorm.w;
+    float ink = smoothstep(0.0, 0.10, abs(past));
+    if (uStorm.x < 1.5) {
+      if (past > 0.0 && zone.g > 0.2 && uStorm.y > 0.0) {
+        float slow = uTime * 0.5;
+        vec3 deep = mix(vec3(0.180, 0.690, 0.800), vec3(0.120, 0.560, 0.740), smoothstep(0.42, 0.58, noise(p * 0.45 + slow * 0.4)));
+        float ripple = sin(p.y * 2.7 + sin(p.x * 0.9 + slow) * 1.4 + slow * 2.2);
+        vec3 flow = mix(deep, vec3(0.62, 0.91, 0.94), smoothstep(0.84, 0.94, ripple) * smoothstep(0.44, 0.56, noise(p * 0.7 + vec2(slow * 0.5, 0.0))));
+        // A cor da terra tomada continua aparecendo no fundo.
+        flow = mix(flow, color, 0.24 * step(water, 0.5));
+        float foam = smoothstep(0.62, 0.46, past + 0.12 * sin(p.x * 3.1 + p.y * 2.3 + uTime * 1.4));
+        foam = max(foam, smoothstep(0.12, 0.06, abs(past - 1.15)) * step(0.45, noise(p * 1.9 + 7.0)));
+        flow = mix(flow, vec3(0.95, 0.99, 1.0), foam);
+        color = mix(mix(vec3(0.165, 0.086, 0.212), flow, ink), color, smoothstep(0.45, 0.25, zone.g));
+      }
+    } else if (uStorm.x < 2.5 && uStorm.y > 0.0 && past > 0.0) {
+      float in1 = smoothstep(0.0, 1.4, past);
+      if (water > 0.5 && !lava) {
+        // Mar congelado: placas claras com rachaduras.
+        vec3 slab = mix(vec3(0.760, 0.905, 0.972), vec3(0.885, 0.962, 0.992), smoothstep(0.44, 0.56, noise(p * 0.55 + 2.0)));
+        float split = abs(noise(p * 0.85 + 17.0) - 0.5);
+        slab = mix(slab, vec3(0.45, 0.70, 0.86), smoothstep(0.030, 0.016, split));
+        slab = mix(slab, vec3(1.0), smoothstep(0.90, 0.97, sin((p.x - p.y) * 1.3)) * 0.55 * step(0.5, noise(p * 0.4 + 5.0)));
+        color = mix(vec3(0.165, 0.086, 0.212), slab, smoothstep(0.0, 0.035, abs(water - 0.5)) * ink);
+      } else {
+        float drift = smoothstep(0.40, 0.62, noise(p * 0.8 + vec2(-uTime * 0.5, 0.0)));
+        color = mix(color, mix(vec3(0.840, 0.915, 0.975), vec3(0.965, 0.985, 1.0), drift), (0.52 + 0.26 * drift) * in1);
+      }
+    }
+    if (uStorm.z > 0.0 && (uStorm.y <= 0.0 || past < 0.0)) {
+      float in2 = smoothstep(0.46, 0.54, zone.g);
+      float band = step(0.5, fract((p.x + p.y) / 1.9 - uTime * 0.22));
+      color = mix(color, uStormColor, in2 * uStorm.z * (0.18 + 0.36 * band));
+      float rim = abs(zone.g - 0.5);
+      color = mix(color, vec3(0.165, 0.086, 0.212), smoothstep(0.34, 0.28, rim) * uStorm.z * step(0.02, zone.g));
+      color = mix(color, uStormColor, smoothstep(0.22, 0.17, rim) * uStorm.z);
+    }
   }
   gl_FragColor = vec4(color, 1.0);
 }

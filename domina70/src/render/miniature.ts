@@ -1,5 +1,7 @@
 import type { EmpireLook } from '../config/empires';
-import type { GameMap } from '../sim/types';
+import { DISASTER_COLOR } from '../config/disasters';
+import { frontOf, inside, levelOf } from '../sim/disasters';
+import type { GameMap, Match } from '../sim/types';
 import { paintIcon, SYMBOLS, INK, type IconId } from './art/icons';
 import { SEA, waterKinds } from '../sim/water';
 import { coast } from './coast';
@@ -122,6 +124,13 @@ export class Miniature {
     this.ctx.putImageData(this.image, 0, 0);
   }
 
+  /** Região do desastre: listras no aviso, água ou neve onde já chegou, e o ícone no meio. */
+  storm(m: Match, size: number): void {
+    paintStorm(this.ctx, m, this.k);
+    const d = m.disaster;
+    if (d) this.icon(`d-${d.kind}`, Math.min(m.map.w - size / 2, Math.max(size / 2, d.x)), Math.min(m.map.h - size / 2, Math.max(size / 2, d.y)), size);
+  }
+
   /** Pontinho de cristal, para o mapa pequeno. */
   gem(x: number, y: number, fill: string, r = 1.7): void {
     const c = this.ctx;
@@ -177,6 +186,37 @@ export class Miniature {
     c.strokeStyle = INK;
     c.stroke();
   }
+}
+
+/** Serve aos dois mapas. Pinta por trechos de linha: poucos retângulos por vez. */
+export function paintStorm(c: CanvasRenderingContext2D, m: Match, k: number): void {
+  const d = m.disaster;
+  if (!d) return;
+  const { w, h } = m.map;
+  const f = d.kind === 'tsunami' || d.kind === 'nevasca' ? frontOf(m, d) : null;
+  const level = f && m.tick >= d.from ? levelOf(m, d) : 0;
+  // 0 fora, 1 só avisado, 2 já tomado.
+  const look = (x: number, y: number) => {
+    if (f) return f[y * w + x] >= 1 ? 0 : f[y * w + x] < level ? 2 : m.tick < d.from + 300 ? 1 : 0;
+    return inside(m, d, x + 0.5, y + 0.5) ? 1 : 0;
+  };
+  c.save();
+  for (let y = 0; y < h; y++) {
+    let from = 0;
+    let was = look(0, y);
+    for (let x = 1; x <= w; x++) {
+      const now = x < w ? look(x, y) : -1;
+      if (now === was) continue;
+      if (was > 0) {
+        c.globalAlpha = was === 2 ? 0.82 : y % 4 < 2 ? 0.8 : 0.45;
+        c.fillStyle = was === 2 && d.kind === 'tsunami' ? '#2A9DBE' : DISASTER_COLOR[d.kind];
+        c.fillRect(from * k, y * k, (x - from) * k, k);
+      }
+      from = x;
+      was = now;
+    }
+  }
+  c.restore();
 }
 
 /** #RRGGBB para a ordem de bytes do ImageData (ABGR em máquina comum). */

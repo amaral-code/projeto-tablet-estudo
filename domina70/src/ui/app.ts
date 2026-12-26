@@ -1,5 +1,6 @@
 import { TICK_RATE } from '../config/balance';
 import { EASY_MATCHES } from '../config/bots';
+import type { DisasterId } from '../config/disasters';
 import { EMPIRE_LOOKS, PHASE1 } from '../config/empires';
 import { planMatch, Session, type Plan } from '../game/session';
 import { pack, peek, salvage, unpack } from '../game/snapshot';
@@ -8,6 +9,8 @@ import { SHOP } from '../config/shop';
 import { detectLang, getLang, setLang, t } from '../i18n';
 import { heroName, petName, powerName, powerText, relicName, relicText, speciesName, weaponName } from '../i18n/names';
 import { powerOf } from '../config/powers';
+import { timeLeft } from '../sim/disasters';
+import { freeSpin, slices, type Need } from '../sim/wheel';
 import { Wardrobe } from '../game/wardrobe';
 import { Gallery, portraitTag } from '../render/art/atlas';
 import { DemoAds } from './demo-ad';
@@ -40,12 +43,15 @@ import { RelicScreen } from './relics';
 import { MapScreen } from './map';
 import { settingsList } from './settings';
 import { WeaponScreen } from './weapon';
+import { WheelScreen } from './wheel';
 
 const ME = 0;
 /** De quanto em quanto tempo a partida é guardada, em segundos. */
 const KEEP_EVERY = 15;
 /** Passos entre uma escolha e outra da ferramenta automática. */
 const PICK_EVERY = 4;
+const STORM_TEXT: Record<DisasterId, TextId> = { tsunami: 'stormTsunami', meteoros: 'stormMeteoros', tornado: 'stormTornado', nevasca: 'stormNevasca' };
+const SIDES: readonly TextId[] = ['sideTop', 'sideBottom', 'sideLeft', 'sideRight'];
 const LESSON_SEC = 20;
 /** Quanto tempo parado no ponto abre a carta da arma, em segundos, e quanto precisa se afastar para ela voltar a abrir. */
 const ARM_STILL = 0.5;
@@ -65,6 +71,10 @@ export class App {
   private readonly relics = new RelicScreen();
   private readonly bigMap = new MapScreen();
   private readonly armory: WeaponScreen;
+  private readonly wheel: WheelScreen;
+  /** Por que a roda abriu, e quanto falta para ela se mostrar sozinha. Só a volta de graça se mostra. */
+  private need: Need = 'house';
+  private wheelIn = 0;
   /** Há quanto tempo está parado no ponto da arma, e o ponto onde já disse "agora não". */
   private armIn = 0;
   private armNo: { x: number; y: number } | null = null;
@@ -124,6 +134,24 @@ export class App {
     this.shop = new ShopScreen(this.wardrobe, ads, metrics);
     this.armory = new WeaponScreen(ads);
     this.armory.onDone = (got) => this.armed(got, ads.demo);
+    this.wheel = new WheelScreen(ads);
+    this.wheel.onTurn = (ad) => {
+      this.metrics.send('wheel_offer', { why: this.need, free: !ad, got: true });
+      if (ad) this.metrics.send('ad_complete', { demo: ads.demo, reward: 'wheel' });
+      // Um passo da partida basta para a regra sortear o prêmio.
+      this.controls.command.spin = true;
+      this.stage.running = true;
+    };
+    this.wheel.onTick = () => this.sound.play('tick');
+    this.wheel.onPrize = () => {
+      this.sound.play('prize', { key: true });
+      buzz(this.save.vibrate, BUZZ.win);
+    };
+    this.wheel.onClose = (won) => {
+      const e = this.session.match.empires[ME];
+      if (!won) this.metrics.send('wheel_offer', { why: this.need, free: freeSpin(this.session.match, e), got: false });
+      this.resume();
+    };
     this.bigMap.onClose = () => this.resume();
     this.shop.onChange = () => storage.save(this.save);
     stage.shakeOn = this.save.shake;
@@ -142,11 +170,15 @@ export class App {
       },
     };
     account.onChange = () => this.accounts.refresh();
-    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.bigMap.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
+    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
     this.hud.pauseButton.onclick = () => this.pause();
     this.hud.mapButton.onclick = this.controls.onMap = () => this.openMap();
     this.hud.mapButton.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') this.openMap();
+    });
+    this.hud.wheelButton.onclick = () => this.openWheel();
+    this.hud.wheelButton.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') this.openWheel();
     });
     // Com um dedo no direcional, o navegador não gera clique para o segundo: a pausa escuta o toque.
     this.hud.pauseButton.addEventListener('pointerdown', (e) => {
@@ -193,7 +225,7 @@ export class App {
       this.shop.onClose = () => this.showTitle();
       this.shop.open();
     };
-    for (const box of [this.hud.pauseButton, this.hud.mapButton, this.title, this.relics.root, this.armory.root, this.bigMap.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root]) {
+    for (const box of [this.hud.pauseButton, this.hud.mapButton, this.hud.wheelButton, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root]) {
       // Toque em botão não vira joystick.
       box.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
@@ -227,6 +259,7 @@ export class App {
     if (this.accounts.isOpen) this.accounts.back();
     else if (this.shop.isOpen) this.shop.close();
     else if (this.armory.isOpen) this.armory.back();
+    else if (this.wheel.isOpen) this.wheel.back();
     else if (this.bigMap.isOpen) this.bigMap.close();
     else if (this.pauseBox.classList.contains('on')) {
       if (this.playing) this.resume();
@@ -298,6 +331,7 @@ export class App {
     this.pauseBox.classList.remove('on');
     this.relics.close();
     this.armory.drop();
+    this.wheel.drop();
     this.bigMap.drop();
     this.stage.guide = null;
     this.stage.running = false;
@@ -452,7 +486,10 @@ export class App {
     this.controls.command.swap = false;
     this.controls.command.use = undefined;
     this.controls.command.arm = false;
+    this.controls.command.spin = false;
+    this.wheelIn = 0;
     this.armory.drop();
+    this.wheel.drop();
     this.bigMap.drop();
     this.armIn = 0;
     this.armNo = null;
@@ -509,7 +546,7 @@ export class App {
   }
   /** Com cartas, arma ou mapa na tela e a partida parada, não há o que pausar. */
   private get choosing(): boolean {
-    if (this.armory.isOpen || this.bigMap.isOpen) return true;
+    if (this.armory.isOpen || this.wheel.isOpen || this.bigMap.isOpen) return true;
     return this.relics.isOpen && !this.session.match.empires[ME].offer?.until;
   }
 
@@ -569,6 +606,18 @@ export class App {
     this.resume();
   }
 
+  /** Roda da sorte. O botão fica no canto sem prazo nenhum. */
+  private openWheel(): void {
+    this.wheelIn = 0;
+    if (!this.playing || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
+    const m = this.session.match;
+    const e = m.empires[ME];
+    if (!e.spin.open) return;
+    if (!heroOf(m, ME).alive) this.need = 'fallen';
+    this.freeze();
+    this.wheel.open({ why: this.need, slices: slices(m), free: freeSpin(m, e), left: m.cfg.wheel.perMatch - e.spin.used });
+  }
+
   private openMap(): void {
     if (!this.playing || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
     this.freeze();
@@ -577,6 +626,9 @@ export class App {
 
   /** Marca uma dica como vista, para não voltar em partida nenhuma. */
   private teach(id: TextId): void {
+    this.teachAny(id);
+  }
+  private teachAny(id: string): void {
     if (this.save.seen.includes(id)) return;
     this.save.seen.push(id);
     this.storage.save(this.save);
@@ -688,6 +740,10 @@ export class App {
     this.hud.setDash(hero.mount >= 0 && still ? 'dismount' : still && hero.alive && !hero.raft && mountNear(m, hero) ? 'ride' : 'dash');
 
     this.visitArmory(m, hero, still, dt);
+    if (this.wheelIn > 0 && this.stage.running) {
+      this.wheelIn -= dt;
+      if (this.wheelIn <= 0) this.openWheel();
+    }
     this.hintIn -= dt;
     if (this.hintIn <= 0) {
       this.hintIn = 0.3;
@@ -755,6 +811,14 @@ export class App {
   private listen(events: readonly SimEvent[]): void {
     if (!this.playing) return;
     const m = this.session.match;
+    const spun = this.wheel.isOpen ? events.find((e) => e.type === 'spin' && e.empire === ME) : undefined;
+    if (spun?.type === 'spin') {
+      // O prêmio já está guardado; a surpresa fica com a roda, então nada mais soa nem aparece agora.
+      this.freeze();
+      this.metrics.send('wheel_prize', { prize: spun.prize });
+      this.wheel.land(spun.prize);
+      return;
+    }
     this.sound.hear(events, m, ME);
     if (this.endIn >= 0) return;
     const shiver = (p: number | number[]) => buzz(this.save.vibrate, p);
@@ -788,6 +852,41 @@ export class App {
         case 'trade':
           if (e.empire === ME) shiver(BUZZ.built);
           if (e.empire === ME && e.ware === 'heal') this.hud.toast(t('tradeHeal'), 'good');
+          break;
+        case 'warn': {
+          const d = m.disaster;
+          const h = heroOf(m, ME);
+          if (!d) break;
+          const inIt = timeLeft(m, h.x, h.y) !== Infinity;
+          shiver(inIt ? BUZZ.down : BUZZ.built);
+          this.hud.storm(d.kind, inIt ? t(STORM_TEXT[d.kind], { side: t(SIDES[d.side]) }) : t('stormFar'));
+          break;
+        }
+        case 'calm':
+          this.hud.toast(t('stormOver', { sec: m.cfg.disasters.richSec }), 'info', 'passou', 0, 4);
+          break;
+        case 'swept':
+          if (e.empire !== ME) break;
+          shiver(BUZZ.lost);
+          this.hud.toast(t('stormTook'), 'bad', 'perdeu', 3, 3.4);
+          break;
+        case 'flew':
+          if (e.empire === ME) this.hud.toast(t('stormFlew'), 'info', 'voou', 4, 3.4);
+          break;
+        case 'gift':
+          if (e.empire !== ME) break;
+          shiver(BUZZ.built);
+          if (!this.save.seen.includes('gift')) {
+            this.teachAny('gift');
+            this.hud.toast(t('giftFirst'), 'good', 'presente', 0, 4);
+          }
+          break;
+        case 'spinOpen':
+          if (e.empire !== ME) break;
+          this.need = e.why;
+          // A primeira, de graça, se apresenta. As outras só acendem o botão: anúncio nunca aparece sozinho.
+          if (e.why === 'fallen' && freeSpin(m, m.empires[ME])) this.wheelIn = 1.1;
+          else this.hud.toast(t('wheelReady'), 'good', 'roda', 20);
           break;
         case 'wave':
           // Daqui para a frente é só ver o mapa mudar de cor.

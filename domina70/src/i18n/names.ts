@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance';
+import type { DisasterId, PrizeId } from '../config/disasters';
 import type { HeroId } from '../config/heroes';
 import type { PowerId } from '../config/powers';
 import { WEAPONS } from '../config/weapons';
@@ -240,3 +241,36 @@ export function weaponPerks(id: HeroId): string[] {
   if (every) out.push(pt ? `+1 recurso a cada ${every} coletas` : `+1 resource every ${every} gathers`);
   return out;
 }
+
+const DISASTER_NAME: Record<'pt' | 'en', Record<DisasterId, string>> = {
+  pt: { tsunami: 'Tsunami', meteoros: 'Chuva de meteoros', tornado: 'Tornado', nevasca: 'Nevasca' },
+  en: { tsunami: 'Tsunami', meteoros: 'Meteor shower', tornado: 'Tornado', nevasca: 'Blizzard' },
+};
+export const disasterName = (id: DisasterId): string => DISASTER_NAME[getLang()][id];
+
+/** Prêmios da roda: nome curto e o que entrega. Os números vêm da configuração. */
+const W = BALANCE.wheel;
+const PRIZE_TEXT: Record<'pt' | 'en', Record<PrizeId, [string, string]>> = {
+  pt: {
+    tropa: ['Reforço', `${W.soldiers} ajudantes chegam do seu lado`],
+    carga: ['Carga', `+${W.goods} de madeira, pedra e comida`],
+    moedas: ['Moedas', `+${W.coin} moedas`],
+    cura: ['Cura total', 'Você, o bando, a casa e a muralha ficam inteiros'],
+    escudo: ['Escudo', `Você e o bando levam bem menos dano por ${W.shieldSec} segundos`],
+    poder: ['Poder novo', 'Um poder que faltava, pronto para usar'],
+    postos: ['Postos grátis', `Os próximos ${W.posts} postos não custam nada`],
+    gigante: ['T-Rex!', 'Um dinossauro gigante passa a lutar por você'],
+  },
+  en: {
+    tropa: ['Backup', `${W.soldiers} helpers show up at your side`],
+    carga: ['Supplies', `+${W.goods} wood, stone and food`],
+    moedas: ['Coins', `+${W.coin} coins`],
+    cura: ['Full heal', 'You, your pack, house and wall are good as new'],
+    escudo: ['Shield', `You and your pack take far less damage for ${W.shieldSec} seconds`],
+    poder: ['New power', 'A power you were missing, ready to use'],
+    postos: ['Free posts', `Your next ${W.posts} posts cost nothing`],
+    gigante: ['T-Rex!', 'A giant dinosaur now fights for you'],
+  },
+};
+export const prizeName = (id: PrizeId): string => PRIZE_TEXT[getLang()][id][0];
+export const prizeText = (id: PrizeId): string => PRIZE_TEXT[getLang()][id][1];

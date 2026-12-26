@@ -3,6 +3,7 @@ import { petName, powerName } from '../i18n/names';
 import { powerOf } from '../config/powers';
 import type { IconId } from '../render/art/icons';
 import { basePads } from '../sim/base';
+import { refuge, timeLeft } from '../sim/disasters';
 import { rideable } from '../sim/move';
 import { canArm } from '../sim/orbs';
 import { soldierCost } from '../sim/mods';
@@ -20,8 +21,30 @@ export interface Hint {
   values?: Record<string, string>;
   /** Ferramenta que este passo pede. */
   tool?: Tool;
+  /** Perigo de verdade: a dica fica vermelha e a seta aponta o lugar seguro. `count`: segundos até chegar. */
+  danger?: boolean;
+  count?: number;
   /** Botão que este passo ensina. */
   button?: 'dash' | 'power';
+}
+
+/** Dentro da região do desastre nada mais importa: para onde correr e em quanto tempo. */
+function fromStorm(m: Match, hero: { x: number; y: number; hp: number; maxHp: number }): Hint | null {
+  const d = m.disaster;
+  if (!d) return null;
+  const left = timeLeft(m, hero.x, hero.y);
+  if (left === Infinity) return null;
+  // O frio só vira pressa quando já machucou.
+  if (d.kind === 'nevasca' && (m.tick < d.from || hero.hp > hero.maxHp * 0.7)) return null;
+  const text: TextId = d.kind === 'tsunami' ? (left > 0 ? 'fleeTsunami' : 'fleeAfloat') : d.kind === 'meteoros' ? 'fleeMeteoros' : d.kind === 'tornado' ? 'fleeTornado' : 'fleeNevasca';
+  const to = refuge(m, hero.x, hero.y);
+  return {
+    text,
+    icon: `d-${d.kind}`,
+    at: to < 0 ? null : { x: (to % m.map.w) + 0.5, y: Math.floor(to / m.map.w) + 0.5 },
+    danger: true,
+    count: left > 0 ? Math.ceil(left) : undefined,
+  };
 }
 
 /**
@@ -32,6 +55,8 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   const e = m.empires[empire];
   const hero = heroOf(m, empire);
   if (!e.alive || !hero.alive) return null;
+  const flee = fromStorm(m, hero);
+  if (flee) return flee;
   const near = <T extends { x: number; y: number }>(list: T[]): T | null => {
     let best: T | null = null;
     let bestD = Infinity;

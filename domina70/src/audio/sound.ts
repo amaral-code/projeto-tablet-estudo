@@ -2,15 +2,16 @@ import { AUDIO } from '../config/audio';
 import { FIELD, JUNGLE, LAVA } from '../config/biomes';
 import { TICK_RATE } from '../config/balance';
 import { powerOf, type PowerIcon } from '../config/powers';
+import { chilled, timeLeft } from '../sim/disasters';
 import { has } from '../sim/relics';
-import type { Match, SimEvent } from '../sim/types';
+import type { Match, SimEvent, Unit } from '../sim/types';
 import { heroOf, onRoad } from '../sim/units';
 import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
 import { BEAT, LAYERS, playStep, STEPS, type Layer } from './music';
 import { beastVoice, heroVoice, hiss, noiseBuffer, SOUNDS, tone, type Out, type SoundId } from './synth';
 
 /** O mesmo som não repete antes disto, em segundos. */
-const GAP: Partial<Record<SoundId, number>> = { thud: 0.06, hurt: 0.12, chop: 0.05, pick: 0.05, rustle: 0.05, gain: 0.05, bow: 0.06, claim: 0.3, coin: 0.12, recruit: 0.12, crash: 0.15, alarm: 5, swing: 0.1, zap: 0.12, pop: 0.09, fire: 0.3, bell: 3 };
+const GAP: Partial<Record<SoundId, number>> = { thud: 0.06, hurt: 0.12, chop: 0.05, pick: 0.05, rustle: 0.05, gain: 0.05, bow: 0.06, claim: 0.3, coin: 0.12, recruit: 0.12, crash: 0.15, alarm: 5, swing: 0.1, zap: 0.12, pop: 0.09, fire: 0.3, bell: 3, tick: 0.04, impact: 0.12, gale: 1.8, lift: 0.3, siren: 4 };
 /** Som que acompanha a voz do herói em alguns poderes, e a altura dele. */
 const POWER_SOUND: Partial<Record<PowerIcon, [SoundId, number]>> = {
   bomba: ['crash', 1],
@@ -210,6 +211,7 @@ export class Sound {
     const cell = Math.floor(h.y) * m.map.w + Math.floor(h.x);
     const biome = m.map.biome[cell];
     this.air(t, biome);
+    this.storm(m, h);
     const speed = Math.sqrt(h.vx * h.vx + h.vy * h.vy);
     if (h.alive && speed > 1 && m.tick >= this.strideAt) {
       this.strideAt = m.tick + Math.round((h.raft ? 0.5 : h.mount >= 0 ? 0.24 : 1.55 / speed) * TICK_RATE);
@@ -231,6 +233,16 @@ export class Sound {
       this.step = (this.step + 1) % STEPS;
       this.stepAt += BEAT;
     }
+  }
+
+  /** Vento e água que duram enquanto o desastre está por perto. */
+  private storm(m: Match, h: Unit): void {
+    const d = m.disaster;
+    if (!d || m.tick < d.from) return;
+    if (d.kind === 'tornado') {
+      const k = 1 - Math.sqrt((d.x - h.x) * (d.x - h.x) + (d.y - h.y) * (d.y - h.y)) / (AUDIO.hearing * 1.4);
+      if (k > 0.05) this.play('gale', { vol: 0.3 + k * 0.9, pan: (d.x - h.x) / 9, key: true });
+    } else if (d.kind === 'nevasca' && chilled(m, h)) this.play('gale', { vol: 0.45, pitch: 1.3 });
   }
 
   private air(t: number, biome: number): void {
@@ -393,6 +405,31 @@ export class Sound {
           break;
         case 'noTarget':
           if (e.empire === me) this.play('denied', { key: true });
+          break;
+        case 'warn':
+          this.play('siren', { key: true, vol: timeLeft(m, h.x, h.y) === Infinity ? 0.4 : 1 });
+          break;
+        case 'strike':
+          if (e.disaster === 'tsunami') this.play('surge', { key: true, vol: timeLeft(m, h.x, h.y) === Infinity ? 0.35 : 1 });
+          break;
+        case 'impact':
+          far('impact', e.x, e.y, 1.2);
+          break;
+        case 'swept':
+          far('crash', e.x, e.y, 0.8);
+          if (e.empire === me) this.play('lost', { key: true });
+          break;
+        case 'flew':
+          far('lift', site(e.from).x, site(e.from).y, 1.2);
+          break;
+        case 'calm':
+          this.play('offer', { vol: 0.6 });
+          break;
+        case 'gift':
+          if (e.empire === me) this.play('upgrade', { key: true });
+          break;
+        case 'spinOpen':
+          if (e.empire === me) this.play('offer', { key: true });
           break;
         case 'mount':
           if (e.empire === me) this.play(e.thrown ? 'heroDown' : 'mount', { key: true, vol: e.thrown ? 0.6 : 1 });

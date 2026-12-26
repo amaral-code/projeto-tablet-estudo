@@ -2,6 +2,7 @@ import { EMPIRE_LOOKS } from '../config/empires';
 import { growth } from '../game/growth';
 import type { Session } from '../game/session';
 import { t } from '../i18n';
+import { disasterName } from '../i18n/names';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { Chart } from '../render/chart';
 import { heroOf } from '../sim/units';
@@ -33,7 +34,9 @@ export class MapScreen {
     for (const e of m.empires) if (e.alive) mini.icon('house', m.sites[e.throneSite].x, m.sites[e.throneSite].y, 6.5);
     for (const o of m.orbs) if (o.kind === 'power') mini.icon('orb', o.x, o.y, 5);
     if (m.merchant) mini.icon('merchant', m.merchant.x, m.merchant.y, 7);
+    if (m.disaster) mini.icon(`d-${m.disaster.kind}`, m.disaster.x, m.disaster.y, 12);
     for (const o of m.orbs) if (o.kind === 'weapon') mini.icon('weapon', o.x, o.y, 7.5);
+    for (const o of m.orbs) if (o.kind === 'gift') mini.icon('gift', o.x, o.y, 5);
 
     const sheet = el('div', 'sheet');
     sheet.style.setProperty('--w', String(w));
@@ -71,6 +74,8 @@ export class MapScreen {
     if (m.orbs.some((o) => o.kind === 'power')) key.push([iconSvg('orb'), t('mapOrbs')]);
     if (m.orbs.some((o) => o.kind === 'weapon')) key.push([iconSvg('weapon'), t('mapWeapon')]);
     if (m.merchant) key.push([iconSvg('merchant'), t('mapMerchant')]);
+    if (m.disaster) key.push([iconSvg(`d-${m.disaster.kind}`), disasterName(m.disaster.kind)]);
+    if (m.orbs.some((o) => o.kind === 'gift')) key.push([iconSvg('gift'), t('mapGift')]);
 
     const top = el('header', '', `<h2>${t('mapTitle')}</h2><button class="map-close" aria-label="${t('close')}">×</button>`);
     top.querySelector('button')!.onclick = () => this.close();

@@ -204,8 +204,13 @@ export function frontOf(m: Match, d: Disaster): Float32Array {
 /** Este ponto está na região do desastre, avisado ou acontecendo? */
 export function inside(m: Match, d: Disaster, x: number, y: number): boolean {
   if (d.kind === 'tsunami' || d.kind === 'nevasca') return frontOf(m, d)[Math.floor(y) * m.map.w + Math.floor(x)] < 1;
-  const r = d.kind === 'meteoros' ? d.radius + 1 : m.tick < d.from ? m.cfg.disasters.tornado.area : d.radius + 1.5;
+  const r = dangerReach(m, d);
   return (x - d.x) * (x - d.x) + (y - d.y) * (y - d.y) < r * r;
+}
+
+/** Raio perigoso de meteoros e tornado. O tornado avisa uma área maior do que a que ele puxa. */
+export function dangerReach(m: Match, d: Disaster): number {
+  return d.kind === 'meteoros' ? d.radius + 1 : m.tick < d.from ? m.cfg.disasters.tornado.area : d.radius + 1.5;
 }
 
 /** Quanto falta para este ponto ficar perigoso, em segundos. Infinito fora da região; 0 quando já está. */
@@ -241,12 +246,12 @@ export function refuge(m: Match, x: number, y: number): number {
 
 // ------------------------------------------------------------ tsunami e nevasca
 
-/** Quanto da região a frente já tomou: sobe, fica e desce. */
-export function levelOf(m: Match, d: Disaster): number {
+/** Quanto da região a frente já tomou: sobe, fica e desce. `ahead`: fração do próximo passo, para o desenho. */
+export function levelOf(m: Match, d: Disaster, ahead = 0): number {
   const c = m.cfg.disasters;
   const [rise, fall] = d.kind === 'tsunami' ? [c.tsunami.riseSec, c.tsunami.fallSec] : [c.nevasca.spreadSec, c.nevasca.spreadSec];
-  const up = (m.tick - d.from) / ticks(rise);
-  const down = (d.until - m.tick) / ticks(fall);
+  const up = (m.tick + ahead - d.from) / ticks(rise);
+  const down = (d.until - m.tick - ahead) / ticks(fall);
   return Math.max(0, Math.min(1, up, down));
 }
 

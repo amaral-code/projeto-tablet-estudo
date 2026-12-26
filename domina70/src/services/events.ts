@@ -50,6 +50,9 @@ export const EVENTS = {
   power_found: { power: slug, n: int(10) },
   /** Carta da arma de herói na mesa, e se a pessoa quis ver o anúncio até o fim. */
   weapon_offer: { hero: slug, got: flag },
+  /** Roda da sorte à vista: por que abriu, se a volta era de graça e se a pessoa girou. */
+  wheel_offer: { why: one('fallen', 'storm', 'house'), free: flag, got: flag },
+  wheel_prize: { prize: slug },
   store_open: {},
   item_view: { item: slug },
   /** Só dinheiro de verdade. Troca de ouro do jogo não entra aqui. */

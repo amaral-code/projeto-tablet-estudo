@@ -3,13 +3,13 @@ import type { SpeciesId } from './species';
 /** Todo número de regra do jogo mora aqui. Distâncias em células, tempos em segundos. */
 export const BALANCE = {
   match: {
-    durationSec: 900,
+    durationSec: 960,
     winShare: 0.8,
     /** Hora do cerco: a partir daqui o dano em construção cresce até `siegeMax`, e a partida caminha para o fim. */
     /** No começo as casas são mais firmes: ninguém é eliminado antes de aprender a jogar. */
-    siegeStart: 0.5,
-    siegeFromSec: 420,
-    siegeFullSec: 780,
+    siegeStart: 0.45,
+    siegeFromSec: 510,
+    siegeFullSec: 900,
     siegeMax: 4,
     minEmpires: 2,
     maxEmpires: 30,

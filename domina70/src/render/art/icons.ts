@@ -2,6 +2,7 @@ import type { SymbolId } from '../../config/empires';
 import { gleam, relief, type C } from './brush';
 import { POWER_ICONS, type PowerIconId } from './powerIcons';
 import { RELIC_ICONS, type RelicIconId } from './relicIcons';
+import { STORM_ICONS, type StormIconId } from './stormIcons';
 
 /**
  * Ícones numa caixa de 24 x 24, com o mesmo pincel das peças. O mesmo desenho serve ao placar (imagem) e ao mapa.
@@ -13,7 +14,8 @@ export type IconId =
   | 'mail'
   | 'dash' | 'saddle' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve'
   | PowerIconId
-  | RelicIconId;
+  | RelicIconId
+  | StormIconId;
 
 export const INK = '#2A1636';
 
@@ -22,6 +24,7 @@ export type Part = [fill: string, path: string, line?: number];
 export const ICONS: Record<IconId, Part[]> = {
   ...RELIC_ICONS,
   ...POWER_ICONS,
+  ...STORM_ICONS,
   // Bota correndo, com riscos de vento.
   dash: [
     ['#2A1636', 'M1.6 8.2 6 8.2M1 12.4 5 12.4M2.2 16.6 6 16.6', 1.7],

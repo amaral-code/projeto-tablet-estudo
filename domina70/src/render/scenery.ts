@@ -5,6 +5,8 @@ import { CELL } from './ground';
 /** Lado de um bloco, e quanto se desenha além da beira da tela, em células. */
 const SIDE = 6;
 const MARGIN = 2.5;
+/** Abaixo desta altura é coisa deitada no chão: flor, areia, estrada. */
+const FLAT = -800;
 
 /** Uma peça parada do mapa. Só tem imagem enquanto o bloco dela está perto da câmera. */
 export interface Prop {
@@ -25,10 +27,15 @@ export class Scenery {
   private shown: Uint8Array = new Uint8Array(0);
   private cols = 0;
   private rows = 0;
+  private w = 0;
+  /** O que o desastre fez com cada célula: enfeite de chão debaixo d'água não aparece. */
+  private tide: Uint8Array = new Uint8Array(0);
 
   constructor(private readonly pool: Pool) {}
 
-  open(w: number, h: number): void {
+  open(w: number, h: number, tide: Uint8Array): void {
+    this.w = w;
+    this.tide = tide;
     this.cols = Math.ceil(w / SIDE);
     this.rows = Math.ceil(h / SIDE);
     this.blocks = Array.from({ length: this.cols * this.rows }, () => []);
@@ -52,6 +59,16 @@ export class Scenery {
 
   private show(p: Prop): void {
     p.img = this.pool.take(p.frame).setPosition(p.x * CELL, p.y * CELL).setScale(p.scale).setDepth(p.depth);
+    if (p.depth < FLAT && this.tide[Math.floor(p.y) * this.w + Math.floor(p.x)]) p.img.setVisible(false);
+  }
+  /** A água ou o gelo cobriu ou soltou estas células. */
+  soak(cells: readonly number[]): void {
+    const blocks = new Set<number>();
+    for (const c of cells) blocks.add(Math.floor(Math.floor(c / this.w) / SIDE) * this.cols + Math.floor((c % this.w) / SIDE));
+    for (const b of blocks) {
+      if (!this.shown[b]) continue;
+      for (const p of this.blocks[b]) if (p.depth < FLAT) p.img?.setVisible(!this.tide[Math.floor(p.y) * this.w + Math.floor(p.x)]);
+    }
   }
 
   /** Mostra os blocos que a câmera alcança e solta os outros. Só trabalha quando algum entra ou sai. */

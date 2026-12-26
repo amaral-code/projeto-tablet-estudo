@@ -12,9 +12,18 @@ async function playUntilEnd(page: Page, limitSec: number): Promise<void> {
       const d = (window as any).domina;
       if (d.app.state !== 'playing') return null;
       if (document.querySelector('.relics.on')) return 'cards' as const;
+      if (document.querySelector('.fortune.on')) return 'wheel' as const;
       return d.pilot.command(d.app.current.match) as { dx: number; dy: number; tool: string };
     });
     if (!s) return;
+    if (s === 'wheel') {
+      // A volta de graça se apresentou: gira, pega o prêmio e volta a andar.
+      await touch('touchEnd');
+      await page.locator('.fortune .go').dispatchEvent('click');
+      await page.locator('.fortune .take').dispatchEvent('click', undefined, { timeout: 15_000 });
+      await touch('touchStart', 195, 640);
+      continue;
+    }
     if (s === 'cards') {
       // As cartas saem no meio da jogada: solta o direcional, escolhe uma e volta a andar.
       await touch('touchEnd');
@@ -94,7 +103,7 @@ test('partida acelerada chega à tela final e joga de novo', async ({ page }) =>
   await page.evaluate(() => ((window as any).domina.stage.speed = 1));
   await page.locator('.result .cta').click();
   await expect(page.locator('.hud.on')).toBeVisible();
-  await expect(page.locator('.clock')).toHaveText(/^(15:00|14:5\d)$/);
+  await expect(page.locator('.clock')).toHaveText(/^(16:00|15:5\d)$/);
 });
 
 test('pausar para o relógio e continuar volta', async ({ page }) => {

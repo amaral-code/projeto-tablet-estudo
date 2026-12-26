@@ -18,8 +18,16 @@ async function untilCards(page: Page, url = '/?teste', coin = 0): Promise<void> 
     d.app.current.match.empires[0].coin = coin;
     d.stage.speed = 12;
   }, coin);
-  await page.waitForSelector('.relics.on', { timeout: 60_000 });
-  await page.evaluate(() => ((window as any).domina.stage.speed = 1));
+  // Volta à velocidade normal no mesmo quadro em que as cartas abrem: sem pausa, os 8 segundos já estão correndo.
+  await page.waitForFunction(
+    () => {
+      if (!document.querySelector('.relics.on')) return false;
+      (window as any).domina.stage.speed = 1;
+      return true;
+    },
+    undefined,
+    { timeout: 60_000 },
+  );
   await page.waitForTimeout(600);
 }
 

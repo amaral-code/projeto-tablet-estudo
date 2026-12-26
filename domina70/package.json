@@ -1,7 +1,7 @@
 {
   "name": "domina-70",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "description": "Domina 80 (nome provisório): tome 80% do mapa em até 15 minutos.",
   "scripts": {

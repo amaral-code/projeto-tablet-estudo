@@ -46,7 +46,7 @@ npm run check && npm run game && npm run test:e2e
 ## Regras
 
 - `src/sim/` e `src/ai/` não usam Phaser, DOM, `Math.random`, `Date` nem `Math.sin/cos/atan2/pow/exp/log`: esses variam entre aparelhos e quebram a repetição exata. Só `+ - * /` e `Math.sqrt`. O teste `tests/unit/architecture.test.ts` cobra isso.
-- As ações do jogo nascem do movimento do herói. O comando de um império é `{ dx, dy, tool, power, use, dash, pick, swap, arm }`, igual para pessoa e bot. A ferramenta automática (`src/sim/arsenal.ts`) é a mesma para os dois.
+- As ações do jogo nascem do movimento do herói. O comando de um império é `{ dx, dy, tool, power, use, dash, pick, swap, arm, spin }`, igual para pessoa e bot. A ferramenta automática (`src/sim/arsenal.ts`) é a mesma para os dois.
 - Arte só em desenho de cartoon por código. O 3D realista foi recusado.
 - Nada treme na tela sem a pessoa ligar. A construção que apanha balança por um instante, e isso também desliga.
 - Peça de arte nova entra na lista de `src/render/art/atlas.ts` e é pintada quando aparece. O que fica parado no mapa vai em `src/render/scenery.ts`; o que está longe da câmera não tem imagem.
@@ -56,6 +56,8 @@ npm run check && npm run game && npm run test:e2e
 - Bônus de dano, velocidade, recarga, cura e preço só se somam em `src/sim/mods.ts`. Efeito novo é um `Mod` na configuração, nunca uma condição solta.
 - Poder é dado em `src/config/powers.ts` (cinco por herói, o primeiro é o de nascença) e quem age é `src/sim/powers.ts`, pelo tipo. Poder novo pede desenho em `powerIcons.ts`, nome e uma frase curta em PT e EN; `tests/unit/rules.test.ts` cobra que ele tenha efeito. Alcance de empurrão fica até 2 células.
 - Cristal e ponto de arma nascem por sorteio em `src/sim/orbs.ts`, em qualquer célula livre. Nunca use lista fixa de lugares. Arma de herói é só da pessoa contra o computador e nunca entra em partida entre pessoas.
+- Desastre (`src/config/disasters.ts`, `src/sim/disasters.ts`) sempre avisa 12 segundos antes, igual para pessoa e rival, nunca derruba casa e devolve o mapa como era. O desenho fica em `src/render/storm.ts` e no fim do sombreador de `ground.ts`. Desastre novo entra nos testes de `tests/unit/disasters.test.ts`.
+- Roda da sorte (`src/sim/wheel.ts`, `src/ui/wheel.ts`): quem sorteia é a regra, toda volta ganha, a chance aparece antes do botão, anúncio nunca abre sozinho e não há dinheiro. Não acrescente quase ganhar fingido, contagem falsa nem volta automática.
 - O mapa tem o continente e seis ilhas (`src/sim/isles.ts`). O continente dos mapas oficiais não muda de lugar quando as ilhas mudam. Quem anda em grupo atravessa de jangada junto com o herói.
 - Relíquia é dado em `src/config/relics.ts`: entra com família, cor, desenho em `relicIcons.ts` e uma frase de até 10 palavras em PT e EN. Dano de relíquia não acende outra relíquia, menos nas combinações.
 - Relíquia nova ou mudada só entra depois de `npm run simulate -- --matches 1200 --relics uma` (12% a 22%) e `--matches 2100 --relics pares` (nenhum par acima de 30%). Em 330 partidas o acaso engana.

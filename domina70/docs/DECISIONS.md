@@ -11,6 +11,34 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Versão 0.7.0: desastres naturais e roda da sorte (26/12/2026)
+
+Pedido de quem é dono do jogo: desastres em regiões sorteadas, do tipo "tenho que fugir daqui", e uma roleta que chame a atenção sem gastar o dinheiro de ninguém.
+
+### Desastres
+
+- **Quatro, um de cada vez:** tsunami, chuva de meteoros, tornado e nevasca. Lugar e hora saem da semente, e os quatro aparecem antes de um repetir.
+- **Doze segundos de aviso, iguais para todos.** Área listrada no chão, nome na tela, contagem de verdade e seta para o lugar seguro. O rival recebe o mesmo aviso e também foge; ninguém tem vantagem escondida.
+- **Desastre não ganha nem perde partida.** Posto de madeira vai embora, torre de pedra aguenta e casa nunca cai por ele. Quem perde um posto recebe a madeira de volta. Em 240 partidas iguais, com e sem, a duração e as vitórias por herói ficaram as mesmas.
+- **Depois do susto vem a corrida.** A área fica com presentes no chão e, por 40 segundos, posto custa metade para qualquer um.
+- **Cada um muda o jogo de um jeito:** o tsunami alaga um lado inteiro do mapa e depois seca; o meteoro marca o chão antes de cair e às vezes deixa presente; o tornado levanta posto e solta em outro terreno, ainda do mesmo dono; a nevasca deixa todos lentos e congela a água, que vira passagem.
+- **Nada treme.** A força do desastre vem do desenho e do som, não de sacudir a tela.
+- **O mapa volta exatamente como era.** O teste confere célula por célula nos 8 mapas.
+
+### Roda da sorte
+
+- **Só da pessoa e só contra o computador** (`setup.wheel`), como a arma de herói. Fica fora de partida entre pessoas.
+- **Aparece quando faz falta:** o herói caiu, um desastre levou um posto, ou a casa está pela metade. Espera no canto sem prazo nenhum.
+- **A primeira volta da partida é de graça.** As outras duas pedem anúncio, e anúncio nunca abre sozinho. Três voltas por partida, no máximo, com um minuto entre elas.
+- **Toda volta ganha**, e a chance exata de cada prêmio está escrita antes do botão. As fatias têm o tamanho da chance.
+- **O que ficou de fora de propósito:** quase ganhar fingido, perder com festa de quem ganhou, girar sozinho, contagem falsa, botão de fechar escondido e dinheiro de qualquer tipo. A regra sorteia, e a roda só gira até o que saiu, parando bem dentro da fatia.
+- **Parece roda de feira, não cassino.** A Google Play proíbe jogo de azar simulado para quem não tem licença, e o ECA Digital (Lei 15.211/2025) proíbe caixa de recompensa em jogo que criança pode acessar. A leitura de escritórios de advocacia é que a proibição fala de caixa **paga**, e aqui não há pagamento. **Isto não foi confirmado:** os textos oficiais não abriram daqui. Um advogado confirma antes de publicar, junto com a classificação de idade.
+- **Desligar é um número:** `wheel.on` ou `disasters.on` em `src/config/balance.ts`.
+
+### Partida mais comprida
+
+- **O cerco começa aos 8:30 e chega ao máximo aos 15:00; a partida vai até 16:00.** Pedido: "pra durar mais uma partida". Três versões foram medidas em 160 partidas iguais. Esta deu a média mais alta sem fazer o relógio decidir mais partidas.
+
 ## Versão 0.6.0: ilhas, poderes, armas e mapa inteiro (26/12/2026)
 
 Pedidos de quem é dono do jogo, em duas mensagens do mesmo dia.

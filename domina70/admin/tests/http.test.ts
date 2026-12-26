@@ -115,6 +115,19 @@ describe('coletor', () => {
     expect((await count("SELECT SUM(n) AS n FROM counts WHERE measure IN ('match_start', 'store_open')")) - before).toBe(2);
   });
 
+  it('relíquia oferecida, escolhida e resultado chegam inteiras; fora do formato não entram', async () => {
+    const good = [
+      event('relic_offer', { first: 'corrente', second: 'pressa', third: 'terra', n: 0 }),
+      event('relic_pick', { relic: 'pressa', n: 1, swapped: false, ms: 2300 }),
+      event('combo_on', { combo: 'cometa' }),
+      event('relic_result', { relic: 'pressa', won: true, left: false }),
+    ];
+    expect((await post('/e', batch(...good, event('relic_pick', { relic: 'pressa', ms: -1 }), event('relic_result', { relic: 'Nome Sobrenome' })))).status).toBe(204);
+    const rows = (await s.db.prepare("SELECT name, data FROM events WHERE name LIKE 'relic_%' OR name = 'combo_on'").all<{ name: string; data: string }>()).results;
+    expect(rows.map((r) => r.name).sort()).toEqual(['combo_on', 'relic_offer', 'relic_pick', 'relic_result']);
+    expect(JSON.parse(rows.find((r) => r.name === 'relic_pick')!.data)).toMatchObject({ relic: 'pressa', ms: 2300 });
+  });
+
   it('recusa o que não está no contrato', async () => {
     const total = await count('SELECT COUNT(*) AS n FROM events');
     const bad = [

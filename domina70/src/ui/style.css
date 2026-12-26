@@ -329,6 +329,14 @@ svg, .ico { display: block; }
 @media (max-height: 700px) {
   .logo { font-size: 62px; }
   .logo strong { font-size: 140px; }
+  .title:has(.ask) .logo { font-size: 46px; -webkit-text-stroke-width: 10px; }
+  .title:has(.ask) .logo strong { font-size: 100px; padding-top: 8px; -webkit-text-stroke-width: 14px; }
+  .title:has(.ask) .logo svg { width: 42px; height: 42px; right: -30px; }
+  .title.on { padding: calc(var(--top) + 1vh) 20px calc(var(--bottom) + 1vh); }
+  .bottom { gap: 9px; }
+  .bottom p { font-size: 15px; padding: 5px 14px; }
+  .bottom p small { font-size: 13px; }
+  .play { font-size: 40px; padding: 17px 60px 11px; }
   .best strong { font-size: 66px; }
   .replay { max-height: 40vh; width: auto; justify-self: center; }
 }
@@ -397,6 +405,9 @@ svg, .ico { display: block; }
   .play { font-size: 36px; padding: 15px 44px 9px; }
   .play.go-on { font-size: 30px; }
   .ask { position: absolute; left: var(--side); bottom: var(--bottom); max-width: 300px; z-index: 1; }
+  .title:has(.ask) .logo { align-self: flex-start; font-size: 40px; -webkit-text-stroke-width: 9px; margin-top: 8px; }
+  .title:has(.ask) .logo strong { font-size: 96px; padding-top: 7px; -webkit-text-stroke-width: 13px; }
+  .title:has(.ask) .logo svg { width: 40px; height: 40px; right: -28px; }
   .pausebox .card { max-width: 640px; padding: 12px 18px 14px; gap: 8px; }
   .pausebox .card h2 { font-size: 30px; }
   .pausebox .cta { font-size: 26px; padding: 12px 34px 7px; }

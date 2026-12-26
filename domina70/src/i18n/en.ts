@@ -41,7 +41,7 @@ export const en: Record<TextId, string> = {
 
   hintMoveTouch: 'Drag your finger to walk',
   hintMoveMouse: 'Move the mouse where you want to go',
-  hintWood: 'Axe in hand: touch the trees',
+  hintWood: 'Touch the trees to gather wood',
   hintPost: 'Stand on the marked ground',
   hintFood: 'Pick apples from the bushes',
   hintRecruit: 'Recruit in front of your house',

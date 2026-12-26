@@ -9,7 +9,7 @@ export class Controls {
   readonly command: Command & { tool: Tool } = { dx: 0, dy: 0, tool: 'axe' };
   /** Avisa a tela quando a ferramenta muda pelo teclado. */
   onTool: (tool: Tool) => void = () => {};
-  /** Tecla E: usa o poder. Espaço ou Shift: arrancada. */
+  /** Tecla E: usa o poder. Espaço: arrancada. Shift não, porque cinco toques abrem um aviso do Windows. */
   onPower: () => void = () => {};
   onDash: () => void = () => {};
   /** Com a ferramenta automática os números não fazem nada. */
@@ -73,7 +73,7 @@ export class Controls {
         this.onTool(this.command.tool);
       }
       if (this.enabled && !e.repeat && e.code === 'KeyE') this.onPower();
-      if (this.enabled && (e.code === 'Space' || e.code.startsWith('Shift'))) {
+      if (this.enabled && e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) this.onDash();
       }

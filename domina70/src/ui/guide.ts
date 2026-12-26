@@ -50,7 +50,7 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   if (weak) return { text: 'hintChoose', icon: 'wolf', at: null };
 
   const s = e.stats;
-  if (s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt) return { text: 'hintPower', icon: `p-${e.hero}`, at: null, values: { power: powerName(e.hero) }, button: 'power' };
+  if (s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt && !known.includes('hintPower')) return { text: 'hintPower', icon: `p-${e.hero}`, at: null, values: { power: powerName(e.hero) }, button: 'power' };
   if (s.dashes === 0 && s.postsBuilt > 1 && !known.includes('hintDash')) return { text: 'hintDash', icon: 'dash', at: null, button: 'dash' };
   const steed = s.rides === 0 && e.pets > 0 && hero.mount < 0 && !known.includes('hintRide') ? near(m.units.filter((u) => u.alive && u.owner === empire && rideable(u))) : null;
   if (steed) return { text: 'hintRide', icon: 'saddle', at: steed, values: { name: petName(steed.id) }, button: 'dash' };

@@ -11,19 +11,35 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Versão 2, fase A (26/12/2026)
+
+- **Posto cai e a terra fica livre.** Todo posto pode ser derrubado. A terra não muda de dono na hora: fica livre, e quem derrubou tem 12 segundos para erguer o seu pela metade do preço. Trocar direto faria a fronteira piscar; ficar livre dá uma escolha.
+- **Casa que cai entrega metade.** A outra metade fica livre, também com preço menor para quem a quebrou, por 40 segundos.
+- **Duas formas de vencer, ditas na tela: 80% do mapa ou a última casa de pé.** Com a terra mudando de mãos, chegar a 80% ficou raro entre bots (6 em cada 100). Em vez de esconder isso, a tela inicial diz as duas.
+- **Partida de até 15 minutos**, não mais 20. O cerco começa aos 7 e chega ao máximo aos 13.
+- **Muralha: a primeira custa moeda, os reforços custam pedra.** Pedra sobrava pouco e moeda sobrava muito.
+- **Toda sobra tem destino:** estrada e ponte (madeira), aríete (madeira), banquete e evolução de animal (comida). O terreno só aparece de perto, e cada um se explica uma vez na vida.
+- **Cinco movimentos, um botão.** Arrancada andando; parado ao lado de um animal grande, o mesmo botão vira sela. Embalo, jangada e recuo não têm botão. Bônus de velocidade somados param em 35%.
+- **Poder que machuca avisa meio segundo antes**, com cor e desenho no chão. Quem cura, corre ou coleta vale na hora.
+- **Ferramenta automática é o padrão** e usa a mesma conta dos bots. Quem quiser escolher liga o modo manual, que traz os três botões de volta.
+- **Bando em meia-lua atrás do herói**, nunca na frente. O que cobrir o herói (soldado, animal, árvore, construção) fica meio transparente.
+- **Sair oferece guardar primeiro.** Desistir paga o ouro proporcional ao tempo jogado, inteiro a partir dos 10 minutos, sem o prêmio da vitória. Começar outra partida encerra a guardada e paga do mesmo jeito.
+- **A partida guardada é o estado inteiro, não um resumo.** Continuar dá o mesmo resultado que nunca ter parado, passo por passo. Se uma versão nova desenhar outro mapa com a mesma semente, a partida guardada é descartada em vez de quebrar.
+- **Som gerado por código.** Zero arquivo para baixar e zero licença para conferir. Música em três camadas no mesmo relógio: calma, tambores na luta, tensão no fim.
+
 ## Regras do jogo
 
 - **Cada casa nasce no centro de uma região** (campo, deserto, neve, selva, vulcão), com fronteira torta. Lago inteiro é água, gelo ou lava, nunca misturado; na regra tudo isso só impede a passagem.
 - **Um gigante por região**, longe das casas. Vale muito, também pode ser domado e custa quatro vezes mais comida.
-- **O poder do herói é a única ação que não nasce do movimento.** O comando é `{ dx, dy, tool, power }`, igual para pessoa e bot. Um toque, um efeito, recarga de 15 a 28 segundos.
-- **Casa firme no começo.** O dano em construção começa pela metade, chega ao normal aos 8 minutos e quadruplica até os 16. É o que segura a partida entre 10 e 20 minutos.
+- **O poder do herói é a única ação que não nasce do movimento.** Um toque, um efeito, recarga de 15 a 28 segundos. A versão 2 somou a arrancada.
+- **Casa firme no começo.** O dano em casa e torre começa pela metade, chega ao normal aos 7 minutos e quadruplica até os 13. Posto de madeira apanha igual a partida inteira.
 - **Primeiras partidas fáceis:** o bot decide devagar e só ataca a pessoa quando está bem mais forte. Não ganha nem perde recurso.
 - **Loja vende aparência e variedade.** Ouro vem de jogar. O bônus de velocidade dos anúncios é de 8% e só vale contra bots; quando houver partida entre pessoas, ele fica de fora.
 - **Anúncio é demonstração**, escrito na tela. A troca por AdMob acontece atrás de `services/ads.ts`.
 
 - **Tudo nasce do movimento.** Construir, recrutar, caçar e domar são lugares onde o herói fica parado. Assim o jogo inteiro cabe em um dedo, e o comando de cada império é só um vetor.
 - **Postos em lugares marcados.** O mapa traz os terrenos prontos, a cerca de 7 células um do outro. A pessoa vê para onde crescer, o bot não precisa inventar posição e o mapa fica legível.
-- **Posto só toma célula neutra.** Para tomar terra alheia é preciso derrubar o posto. A fronteira só muda quando algo visível acontece.
+- **Posto novo só toma célula livre.** Para tomar terra alheia é preciso derrubar o posto que a segura. A fronteira só muda quando algo visível acontece.
 - **Célula liberada vai para o posto mais próximo que a alcança**, ou fica neutra. Sem isso sobrariam buracos que ninguém consegue tomar.
 - **Pedra vira torre.** A torre aguenta mais, atira e também recruta, então serve de base avançada. Muros ficam para a fase 2.
 - **Soldado ajuda a coletar** quando não há inimigo perto. O exército acelera a economia e ninguém precisa voltar a cortar árvore sozinho aos 5 minutos.

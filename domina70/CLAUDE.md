@@ -1,6 +1,6 @@
 # Domina 80
 
-Jogo de conquista de território para celular na vertical. TypeScript estrito, Phaser 4, Vite. Leia `docs/PLAN.md` para saber a fase atual e `docs/DECISIONS.md` antes de mudar uma decisão.
+Jogo de conquista de território para celular na vertical. TypeScript estrito, Phaser 4, Vite. Leia `docs/V2_PLAN.md` para saber a fase atual e `docs/DECISIONS.md` antes de mudar uma decisão.
 
 ## Comandos
 
@@ -11,7 +11,7 @@ npm run typecheck
 npm test             # regras do jogo (Vitest)
 npm run build
 npm run test:e2e     # joga no navegador em 390 x 844 (Playwright; rode o build antes)
-npm run simulate -- --matches 60   # partidas só de bots, sem tela
+npm run simulate -- --matches 160 --vs out/antes.json   # partidas só de bots, antes e depois nas mesmas sementes
 npm run check        # tipos + testes + build, obrigatório antes de cada commit
 
 cd admin             # painel: leia docs/ADMIN_PLAN.md antes
@@ -27,8 +27,9 @@ npm run local        # tudo na máquina, com a entrada simulada
 | `src/config/` | todo número de balanceamento | nada |
 | `src/sim/` | regras, passo fixo de 30 Hz, com semente | `config` |
 | `src/ai/` | bots: leem o estado e devolvem o mesmo comando que uma pessoa | `sim`, `config` |
-| `src/game/` | sessão da partida, gravação e regras da loja | `sim`, `ai`, `config` |
+| `src/game/` | sessão, replay, partida guardada (`snapshot.ts`) e regras da loja | `sim`, `ai`, `config` |
 | `src/render/` | desenha o estado com Phaser, não decide regra | `sim`, `config` |
+| `src/audio/` | sons, vozes e música gerados por código; só escuta os eventos | `sim`, `config` |
 | `src/ui/` | placar, dicas e telas em HTML | `sim`, `config`, `i18n` |
 | `src/services/` | salvamento, contagem anônima e o contrato dos eventos; anúncios e compras entram na fase 3 | nada |
 | `admin/` | painel privado, coletor e avisos; pacote separado, fora do jogo | só `src/services/events.ts` |
@@ -37,10 +38,12 @@ npm run local        # tudo na máquina, com a entrada simulada
 ## Regras
 
 - `src/sim/` e `src/ai/` não usam Phaser, DOM, `Math.random`, `Date` nem `Math.sin/cos/atan2/pow/exp/log`: esses variam entre aparelhos e quebram a repetição exata. Só `+ - * /` e `Math.sqrt`. O teste `tests/unit/architecture.test.ts` cobra isso.
-- As ações do jogo nascem do movimento do herói. O comando de um império é `{ dx, dy, tool, power }`, igual para pessoa e bot.
+- As ações do jogo nascem do movimento do herói. O comando de um império é `{ dx, dy, tool, power, dash }`, igual para pessoa e bot. A ferramenta automática (`src/sim/arsenal.ts`) é a mesma para os dois.
 - Arte só em desenho de cartoon por código. O 3D realista foi recusado.
 - Nada treme na tela sem a pessoa ligar.
-- Número de balanceamento só em `src/config/`.
+- Número de balanceamento só em `src/config/`. Mudança de equilíbrio só com antes e depois nas mesmas sementes, cobrindo os 8 mapas.
+- Campo novo em `Match`, `Unit` ou `Bot` que muda durante a partida precisa entrar em `src/game/snapshot.ts`; o teste de guardar e continuar acusa. Se o formato mudar, suba `FORMAT`.
+- Salvamento (`domina70`) só muda de versão com migração em `migrate` e teste. Nunca perca o que a pessoa ganhou.
 - Texto visível só em `src/i18n/`, sempre em português do Brasil e inglês.
 - Bot sempre aparece com a etiqueta BOT.
 - Arquivo de arte, fonte ou som só entra com origem e licença em `docs/ASSETS.md`.

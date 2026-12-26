@@ -207,6 +207,20 @@ test('sair pede confirmação, diz o que se perde e paga o que já foi jogado', 
   expect(gold).toBeLessThan(40);
 });
 
+test('fechar bem na hora em que a partida acaba não perde o ouro', async ({ page }) => {
+  await page.evaluate(() => {
+    const d = (window as any).domina;
+    d.app.start(3);
+    d.app.close({ won: true, cause: 'share', by: 0 });
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('domina70')!));
+  expect(s).toMatchObject({ matches: 1, wins: 1 });
+  expect(s.gold).toBeGreaterThanOrEqual(75);
+  await expect(page.locator('.result.on')).toBeVisible();
+});
+
 test('dois botões por padrão; o modo manual traz de volta as três ferramentas', async ({ page }) => {
   await page.locator('.play').dispatchEvent('click');
   await expect(page.locator('.arsenal .tool:visible')).toHaveCount(2);

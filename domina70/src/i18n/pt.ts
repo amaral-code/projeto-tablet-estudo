@@ -39,7 +39,7 @@ export const pt = {
 
   hintMoveTouch: 'Arraste o dedo para andar',
   hintMoveMouse: 'Leve o mouse para onde quer ir',
-  hintWood: 'Machado na mão: encoste nas árvores',
+  hintWood: 'Encoste nas árvores para juntar madeira',
   hintPost: 'Fique sobre o terreno',
   hintFood: 'Pegue maçãs nas moitas',
   hintRecruit: 'Recrute na frente da sua casa',

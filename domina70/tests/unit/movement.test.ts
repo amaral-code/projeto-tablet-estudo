@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE, TICK_RATE } from '../../src/config/balance';
+import { Bot } from '../../src/ai/bot';
+import { BOT_PROFILES } from '../../src/config/bots';
 import { MAPS } from '../../src/config/empires';
+import { planMatch, Session } from '../../src/game/session';
 import { autoTool } from '../../src/sim/arsenal';
 import { raiseWall } from '../../src/sim/base';
 import { attackUnit } from '../../src/sim/combat';
@@ -359,5 +362,23 @@ describe('obras', () => {
       expect(u.maxHp).toBeCloseTo(base * (1 + BALANCE.works.evolve.hp * k), 5);
     }
     expect(evolvable(m, 0)).toBeNull();
+  });
+});
+
+describe('bot na jangada', () => {
+  it('não estaciona na água para coletar: na partida em que isso acontecia, chega e colhe', () => {
+    const s = new Session(planMatch(2, 'facil', { hero: 'novato', outfit: 0, fast: false }));
+    const pilot = new Bot(0, BOT_PROFILES.equilibrado, 'normal', 5);
+    const h = heroOf(s.match, 0);
+    let still = 0;
+    let worst = 0;
+    while (s.match.tick < secs(90)) {
+      s.input = pilot.command(s.match);
+      s.advance(1 / TICK_RATE, () => {});
+      still = h.raft && h.x === h.px && h.y === h.py ? still + 1 : 0;
+      worst = Math.max(worst, still);
+    }
+    // Pensar no próximo passo ou ficar gelado por uma maga ainda leva um instante.
+    expect(worst).toBeLessThan(secs(2));
   });
 });

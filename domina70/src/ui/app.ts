@@ -113,8 +113,9 @@ export class App {
     this.useSettings();
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'Escape' && e.code !== 'KeyP') return;
-      if (this.pauseBox.classList.contains('on')) this.resume();
-      else this.pause();
+      if (!this.pauseBox.classList.contains('on')) this.pause();
+      else if (this.playing) this.resume();
+      else this.pauseBox.classList.remove('on');
     });
     this.result.onAgain = () => (this.outcome?.cause === 'throne' && !this.outcome.won ? this.rematch() : this.start());
     this.result.onFresh = () => this.start();
@@ -173,6 +174,8 @@ export class App {
 
   /** Guarda a partida no aparelho. Depois do fim não há o que guardar. */
   private keep(): void {
+    // Fechou o jogo no segundo em que a partida acabou: o ouro entra antes de sair.
+    if (this.playing && this.endIn >= 0 && document.hidden) this.finish();
     if (!this.playing || this.endIn >= 0 || this.session.match.over) return;
     this.keepIn = KEEP_EVERY;
     this.storage.saveMatch(pack(this.session));
@@ -434,13 +437,14 @@ export class App {
     }
   }
 
-  /** Arrancada e montaria se ensinam uma vez: usou, ou viu a dica por um tempo, ela não volta em partida nenhuma. */
+  /** Poder, arrancada e montaria se ensinam uma vez: usou, ou viu a dica por um tempo, ela não volta em partida nenhuma. */
   private learn(m: Match): void {
     const s = m.empires[ME].stats;
     const text = this.hint?.text;
-    if (text === 'hintDash' || text === 'hintRide') this.lesson += 0.3;
+    if (text === 'hintDash' || text === 'hintRide' || text === 'hintPower') this.lesson += 0.3;
     else this.lesson = 0;
-    const done = s.dashes > 0 && !this.save.seen.includes('hintDash') ? 'hintDash' : s.rides > 0 && !this.save.seen.includes('hintRide') ? 'hintRide' : this.lesson > LESSON_SEC ? text : null;
+    const used: [TextId, number][] = [['hintDash', s.dashes], ['hintRide', s.rides], ['hintPower', s.powers]];
+    const done = used.find(([id, times]) => times > 0 && !this.save.seen.includes(id))?.[0] ?? (this.lesson > LESSON_SEC ? text : null);
     if (!done) return;
     this.lesson = 0;
     this.save.seen.push(done);

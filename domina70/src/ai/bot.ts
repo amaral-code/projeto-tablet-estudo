@@ -472,7 +472,7 @@ export class Bot {
         const near = this.strength(m, hero.x, hero.y, 5, true);
         const all = 2 + m.empires[this.empire].soldiers;
         const d2 = (s.x - hero.x) * (s.x - hero.x) + (s.y - hero.y) * (s.y - hero.y);
-        if (near < all * 0.55 && d2 < 64 && d2 > 36) return { x: hero.x, y: hero.y, stop: 1 };
+        if (hero.raft === 0 && near < all * 0.55 && d2 < 64 && d2 > 36) return { x: hero.x, y: hero.y, stop: 1 };
         return { x: s.x, y: s.y, stop: 1.75 };
       }
       case 'defend':
@@ -503,7 +503,8 @@ export class Bot {
     const to = this.aim(m, hero);
     if (!to) return { dx: 0, dy: 0 };
     const gap2 = (to.x - hero.x) * (to.x - hero.x) + (to.y - hero.y) * (to.y - hero.y);
-    if (gap2 <= to.stop * to.stop) return { dx: 0, dy: 0 };
+    // Na jangada não se coleta nem se constrói: só para depois de pisar em terra.
+    if (gap2 <= to.stop * to.stop && hero.raft === 0) return { dx: 0, dy: 0 };
 
     let x = to.x;
     let y = to.y;

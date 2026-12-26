@@ -48,10 +48,13 @@ test('sem o "Pode" nada sai; com ele, o primeiro acesso aparece no painel em at�
   await play(game);
   await expect.poll(async () => (await events()).includes('match_start'), { timeout: 15_000 }).toBe(true);
   await game.keyboard.press('Escape');
-  await game.getByRole('button', { name: /Contagem anônima: ligado/ }).click();
-  await expect(game.getByRole('button', { name: /Contagem anônima: desligado/ })).toBeVisible();
+  const count = game.getByRole('switch', { name: 'Contagem anônima' });
+  await expect(count).toHaveAttribute('aria-checked', 'true');
+  await count.click();
+  await expect(count).toHaveAttribute('aria-checked', 'false');
   const before = calls.length;
   await game.getByRole('button', { name: 'Sair da partida' }).click();
+  await game.getByRole('button', { name: 'Desistir da partida' }).click();
   await game.waitForTimeout(6000);
   expect(calls.length).toBe(before);
   site.close();

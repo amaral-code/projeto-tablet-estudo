@@ -1,6 +1,8 @@
 # Plano
 
-> Mudou em 26/12/2026: meta de 80%, partida de 10 a 20 minutos, base com muralha, cinco regiões, heróis com poder e loja. Ver `DECISIONS.md`.
+> Mudou em 26/12/2026: meta de 80% ou última casa de pé, partida de até 15 minutos, base com muralha, cinco regiões, heróis com poder e loja. Ver `DECISIONS.md`.
+>
+> O trabalho atual segue `V2_PLAN.md`. Este arquivo conta como o projeto começou.
 
 Objetivo: uma fogueira, um herói, uma alcateia e 70% do mapa em até 8 minutos. O que aparece em qualquer vídeo é o que se joga.
 

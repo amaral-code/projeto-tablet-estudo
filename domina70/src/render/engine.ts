@@ -45,6 +45,9 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
     audio: { noAudio: true },
     input: { keyboard: false, mouse: false, touch: false, gamepad: false },
     scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr() },
+    // Sem isto o Phaser conta 16 ms por quadro nos primeiros 120 depois de abrir ou voltar, mesmo que o quadro leve 50:
+    // em celular fraco a partida andava em câmera lenta por uns segundos.
+    fps: { panicMax: 0 },
     // As peças moram em três ou quatro folhas: sem ler várias de uma vez, cada troca de folha seria uma ordem de desenho a mais.
     render: { antialias: true, powerPreference: 'high-performance', autoMobileTextures: false, maxTextures: 8 },
     scene: stage,
@@ -86,6 +89,8 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
   const step = Phaser.Core.TimeStep.prototype.step;
   let last = 0;
   let bad = 0;
+  // Janela sem foco também não atrasa o relógio. Quem para a partida quando a pessoa sai é o jogo.
+  loop.blur = () => {};
   loop.sleep();
   loop.step = (time: number) => {
     const fps = Math.min(engine.cap(), QUALITY[level].fps);

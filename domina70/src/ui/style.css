@@ -697,6 +697,11 @@ svg, .ico { display: block; }
   .logo { font-size: 46px; }
   .logo strong { font-size: 104px; }
   .round { width: 46px; height: 46px; }
+  .play.go-on { font-size: 28px; padding: 15px 16px 9px; white-space: nowrap; }
+  .shelf > div button { height: 64px; }
+  .shelf > div .ico { width: 34px; height: 34px; }
+  .shelf > div em .ico { width: 16px; height: 16px; }
+  .shelf .portrait { height: 42px; }
 }
 @media (min-width: 760px) {
   .row { grid-template-columns: 96px minmax(0, 1fr) 96px; }
@@ -786,6 +791,8 @@ svg, .ico { display: block; }
   .bottom { gap: 9px; }
   .shelf > div button { height: 74px; }
   .shelf .portrait { height: 50px; }
+  /* Deitado, os botões do canto ficam todos à esquerda: à direita mora a coluna de jogar e da loja. */
+  .face nav { justify-content: flex-start; gap: 9px; }
   .face nav span { display: flex; }
   .bottom p { font-size: 15px; padding: 4px 12px; }
   .play { font-size: 36px; padding: 15px 44px 9px; }

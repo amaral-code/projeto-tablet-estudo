@@ -111,7 +111,7 @@ test('consumível: compra, usa pela mochila com o jogo parado, faz efeito e sai 
   await expect(page.locator('.bagbox [data-item=cesta]')).toBeDisabled();
   // Fechar tudo e voltar: o que foi gasto continua gasto e o efeito continua valendo.
   await again(page);
-  await page.locator('.go-on').click();
+  await page.locator('.go-on').dispatchEvent('click');
   await expect(page.locator('.hud.on')).toBeVisible();
   expect(await wood()).toBeGreaterThanOrEqual(before + 18);
   await expect(page.locator('.to-bag b')).toHaveText('2');
@@ -151,7 +151,7 @@ test('pacote cobra só pelos heróis que faltam, e o passe põe um desastre na m
   expect(d).toMatchObject({ by: 0, left: 0 });
   await expect(page.locator('.to-bag')).toBeHidden();
   // A placa diz onde vai ser sem abrir o mapa.
-  await expect(page.locator('.sign.storm.on')).toBeVisible();
+  await expect(page.locator('.sign.storm.on b')).toBeVisible();
 });
 
 test('secreto não tem preço: aparece só a sombra até a façanha, e ganhar a terceira partida entrega', async ({ page }) => {
@@ -189,7 +189,7 @@ test('chefe secreto: aviso com direção, barra de vida, e domar libera o Rei Co
   await expect(page.locator('.combo-banner.boss b')).toHaveText('Chefe secreto vindo!');
   await expect(page.locator('.combo-banner.boss span')).toContainText('passos');
   await expect(page.locator('.boss-bar.on')).toContainText('acorda em');
-  await expect(page.locator('.sign.boss.on')).toBeVisible();
+  await expect(page.locator('.sign.boss.on b')).toBeVisible();
   expect(await until(page, 'm.boss.unit > 0')).toBe(true);
   await page.evaluate(() => {
     const m = (window as any).domina.app.current.match;

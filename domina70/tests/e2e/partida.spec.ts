@@ -349,3 +349,25 @@ test('qualidade escolhida vale na hora, fica guardada e partida parada desenha a
   await page.locator('.pause').click();
   expect(await cap()).toBe(30);
 });
+
+test('aparelho lento não vira câmera lenta: o relógio da partida acompanha o de verdade desde o primeiro segundo', async ({ page }) => {
+  const rate = await page.evaluate(async () => {
+    const { app } = (window as any).domina;
+    app.start(3);
+    // Cada quadro leva uns 45 ms, como num celular fraco.
+    let on = true;
+    const slow = () => {
+      const t = performance.now();
+      while (performance.now() - t < 45);
+      if (on) requestAnimationFrame(slow);
+    };
+    requestAnimationFrame(slow);
+    await new Promise((ok) => setTimeout(ok, 600));
+    const from = [performance.now(), app.current.match.tick];
+    await new Promise((ok) => setTimeout(ok, 2500));
+    on = false;
+    return ((app.current.match.tick - from[1]) / 30) * 1000 / (performance.now() - from[0]);
+  });
+  expect(rate).toBeGreaterThan(0.8);
+  expect(rate).toBeLessThan(1.15);
+});

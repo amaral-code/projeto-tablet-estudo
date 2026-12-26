@@ -516,8 +516,9 @@ export class Stage extends Phaser.Scene {
       const size = SCALE * pop * (u.kind === 'hero' ? 0.92 : big * (1 + u.evolved * 0.09));
       const seat = u.mount >= 0 ? this.seatOf(m, u) : 0;
       const long = v.rush > 0 ? 1 + Math.sin((v.rush / RUSH_SEC) * Math.PI) * 0.16 : 1;
-      // Ajudante na frente do herói fica meio transparente.
-      const covers = me !== null && me.alive && u.owner === this.human && u !== me && u.rider < 0 && y > me.y - 0.1 && y - me.y < 1.5 && Math.abs(x - me.x) < 0.8;
+      // Ajudante ou animal de qualquer lado na frente do herói fica meio transparente.
+      const wide = u.kind !== 'beast' ? 0.8 : u.giant ? 1.7 : 1.15;
+      const covers = me !== null && me.alive && u !== me && u.rider < 0 && (u.owner === this.human || u.kind === 'beast') && y > me.y - 0.1 && y - me.y < wide + 0.7 && Math.abs(x - me.x) < wide;
       v.alpha += ((covers ? 0.45 : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
       v.body
         .setPosition((x + v.lungeX * push) * CELL, (y + 0.12 - bob - hop - seat) * CELL)

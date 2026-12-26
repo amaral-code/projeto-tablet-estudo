@@ -21,6 +21,7 @@ export class ResultScreen {
   readonly root = el('div', 'result');
   onAgain: () => void = () => {};
   onShop: () => void = () => {};
+  onFresh: () => void = () => {};
   private raf = 0;
 
   show(m: Match, history: History, me: number, out: Outcome, record: boolean, gold: number): void {
@@ -36,7 +37,8 @@ export class ResultScreen {
       .sort((a, b) => Number(b.alive) - Number(a.alive) || b.cells - a.cells || a.place - b.place)
       .map((o) => `<li class="${o.id === me ? 'me' : ''}">${empireTag(o.id, o.bot)}<span>${Math.floor((o.cells / m.map.conquerable) * 100)}%</span></li>`)
       .join('');
-    const again = el('button', 'cta', t(out.cause === 'throne' && !out.won ? 'rematch' : 'again'));
+    const rematch = out.cause === 'throne' && !out.won;
+    const again = el('button', 'cta', t(rematch ? 'rematch' : 'again'));
     again.onclick = () => this.onAgain();
     card.append(
       el('h1', '', title(out, e.place)),
@@ -60,7 +62,15 @@ export class ResultScreen {
     mid.append(canvas, side);
     const shop = el('button', 'plain', t('shopOpen'));
     shop.onclick = () => this.onShop();
-    card.append(mid, el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), again, shop);
+    const links = el('div', 'links');
+    if (rematch) {
+      // Revanche repete o mapa e os rivais; daqui sai quem prefere outro mapa.
+      const fresh = el('button', 'plain fresh', t('newMatch'));
+      fresh.onclick = () => this.onFresh();
+      links.append(fresh);
+    }
+    links.append(shop);
+    card.append(mid, el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), again, links);
     this.root.replaceChildren(card);
     this.root.classList.add('on');
     this.play(m, history, canvas);

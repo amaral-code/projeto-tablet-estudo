@@ -78,7 +78,9 @@ export function hiss(o: Out, n: Hiss): void {
   const f = filter(o, n.type ?? 'bandpass', n.f * o.pitch, n.q ?? 1);
   f.frequency.setValueAtTime(n.f * o.pitch, t);
   if (n.to) f.frequency.exponentialRampToValueAtTime(n.to * o.pitch, t + n.dur);
-  src.connect(f).connect(envelope(o, t, n.dur, n.vol, n.attack ?? 0.003));
+  // Faixa estreita deixa passar pouco chiado: compensa para o volume pedido valer.
+  const vol = n.vol * ((n.type ?? 'bandpass') === 'bandpass' ? 2 : 1);
+  src.connect(f).connect(envelope(o, t, n.dur, vol, n.attack ?? 0.003));
   src.start(t, Math.random() * 1.5);
   src.stop(t + n.dur + 0.05);
 }

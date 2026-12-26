@@ -188,6 +188,7 @@ export class Hud {
   /** Mostra os três botões de ferramenta só no modo manual. */
   setManual(on: boolean): void {
     this.picks.hidden = !on;
+    this.root.classList.toggle('manual', on);
   }
   setDash(kind: 'dash' | 'ride' | 'dismount'): void {
     if (this.last.dash === kind) return;

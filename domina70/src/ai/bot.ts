@@ -354,14 +354,14 @@ export class Bot {
     const p = this.profile;
     const home = m.sites[e.throneSite];
     const atHome = far(home.x, home.y);
-    if (e.food >= c.feast.food && e.soldiers + e.pets >= 8 && m.tick >= e.feastUntil && atHome < 16) consider('feast', 0, p.attack * (5.4 + clamp01(e.food / 200) * 3 - atHome * 0.16));
+    if (e.food >= c.feast.food && e.soldiers + e.pets >= 8 && m.tick >= e.feastUntil && atHome < 16) consider('feast', 0, p.attack * (6.4 + clamp01(e.food / 200) * 3 - atHome * 0.16));
     const pet = e.pets > 0 ? evolvable(m, this.empire) : null;
-    if (pet && e.food >= c.evolve.food[pet.evolved] + 10) consider('evolve', 0, p.tame * (5.8 - atHome * 0.1));
+    if (pet && e.food >= c.evolve.food[pet.evolved] + 10) consider('evolve', 0, p.tame * (7.2 - atHome * 0.12));
     if (e.wood >= c.road.wood + cost) {
       for (const s of m.sites) {
         if (s.owner !== this.empire || s.road || !s.side || s.kind !== 'post') continue;
         const d = far(s.side.x, s.side.y);
-        if (d < 14 && roadTarget(m, s)) consider('road', s.id, p.upgrade * (4.4 - d * 0.2));
+        if (d < 14 && roadTarget(m, s)) consider('road', s.id, p.upgrade * (5.6 - d * 0.22));
       }
     }
     if (e.wood >= c.bridge.wood + cost) {
@@ -369,7 +369,7 @@ export class Bot {
         if (m.bridges[i]) return;
         b.pads.forEach((q, k) => {
           const d = far(q.x, q.y);
-          if (d < 12) consider('bridge', i * 2 + k, p.upgrade * (4.6 - d * 0.2));
+          if (d < 12) consider('bridge', i * 2 + k, p.upgrade * (6.6 - d * 0.24));
         });
       });
     }
@@ -378,7 +378,7 @@ export class Bot {
       const foe = m.sites[this.goal.id].owner;
       for (let k = 0; k < 3; k++) {
         const at = this.ramAt(m, foe * 3 + k);
-        if (at && far(at.x, at.y) < 9) consider('ram', foe * 3 + k, 9 - far(at.x, at.y) * 0.3);
+        if (at && far(at.x, at.y) < 9) consider('ram', foe * 3 + k, this.goal.value + 2 - far(at.x, at.y) * 0.3);
       }
     }
   }

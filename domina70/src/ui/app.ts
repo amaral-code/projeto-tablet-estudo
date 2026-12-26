@@ -113,7 +113,8 @@ export class App {
       if (this.pauseBox.classList.contains('on')) this.resume();
       else this.pause();
     });
-    this.result.onAgain = () => (this.outcome?.cause === 'throne' ? this.rematch() : this.start());
+    this.result.onAgain = () => (this.outcome?.cause === 'throne' && !this.outcome.won ? this.rematch() : this.start());
+    this.result.onFresh = () => this.start();
     this.result.onShop = () => {
       this.result.hide();
       this.shop.open();

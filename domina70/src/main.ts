@@ -30,7 +30,9 @@ async function boot(): Promise<void> {
   if (new URLSearchParams(location.search).has('teste')) {
     const { Bot } = await import('./ai/bot');
     const { BOT_PROFILES } = await import('./config/bots');
-    Object.assign(window, { domina: { app, stage, Bot, BOT_PROFILES } });
+    const synth = await import('./audio/synth');
+    const music = await import('./audio/music');
+    Object.assign(window, { domina: { app, stage, Bot, BOT_PROFILES, synth, music } });
   }
 }
 

@@ -71,6 +71,7 @@ svg, .ico { display: block; }
 .hint.pop { animation: pop .35s cubic-bezier(.2, 1.6, .4, 1); }
 
 .toasts { position: absolute; left: 14px; right: 14px; bottom: calc(var(--bottom) + 8px); padding-right: 88px; display: grid; gap: 7px; justify-items: center; }
+.manual .toasts { padding-right: 164px; }
 .toast { padding: 7px 16px; border-radius: 16px; border: 3px solid var(--ink); background: var(--paper); font-size: 16px; font-weight: 800; text-align: center; animation: toast 2.6s both; max-width: 420px; }
 .toast.good { background: var(--good); color: #fff; }
 .toast.bad { background: var(--bad); color: #fff; }
@@ -127,7 +128,7 @@ svg, .ico { display: block; }
 .ask div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .ask button { min-height: 44px; font: 800 17px/1 inherit; font-weight: 800; background: #fff; border: 3px solid var(--ink); border-radius: 12px; }
 .bottom { display: grid; justify-items: center; gap: 14px; }
-.bottom p { padding: 6px 16px; border-radius: 14px; background: var(--ink); color: var(--paper); font-size: 17px; font-weight: 800; text-align: center; }
+.bottom p { text-wrap: balance; padding: 6px 16px; border-radius: 14px; background: var(--ink); color: var(--paper); font-size: 17px; font-weight: 800; text-align: center; }
 .play { font-size: 48px; padding: 22px 74px 15px; animation: beat 2.8s ease-in-out infinite; }
 .play.go-on { font-size: 34px; padding: 20px 30px 13px; }
 .open-shop { display: flex; align-items: center; gap: 8px; min-height: 62px; padding: 0 12px 0 6px; background: var(--paper); border: 4px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); text-align: left; }
@@ -174,6 +175,7 @@ svg, .ico { display: block; }
 .stats p { font-size: 12.5px; line-height: 1.05; font-weight: 700; }
 .stats b { display: block; font: 400 25px/1 var(--big); }
 
+.links { display: flex; flex-wrap: wrap; justify-content: center; }
 .earned { display: flex; align-items: center; gap: 6px; font: 400 26px/1 var(--big); }
 .earned .ico { width: 30px; height: 30px; margin-top: -6px; }
 
@@ -273,7 +275,8 @@ svg, .ico { display: block; }
   .arsenal { right: var(--side); grid-auto-flow: column; align-items: end; }
   .arsenal .dash { order: -1; }
   .picks { right: auto; position: static; order: -2; grid-auto-flow: column; }
-  .toasts { left: 25%; right: 25%; padding-right: 0; bottom: var(--bottom); }
+  .toasts, .manual .toasts { left: 25%; right: 25%; padding-right: 0; bottom: var(--bottom); }
+  .manual .toasts { left: 12px; right: 420px; }
   .toast { font-size: 14px; padding: 5px 12px; }
   .title.on { flex-direction: row; justify-content: center; gap: 7vw; padding: 12px var(--side); }
   .logo { font-size: 60px; }
@@ -289,7 +292,21 @@ svg, .ico { display: block; }
   .switches { grid-template-columns: 1fr 1fr; }
   .leave { grid-template-columns: 1fr 1fr; align-items: start; }
   .leave h2, .leave .stay { grid-column: 1 / -1; }
-  .result .card { max-width: 720px; }
+  /* Resultado cabe inteiro sem rolar: mapa à esquerda, ordem no meio, botões à direita. */
+  .result .card { max-width: 780px; padding: 10px 18px; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 4px 20px; align-items: center; }
+  .result .mid, .result .side { display: contents; }
+  .result .replay { grid-column: 1; grid-row: 1 / span 5; width: auto; height: min(300px, calc(100vh - 76px)); max-height: none; }
+  .result h1 { grid-column: 2 / -1; grid-row: 1; font-size: 26px; }
+  .result .best { grid-column: 2; grid-row: 2; }
+  .result .best strong { font-size: 52px; padding-top: 10px; }
+  .result .best strong span { font-size: 28px; }
+  .result .best small { font-size: 14px; }
+  .result .earned { grid-column: 3; grid-row: 2; }
+  .result .rank { grid-column: 2; grid-row: 3 / span 3; width: 100%; }
+  .result .stats { grid-column: 3; grid-row: 3; width: 100%; }
+  .result .stats b { font-size: 21px; }
+  .result .cta { grid-column: 3; grid-row: 4; font-size: 28px; padding: 12px 30px 7px; }
+  .result .links { grid-column: 3; grid-row: 5; }
 }
 @media (prefers-reduced-motion: reduce) {
   .play, .clock.late, .power.ready { animation: none; }

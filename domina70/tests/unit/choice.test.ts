@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { COMBO_IDS, RELIC_IDS, RELICS } from '../../src/config/relics';
+import { NICKS } from '../../src/config/nicks';
 import { pack, salvage, unpack } from '../../src/game/snapshot';
 import { planMatch, Session } from '../../src/game/session';
 import { Wardrobe } from '../../src/game/wardrobe';
@@ -64,5 +65,24 @@ describe('partida guardada de uma versão antiga', () => {
     const d = JSON.parse(old()) as { plain: { empires: { bestShare: number }[] } };
     d.plain.empires[0].bestShare = 9000;
     expect(salvage(JSON.stringify(d), 0)).toBeNull();
+  });
+});
+
+describe('apelido dos rivais', () => {
+  it('são muitos, curtos e sem repetição', () => {
+    expect(NICKS.length).toBeGreaterThanOrEqual(80);
+    expect(new Set(NICKS.map((n) => n.toLowerCase())).size).toBe(NICKS.length);
+    for (const n of NICKS) expect(n, n).toMatch(/^[\p{L}\d_]{3,10}$/u);
+  });
+
+  it('cada império tem o seu, muda de partida para partida e volta igual ao continuar', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 6; seed++) {
+      const s = new Session(planMatch(seed, 'normal', null));
+      expect(new Set(s.names).size).toBe(6);
+      seen.add(s.names.join());
+      expect(unpack(pack(s))!.names).toEqual(s.names);
+    }
+    expect(seen.size).toBe(6);
   });
 });

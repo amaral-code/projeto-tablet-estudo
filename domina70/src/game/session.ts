@@ -3,6 +3,7 @@ import { TICK_RATE } from '../config/balance';
 import { BOT_PROFILES, type Difficulty } from '../config/bots';
 import { MAPS, PHASE1 } from '../config/empires';
 import { HERO_IDS, OUTFITS, type HeroId } from '../config/heroes';
+import { NICKS } from '../config/nicks';
 import { Rng } from '../sim/rng';
 import { createMatch, step } from '../sim/match';
 import type { Command, EmpireSetup, Match, SimEvent } from '../sim/types';
@@ -42,12 +43,15 @@ export class Session {
   readonly bots: (Bot | null)[];
   /** Comando da pessoa, atualizado pela tela. */
   input: Command = STILL;
+  /** Apelido de cada império. Sai da semente: continuar uma partida guardada não troca ninguém de nome. */
+  readonly names: readonly string[];
   private debt = 0;
 
   constructor(readonly plan: Plan) {
     this.match = createMatch({ mapSeed: plan.mapSeed, seed: plan.seed, empires: cast(plan.castSeed, plan.me, plan.empires), choiceSec: plan.choiceSec });
     this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES.equilibrado, plan.difficulty, plan.seed) : null));
     this.history = new History(this.match);
+    this.names = new Rng(plan.castSeed * 31 + 11).shuffle([...NICKS]).slice(0, this.match.empires.length);
   }
 
   /** Avança o tempo real e devolve a fração do próximo passo, para interpolar. */

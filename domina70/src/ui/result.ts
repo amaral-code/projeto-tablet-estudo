@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { iconSvg } from '../render/art/icons';
 import { Miniature } from '../render/miniature';
 import type { EndCause, Match } from '../sim/types';
-import { el, empireName, empireTag } from './hud';
+import { el, empireTag } from './hud';
 
 export interface Outcome {
   won: boolean;
@@ -24,7 +24,8 @@ export class ResultScreen {
   onFresh: () => void = () => {};
   private raf = 0;
 
-  show(m: Match, history: History, me: number, out: Outcome, record: boolean, gold: number): void {
+  /** `names`: apelido de cada império, com "Você" no lugar da pessoa. */
+  show(m: Match, names: readonly string[], history: History, me: number, out: Outcome, record: boolean, gold: number): void {
     const e = m.empires[me];
     const best = Math.floor(e.bestShare * 100);
     const sec = Math.floor(m.tick / TICK_RATE);
@@ -35,13 +36,13 @@ export class ResultScreen {
     const rank = m.empires
       .slice()
       .sort((a, b) => Number(b.alive) - Number(a.alive) || b.cells - a.cells || a.place - b.place)
-      .map((o) => `<li class="${o.id === me ? 'me' : ''}">${empireTag(o.id, o.bot)}<span>${Math.floor((o.cells / m.map.conquerable) * 100)}%</span></li>`)
+      .map((o) => `<li class="${o.id === me ? 'me' : ''}">${empireTag(o.id, names[o.id])}<span>${Math.floor((o.cells / m.map.conquerable) * 100)}%</span></li>`)
       .join('');
     const rematch = out.cause === 'throne' && !out.won;
     const again = el('button', 'cta', t(rematch ? 'rematch' : 'again'));
     again.onclick = () => this.onAgain();
     card.append(
-      el('h1', '', title(out, e.place)),
+      el('h1', '', title(out, e.place, names)),
       el('div', 'best', `<strong>${best}<span>%</span></strong><small>${record ? t('record') : t('best')}</small>`),
     );
     const mid = el('div', 'mid');
@@ -112,9 +113,9 @@ export class ResultScreen {
   }
 }
 
-function title(out: Outcome, place: number): string {
+function title(out: Outcome, place: number, names: readonly string[]): string {
   if (out.won) return t(out.cause === 'share' ? 'winShare' : out.cause === 'last' ? 'winLast' : 'winTime');
-  if (out.cause === 'throne') return t('loseThroneBy', { name: empireName(out.by) });
+  if (out.cause === 'throne') return t('loseThroneBy', { name: names[out.by] });
   if (out.cause === 'time') return t('loseTime', { place });
-  return t('loseShare', { name: empireName(out.by) });
+  return t('loseShare', { name: names[out.by] });
 }

@@ -128,7 +128,6 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
       { name: `house${i}-4`, box: [-1.5, -2.35, 1.7, 0.5], paint: (c) => P.house(c, look, 4) },
       { name: `house${i}-5`, box: [-1.6, -3.55, 1.6, 0.55], paint: (c) => P.house(c, look, 5) },
       { name: `gate${i}`, box: [-0.45, -1.75, 0.45, 0.5], paint: (c) => P.gate(c, look) },
-      { name: `bot${i}`, box: [-0.48, -0.32, 0.48, 0.32], paint: (c) => P.botTag(c, look) },
     );
   });
   for (const ch of GLYPHS) {

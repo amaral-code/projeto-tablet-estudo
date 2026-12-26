@@ -309,17 +309,33 @@ export function arrowShot(c: C): void {
   poly(c, [[0.2, -0.12], [0.46, 0], [0.2, 0.12]], '#E3E9F6', 0.055);
   poly(c, [[-0.46, -0.12], [-0.26, -0.03], [-0.26, 0.03], [-0.46, 0.12], [-0.4, 0]], '#E8362F', 0.045);
 }
-/** Etiqueta BOT que fica em cima da cabeça do herói. */
-export function botTag(c: C, look: EmpireLook): void {
-  curve(c, 'M-.42 -.17C-.42 -.24 -.38 -.26 -.34 -.26L.34 -.26C.38 -.26 .42 -.24 .42 -.17L.42 .17C.42 .24 .38 .26 .34 .26L-.34 .26C-.38 .26 -.42 .24 -.42 .17Z', look.dark, 0.05, 0);
-  c.save();
+/** Altura da plaquinha com o apelido, em células. */
+const NICK_TALL = 0.6;
+/** Plaquinha com o símbolo e o apelido de um rival, desenhada na hora porque cada partida tem os seus. `px`: pontos por célula. */
+export function nickPlate(name: string, look: EmpireLook, px: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  const c = canvas.getContext('2d')!;
+  const font = "800 34px 'Cairo Variable', sans-serif";
+  c.font = font;
+  const text = c.measureText(name).width / 100;
+  const wide = text + 0.62;
+  canvas.width = Math.ceil((wide + 0.1) * px);
+  canvas.height = Math.ceil(NICK_TALL * px);
+  c.scale(px, px);
+  c.beginPath();
+  c.roundRect(0.05, 0.05, wide, NICK_TALL - 0.1, 0.13);
+  c.fillStyle = look.dark;
+  c.fill();
+  c.lineWidth = 0.05;
+  c.strokeStyle = INK;
+  c.stroke();
+  symbol(c, look, 0.29, NICK_TALL / 2, 0.27, '#fff');
   c.scale(1 / 100, 1 / 100);
-  c.font = "800 34px 'Cairo Variable', sans-serif";
-  c.textAlign = 'center';
+  c.font = font;
   c.textBaseline = 'middle';
   c.fillStyle = '#fff';
-  c.fillText('BOT', 0, 3);
-  c.restore();
+  c.fillText(name, 49, NICK_TALL * 50 + 3);
+  return canvas;
 }
 
 // ---------------------------------------------------------------- terrenos e efeitos

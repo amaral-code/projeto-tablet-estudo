@@ -5,6 +5,7 @@ export const en: Record<TextId, string> = {
   again: 'Play again',
   rematch: 'Rematch',
   goalLine: 'Take {goal}% of the map or break every house',
+  rivals: 'You against {n} computer rivals',
   langName: 'English',
   langSwitch: 'Change language',
   ofGoal: 'goal {goal}%',
@@ -156,7 +157,6 @@ export const en: Record<TextId, string> = {
   statTamed: 'animals tamed',
   statThrones: 'houses broken',
   you: 'You',
-  bot: 'BOT',
   replay: 'Map replay',
   noWebgl: 'This browser cannot open the game: WebGL is missing. Update it or try another one.',
 };

@@ -23,13 +23,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, h
   return e;
 }
 
-export function empireName(id: number): string {
-  return EMPIRE_LOOKS[id].name || t('you');
-}
-/** Nome com a etiqueta BOT: ninguém confunde bot com pessoa. */
-export function empireTag(id: number, bot: boolean): string {
+/** Apelido do império numa plaquinha com a cor e o símbolo dele. */
+export function empireTag(id: number, name: string): string {
   const l = EMPIRE_LOOKS[id];
-  return `<b class="tag" style="--c:${l.color};--d:${l.dark}">${symbolSvg(l.symbol)}${empireName(id)}${bot ? `<em>${t('bot')}</em>` : ''}</b>`;
+  return `<b class="tag" style="--c:${l.color};--d:${l.dark}">${symbolSvg(l.symbol)}${name}</b>`;
 }
 
 /** Placar da partida: porcentagem grande, corrida até a meta, recursos, tempo, minimapa, dica e avisos. */

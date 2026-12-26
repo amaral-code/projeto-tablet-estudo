@@ -3,6 +3,7 @@ export const pt = {
   again: 'Jogar de novo',
   rematch: 'Revanche',
   goalLine: 'Tome {goal}% do mapa ou derrube todas as casas',
+  rivals: 'Você contra {n} rivais do computador',
   langName: 'Português',
   langSwitch: 'Mudar idioma',
   ofGoal: 'meta {goal}%',
@@ -154,7 +155,6 @@ export const pt = {
   statTamed: 'animais domados',
   statThrones: 'casas quebradas',
   you: 'Você',
-  bot: 'BOT',
   replay: 'Replay do mapa',
   noWebgl: 'Este navegador não abre o jogo: falta WebGL. Atualize o navegador ou tente outro.',
 } as const;

@@ -85,7 +85,11 @@ test('partida acelerada chega à tela final e joga de novo', async ({ page }) =>
   await playUntilEnd(page, 90);
   await expect(page.locator('.result.on h1')).toBeVisible();
   await expect(page.locator('.result .replay')).toBeVisible();
-  await expect(page.locator('.result .tag em')).toHaveCount(5);
+  // Cinco rivais, cinco apelidos diferentes, e a pessoa é "Você".
+  const names = (await page.locator('.result .tag').allTextContents()).map((n) => n.trim());
+  expect(names).toHaveLength(6);
+  expect(new Set(names).size).toBe(6);
+  expect(names).toContain('Você');
   await page.screenshot({ path: test.info().outputPath('final.png') });
   await page.evaluate(() => ((window as any).domina.stage.speed = 1));
   await page.locator('.result .cta').click();

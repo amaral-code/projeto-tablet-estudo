@@ -48,7 +48,7 @@ npm run local        # tudo na máquina, com a entrada simulada
 - Campo novo em `Match`, `Unit` ou `Bot` que muda durante a partida precisa entrar em `src/game/snapshot.ts`; o teste de guardar e continuar acusa. Se o formato mudar, suba `FORMAT`.
 - Salvamento (`domina70`) só muda de versão com migração em `migrate` e teste. Nunca perca o que a pessoa ganhou.
 - Texto visível só em `src/i18n/`, sempre em português do Brasil e inglês.
-- Bot sempre aparece com a etiqueta BOT.
+- Rival tem apelido (`src/config/nicks.ts`), sorteado pela semente da partida, sem etiqueta BOT: pedido da pessoa dona do jogo em 26/12/2026. A tela inicial continua dizendo que os rivais são do computador; não tire essa linha enquanto não houver partida entre pessoas. Quando houver, quem é pessoa e quem é computador tem de ser distinguível.
 - Arquivo de arte, fonte ou som só entra com origem e licença em `docs/ASSETS.md`.
 - Nenhuma chave no código. O jogo nunca tem tela, link ou código do painel.
 - Evento novo ou campo novo entra primeiro em `src/services/events.ts`; nenhum campo pode apontar para uma pessoa ou um aparelho.

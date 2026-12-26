@@ -13,7 +13,8 @@ import { RELICS } from '../config/relics';
 import { LAND, MOUNTAIN, NEUTRAL, WATER, type Match, type ResourceKind, type ResourceNode, type SimEvent, type Site, type Unit } from '../sim/types';
 import { heroOf, ownerAt, ticks } from '../sim/units';
 import { worksNear, type WorkKind } from '../sim/works';
-import { buildAtlas, paintHeroes, type Atlas } from './art/atlas';
+import { ART, buildAtlas, paintHeroes, type Atlas } from './art/atlas';
+import { nickPlate } from './art/pieces';
 import { Effects, Label, Pool, SCALE } from './fx';
 import { CELL, Ground } from './ground';
 import { ICE, MAGMA, waterKinds } from '../sim/water';
@@ -40,11 +41,11 @@ interface UnitView {
   /** Onde está desenhado: a tropa desliza até a posição da regra, sem os trancos de quem se encosta. */
   x: number;
   y: number;
-  /** Só o herói: o que leva na mão e a etiqueta BOT. */
+  /** Só o herói: o que leva na mão. A estrela de quem evoluiu usa `tag`. */
   tool: Phaser.GameObjects.Image | null;
   toolFrame: string;
   tag: Phaser.GameObjects.Image | null;
-  /** Relíquias do rival, em cima da etiqueta. */
+  /** Relíquias do rival, em cima do apelido. */
   badges: Phaser.GameObjects.Image[];
 }
 interface SiteView {
@@ -91,6 +92,8 @@ export class Stage extends Phaser.Scene {
   private lines!: Phaser.GameObjects.Graphics;
   /** Raios: por cima de todo mundo. */
   private sky!: Phaser.GameObjects.Graphics;
+  /** Apelido de cada império, um desenho por partida. */
+  private nicks: Phaser.GameObjects.Image[] = [];
   private bolts: { pts: number[]; age: number; storm: boolean }[] = [];
   private flames: Phaser.GameObjects.Image[] = [];
   private seller: { body: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; sign: Phaser.GameObjects.Image; walk: number } | null = null;
@@ -172,6 +175,11 @@ export class Stage extends Phaser.Scene {
     this.sheet.refresh();
     this.ground = new Ground(this, m, this.looks, ++this.groundId);
     this.plantDecor(m);
+    this.nicks = session.names.map((name, i) => {
+      const key = `apelido-${this.groundId}-${i}`;
+      this.textures.addCanvas(key, nickPlate(name, this.looks[i], ART));
+      return this.add.image(0, 0, key).setScale(SCALE * 1.18).setDepth(TOP - 3).setVisible(false);
+    });
     for (const n of m.nodes) {
       const img = this.pool.take(nodeFrame(m, n, n.left > 0));
       img.setPosition(n.x * CELL, (n.y + 0.25) * CELL).setDepth(depthAt(n.y + 0.25));
@@ -194,6 +202,12 @@ export class Stage extends Phaser.Scene {
   private close(): void {
     this.ground?.destroy();
     this.ground = null;
+    for (const n of this.nicks) {
+      const { key } = n.texture;
+      n.destroy();
+      this.textures.remove(key);
+    }
+    this.nicks = [];
     this.fx.clear();
     for (const v of this.units.values()) this.dropUnit(v);
     this.units.clear();
@@ -581,6 +595,8 @@ export class Stage extends Phaser.Scene {
   // ------------------------------------------------------------ unidades
 
   private drawUnits(m: Match, alpha: number, dt: number): void {
+    // Quem caiu não deixa o nome no ar.
+    for (const n of this.nicks) n.setVisible(false);
     const me = this.human >= 0 ? heroOf(m, this.human) : null;
     if (this.halo) this.halo.setVisible(false);
     for (const u of m.units) {
@@ -733,7 +749,7 @@ export class Stage extends Phaser.Scene {
     for (const img of [v.body, v.shadow, v.tool, v.tag, ...v.badges]) if (img) this.pool.give(img);
   }
 
-  /** A ferramenta fica na mão e gira no golpe. Herói de bot leva a etiqueta em cima da cabeça. */
+  /** A ferramenta fica na mão e gira no golpe. Rival leva o apelido em cima da cabeça. */
   private dressHero(m: Match, u: Unit, v: UnitView, x: number, y: number, size: number): void {
     const frame = `tool-${u.tool}`;
     v.tool ??= this.pool.take(frame);
@@ -755,12 +771,11 @@ export class Stage extends Phaser.Scene {
       .setDepth(v.body.depth + 0.05)
       .setVisible(this.onScreen(x, y, 2));
     if (!m.empires[u.owner].bot) return;
-    v.tag ??= this.pool.take(`bot${u.owner}`);
     const show = this.onScreen(x, y, 2);
-    v.tag.setPosition(x * CELL, (y - 2.52) * CELL).setDepth(TOP - 3).setScale(SCALE).setVisible(show);
+    this.nicks[u.owner].setPosition(x * CELL, (y - 2.52) * CELL).setVisible(show);
     const { relics } = m.empires[u.owner];
     while (v.badges.length < relics.length) v.badges.push(this.pool.take(`i-r-${relics[v.badges.length]}`));
-    v.badges.forEach((b, i) => b.setPosition((x + (i - (relics.length - 1) / 2) * 0.5) * CELL, (y - 3.06) * CELL).setDepth(TOP - 3).setScale(SCALE * 0.6).setVisible(show));
+    v.badges.forEach((b, i) => b.setPosition((x + (i - (relics.length - 1) / 2) * 0.5) * CELL, (y - 3.12) * CELL).setDepth(TOP - 3).setScale(SCALE * 0.6).setVisible(show));
   }
 
   private bar(x: number, y: number, width: number, part: number, color: number, show: boolean, thick = 1): void {

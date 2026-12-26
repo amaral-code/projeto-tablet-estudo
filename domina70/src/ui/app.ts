@@ -1,6 +1,6 @@
 import { TICK_RATE } from '../config/balance';
 import { EASY_MATCHES } from '../config/bots';
-import { EMPIRE_LOOKS } from '../config/empires';
+import { EMPIRE_LOOKS, PHASE1 } from '../config/empires';
 import { planMatch, Session, type Plan } from '../game/session';
 import { pack, peek, salvage, unpack } from '../game/snapshot';
 import { buzz, Sound } from '../audio/sound';
@@ -25,7 +25,7 @@ import type { Match, SimEvent, Tool } from '../sim/types';
 import { heroOf } from '../sim/units';
 import type { TextId } from '../i18n';
 import { nextHint, type Hint } from './guide';
-import { el, empireName, empireTag, Hud } from './hud';
+import { el, empireTag, Hud } from './hud';
 import { Controls } from './input';
 import { ResultScreen, type Outcome } from './result';
 import { RelicScreen } from './relics';
@@ -239,7 +239,7 @@ export class App {
     const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : t('goalLine', { goal: BALANCE.match.winShare * 100 });
     const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><button class="lang fresh">${t('newMatch')}</button>` : `<button class="cta play">${t('play')}</button>`;
     const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t('savedOld')}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
-    this.title.innerHTML = `${logo}<div class="bottom">${notice}<p>${line}</p>${cta}<button class="open-shop">${heroPortrait(EMPIRE_LOOKS[ME], me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><div class="pair"><button class="lang options">${t('options')}</button><button class="lang flip" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div></div>`;
+    this.title.innerHTML = `${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small></p>${cta}<button class="open-shop">${heroPortrait(EMPIRE_LOOKS[ME], me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><div class="pair"><button class="lang options">${t('options')}</button><button class="lang flip" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div></div>`;
     if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
     this.title.classList.add('on');
     (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => (this.saved ? this.goOn(this.saved) : this.start());
@@ -348,6 +348,14 @@ export class App {
   // ------------------------------------------------------------ relíquias
 
   /** Três cartas na mesa. Contra bots a partida espera; no modo sem pausa ela segue e o tempo corre. */
+  /** Apelido de cada rival; a pessoa é sempre "Você". */
+  private get names(): string[] {
+    return this.session.names.map((n, i) => (i === ME ? t('you') : n));
+  }
+  private tag(id: number): string {
+    return empireTag(id, this.names[id]);
+  }
+
   private offer(): void {
     const m = this.session.match;
     const e = m.empires[ME];
@@ -512,7 +520,7 @@ export class App {
       const pct = Math.floor(share(m, lead.id) * 100);
       if (lead.id !== ME && pct >= 50 && pct >= this.warned + 5) {
         this.warned = pct;
-        this.hud.toast(t('leaderWarning', { name: empireTag(lead.id, lead.bot), pct }), 'bad');
+        this.hud.toast(t('leaderWarning', { name: this.tag(lead.id), pct }), 'bad');
       }
     }
   }
@@ -602,7 +610,7 @@ export class App {
             const species = speciesName(u.species, u.giant);
             if (e.empire === ME) this.chose(e.unit, 'tame');
             if (e.empire === ME) this.hud.toast(t('tamed', { name: `<b>${petName(e.unit)}</b>`, species }), 'good');
-            else if (u.giant) this.hud.toast(t('bigTaken', { name: empireTag(e.empire, true), species }), 'info', 'gigante', 8);
+            else if (u.giant) this.hud.toast(t('bigTaken', { name: this.tag(e.empire), species }), 'info', 'gigante', 8);
           }
           break;
         case 'power': {
@@ -674,8 +682,8 @@ export class App {
           break;
         case 'eliminated':
           if (e.empire === ME) this.close({ won: false, cause: 'throne', by: e.by });
-          else if (e.by === ME) this.hud.toast(t('youTookThrone', { name: empireTag(e.empire, true) }), 'good');
-          else this.hud.toast(t('empireFell', { name: empireTag(e.empire, true) }), 'info');
+          else if (e.by === ME) this.hud.toast(t('youTookThrone', { name: this.tag(e.empire) }), 'good');
+          else this.hud.toast(t('empireFell', { name: this.tag(e.empire) }), 'info');
           break;
         case 'end':
           if (this.endIn < 0) this.close({ won: e.winner === ME, cause: e.cause, by: e.winner });
@@ -736,11 +744,10 @@ export class App {
     this.save.best = Math.max(this.save.best, best);
     const gold = this.wardrobe.reward(m, ME, this.outcome!.won);
     this.storage.save(this.save);
-    this.result.show(m, this.session.history, ME, this.outcome!, record, gold);
+    this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold);
   }
 }
 
-export { empireName };
 
 function clock(sec: number): string {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;

@@ -36,8 +36,9 @@ async function boot(): Promise<void> {
   const engine = await startEngine(stageBox, EMPIRE_LOOKS);
   const { stage } = engine;
   const app = new App(root, engine, storage, metrics, account);
-  // Porta de teste: só existe com ?teste na URL. Não muda regra, só lê o estado e acelera o relógio.
-  if (new URLSearchParams(location.search).has('teste')) {
+  // Porta de teste: só existe em desenvolvimento e no `npm run build:teste`. No jogo das pessoas este trecho nem é compilado:
+  // as lojas não aceitam função escondida.
+  if ((import.meta.env.DEV || import.meta.env.VITE_PORTA_TESTE) && new URLSearchParams(location.search).has('teste')) {
     // `?teste&escolha=8` experimenta a escolha sem pausa, que é para partidas entre pessoas.
     app.choiceSec = Number(new URLSearchParams(location.search).get('escolha')) || 0;
     const { Bot } = await import('./ai/bot');

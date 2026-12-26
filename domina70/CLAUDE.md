@@ -9,11 +9,11 @@ npm install
 npm run dev          # abre em http://localhost:5173 e na rede local
 npm run typecheck
 npm test             # regras do jogo (Vitest)
-npm run build
-npm run test:e2e     # joga no navegador em 390 x 844 (Playwright; rode o build antes)
+npm run build        # o jogo das pessoas, sem porta de teste
+npm run build:teste && npm run test:e2e     # joga no navegador em 390 x 844; os testes entram por `?teste`, que só existe neste build
 npm run simulate -- --matches 160 --vs out/antes.json   # partidas só de bots, antes e depois nas mesmas sementes
 npm run check        # tipos + testes + build, obrigatório antes de cada commit
-node tools/perf.mjs --qualidade low --lotado 200   # tempo por quadro, memória e abertura, com o processador 6x mais lento
+node tools/perf.mjs --qualidade low --lotado 200   # precisa do build:teste; tempo por quadro, memória e abertura, com o processador 6x mais lento
 npx tsx tools/carga.ts --partidas 60     # quantas partidas cabem num servidor ao mesmo tempo, se um dia houver um
 npm run apk          # APK de teste em android/app/build/outputs/apk/debug (precisa do SDK do Android; docs/APK.md)
 

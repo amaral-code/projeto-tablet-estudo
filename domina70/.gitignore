@@ -7,3 +7,13 @@ out/
 .env.*
 !.env.example
 *.log
+# Segredos: chaves de assinatura do aplicativo, dos servidores e do Google.
+.dev.vars*
+.segredos/
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pem
+google-services.json
+GoogleService-Info.plist

@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm run test",
-    "game": "cd .. && VITE_CONTA_URL=http://127.0.0.1:8791 VITE_GOOGLE_CLIENT_ID=jogo-local.apps.googleusercontent.com vite build --outDir out/dist-conta --emptyOutDir",
+    "game": "cd .. && VITE_PORTA_TESTE=1 VITE_CONTA_URL=http://127.0.0.1:8791 VITE_GOOGLE_CLIENT_ID=jogo-local.apps.googleusercontent.com vite build --outDir out/dist-conta --emptyOutDir",
     "test:e2e": "playwright test --trace off"
   },
   "dependencies": {

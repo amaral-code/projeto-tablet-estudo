@@ -1,9 +1,40 @@
 import { readFileSync } from 'node:fs';
+import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8')) as { version: string };
 
-export default defineConfig({
+/**
+ * Lista do que a página pode carregar e com quem pode falar. Código de fora injetado na página não roda, e nada sai
+ * para endereço que não esteja aqui. Só entra no jogo pronto: o servidor de desenvolvimento precisa de mais liberdade.
+ */
+function guard(mode: string): Plugin {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const origins = [env.VITE_CONTA_URL, env.VITE_COLETOR_URL].filter(Boolean).map((u) => new URL(u).origin);
+  const google = env.VITE_CONTA_URL && env.VITE_GOOGLE_CLIENT_ID ? 'https://accounts.google.com/gsi/' : '';
+  const rules: Record<string, string[]> = {
+    'default-src': ["'none'"],
+    'script-src': ["'self'", google && `${google}client`],
+    'style-src': ["'self'", "'unsafe-inline'", google && `${google}style`],
+    'img-src': ["'self'", 'data:', 'blob:'],
+    'font-src': ["'self'"],
+    'connect-src': ["'self'", 'data:', 'blob:', ...origins, google],
+    'frame-src': [google || "'none'"],
+    'object-src': ["'none'"],
+    'base-uri': ["'none'"],
+    'form-action': ["'none'"],
+  };
+  const content = Object.entries(rules).map(([k, v]) => `${k} ${v.filter(Boolean).join(' ')}`).join('; ');
+  return {
+    name: 'guarda',
+    apply: 'build',
+    // Quem hospeda o link de teste já tem a própria lista e põe código dele na página: lá a nossa atrapalha.
+    transformIndexHtml: () => (env.VITE_SEM_GUARDA ? [] : [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' }]),
+  };
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [guard(mode)],
   // Caminhos relativos: o mesmo build serve para link, pasta e aplicativo (Capacitor).
   base: './',
   define: { __APP_VERSION__: JSON.stringify(version) },
@@ -18,4 +49,4 @@ export default defineConfig({
     },
   },
   test: { include: ['tests/unit/**/*.test.ts'] },
-});
+}));

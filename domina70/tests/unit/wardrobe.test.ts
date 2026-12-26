@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHOP } from '../../src/config/shop';
 import { Wardrobe } from '../../src/game/wardrobe';
+import { cleanProgress, progressOf } from '../../src/services/progress';
 import { migrate, type SaveData } from '../../src/services/storage';
 
 const fresh = (extra: Partial<SaveData> = {}): SaveData => ({ ...migrate({}), ...extra });
@@ -31,6 +32,14 @@ describe('loja', () => {
     expect(w.loadout.fast).toBe(true);
     expect(w.adWatched()).toBe('gold');
     expect(s.gold).toBe(SHOP.adGold);
+  });
+  it('salvamento mexido à mão nunca trava a conta: tudo volta para dentro do que ela aceita', () => {
+    const junk = JSON.parse('{"v":3,"gold":1e999,"matches":-4,"wins":"9","best":7,"ads":1e12,"outfit":2.5,"hero":"__proto__","owned":["novato-0","novato-0","<img src=x>",5,"maga-0"]}') as Partial<SaveData>;
+    const s = migrate(junk);
+    const w = new Wardrobe(s);
+    expect(cleanProgress(progressOf(s))).not.toBeNull();
+    expect(s.owned).toEqual(['novato-0', 'maga-0']);
+    expect(w.loadout.hero).toBe('novato');
   });
   it('salvamento estragado volta para o novato', () => {
     expect(new Wardrobe(fresh({ owned: [], hero: 'xyz', outfit: 9 })).loadout).toEqual({ hero: 'novato', outfit: 0, fast: false });

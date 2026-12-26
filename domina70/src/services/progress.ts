@@ -12,9 +12,9 @@ export interface Progress {
 }
 
 export const START: Readonly<Progress> = { gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, matches: 0, wins: 0, best: 0, ads: 0 };
-const PIECE = /^[a-z]{2,24}-\d{1,2}$/;
-const MAX_PIECES = 400;
-const MAX_COUNT = 1e9;
+export const PIECE = /^[a-z]{2,24}-\d{1,2}$/;
+export const MAX_PIECES = 400;
+export const MAX_COUNT = 1e9;
 
 export function progressOf(p: Progress): Progress {
   return { gold: p.gold, owned: [...p.owned], hero: p.hero, outfit: p.outfit, matches: p.matches, wins: p.wins, best: p.best, ads: p.ads };

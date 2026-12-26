@@ -1,4 +1,5 @@
 import { QUALITY_IDS, type QualityId } from '../config/quality';
+import { MAX_COUNT, MAX_PIECES, PIECE } from './progress';
 
 /** Salvamento no aparelho. Se o navegador bloquear, o jogo segue sem lembrar. */
 export interface SaveData {
@@ -47,19 +48,20 @@ const EMPTY: SaveData = {
 
 /** Aceita qualquer versão antiga: o que falta nasce com o valor de fábrica e nada do que a pessoa ganhou se perde. */
 export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): SaveData {
-  const count = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
+  // Dentro do que a conta aceita: um número absurdo guardado aqui faria a conta recusar todo envio dali em diante.
+  const count = (v: unknown) => Math.min(MAX_COUNT, Math.max(0, Math.floor(Number(v) || 0)));
   const words = (v: unknown, none: string[]) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [...none]);
   return {
     v: 3,
     matches: count(raw.matches),
     wins: count(raw.wins),
-    best: Number(raw.best) || 0,
+    best: Math.min(1, Math.max(0, Number(raw.best) || 0)),
     lang: raw.lang === 'pt' || raw.lang === 'en' ? raw.lang : null,
     shake: raw.shake === true && Number(raw.v) >= 2,
     jolt: raw.jolt !== false,
     quality: QUALITY_IDS.find((q) => q === raw.quality) ?? 'auto',
     gold: count(raw.gold),
-    owned: words(raw.owned, EMPTY.owned),
+    owned: [...new Set(words(raw.owned, EMPTY.owned).filter((o) => PIECE.test(o)))].slice(0, MAX_PIECES),
     hero: typeof raw.hero === 'string' ? raw.hero : EMPTY.hero,
     outfit: count(raw.outfit),
     ads: count(raw.ads),

@@ -24,7 +24,7 @@ A tela aparece uma vez, na primeira abertura. Depois fica no botão **Entrar** (
 - **Código no lugar de senha.** Não há senha para vazar, esquecer ou repetir de outro site, e o e-mail já fica confirmado.
 - **O e-mail não é guardado.** O banco tem só uma marca embaralhada com uma chave secreta (HMAC), que reconhece a pessoa mas não vira e-mail de novo. Também não guarda nome, foto nem IP. No aparelho fica o e-mail com o meio tapado.
 - **Servidor e banco separados do painel.** O painel continua sem saber quem é ninguém.
-- **Limites:** um código por minuto e cinco por hora para cada e-mail, cinco tentativas por código, 10 minutos de validade, teto de e-mails por dia.
+- **Limites:** um código por minuto e cinco por hora para cada e-mail, três pedidos por minuto por endereço de internet, cinco tentativas por código, 10 minutos de validade, teto de e-mails por dia, dez aparelhos por conta.
 
 ## Onde está
 

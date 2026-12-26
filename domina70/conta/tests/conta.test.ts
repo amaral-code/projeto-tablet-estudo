@@ -236,6 +236,29 @@ describe('proteções', () => {
     await tight.stop();
   });
 
+  it('pedir código tem freio próprio, e não trava quem já está digitando o seu', async () => {
+    const tight = await startStack({ origins: GAME, limitMail: 3 });
+    const all = [];
+    for (let i = 0; i < 5; i++) all.push((await call('POST /codigo', { mail: someone() }, undefined, {}, tight)).status);
+    expect(all).toEqual([204, 204, 204, 429, 429]);
+    expect((await call('POST /entrar', { mail: tight.mails[0].to, code: tight.mails[0].code }, undefined, {}, tight)).status).toBe(200);
+    // Outra pessoa, de outro lugar, continua conseguindo.
+    expect((await call('POST /codigo', { mail: someone() }, undefined, { 'cf-connecting-ip': '10.0.0.2' }, tight)).status).toBe(204);
+    await tight.stop();
+  });
+
+  it('dez aparelhos por conta: o seguinte tira o mais antigo', async () => {
+    const mail = someone();
+    const first = await enter(mail);
+    const tokens = [];
+    for (let i = 0; i < 10; i++) {
+      await age(3_700_000);
+      tokens.push((await enter(mail)).token);
+    }
+    expect((await call('GET /progresso', undefined, first.token)).status).toBe(401);
+    for (const t of tokens) expect((await call('GET /progresso', undefined, t)).status).toBe(200);
+  });
+
   it('a faxina do dia joga fora só o que venceu', async () => {
     const mail = someone();
     const a = await enter(mail);

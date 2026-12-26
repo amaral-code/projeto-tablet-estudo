@@ -13,14 +13,20 @@
       "workers_dev": true,
       "vars": { "ORIGINS": "http://localhost:5173,https://localhost", "GOOGLE_IDS": "", "MAIL_FROM": "", "MAX_MAILS_DAY": "50" },
       "d1_databases": [{ "binding": "DB", "database_name": "domina-contas-teste", "database_id": "PREENCHER-TESTE", "migrations_dir": "migrations" }],
-      "ratelimits": [{ "name": "LIMIT", "namespace_id": "8101", "simple": { "limit": 20, "period": 60 } }],
+      "ratelimits": [
+        { "name": "LIMIT", "namespace_id": "8101", "simple": { "limit": 20, "period": 60 } },
+        { "name": "LIMIT_MAIL", "namespace_id": "8103", "simple": { "limit": 3, "period": 60 } }
+      ],
       "triggers": { "crons": ["17 6 * * *"] }
     },
     "producao": {
       "workers_dev": true,
       "vars": { "ORIGINS": "https://localhost,capacitor://localhost", "GOOGLE_IDS": "", "MAIL_FROM": "", "MAX_MAILS_DAY": "90" },
       "d1_databases": [{ "binding": "DB", "database_name": "domina-contas", "database_id": "PREENCHER-PRODUCAO", "migrations_dir": "migrations" }],
-      "ratelimits": [{ "name": "LIMIT", "namespace_id": "8102", "simple": { "limit": 20, "period": 60 } }],
+      "ratelimits": [
+        { "name": "LIMIT", "namespace_id": "8102", "simple": { "limit": 20, "period": 60 } },
+        { "name": "LIMIT_MAIL", "namespace_id": "8104", "simple": { "limit": 3, "period": 60 } }
+      ],
       "triggers": { "crons": ["17 6 * * *"] }
     }
   }

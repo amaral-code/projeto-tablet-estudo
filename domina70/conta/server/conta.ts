@@ -15,6 +15,8 @@ const SESSION_LIFE = 180 * DAY;
 const SESSION_RENEW = 150 * DAY;
 const MAX_BODY = 24_000;
 const OPS_KEPT = 40;
+/** Aparelhos ligados à mesma conta. O décimo primeiro tira o que está parado há mais tempo. */
+const DEVICES = 10;
 const MAIL = /^[^\s@<>"',;:()[\]\\]{1,64}@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
@@ -62,6 +64,8 @@ export default {
         status,
         headers: {
           'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'strict-transport-security': 'max-age=31536000',
           vary: 'origin',
           ...(body ? { 'content-type': 'application/json' } : {}),
           ...(known ? { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE', 'access-control-max-age': '86400' } : {}),
@@ -76,7 +80,10 @@ export default {
     const route = `${request.method} ${pathname}`;
     const guarded = route === 'POST /codigo' || route === 'POST /entrar' || route === 'POST /google';
     // O IP só serve de chave para frear excesso, na memória. Não é gravado nem registrado.
-    if (guarded && env.LIMIT && !(await env.LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'sem-ip' })).success) return answer(429, { wait: 60 });
+    const from = { key: request.headers.get('cf-connecting-ip') ?? 'sem-ip' };
+    if (guarded && env.LIMIT && !(await env.LIMIT.limit(from)).success) return answer(429, { wait: 60 });
+    // Pedir código custa um e-mail: freio próprio, para uma pessoa só não gastar o teto do dia de todo mundo.
+    if (route === 'POST /codigo' && env.LIMIT_MAIL && !(await env.LIMIT_MAIL.limit(from)).success) return answer(429, { wait: 60 });
 
     let body: Record<string, unknown> = {};
     if (request.method === 'POST' || request.method === 'PUT') {
@@ -220,6 +227,7 @@ async function enter(env: Env, who: string[], now: number): Promise<object> {
   await env.DB.batch([
     ...who.map((w) => env.DB.prepare('INSERT INTO logins VALUES (?, ?) ON CONFLICT DO NOTHING').bind(w, id)),
     env.DB.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(await seal(env, `token:${token}`), id, now + SESSION_LIFE),
+    env.DB.prepare('DELETE FROM sessions WHERE player = ?1 AND token NOT IN (SELECT token FROM sessions WHERE player = ?1 ORDER BY expires DESC, rowid DESC LIMIT ?2)').bind(id, DEVICES),
   ]);
   const p = await player(env, id);
   return { token, player: id, rev: p?.rev ?? 0, save: p?.save ? JSON.parse(p.save) : null };

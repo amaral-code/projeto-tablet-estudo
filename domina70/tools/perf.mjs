@@ -1,5 +1,5 @@
 /**
- * Mede o jogo pronto (`npm run build`) num navegador com o processador mais lento de propósito.
+ * Mede o jogo pronto (`npm run build:teste`) num navegador com o processador mais lento de propósito.
  *   node tools/perf.mjs [--rotulo nome] [--lento 6] [--partidas 5] [--json arquivo]
  * Serve para comparar uma versão com a outra. Não substitui um celular de verdade: aqui a placa de vídeo é simulada.
  */

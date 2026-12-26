@@ -181,6 +181,8 @@ describe('desastres', () => {
 
   it('os quatro aparecem antes de algum se repetir, um de cada vez', () => {
     const m = newMatch(21);
+    // Com o chefe no mapa os desastres esperam; aqui só interessam eles.
+    m.bossAt = -1;
     const order: DisasterId[] = [];
     let open = 0;
     for (let t = 0; t < 700 * TICK_RATE && !m.over; t++) {

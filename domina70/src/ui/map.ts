@@ -1,10 +1,14 @@
 import { EMPIRE_LOOKS } from '../config/empires';
+import { DISASTER_IDS, type DisasterId } from '../config/disasters';
+import type { StormCall } from '../config/items';
 import { growth } from '../game/growth';
 import type { Session } from '../game/session';
 import { t } from '../i18n';
-import { disasterName } from '../i18n/names';
+import { disasterName, rareName, speciesName } from '../i18n/names';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { Chart } from '../render/chart';
+import { bossUnit } from '../sim/boss';
+import { aimArea } from '../sim/disasters';
 import { heroOf } from '../sim/units';
 import { el, empireTag } from './hud';
 
@@ -15,6 +19,8 @@ const sharp = (w: number) => Math.min(9, Math.max(5, Math.round((Math.min(innerW
 export class MapScreen {
   readonly root = el('div', 'bigmap');
   onClose: () => void = () => {};
+  /** Desastre guardado: qual e onde. */
+  onStorm: (call: StormCall) => void = () => {};
 
   constructor() {
     this.root.setAttribute('role', 'dialog');
@@ -24,7 +30,8 @@ export class MapScreen {
     return this.root.classList.contains('on');
   }
 
-  open(s: Session, me: number, names: readonly string[]): void {
+  /** `aim`: em vez de só olhar, a pessoa escolhe o desastre e toca onde ele vai cair. */
+  open(s: Session, me: number, names: readonly string[], aim = false): void {
     const m = s.match;
     const { list, fresh } = growth(s);
     const { w, h } = m.map;
@@ -37,6 +44,10 @@ export class MapScreen {
     if (m.disaster) mini.icon(`d-${m.disaster.kind}`, m.disaster.x, m.disaster.y, 12);
     for (const o of m.orbs) if (o.kind === 'weapon') mini.icon('weapon', o.x, o.y, 7.5);
     for (const o of m.orbs) if (o.kind === 'gift') mini.icon('gift', o.x, o.y, 5);
+    const rare = m.orbs.find((o) => o.kind === 'rare');
+    if (rare) mini.icon(`r-${rare.item!}`, rare.x, rare.y, 7.5);
+    const boss = m.boss && (bossUnit(m) ?? (m.boss.unit < 0 ? m.boss : null));
+    if (boss) mini.icon('boss', boss.x, boss.y, 11);
 
     const sheet = el('div', 'sheet');
     sheet.style.setProperty('--w', String(w));
@@ -76,16 +87,63 @@ export class MapScreen {
     if (m.merchant) key.push([iconSvg('merchant'), t('mapMerchant')]);
     if (m.disaster) key.push([iconSvg(`d-${m.disaster.kind}`), disasterName(m.disaster.kind)]);
     if (m.orbs.some((o) => o.kind === 'gift')) key.push([iconSvg('gift'), t('mapGift')]);
+    if (rare) key.push([iconSvg(`r-${rare.item!}`), rareName(rare.item!)]);
+    if (boss) key.push([iconSvg('boss'), speciesName(m.boss!.kind, true)]);
 
-    const top = el('header', '', `<h2>${t('mapTitle')}</h2><button class="map-close" aria-label="${t('close')}">×</button>`);
+    const top = el('header', '', `<h2>${t(aim ? 'aimTitle' : 'mapTitle')}</h2><button class="map-close" aria-label="${t('close')}">×</button>`);
     top.querySelector('button')!.onclick = () => this.close();
-    const side = el('aside', '', `<p>${t('mapGrow')}</p><ol>${rows}</ol><ul>${key.map(([i, n]) => `<li>${i}${n}</li>`).join('')}</ul>`);
+    const side = aim ? this.aimer(s, sheet) : el('aside', '', `<p>${t('mapGrow')}</p><ol>${rows}</ol><ul>${key.map(([i, n]) => `<li>${i}${n}</li>`).join('')}</ul>`);
     // Tocar fora do quadro também fecha.
     const frame = el('div', 'map-frame');
     frame.append(sheet);
     this.root.replaceChildren(top, frame, side);
     this.root.setAttribute('aria-label', t('mapTitle'));
+    this.root.classList.toggle('aim', aim);
     this.root.classList.add('on');
+  }
+
+  /** Quatro desastres para escolher, a área marcada no mapa onde o dedo tocar, e um botão que solta. */
+  private aimer(s: Session, sheet: HTMLElement): HTMLElement {
+    const m = s.match;
+    const { w, h } = m.map;
+    let kind: DisasterId = 'meteoros';
+    let at: { x: number; y: number } | null = null;
+    const mark = el('div', 'aim-mark');
+    sheet.append(mark);
+    const side = el('aside', 'aimer');
+    const paint = () => {
+      const pick = DISASTER_IDS.map((id) => `<button data-kind="${id}" class="${id === kind ? 'on' : ''}" aria-pressed="${id === kind}">${iconSvg(`d-${id}`)}<span>${disasterName(id)}</span></button>`).join('');
+      side.innerHTML = `<div class="aim-kinds" role="group">${pick}</div><button class="cta fire"${at ? '' : ' disabled'}>${t(at ? 'aimFire' : 'aimTap')}</button><small>${t('aimWarn', { sec: m.cfg.disasters.warnSec })}</small>`;
+      for (const b of side.querySelectorAll<HTMLButtonElement>('.aim-kinds button')) {
+        b.onclick = () => {
+          kind = b.dataset.kind as DisasterId;
+          paint();
+        };
+      }
+      (side.querySelector('.fire') as HTMLButtonElement).onclick = () => {
+        if (!at) return;
+        const call = { kind, x: at.x, y: at.y };
+        this.close();
+        this.onStorm(call);
+      };
+      mark.classList.toggle('on', at !== null);
+      if (!at) return;
+      const a = aimArea(m, kind, at);
+      const [x0, y0, x1, y1] = a.radius ? [at.x - a.radius, at.y - a.radius, at.x + a.radius, at.y + a.radius] : a.box;
+      mark.classList.toggle('round', a.radius > 0);
+      mark.style.left = `${(x0 / w) * 100}%`;
+      mark.style.top = `${(y0 / h) * 100}%`;
+      mark.style.width = `${((x1 - x0) / w) * 100}%`;
+      mark.style.height = `${((y1 - y0) / h) * 100}%`;
+      mark.innerHTML = iconSvg(`d-${kind}`);
+    };
+    sheet.onclick = (ev) => {
+      const box = sheet.getBoundingClientRect();
+      at = { x: ((ev.clientX - box.left) / box.width) * w, y: ((ev.clientY - box.top) / box.height) * h };
+      paint();
+    };
+    paint();
+    return side;
   }
 
   close(): void {

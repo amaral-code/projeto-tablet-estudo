@@ -2,8 +2,12 @@ import type { HeroId } from './heroes';
 
 /** Loja fora da partida. Tudo se compra com ouro ganho jogando; anúncio é sempre escolha da pessoa. */
 export const SHOP = {
-  /** Preço das roupas 2 e 3 de um herói que a pessoa já tem. */
-  outfitPrice: [0, 90, 140],
+  /** Preço das roupas de um personagem que a pessoa já tem, da comum à lendária. */
+  outfitPrice: [0, 90, 140, 220, 380],
+  /** Pacote com todos os heróis: parte do preço dos que ainda faltam. Quem já tem alguns paga menos. */
+  packPart: 0.7,
+  /** Passe da Tempestade: um desastre por partida para jogar onde quiser. Compra-se uma vez. */
+  passPrice: 900,
   /** Ouro no fim da partida: uma base, um tanto por ponto do mapa, por casa quebrada e pela vitória. */
   goldBase: 15,
   goldPerPercent: 1,

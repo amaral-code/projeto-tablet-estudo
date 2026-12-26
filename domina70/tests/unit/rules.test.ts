@@ -3,7 +3,7 @@ import { BALANCE, TICK_RATE } from '../../src/config/balance';
 import { BIOMES } from '../../src/config/biomes';
 import { basePads, hitWall, houseOf, raiseHouse, raiseWall, ring } from '../../src/sim/base';
 import { SPECIES, SPECIES_IDS } from '../../src/config/species';
-import { HERO_IDS } from '../../src/config/heroes';
+import { HERO_IDS, HEROES, RARITY } from '../../src/config/heroes';
 import { POWER_IDS, powerOf, powersOf, type PowerKind } from '../../src/config/powers';
 import { hasteOf } from '../../src/sim/mods';
 import { attackUnit, damageSite, siege } from '../../src/sim/combat';
@@ -517,14 +517,16 @@ describe('poder do herói', () => {
   };
   const use = (m: Match) => run(m, 1, () => ({ dx: 0, dy: 0, power: true }));
 
-  it('cada herói tem cinco poderes só dele, e o primeiro já vem com ele', () => {
+  it('cinco poderes por lendário e pelo novato, quatro por épico, três pelos outros; o primeiro já vem com ele', () => {
     for (const h of HERO_IDS) {
-      expect(powersOf(h)).toHaveLength(5);
+      const { rarity } = HEROES[h];
+      const many = h === 'novato' || rarity === 'lendario' ? 5 : rarity === 'epico' ? 4 : 3;
+      expect(powersOf(h)).toHaveLength(many);
       expect(armed(h).empires[0].powers).toEqual([powersOf(h)[0]]);
       // Dentro do mesmo herói, nenhum desenho de botão se repete.
-      expect(new Set(powersOf(h).map((p) => powerOf(p).icon)).size).toBe(5);
+      expect(new Set(powersOf(h).map((p) => powerOf(p).icon)).size).toBe(many);
     }
-    expect(POWER_IDS).toHaveLength(40);
+    expect(POWER_IDS).toHaveLength(73);
   });
 
   it.each(POWER_IDS)('%s: tem efeito e recarrega', (id) => {
@@ -582,11 +584,14 @@ describe('poder do herói', () => {
     }
     // Em recarga não solta de novo.
     expect(use(m).some((k) => k.type === 'power' || k.type === 'aim')).toBe(false);
-    expect(e.powerAt).toBe(start + c.cooldownSec * TICK_RATE);
+    // A raridade encurta a espera, e só ela.
+    const wait = c.cooldownSec * (1 - RARITY[HEROES[c.hero].rarity].bonus) * TICK_RATE;
+    expect(Math.abs(e.powerAt - start - wait)).toBeLessThanOrEqual(1);
   });
 
   it('o escudo segura parte do dano e acaba na hora', () => {
     const m = armed('gladiador');
+    m.setup.ranks = false;
     const [a, b] = [heroOf(m, 0), heroOf(m, 1)];
     const hit = () => {
       a.hp = a.maxHp;

@@ -1,10 +1,11 @@
 import { TICK_RATE } from '../config/balance';
 import { CIVS } from '../config/civs';
-import { GIANT, SPECIES, type SpeciesId } from '../config/species';
+import { growthOf, isBoss, SPECIES, type SpeciesId } from '../config/species';
 import type { SpatialGrid } from './grid';
 import { wallInReach, hitWall } from './base';
 import { asleep, stepNap } from './bed';
 import { guardSpots, onGuard } from './guard';
+import { bossUnit, truce } from './boss';
 import { attackable, attackSite, attackUnit, gatherHit, sweepHit } from './combat';
 import { bonus, hasteOf, hitPower, pace } from './mods';
 import { carry, countRun, stepRaft, useDash } from './move';
@@ -33,9 +34,8 @@ export function fighterOf(m: Match, u: { kind: UnitKind; species: SpeciesId; gia
   let f = beasts.get(key);
   if (!f) {
     const s = SPECIES[u.species];
-    f = u.giant
-      ? { hp: s.hp * GIANT.hp, damage: s.damage * GIANT.damage, attackEverySec: s.attackEverySec, speed: s.speed, reach: s.reach * GIANT.reach, radius: 0.62 }
-      : s;
+    const k = growthOf(u);
+    f = k.size > 1 ? { hp: s.hp * k.hp, damage: s.damage * k.damage, attackEverySec: s.attackEverySec, speed: s.speed, reach: s.reach * k.reach, radius: 0.62 } : s;
     beasts.set(key, f);
   }
   return f;
@@ -259,8 +259,13 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
     face(u, x);
   };
   const far = Math.max(c.reach + 0.35, t.range);
-  const foe = nearestFoe(grid, u, far, true);
+  const foe = nearestFoe(m, grid, u, far, true);
   if (foe) {
+    if (foe.owner === NEUTRAL) {
+      // O bando ajuda a bater no animal que o herói escolheu.
+      u.foe = foe.id;
+      u.moodUntil = m.tick + ticks(m.cfg.beast.angrySec);
+    }
     strike(foe.x);
     if (t.range > 0) m.events.push({ type: 'arrow', unit: u.id, x: foe.x, y: foe.y });
     const power = hitPower(m, u, t.damage);
@@ -308,12 +313,29 @@ function face(u: Unit, x: number): void {
   else if (x < u.x - 0.05) u.face = -1;
 }
 
-export function nearestFoe(grid: SpatialGrid, u: Unit, r: number, animals: boolean): Unit | null {
+/**
+ * Quem está ao alcance desta unidade. O herói bate em qualquer animal; o bando, só no que o herói está batendo e no que
+ * veio para cima de alguém do império. Perto do chefe secreto só ele é alvo.
+ */
+export function nearestFoe(m: Match, grid: SpatialGrid, u: Unit, r: number, animals: boolean): Unit | null {
   let best: Unit | null = null;
   let bestD = Infinity;
+  const peace = truce(m, u.x, u.y);
+  const hero = animals ? u : heroOf(m, u.owner);
+  const prey = m.tick < hero.moodUntil ? hero.foe : -1;
+  const boss = bossUnit(m);
+  if (boss && boss.mood !== 'weak') {
+    // Ele é grande: conta-se da beira dele, não do meio.
+    const reach = r + boss.radius;
+    const d2 = (boss.x - u.x) * (boss.x - u.x) + (boss.y - u.y) * (boss.y - u.y);
+    if (d2 <= reach * reach) return boss;
+  }
   grid.forNear(u.x, u.y, r, (o, d2) => {
     if (o.owner === u.owner) return;
-    if (o.owner === NEUTRAL && (!animals || o.mood === 'weak')) return;
+    if (o.owner === NEUTRAL) {
+      if (o.mood === 'weak') return;
+      if (!animals && o.id !== prey && !(o.mood === 'angry' && m.byId.get(o.foe)?.owner === u.owner)) return;
+    } else if (peace) return;
     // Animal calmo fica por último: flecha perdida não compra briga com o urso que só passava.
     const d = o.owner === NEUTRAL && o.mood === 'calm' ? d2 + 1000 : d2;
     if (d >= bestD) return;
@@ -376,7 +398,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
   else if ((m.tick + u.id) % 6 === 0) pickTarget(m, grid, u, zone.sight, zone.leash, fromHero2, rally);
 
   const foe = u.target >= 0 ? m.byId.get(u.target) : undefined;
-  if (foe && foe.alive && foe.owner !== u.owner) {
+  if (foe && foe.alive && foe.owner !== u.owner && foe.mood !== 'weak') {
     chase(m, u, foe.x, foe.y, c.reach + foe.radius * 0.5, speed, () => attackUnit(m, u, foe, hitPower(m, u, c.damage), { near: true }), c.attackEverySec);
     return;
   }
@@ -517,7 +539,7 @@ function pickTarget(
   u.target = -1;
   u.targetSite = -1;
   if (fromHero2 > leash * leash) return;
-  const foe = nearestFoe(grid, u, sight, false);
+  const foe = nearestFoe(m, grid, u, sight, false);
   const land = m.paths.landAt(u.x, u.y);
   // Quem está na água ou em outra terra não se alcança a pé.
   if (foe && m.paths.landAt(foe.x, foe.y) === land) {
@@ -639,7 +661,7 @@ export function stepWild(m: Match, u: Unit): void {
       u.goY = u.homeY;
     } else {
       const k = SPECIES[u.species];
-      const damage = k.wildDamage * (u.giant ? GIANT.damage : 1);
+      const damage = k.wildDamage * growthOf(u).damage;
       chase(m, u, foe.x, foe.y, fighterOf(m, u).reach, k.wildSpeed, () => attackUnit(m, u, foe, damage, { near: true }), c.wildAttackEverySec);
       return;
     }
@@ -680,7 +702,7 @@ export function separate(m: Match, grid: SpatialGrid): void {
     py += (u.y - o.y) * k;
   };
   for (u of m.units) {
-    if (!u.alive || u.kind === 'hero' || u.rider >= 0 || (u.owner === NEUTRAL && u.mood === 'weak')) continue;
+    if (!u.alive || u.kind === 'hero' || u.rider >= 0 || (u.owner === NEUTRAL && (u.mood === 'weak' || isBoss(u)))) continue;
     px = 0;
     py = 0;
     grid.forNear(u.x, u.y, 0.75, push);

@@ -1,7 +1,7 @@
 import type { HeroId } from './heroes';
 
 /**
- * Os poderes: cinco por herói. O primeiro da lista é o de nascença; os outros quatro estão em cristais espalhados
+ * Os poderes: cinco por herói lendário, quatro por épico e três pelos outros. O primeiro da lista é o de nascença; os outros estão em cristais espalhados
  * pelo mapa. Tudo aqui é dado; quem faz acontecer é `sim/powers.ts`, pelo tipo.
  */
 export type PowerKind =
@@ -66,6 +66,43 @@ export const POWERS = {
   turma: { hero: 'novato', kind: 'call', icon: 'turma', cooldownSec: 28, radius: 5, amount: 2, durationSec: 0, ...calm },
   cascadura: { hero: 'novato', kind: 'shield', icon: 'escudo', cooldownSec: 23, radius: 4.5, amount: 0.55, durationSec: 5, ...calm },
 
+  // Padeiro: a turma luta de barriga cheia.
+  fornada: { hero: 'padeiro', kind: 'rally', icon: 'banquete', cooldownSec: 23, radius: 0, amount: 0, durationSec: 10, ...calm },
+  farinha: { hero: 'padeiro', kind: 'blow', icon: 'redemoinho', cooldownSec: 20, radius: 4, amount: 8, durationSec: 1.8, ...danger },
+  bolo: { hero: 'padeiro', kind: 'heal', icon: 'lanche', cooldownSec: 23, radius: 4.5, amount: 50, durationSec: 0, ...calm },
+
+  // Pescadora: a rede prende, a maré empurra.
+  rede: { hero: 'pescadora', kind: 'blow', icon: 'armadilha', cooldownSec: 21, radius: 3.8, amount: 10, durationSec: 2.6, ...danger },
+  mare: { hero: 'pescadora', kind: 'blow', icon: 'empurrao', cooldownSec: 17, radius: 3.6, amount: 20, durationSec: 0, push: 2, ...danger },
+  peixada: { hero: 'pescadora', kind: 'heal', icon: 'panela', cooldownSec: 23, radius: 5, amount: 45, durationSec: 0, ...calm },
+
+  // Carteiro: chega antes e nunca chega sozinho.
+  entrega: { hero: 'carteiro', kind: 'haste', icon: 'vento', cooldownSec: 19, radius: 0, amount: 1.55, durationSec: 5, ...calm },
+  cartas: { hero: 'carteiro', kind: 'rain', icon: 'flechas', cooldownSec: 19, radius: 6.4, amount: 22, durationSec: 0, marks: 5, ...danger },
+  encomenda: { hero: 'carteiro', kind: 'call', icon: 'turma', cooldownSec: 27, radius: 5, amount: 2, durationSec: 0, ...calm },
+
+  // Ferreira: faz, conserta e desfaz.
+  bigorna: { hero: 'ferreira', kind: 'blow', icon: 'terremoto', cooldownSec: 21, radius: 3.3, amount: 24, durationSec: 0, wreck: 75, ...danger },
+  brasas: { hero: 'ferreira', kind: 'fire', icon: 'fogo', cooldownSec: 20, radius: 2.4, amount: 8, durationSec: 0, ...danger },
+  remendo: { hero: 'ferreira', kind: 'mend', icon: 'conserto', cooldownSec: 22, radius: 6.5, amount: 0.5, durationSec: 0, ...calm },
+
+  // Pirata: canhão, gancho e tripulação.
+  canhao: { hero: 'pirata', kind: 'rain', icon: 'bomba', cooldownSec: 19, radius: 7.5, amount: 44, durationSec: 0, marks: 2, spot: 1.4, ...danger },
+  gancho: { hero: 'pirata', kind: 'blow', icon: 'redemoinho', cooldownSec: 18, radius: 4.6, amount: 20, durationSec: 0, push: -2, ...danger },
+  tripulacao: { hero: 'pirata', kind: 'call', icon: 'turma', cooldownSec: 28, radius: 5, amount: 3, durationSec: 0, ...calm },
+
+  // Alquimista: um frasco para cada aperto.
+  frasco: { hero: 'alquimista', kind: 'fire', icon: 'fogo', cooldownSec: 19, radius: 2.8, amount: 8, durationSec: 0, ...danger },
+  gelatina: { hero: 'alquimista', kind: 'blow', icon: 'armadilha', cooldownSec: 21, radius: 4.3, amount: 13, durationSec: 2.5, ...danger },
+  elixir: { hero: 'alquimista', kind: 'heal', icon: 'mel', cooldownSec: 22, radius: 5, amount: 55, durationSec: 0, ...calm },
+  fumaca: { hero: 'alquimista', kind: 'shield', icon: 'escudo', cooldownSec: 22, radius: 4.8, amount: 0.58, durationSec: 5, ...calm },
+
+  // Cavaleira: ataca na frente e segura a linha.
+  carga: { hero: 'cavaleira', kind: 'haste', icon: 'vento', cooldownSec: 18, radius: 0, amount: 1.6, durationSec: 4.5, ...calm },
+  escudao: { hero: 'cavaleira', kind: 'shield', icon: 'escudo', cooldownSec: 22, radius: 5, amount: 0.6, durationSec: 5, ...calm },
+  lanca: { hero: 'cavaleira', kind: 'blow', icon: 'rajada', cooldownSec: 17, radius: 3.3, amount: 33, durationSec: 0, push: 2, ...danger },
+  estandarte: { hero: 'cavaleira', kind: 'rally', icon: 'corneta', cooldownSec: 22, radius: 0, amount: 0, durationSec: 10, ...calm },
+
   // Lenhadora: a floresta trabalha para ela.
   machadada: { hero: 'lenhadora', kind: 'chop', icon: 'machado', cooldownSec: 24, radius: 3.8, amount: 3, durationSec: 0, ...calm },
   tora: { hero: 'lenhadora', kind: 'blow', icon: 'tora', cooldownSec: 18, radius: 3.1, amount: 28, durationSec: 0, push: 1.8, ...danger },
@@ -114,6 +151,20 @@ export const POWERS = {
   rajada: { hero: 'ventania', kind: 'blow', icon: 'rajada', cooldownSec: 17, radius: 3.4, amount: 20, durationSec: 0, push: 2, ...danger },
   folhas: { hero: 'ventania', kind: 'chop', icon: 'folhas', cooldownSec: 23, radius: 4.2, amount: 2, durationSec: 0, ...calm },
   brisa: { hero: 'ventania', kind: 'heal', icon: 'brisa', cooldownSec: 23, radius: 5, amount: 40, durationSec: 0, ...calm },
+
+  // Rei Cogumelo, secreto: esporos, raízes e uma corte que brota do chão.
+  esporos: { hero: 'cogumelo', kind: 'blow', icon: 'neve', cooldownSec: 20, radius: 4.8, amount: 17, durationSec: 2.8, ...danger },
+  brotos: { hero: 'cogumelo', kind: 'call', icon: 'turma', cooldownSec: 27, radius: 5, amount: 3, durationSec: 0, ...calm },
+  jardim: { hero: 'cogumelo', kind: 'heal', icon: 'folhas', cooldownSec: 22, radius: 5.5, amount: 58, durationSec: 0, ...calm },
+  raiz: { hero: 'cogumelo', kind: 'chop', icon: 'tora', cooldownSec: 22, radius: 4.4, amount: 3, durationSec: 0, ...calm },
+  pulo: { hero: 'cogumelo', kind: 'blow', icon: 'empurrao', cooldownSec: 17, radius: 3.6, amount: 32, durationSec: 0, push: 2, ...danger },
+
+  // Robô Antigo, secreto: ninguém lembra quem o construiu.
+  laser: { hero: 'robo', kind: 'rain', icon: 'cometa', cooldownSec: 19, radius: 7.5, amount: 34, durationSec: 0, marks: 4, spot: 1.1, ...danger },
+  ima: { hero: 'robo', kind: 'blow', icon: 'redemoinho', cooldownSec: 18, radius: 5, amount: 22, durationSec: 0, push: -2, ...danger },
+  blindagem: { hero: 'robo', kind: 'shield', icon: 'escudo', cooldownSec: 22, radius: 4.8, amount: 0.62, durationSec: 5, ...calm },
+  oficina: { hero: 'robo', kind: 'mend', icon: 'conserto', cooldownSec: 22, radius: 6.5, amount: 0.55, durationSec: 0, ...calm },
+  turbo: { hero: 'robo', kind: 'haste', icon: 'foguete', cooldownSec: 18, radius: 0, amount: 1.6, durationSec: 5, ...calm },
 } satisfies Record<string, PowerSpec>;
 
 export type PowerId = keyof typeof POWERS;
@@ -122,5 +173,5 @@ export const powerOf = (id: PowerId): PowerSpec => POWERS[id];
 
 const byHero = new Map<HeroId, PowerId[]>();
 for (const id of POWER_IDS) byHero.set(POWERS[id].hero, [...(byHero.get(POWERS[id].hero) ?? []), id]);
-/** Os cinco poderes de um herói, o de nascença primeiro. */
+/** Os poderes de um personagem, o de nascença primeiro. */
 export const powersOf = (hero: HeroId): readonly PowerId[] => byHero.get(hero)!;

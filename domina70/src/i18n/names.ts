@@ -1,8 +1,9 @@
 import { BALANCE } from '../config/balance';
 import type { DisasterId, PrizeId } from '../config/disasters';
-import type { HeroId } from '../config/heroes';
+import type { HeroId, Rarity } from '../config/heroes';
 import type { PowerId } from '../config/powers';
-import { WEAPONS } from '../config/weapons';
+import { weaponIdOf, weaponOf, type WeaponId } from '../config/weapons';
+import type { ItemId, RareId } from '../config/items';
 import { COMBOS, RELICS, type ComboId, type RelicId } from '../config/relics';
 import type { SpeciesId } from '../config/species';
 import { getLang } from './index';
@@ -26,6 +27,9 @@ const SPECIES_NAMES: Record<'pt' | 'en', Record<SpeciesId, [small: string, giant
     dragao: ['dragãozinho', 'dragão gigante'],
     tricera: ['tricerátopo', 'tricerátopo gigante'],
     rex: ['tiranossauro', 'tiranossauro'],
+    colosso: ['Colosso de Pedra', 'Colosso de Pedra'],
+    geleira: ['Titã de Gelo', 'Titã de Gelo'],
+    brasa: ['Rei Dragão', 'Rei Dragão'],
   },
   en: {
     lobo: ['wolf', 'giant wolf'],
@@ -35,6 +39,9 @@ const SPECIES_NAMES: Record<'pt' | 'en', Record<SpeciesId, [small: string, giant
     dragao: ['baby dragon', 'giant dragon'],
     tricera: ['triceratops', 'giant triceratops'],
     rex: ['tyrannosaurus', 'tyrannosaurus'],
+    colosso: ['Stone Colossus', 'Stone Colossus'],
+    geleira: ['Ice Titan', 'Ice Titan'],
+    brasa: ['Dragon King', 'Dragon King'],
   },
 };
 export function speciesName(id: SpeciesId, giant: boolean): string {
@@ -43,8 +50,10 @@ export function speciesName(id: SpeciesId, giant: boolean): string {
 
 interface HeroText {
   name: string;
-  looks: [string, string, string];
+  /** As três primeiras roupas. A épica e a lendária têm o mesmo estilo, e o mesmo nome, para todo mundo. */
+  looks: [string, string?, string?];
 }
+const STYLES = { pt: ['', 'Folha nova', 'Pôr do sol', 'Noite estrelada', 'Ouro real'], en: ['', 'Fresh leaf', 'Sunset', 'Starry night', 'Royal gold'] };
 const HERO_TEXT: Record<'pt' | 'en', Record<HeroId, HeroText>> = {
   pt: {
     novato: { name: 'Novato', looks: ['Roupa de novato', 'Aventureiro', 'Cabeça de balde'] },
@@ -55,6 +64,15 @@ const HERO_TEXT: Record<'pt' | 'en', Record<HeroId, HeroText>> = {
     domador: { name: 'Domador', looks: ['Pele de lobo', 'Pele de urso', 'Pele de tigre'] },
     demolidor: { name: 'Demolidor', looks: ['Capacete amarelo', 'Exército', 'Metaleiro'] },
     ventania: { name: 'Ventania', looks: ['Corredora do mar', 'Ninja vermelha', 'Ninja da noite'] },
+    padeiro: { name: 'Padeiro', looks: ['Avental branco'] },
+    pescadora: { name: 'Pescadora', looks: ['Capa de chuva'] },
+    carteiro: { name: 'Carteiro', looks: ['Farda azul'] },
+    ferreira: { name: 'Ferreira', looks: ['Avental de couro'] },
+    pirata: { name: 'Pirata', looks: ['Camisa listrada'] },
+    alquimista: { name: 'Alquimista', looks: ['Jaleco roxo'] },
+    cavaleira: { name: 'Cavaleira', looks: ['Armadura clara'] },
+    cogumelo: { name: 'Rei Cogumelo', looks: ['Chapéu vermelho'] },
+    robo: { name: 'Robô Antigo', looks: ['Lata original'] },
   },
   en: {
     novato: { name: 'Rookie', looks: ['Rookie clothes', 'Adventurer', 'Buckethead'] },
@@ -65,10 +83,19 @@ const HERO_TEXT: Record<'pt' | 'en', Record<HeroId, HeroText>> = {
     domador: { name: 'Tamer', looks: ['Wolf pelt', 'Bear pelt', 'Tiger pelt'] },
     demolidor: { name: 'Demolisher', looks: ['Yellow helmet', 'Army', 'Metalhead'] },
     ventania: { name: 'Gale', looks: ['Sea runner', 'Red ninja', 'Night ninja'] },
+    padeiro: { name: 'Baker', looks: ['White apron'] },
+    pescadora: { name: 'Fisher', looks: ['Raincoat'] },
+    carteiro: { name: 'Mail Carrier', looks: ['Blue uniform'] },
+    ferreira: { name: 'Blacksmith', looks: ['Leather apron'] },
+    pirata: { name: 'Pirate', looks: ['Striped shirt'] },
+    alquimista: { name: 'Alchemist', looks: ['Purple coat'] },
+    cavaleira: { name: 'Knight', looks: ['Bright armor'] },
+    cogumelo: { name: 'Mushroom King', looks: ['Red cap'] },
+    robo: { name: 'Old Robot', looks: ['Original tin'] },
   },
 };
 export const heroName = (id: HeroId): string => HERO_TEXT[getLang()][id].name;
-export const outfitName = (id: HeroId, outfit: number): string => HERO_TEXT[getLang()][id].looks[outfit];
+export const outfitName = (id: HeroId, outfit: number): string => HERO_TEXT[getLang()][id].looks[outfit] ?? STYLES[getLang()][outfit];
 
 /** Uma frase por carta. Os números saem da configuração, para o texto nunca mentir. */
 const pc = (v: number) => Math.round(Math.abs(v) * 100);
@@ -171,6 +198,39 @@ const POWER_TEXT: Record<'pt' | 'en', Record<PowerId, [name: string, text: strin
     rajada: ['Rajada', 'O vento joga todo mundo para longe.'],
     folhas: ['Folhas ao vento', 'Colhe tudo o que está em volta.'],
     brisa: ['Brisa boa', 'Cura você e o bando.'],
+    fornada: ['Fornada', 'Pão quente: o bando bate mais forte.'],
+    farinha: ['Nuvem de farinha', 'Ninguém em volta sai do lugar por um instante.'],
+    bolo: ['Bolo de festa', 'Cura você e o bando.'],
+    rede: ['Rede de pesca', 'Prende no chão quem está em volta.'],
+    mare: ['Maré cheia', 'Uma onda empurra quem está perto.'],
+    peixada: ['Peixada', 'Cura você e o bando.'],
+    entrega: ['Entrega rápida', 'Você e o bando correm muito mais.'],
+    cartas: ['Chuva de cartas', 'Acerta até 5 inimigos de longe.'],
+    encomenda: ['Encomenda', 'Chegam 2 soldados novos na hora.'],
+    bigorna: ['Bigorna', 'Machuca em volta e racha construções.'],
+    brasas: ['Brasas', 'Um anel de fogo nasce em volta de você.'],
+    remendo: ['Remendo', 'Conserta as construções em volta e cura o bando.'],
+    canhao: ['Tiro de canhão', 'Duas balas caem nos inimigos mais perto.'],
+    gancho: ['Gancho', 'Puxa os inimigos para perto e machuca.'],
+    tripulacao: ['Tripulação', 'Chegam 3 soldados novos na hora.'],
+    frasco: ['Frasco quente', 'Um anel de fogo nasce em volta de você.'],
+    gelatina: ['Gelatina', 'Gruda no chão quem está em volta.'],
+    elixir: ['Elixir', 'Cura muito você e o bando.'],
+    fumaca: ['Fumaça', 'Você e o bando levam menos dano.'],
+    carga: ['Carga', 'Você e o bando correm muito mais.'],
+    escudao: ['Escudão', 'Você e o bando levam menos dano.'],
+    lanca: ['Lança giratória', 'Machuca e empurra quem está perto.'],
+    estandarte: ['Estandarte', 'O bando bate mais forte.'],
+    esporos: ['Esporos', 'Uma nuvem faz todo mundo em volta dormir.'],
+    brotos: ['Brotos', 'Brotam 3 soldados novos do chão.'],
+    jardim: ['Jardim', 'Cura muito você e o bando.'],
+    raiz: ['Raiz faminta', 'Colhe tudo o que está em volta.'],
+    pulo: ['Pulo de cogumelo', 'Machuca e joga longe quem está perto.'],
+    laser: ['Raio laser', 'Quatro raios caem nos inimigos mais perto.'],
+    ima: ['Ímã', 'Puxa os inimigos para perto e machuca.'],
+    blindagem: ['Blindagem', 'Você e o bando levam menos dano.'],
+    oficina: ['Oficina', 'Conserta as construções em volta e cura o bando.'],
+    turbo: ['Turbo', 'Você e o bando correm muito mais.'],
   },
   en: {
     lanche: ['Snack', 'Heals you and your pack.'],
@@ -213,21 +273,54 @@ const POWER_TEXT: Record<'pt' | 'en', Record<PowerId, [name: string, text: strin
     rajada: ['Gust', 'The wind throws everyone back.'],
     folhas: ['Leaf Storm', 'Gathers everything around you.'],
     brisa: ['Kind Breeze', 'Heals you and your pack.'],
+    fornada: ['Fresh Batch', 'Hot bread: your pack hits harder.'],
+    farinha: ['Flour Cloud', 'Nobody around can move for a moment.'],
+    bolo: ['Party Cake', 'Heals you and your pack.'],
+    rede: ['Fishing Net', 'Pins everyone around you to the ground.'],
+    mare: ['High Tide', 'A wave pushes everyone nearby.'],
+    peixada: ['Fish Stew', 'Heals you and your pack.'],
+    entrega: ['Fast Delivery', 'You and your pack run much faster.'],
+    cartas: ['Letter Rain', 'Hits up to 5 enemies from afar.'],
+    encomenda: ['Parcel', '2 new soldiers show up at once.'],
+    bigorna: ['Anvil', 'Hurts all around and cracks buildings.'],
+    brasas: ['Embers', 'A ring of fire rises around you.'],
+    remendo: ['Patch Up', 'Repairs buildings around you and heals your pack.'],
+    canhao: ['Cannon Shot', 'Two cannonballs fall on the nearest enemies.'],
+    gancho: ['Hook', 'Pulls enemies in and hurts them.'],
+    tripulacao: ['Crew', '3 new soldiers show up at once.'],
+    frasco: ['Hot Flask', 'A ring of fire rises around you.'],
+    gelatina: ['Jelly', 'Glues everyone around you to the ground.'],
+    elixir: ['Elixir', 'Heals you and your pack a lot.'],
+    fumaca: ['Smoke', 'You and your pack take less damage.'],
+    carga: ['Cavalry', 'You and your pack run much faster.'],
+    escudao: ['Great Shield', 'You and your pack take less damage.'],
+    lanca: ['Spinning Lance', 'Hurts and pushes everyone nearby.'],
+    estandarte: ['Banner', 'Your pack hits harder.'],
+    esporos: ['Spores', 'A cloud puts everyone around to sleep.'],
+    brotos: ['Sprouts', '3 new soldiers sprout from the ground.'],
+    jardim: ['Garden', 'Heals you and your pack a lot.'],
+    raiz: ['Hungry Root', 'Gathers everything around you.'],
+    pulo: ['Mushroom Hop', 'Hurts and throws back everyone nearby.'],
+    laser: ['Laser Beam', 'Four beams fall on the nearest enemies.'],
+    ima: ['Magnet', 'Pulls enemies in and hurts them.'],
+    blindagem: ['Plating', 'You and your pack take less damage.'],
+    oficina: ['Workshop', 'Repairs buildings around you and heals your pack.'],
+    turbo: ['Turbo', 'You and your pack run much faster.'],
   },
 };
 export const powerName = (id: PowerId): string => POWER_TEXT[getLang()][id][0];
 export const powerText = (id: PowerId): string => POWER_TEXT[getLang()][id][1];
 
 /** Nome da arma de cada herói. O que ela faz sai dos números da configuração. */
-const WEAPON_NAME: Record<'pt' | 'en', Record<HeroId, string>> = {
+const WEAPON_NAME: Record<'pt' | 'en', Record<WeaponId, string>> = {
   pt: { novato: 'Frigideira gigante', lenhadora: 'Machado de duas luas', gladiador: 'Espadão do trovão', arqueira: 'Arco de cristal', maga: 'Cajado da aurora', domador: 'Clava de osso', demolidor: 'Marreta meteoro', ventania: 'Lança-pipa' },
   en: { novato: 'Giant Frying Pan', lenhadora: 'Twin Moon Axe', gladiador: 'Thunder Blade', arqueira: 'Crystal Bow', maga: 'Aurora Staff', domador: 'Bone Club', demolidor: 'Meteor Hammer', ventania: 'Kite Lance' },
 };
-export const weaponName = (id: HeroId): string => WEAPON_NAME[getLang()][id];
+export const weaponName = (id: HeroId): string => WEAPON_NAME[getLang()][weaponIdOf(id)];
 /** Uma linha por bônus: "Você bate 25% mais forte". */
 export function weaponPerks(id: HeroId): string[] {
   const pt = getLang() === 'pt';
-  const out = WEAPONS[id].mods.map((k) => {
+  const out = weaponOf(id).mods.map((k) => {
     const v = pc(k.add);
     if (k.stat === 'cooldown') return pt ? `Poderes ${v}% mais rápidos` : `Powers ${v}% faster`;
     if (k.stat === 'speed') return pt ? `Você anda ${v}% mais rápido` : `You move ${v}% faster`;
@@ -237,7 +330,7 @@ export function weaponPerks(id: HeroId): string[] {
     return pt ? `+${v}% na sua força` : `+${v}% to your strength`;
   });
   out.unshift(pt ? 'O golpe acerta quem está em volta' : 'Hits strike everyone around');
-  const every = WEAPONS[id].gatherEvery;
+  const every = weaponOf(id).gatherEvery;
   if (every) out.push(pt ? `+1 recurso a cada ${every} coletas` : `+1 resource every ${every} gathers`);
   return out;
 }
@@ -274,3 +367,52 @@ const PRIZE_TEXT: Record<'pt' | 'en', Record<PrizeId, [string, string]>> = {
 };
 export const prizeName = (id: PrizeId): string => PRIZE_TEXT[getLang()][id][0];
 export const prizeText = (id: PrizeId): string => PRIZE_TEXT[getLang()][id][1];
+
+const RARITY_NAME: Record<'pt' | 'en', Record<Rarity, string>> = {
+  pt: { comum: 'Comum', incomum: 'Incomum', raro: 'Raro', epico: 'Épico', lendario: 'Lendário' },
+  en: { comum: 'Common', incomum: 'Uncommon', raro: 'Rare', epico: 'Epic', lendario: 'Legendary' },
+};
+export const rarityName = (id: Rarity): string => RARITY_NAME[getLang()][id];
+
+/** Consumíveis: o nome e o que fazem, com o número da configuração. */
+const I = BALANCE.items;
+const ITEM_TEXT: Record<'pt' | 'en', Record<ItemId, [name: string, text: string]>> = {
+  pt: {
+    pocao: ['Poção de vida', `Cura ${pc(I.heal)}% da vida, sua e do bando`],
+    tonico: ['Tônico de força', `Você e o bando batem mais forte por ${I.rallySec} s`],
+    bolha: ['Bolha protetora', `Você e o bando levam menos dano por ${I.shieldSec} s`],
+    cesta: ['Cesta cheia', `+${I.goods} de madeira, pedra e comida`],
+    corneta: ['Corneta', `Chegam ${I.soldiers} soldados na hora`],
+    isca: ['Isca mágica', 'O animal mais perto vira seu amigo'],
+  },
+  en: {
+    pocao: ['Health potion', `Heals ${pc(I.heal)}% of health, for you and your pack`],
+    tonico: ['Strength tonic', `You and your pack hit harder for ${I.rallySec}s`],
+    bolha: ['Safety bubble', `You and your pack take less damage for ${I.shieldSec}s`],
+    cesta: ['Full basket', `+${I.goods} wood, stone and food`],
+    corneta: ['Horn', `${I.soldiers} soldiers show up at once`],
+    isca: ['Magic bait', 'The nearest animal becomes your friend'],
+  },
+};
+export const itemName = (id: ItemId): string => ITEM_TEXT[getLang()][id][0];
+export const itemText = (id: ItemId): string => ITEM_TEXT[getLang()][id][1];
+
+const R = BALANCE.rares;
+const RARE_TEXT: Record<'pt' | 'en', Record<RareId, [name: string, text: string]>> = {
+  pt: {
+    coroa: ['Coroa do gigante', `Você e o bando batem ${pc(R.might)}% mais forte por ${R.mightSec} s`],
+    asas: ['Botas de vento', `Você e o bando correm mais por ${R.hasteSec} s`],
+    coracao: ['Coração de cristal', 'Vida cheia e um escudo para todo o time'],
+    totem: ['Totem da tempestade', 'Escolha um desastre e onde ele cai'],
+    ovo: ['Ovo raro', 'Nasce um animal que luta por você'],
+  },
+  en: {
+    coroa: ['Giant crown', `You and your pack hit ${pc(R.might)}% harder for ${R.mightSec}s`],
+    asas: ['Wind boots', `You and your pack run faster for ${R.hasteSec}s`],
+    coracao: ['Crystal heart', 'Full health and a shield for the whole team'],
+    totem: ['Storm totem', 'Pick a disaster and where it strikes'],
+    ovo: ['Rare egg', 'A new animal hatches and fights for you'],
+  },
+};
+export const rareName = (id: RareId): string => RARE_TEXT[getLang()][id][0];
+export const rareText = (id: RareId): string => RARE_TEXT[getLang()][id][1];

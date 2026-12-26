@@ -2,26 +2,18 @@ import type { EmpireLook } from '../../config/empires';
 import type { HeroId } from '../../config/heroes';
 import { curve, gleam, inside, line, oval, poly, rod, tone, type C } from './brush';
 import { INK, SYMBOLS } from './icons';
+import { finery, NEW_OUTFITS, newBack, newChest, newHead, wardrobe, type Mood, type Outfit } from './cast';
 import { dots, fur, stitches, strands, within } from './textures';
 
 /**
  * Os heróis da loja. O corpo é o mesmo para todos; mudam cabelo, chapéu, roupa e enfeite.
  * Capa e cinto levam sempre a cor do império, para o time ser reconhecido de longe.
  */
-interface Outfit {
-  skin: string;
-  hair: string;
-  /** Roupa: cor principal, segunda cor e enfeite. */
-  cloth: string;
-  second: string;
-  trim: string;
-  cape: boolean;
-}
 const GOLD = '#FFC21A';
 const STEEL = '#C9D2E6';
 const LEATHER = '#8A4E28';
 
-export const OUTFIT_COLORS: Record<HeroId, readonly [Outfit, Outfit, Outfit]> = {
+const FIRST: Record<Exclude<HeroId, keyof typeof NEW_OUTFITS>, readonly [Outfit, Outfit, Outfit]> = {
   novato: [
     { skin: '#E8A877', hair: '#7A4522', cloth: '#D9C9A8', second: '#8FA0B8', trim: '#B9A47C', cape: false },
     { skin: '#E8A877', hair: '#7A4522', cloth: '#3E9E4B', second: '#8A4E28', trim: GOLD, cape: true },
@@ -64,6 +56,8 @@ export const OUTFIT_COLORS: Record<HeroId, readonly [Outfit, Outfit, Outfit]> = 
   ],
 };
 
+export const OUTFIT_COLORS = { ...NEW_OUTFITS, ...Object.fromEntries(Object.entries(FIRST).map(([id, [a, b, d]]) => [id, wardrobe(a, b, d)])) } as unknown as Record<HeroId, readonly Outfit[]>;
+
 export function drawSymbol(c: C, look: EmpireLook, x: number, y: number, size: number, fill: string): void {
   c.save();
   c.translate(x - size / 2, y - size / 2);
@@ -75,10 +69,10 @@ export function drawSymbol(c: C, look: EmpireLook, x: number, y: number, size: n
 
 const FACE = 'M-.37 -1.42C-.42 -1 -.26 -.76 .02 -.76 .3 -.76 .44 -1 .39 -1.42 .3 -1.62 -.28 -1.62 -.37 -1.42Z';
 /** Cor dos olhos de cada herói. */
-const IRIS: Record<HeroId, string> = { novato: '#7A4A22', lenhadora: '#2F9E5B', gladiador: '#8A4E1C', arqueira: '#C98A2B', maga: '#3F8FE0', domador: '#C97A1C', demolidor: '#4A7FB8', ventania: '#17A39B' };
+const IRIS: Record<HeroId, string> = { novato: '#7A4A22', lenhadora: '#2F9E5B', gladiador: '#8A4E1C', arqueira: '#C98A2B', maga: '#3F8FE0', domador: '#C97A1C', demolidor: '#4A7FB8', ventania: '#17A39B',
+  padeiro: '#7A4A22', pescadora: '#17A39B', carteiro: '#2F9E5B', ferreira: '#C98A2B', pirata: '#4A7FB8', alquimista: '#8A5CC8', cavaleira: '#3F8FE0', cogumelo: '#8A1F2E', robo: '#5BE0FF' };
 
 /** Olhos grandes com cor e brilho, nariz, bochecha e boca. */
-type Mood = 'bravo' | 'alegre' | 'calmo' | 'sono';
 function face(c: C, id: HeroId, skin: string, mood: Mood): void {
   curve(c, FACE, skin, 0.07, 0.05);
   // Sombra do cabelo na testa e luz na maçã do rosto: o rosto deixa de ser chapado.
@@ -183,6 +177,7 @@ function trunk(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): v
       dots(c, [[x - 0.09, -0.7, 0.017], [x, -0.675, 0.017], [x + 0.09, -0.7, 0.017]], GOLD);
     }
   }
+  finery(c, outfit);
 }
 
 /** Sentado na jangada: o corpo desce, os joelhos dobram para os lados e as botas ficam na frente. */
@@ -289,6 +284,7 @@ function back(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): vo
       curve(c, `M${x - 0.045} -1.13L${x + 0.03} -1.07 ${x + 0.055} -1.17 ${x + 0.01} -1.26 ${x - 0.055} -1.2Z`, look.color, 0.034, 0.02);
     }
   }
+  newBack(c, look, id, o);
   if (id === 'demolidor') {
     // Pavio e bomba nas costas
     oval(c, -0.42, -0.72, 0.21, 0.21, '#3A3350', 0.06);
@@ -369,8 +365,9 @@ function chest(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): v
     case 'ventania':
       poly(c, [[-0.29, -0.84], [0.02, -0.52], [0.3, -0.84], [0.18, -0.84], [0.02, -0.68], [-0.16, -0.84]], o.trim, 0.04);
       break;
+    default:
+      newChest(c, look, id, o);
   }
-  void look;
 }
 
 function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?: Mood): void {
@@ -515,6 +512,8 @@ function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?
       poly(c, [[-0.42, -1.44], [0.46, -1.44], [0.45, -1.28], [-0.41, -1.28]], look.color, 0.05);
       drawSymbol(c, look, 0.04, -1.36, 0.13, '#fff');
       break;
+    default:
+      newHead(c, look, id, o, face, as);
   }
 }
 function tone2nd(hex: string): string {

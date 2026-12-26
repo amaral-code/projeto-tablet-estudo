@@ -105,6 +105,42 @@ svg, .ico { display: block; }
 .pause { pointer-events: auto; width: 46px; height: 46px; border-radius: 15px; background: var(--paper); border: 3px solid var(--ink); display: flex; gap: 5px; align-items: center; justify-content: center; }
 .pause i { width: 6px; height: 18px; border-radius: 2px; background: var(--ink); }
 
+/* Mochila e placas de aviso. */
+.to-bag { pointer-events: auto; position: relative; width: 46px; height: 46px; border-radius: 15px; background: var(--paper); border: 3px solid var(--ink); display: grid; place-items: center; }
+.to-bag[hidden] { display: none; }
+.to-bag.storm { background: #cdbcf4; }
+.to-bag .ico { width: 34px; height: 34px; }
+.to-bag b { position: absolute; right: -7px; bottom: -7px; min-width: 21px; height: 21px; padding: 3px 4px 0; border-radius: 11px; background: var(--ink); color: var(--gold); font: 400 15px/1 var(--big); text-align: center; }
+.to-bag:active { transform: scale(.94); }
+.signs { position: absolute; inset: 0; pointer-events: none; }
+.sign { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; }
+.sign.on { display: block; }
+.sign span { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--c); border: 3.5px solid var(--ink); }
+.sign .ico { width: 34px; height: 34px; }
+.sign i { position: absolute; left: 0; top: -13px; width: 38px; height: 26px; transform-origin: 0 50%; background: var(--ink); clip-path: polygon(0 0, 62% 0, 100% 50%, 62% 100%, 0 100%); }
+.sign b { position: absolute; left: 0; top: 24px; transform: translateX(-50%); padding: 2px 8px 1px; border-radius: 9px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 800; white-space: nowrap; }
+/* Pousada no lugar, a placa mostra o nome em cima e a seta aponta para o chão. */
+.sign.up b { top: -45px; }
+.sign b:empty { display: none; }
+.sign.storm { --c: #ffd2c9; }
+.sign.soon b { background: var(--bad); }
+.sign.boss { --c: #ffb9ae; }
+.sign.rare { --c: #fff0b8; }
+.sign.rare span { left: -19px; top: -19px; width: 38px; height: 38px; }
+.sign.rare .ico { width: 28px; height: 28px; }
+.sign.rare i { width: 33px; }
+.boss-bar { display: none; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 6px; width: 100%; max-width: 230px; margin-top: 6px; padding: 3px 10px 5px 4px; border-radius: 14px; background: var(--ink); color: #fff; }
+.boss-bar.on { display: grid; }
+.boss-bar .ico { width: 32px; height: 32px; grid-row: 1 / span 2; }
+.boss-bar span { font-size: 13px; font-weight: 800; line-height: 1.15; }
+.boss-bar i { display: block; height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+.boss-bar u { display: block; height: 100%; background: var(--bad); border-radius: 5px; }
+.boss-bar.weak { background: #1f8a4c; }
+.buffs { display: flex; gap: 5px; margin-top: 5px; }
+.buffs:empty { display: none; }
+.buffs span { display: flex; align-items: center; gap: 2px; padding: 1px 8px 0 2px; border-radius: 12px; border: 2.5px solid var(--ink); background: #fff0b8; font: 400 17px/1 var(--big); }
+.buffs .ico { width: 24px; height: 24px; margin-top: -2px; }
+
 /* Polegar direito: arrancada embaixo, poder em cima. No modo manual, as três ferramentas entram ao lado. */
 .arsenal { position: absolute; right: 12px; bottom: var(--bottom); display: grid; gap: 12px; justify-items: end; }
 .picks { display: grid; gap: 9px; position: absolute; right: 92px; bottom: 0; }
@@ -156,6 +192,8 @@ svg, .ico { display: block; }
 /* Combinação: nome grande no meio da tela, sem tampar o herói. */
 .combo-banner { position: absolute; left: 0; right: 0; top: 27%; display: grid; justify-items: center; visibility: hidden; text-align: center; }
 .combo-banner.on { animation: combo 3s both; }
+/* O anúncio grande e a dica dividem o mesmo pedaço da tela: um de cada vez, menos quando a dica é correr. */
+.hud:has(.combo-banner.on) .hint:not(.danger) { visibility: hidden; }
 .combo-banner .ico { width: 84px; height: 84px; }
 .combo-banner b { font: 400 42px/.95 var(--big); color: var(--gold); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; padding: 0 10px; }
 .combo-banner.storm b { color: #fff; }
@@ -341,8 +379,8 @@ svg, .ico { display: block; }
 .relic-notes b { font-weight: 800; }
 
 /* ---------------------------------------------------------------- tela inicial */
-.title, .pausebox, .result, .shop, .relics, .accounts, .armory, .fortune, .bigmap, .meet { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
-.title.on, .pausebox.on, .result.on, .shop.on, .relics.on, .accounts.on, .armory.on, .fortune.on, .bigmap.on, .meet.on { opacity: 1; visibility: visible; }
+.title, .pausebox, .result, .shop, .relics, .accounts, .armory, .fortune, .bagbox, .bigmap, .meet { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+.title.on, .pausebox.on, .result.on, .shop.on, .relics.on, .accounts.on, .armory.on, .fortune.on, .bagbox.on, .bigmap.on, .meet.on { opacity: 1; visibility: visible; }
 /* O cenário pintado: céu e raios em CSS, nuvens que passam devagar e a terra num desenho só. */
 .vista { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(#2f97da, #7fd0f0 24%, #ffe9b8 46%); }
 .vista > * { position: absolute; display: block; }
@@ -355,11 +393,15 @@ svg, .ico { display: block; }
 .cloud.low { top: 19%; width: 170px; height: 71px; opacity: .92; animation-duration: 180s; animation-delay: -28s; }
 @keyframes drift { from { transform: translateX(-230px); } to { transform: translateX(calc(100vw + 20px)); } }
 .face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: calc(var(--top) + 5vh) 20px calc(var(--bottom) + 2vh); }
-.face nav { position: absolute; top: var(--top); left: 12px; right: 12px; display: flex; justify-content: space-between; pointer-events: none; }
+.face nav { position: absolute; top: var(--top); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
+.face nav span { display: grid; gap: 9px; }
+.round.to-account { grid-template-rows: 1fr auto; justify-items: center; }
+.round.to-account .ico { width: 22px; height: 22px; margin-top: 3px; }
+.round.to-account b { font: 800 11px/1 var(--small); padding-bottom: 5px; }
 .round { width: 50px; height: 50px; display: grid; place-items: center; padding: 0; font: 400 22px/1 var(--big); background: var(--paper); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); pointer-events: auto; }
 .round.flip { padding-top: 5px; }
 .round .ico { width: 30px; height: 30px; }
-.round:active, .tile:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.round:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .logo { font: 400 76px/.74 var(--big); color: var(--paper); text-align: center; -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 7px 0 var(--ink)); transform: rotate(-3deg); }
 .logo span { display: block; }
 .logo strong { position: relative; display: inline-block; font-weight: 400; font-size: 176px; line-height: .74; color: var(--you); padding-top: 12px; -webkit-text-stroke-width: 20px; }
@@ -378,18 +420,21 @@ svg, .ico { display: block; }
 .bottom p { text-wrap: balance; padding: 6px 16px; border-radius: 14px; background: var(--ink); color: var(--paper); font-size: 17px; font-weight: 800; text-align: center; }
 .play { font-size: 48px; padding: 22px 74px 15px; animation: beat 2.8s ease-in-out infinite; }
 .play.go-on { font-size: 34px; padding: 20px 30px 13px; }
-.tiles { display: flex; gap: 10px; width: min(100%, 350px); }
-.tile { flex: none; min-height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; background: var(--paper); border: 4px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); text-align: left; }
-.tile > .ico { width: 34px; height: 34px; flex: none; }
-.tile b { font: 400 21px/1 var(--big); padding-top: 5px; }
-.tile.open-shop { flex: 1; min-width: 0; }
-.open-shop span { flex: 1; font-size: 14px; line-height: 1.1; }
-.open-shop span b { display: block; }
+/* Banca da loja: toldo listrado em cima, quatro coisas à venda embaixo. */
+.shelf { width: min(100%, 360px); border: 4px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); background: #e9c98d; overflow: hidden; }
+.shelf .open-shop { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-bottom: 4px solid var(--ink); background: repeating-linear-gradient(90deg, #e8483f 0 26px, #fff3dc 26px 52px); }
+.shelf .open-shop b { font: 400 23px/1 var(--big); padding: 6px 12px 0; border-radius: 10px; background: var(--ink); color: var(--paper); }
 .open-shop em, .gold { display: inline-flex; align-items: center; gap: 4px; font: 400 22px/1 var(--big); padding-top: 4px; }
+.shelf .open-shop em { padding: 6px 9px 0 5px; border-radius: 10px; background: var(--ink); color: var(--gold); }
 .open-shop em .ico, .gold .ico { width: 26px; height: 26px; margin-top: -4px; }
-.tile.to-account { flex-direction: column; gap: 0; padding: 4px 12px 2px; }
-.tile.to-account .ico { width: 28px; height: 28px; }
-.tile.to-account b { font-size: 17px; padding-top: 2px; }
+.shelf .open-shop em .ico { width: 22px; height: 22px; }
+.shelf > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; padding: 7px; }
+.shelf > div button { height: 88px; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; overflow: hidden; border: 3px solid var(--ink); border-radius: 13px; background: radial-gradient(circle at 50% 38%, #fff8e7 12%, var(--r) 118%); }
+.shelf > div button:active { transform: translateY(2px); }
+.shelf .portrait { height: 62px; }
+.shelf > div .ico { width: 46px; height: 46px; }
+.shelf > div em { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; font: 400 17px/1 var(--big); padding-top: 4px; background: var(--ink); color: var(--gold); }
+.shelf > div em .ico { width: 16px; height: 16px; margin-top: -4px; }
 .pair { display: flex; gap: 10px; }
 .lang { min-height: 44px; padding: 0 18px; font-weight: 800; font-size: 16px; color: var(--ink); background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; }
 
@@ -455,7 +500,7 @@ svg, .ico { display: block; }
 .accounts.busy .card { opacity: .6; pointer-events: none; }
 
 /* ---------------------------------------------------------------- pausa e resultado */
-.pausebox.on, .result.on, .accounts.on, .armory.on, .fortune.on { display: grid; place-items: center; padding: var(--top) 14px var(--bottom); background: rgba(42, 22, 54, .62); overflow-y: auto; touch-action: pan-y; }
+.pausebox.on, .result.on, .accounts.on, .armory.on, .fortune.on, .bagbox.on { display: grid; place-items: center; padding: var(--top) 14px var(--bottom); background: rgba(42, 22, 54, .62); overflow-y: auto; touch-action: pan-y; }
 .card { width: 100%; max-width: 400px; padding: 20px 18px 24px; border-radius: 26px; background: var(--paper); border: 5px solid var(--ink); display: grid; justify-items: center; gap: 12px; animation: pop .4s cubic-bezier(.2, 1.5, .4, 1); }
 .card h2 { font: 400 40px/1 var(--big); padding-top: 6px; }
 /* Opções: linha inteira é o botão, e a chave mostra ligado pela posição e pela cor. */
@@ -496,6 +541,35 @@ svg, .ico { display: block; }
 .earned { display: flex; align-items: center; gap: 6px; font: 400 26px/1 var(--big); }
 .earned .ico { width: 30px; height: 30px; margin-top: -6px; }
 
+/* ---------------------------------------------------------------- mochila */
+.bag-card > p { font-size: 15px; font-weight: 700; text-align: center; }
+.bag-list { list-style: none; width: 100%; display: grid; gap: 7px; }
+.bag-list li { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 6px 7px; border-radius: 15px; background: #f6e8c6; font-size: 13.5px; line-height: 1.2; text-align: left; }
+.bag-list li b { display: block; font: 400 19px/1 var(--big); padding-top: 4px; }
+.bag-list .lang { padding: 0 12px; background: var(--gold); }
+.bag-list .lang:disabled { background: #d9ccae; opacity: .7; }
+.slot { position: relative; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px; border: 3px solid var(--ink); background: radial-gradient(circle at 50% 35%, #fff8e7 15%, var(--r, #cdbcf4) 125%); }
+.slot .ico { width: 40px; height: 40px; }
+.slot em { position: absolute; right: -6px; bottom: -6px; min-width: 21px; height: 21px; padding: 3px 4px 0; border-radius: 11px; background: var(--ink); color: var(--gold); font: 400 15px/1 var(--big); text-align: center; }
+.secret-won { display: flex; align-items: center; gap: 8px; padding: 4px 14px 4px 6px; border-radius: 15px; background: var(--ink); color: var(--paper); font-size: 14px; font-weight: 700; }
+.secret-won span { height: 52px; }
+.secret-won b { font: 400 22px/1 var(--big); color: var(--gold); padding-top: 5px; }
+
+/* ---------------------------------------------------------------- escolher o desastre */
+.bigmap.aim .sheet { cursor: crosshair; }
+.aim-mark { position: absolute; display: none; place-items: center; border: 3px dashed var(--ink); border-radius: 8px; background: rgba(255, 59, 59, .38); pointer-events: none; }
+.aim-mark.on { display: grid; }
+.aim-mark.round { border-radius: 50%; }
+.aim-mark .ico { width: 44px; height: 44px; }
+.aimer { display: grid; justify-items: center; gap: 9px; }
+.aim-kinds { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.aim-kinds button { min-height: 74px; display: grid; justify-items: center; align-content: center; gap: 1px; border: 3px solid var(--ink); border-radius: 14px; background: var(--paper); color: var(--ink); font-size: 12.5px; font-weight: 800; }
+.aim-kinds button.on { background: var(--gold); }
+.aim-kinds .ico { width: 42px; height: 42px; }
+.aimer .cta { font-size: 27px; padding: 14px 34px 8px; color: var(--ink); }
+.aimer .cta:disabled { background: #d9ccae; box-shadow: none; }
+.aimer small { font-size: 13px; text-align: center; }
+
 /* ---------------------------------------------------------------- loja */
 .portrait { display: block; width: auto; height: 100%; }
 .shop { background: #f3e2bd; overflow-y: auto; touch-action: pan-y; padding: var(--top) 14px calc(var(--bottom) + 8px); }
@@ -507,8 +581,34 @@ svg, .ico { display: block; }
 .back { width: 48px; height: 48px; border-radius: 15px; background: var(--paper); border: 3px solid var(--ink); display: grid; place-items: center; }
 .back i { width: 14px; height: 14px; margin-left: 6px; border: solid var(--ink); border-width: 0 0 5px 5px; transform: rotate(45deg); }
 .shop-stage { display: grid; grid-template-columns: 41% minmax(0, 1fr); gap: 10px; align-items: end; }
-.figure { min-height: 236px; height: 100%; display: grid; place-items: end center; border-radius: 24px; border: 4px solid var(--ink); padding: 6px 0 14px; background: radial-gradient(ellipse 58px 13px at 50% calc(100% - 24px), rgba(42, 22, 54, .28) 98%, transparent), linear-gradient(#8fd3ee 0 62%, #98cc66 62%); overflow: hidden; }
+.figure { min-height: 236px; height: 100%; display: grid; place-items: end center; border-radius: 24px; border: 4px solid var(--ink); padding: 6px 0 14px; background: radial-gradient(ellipse 58px 13px at 50% calc(100% - 24px), rgba(42, 22, 54, .28) 98%, transparent), radial-gradient(circle at 50% 42%, #fff8e7 10%, var(--r) 105%); overflow: hidden; }
 .figure .portrait { height: 206px; margin: 0 -40px; animation: pop .3s cubic-bezier(.2, 1.5, .4, 1); }
+.shop-tabs { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 7px; }
+.shop-tabs button { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 15px; border: 3px solid var(--ink); background: var(--paper); font-size: 14px; font-weight: 800; }
+.shop-tabs button.on { background: var(--ink); color: var(--paper); }
+.shop-tabs .ico { width: 25px; height: 25px; flex: none; }
+.rarity { display: inline-block; padding: 3px 10px 1px; margin-bottom: 4px; border-radius: 9px; border: 2.5px solid var(--ink); background: var(--r); font: 400 16px/1.1 var(--big); }
+.rank { display: flex; align-items: center; gap: 5px; margin-top: 7px; font-size: 13px; font-weight: 800; line-height: 1.15; }
+.rank .ico { width: 21px; height: 21px; flex: none; }
+.how { margin-top: 6px; font-size: 15px; font-weight: 700; line-height: 1.25; }
+.veiled .portrait { filter: brightness(0); opacity: .82; }
+.fine { font-size: 13px; line-height: 1.25; text-align: center; opacity: .85; }
+.shop-items { list-style: none; display: grid; gap: 8px; }
+.shop-items li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 9px; border-radius: 18px; border: 3px solid var(--ink); background: var(--paper); font-size: 14px; line-height: 1.18; }
+.shop-items .slot { width: 58px; height: 58px; }
+.shop-items .slot .ico { width: 46px; height: 46px; }
+.shop-items b { display: block; font: 400 21px/1 var(--big); padding-top: 4px; }
+.shop-items em { display: block; margin-top: 2px; font-style: normal; font-size: 12.5px; font-weight: 800; }
+.offer { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; padding: 0 12px 14px; border-radius: 22px; border: 4px solid var(--ink); background: var(--paper); text-align: center; font-size: 15px; line-height: 1.22; overflow: hidden; min-height: max-content; }
+.offer h3 { font: 400 30px/1 var(--big); padding-top: 7px; }
+.offer .crowd { display: flex; justify-content: center; align-items: end; width: calc(100% + 24px); padding: 12px 6px 0; border-bottom: 4px solid var(--ink); }
+.pack .crowd { background: linear-gradient(#8fd3ee 0 66%, #98cc66 66%); }
+.pass .crowd { gap: 12px; padding: 10px 6px; background: linear-gradient(#574a86, #8f7cc9); }
+.pass .crowd .ico { width: 58px; height: 58px; }
+.pack .crowd span { height: 100px; margin: 0 -14px; }
+.short { font-size: 13px; font-weight: 800; }
+.offer s { opacity: .65; font-size: 19px; }
+.offer .mine { padding: 6px 20px 2px; border-radius: 12px; background: var(--good); color: #fff; font: 400 23px/1.1 var(--big); }
 .about h3 { font: 400 31px/.95 var(--big); padding-top: 7px; }
 .about > small { font-size: 14px; font-weight: 700; }
 /* Os cinco poderes do herói: o primeiro é dele, os outros levam o selo do cristal. */
@@ -524,10 +624,12 @@ svg, .ico { display: block; }
 .about .power span { opacity: 1; }
 .about .power b { all: unset; display: block; font: 400 19px/1 var(--big); padding-top: 4px; }
 .about .power em { display: block; font-style: normal; font-size: 12.5px; opacity: .75; }
-.looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
-.look { position: relative; height: 72px; border-radius: 15px; border: 3px solid var(--ink); background: var(--paper); display: grid; place-items: center; overflow: hidden; }
-.look .portrait { height: 64px; }
-.look.on, .card-hero.on { background: var(--gold); box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--ink); }
+.looks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.look { position: relative; height: 84px; border-radius: 15px; border: 3px solid var(--ink); background: linear-gradient(var(--paper) 76%, var(--r) 76%); display: grid; place-items: center; overflow: hidden; }
+.look .portrait { height: 68px; }
+.look.on { background: linear-gradient(var(--gold) 76%, var(--r) 76%); }
+.card-hero.on { background: var(--gold); }
+.look.on, .card-hero.on { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--ink); }
 .lock { position: absolute; right: 4px; bottom: 4px; width: 16px; height: 12px; border-radius: 3px; background: var(--ink); }
 .lock::before { content: ''; position: absolute; left: 3px; bottom: 9px; width: 10px; height: 9px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 6px 6px 0 0; }
 .shop-act { display: grid; justify-items: center; gap: 9px; }
@@ -536,8 +638,12 @@ svg, .ico { display: block; }
 .shop .cta:disabled { background: #d9ccae; box-shadow: none; opacity: .8; cursor: default; }
 .shop .cta:disabled:active { transform: none; }
 .note { font-size: 15px; font-weight: 800; text-align: center; }
-.shop-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
-.card-hero { height: 124px; border-radius: 18px; border: 3px solid var(--ink); background: var(--paper); display: grid; grid-template-rows: 1fr auto; justify-items: center; padding: 6px 2px 5px; overflow: hidden; }
+.shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 9px; }
+.group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; align-content: start; }
+.group.wide { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.group h4 { grid-column: 1 / -1; padding: 4px 10px 1px; border-radius: 10px; border: 2.5px solid var(--ink); background: var(--r); font: 400 18px/1.1 var(--big); }
+.group h4[style*='#2A1636'] { color: var(--gold); }
+.card-hero { height: 122px; border-radius: 16px; border: 3px solid var(--ink); background: linear-gradient(var(--paper) 78%, var(--r) 78%); display: grid; grid-template-rows: 1fr auto; justify-items: center; padding: 6px 2px 5px; overflow: hidden; }
 .card-hero .portrait { height: 84px; }
 .card-hero span { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
 .card-hero span .ico { width: 18px; height: 18px; }
@@ -678,6 +784,9 @@ svg, .ico { display: block; }
   .logo { font-size: 54px; }
   .logo strong { font-size: 124px; }
   .bottom { gap: 9px; }
+  .shelf > div button { height: 74px; }
+  .shelf .portrait { height: 50px; }
+  .face nav span { display: flex; }
   .bottom p { font-size: 15px; padding: 4px 12px; }
   .play { font-size: 36px; padding: 15px 44px 9px; }
   .play.go-on { font-size: 30px; }
@@ -722,6 +831,11 @@ svg, .ico { display: block; }
   .map-frame { grid-row: 1 / span 2; grid-column: 1; }
   .bigmap aside { align-content: start; overflow-y: auto; gap: 5px; }
   .bigmap ol { gap: 4px; }
+  .bag-card { max-width: 760px; padding: 10px 14px 14px; gap: 7px; }
+  .bag-card h2 { font-size: 28px; padding-top: 2px; }
+  .bag-list { grid-template-columns: 1fr 1fr; }
+  .bag-card .cta { font-size: 25px; padding: 11px 32px 6px; }
+  .hud:has(.combo-banner.on) .boss-bar { visibility: hidden; }
   .pausebox .card { max-width: 640px; padding: 12px 18px 14px; gap: 8px; }
   .pausebox .card h2 { font-size: 30px; }
   .pausebox .cta { font-size: 26px; padding: 12px 34px 7px; }

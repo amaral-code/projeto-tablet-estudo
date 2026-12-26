@@ -26,7 +26,7 @@ test('todo som toca, não estoura e termina', async ({ page }) => {
     const res: Record<string, { peak: number; end: number; rms: number }> = {};
     const at = (ctx: BaseAudioContext, to: AudioNode) => ({ ctx, to, at: 0.01, pitch: 1 });
     for (const [id, play] of Object.entries(synth.SOUNDS) as [string, (o: unknown) => void][]) res[id] = await measure(4, (c, to) => play(at(c, to)));
-    for (const id of ['lobo', 'escorpiao', 'urso', 'aranha', 'dragao']) for (const big of [false, true]) res[`${id}${big ? '-gigante' : ''}`] = await measure(4, (c, to) => synth.beastVoice(at(c, to), id, big));
+    for (const id of ['lobo', 'escorpiao', 'urso', 'aranha', 'dragao', 'colosso', 'geleira', 'brasa']) for (const big of [false, true]) res[`${id}${big ? '-gigante' : ''}`] = await measure(4, (c, to) => synth.beastVoice(at(c, to), id, big));
     for (const id of ['novato', 'lenhadora', 'gladiador', 'arqueira', 'maga', 'domador', 'demolidor', 'ventania']) res[id] = await measure(3, (c, to) => synth.heroVoice(at(c, to), id));
     for (const layer of music.LAYERS as string[]) {
       res[`musica-${layer}`] = await measure(Math.ceil(music.BEAT * music.STEPS) + 1, (c, to) => {

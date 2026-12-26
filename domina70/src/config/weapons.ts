@@ -16,7 +16,15 @@ export interface WeaponSpec {
 /** Com a arma na mão, o golpe do herói pega também quem está em volta do alvo. Vale para as oito. */
 export const SWEEP = { foes: 5, part: 0.65, radius: 1.8 };
 
-export const WEAPONS: Record<HeroId, WeaponSpec> = {
+/** As oito armas. Quem não tem a sua usa a do herói de estilo mais parecido. */
+export type WeaponId = 'novato' | 'lenhadora' | 'gladiador' | 'arqueira' | 'maga' | 'domador' | 'demolidor' | 'ventania';
+const LENT: Partial<Record<HeroId, WeaponId>> = {
+  padeiro: 'novato', pescadora: 'ventania', carteiro: 'arqueira', ferreira: 'demolidor', pirata: 'gladiador', alquimista: 'maga', cavaleira: 'gladiador', cogumelo: 'domador', robo: 'demolidor',
+};
+export const weaponIdOf = (hero: HeroId): WeaponId => LENT[hero] ?? (hero as WeaponId);
+export const weaponOf = (hero: HeroId): WeaponSpec => WEAPONS[weaponIdOf(hero)];
+
+export const WEAPONS: Record<WeaponId, WeaponSpec> = {
   /** Frigideira gigante: bate e dá coragem à turma. */
   novato: { color: '#7C86A3', mods: [{ stat: 'damage', who: 'hero', add: 0.4 }, { stat: 'damage', who: 'band', add: 0.2 }] },
   /** Machado de duas luas: derruba construção e rende mais. */

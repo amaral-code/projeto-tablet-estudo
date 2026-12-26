@@ -1,13 +1,15 @@
 import { CIVS } from '../config/civs';
 import { INCOME, TICK_RATE } from '../config/balance';
-import { SWEEP, WEAPONS } from '../config/weapons';
+import { isBoss } from '../config/species';
+import { SWEEP, weaponOf } from '../config/weapons';
+import { bossUnit, truce, woundBoss } from './boss';
 import type { SpatialGrid } from './grid';
 import { eliminate } from './match';
 import { clearSite, recountPosts } from './territory';
 import { dismount, land, pushBack } from './move';
-import { ticks } from './units';
+import { heroOf, ticks } from './units';
 import { afterHit, afterSiteHit, blast, extraPick, secondChance } from './relics';
-import { bonus } from './mods';
+import { bonus, rankOf } from './mods';
 import type { RelicId } from '../config/relics';
 import { needHelp } from './wheel';
 import { NEUTRAL, type Good, type Match, type ResourceNode, type Site, type Unit } from './types';
@@ -39,7 +41,7 @@ export function gatherHit(m: Match, u: Unit, node: ResourceNode): void {
 
 /** A arma da Lenhadora rende um recurso a mais a cada tantos golpes. */
 function weaponPick(e: Match['empires'][number]): number {
-  const every = e.armed ? WEAPONS[e.hero].gatherEvery : undefined;
+  const every = e.armed ? weaponOf(e.hero).gatherEvery : undefined;
   return every && ++e.picks % every === 0 ? 1 : 0;
 }
 
@@ -69,13 +71,16 @@ export function attackUnit(m: Match, by: Unit, target: Unit, damage: number, { n
   if (!target.alive) return;
   if (target.owner === NEUTRAL) {
     if (target.mood === 'weak') return;
-    target.hp -= damage;
+    const boss = isBoss(target);
+    if (boss) woundBoss(m, target, by.owner, damage);
+    else target.hp -= damage;
     target.lastHurt = m.tick;
     m.events.push({ type: 'hit', unit: target.id, by: by.id, x: by.x, y: by.y, damage, relic });
     if (!relic && !sweep) {
       pushBack(m, by, target, damage);
       afterHit(m, by, target, damage, near);
     }
+    if (boss) return;
     if (target.hp <= target.maxHp * m.cfg.beast.weakAt) surrender(m, target, by);
     else {
       target.mood = 'angry';
@@ -93,8 +98,9 @@ export function attackUnit(m: Match, by: Unit, target: Unit, damage: number, { n
 /** Arma de herói: parte do golpe em quem está em volta do alvo. Animal manso ninguém provoca sem querer. */
 export function sweepHit(m: Match, grid: SpatialGrid, u: Unit, foe: Unit, damage: number): void {
   const near: { o: Unit; d: number }[] = [];
+  const peace = truce(m, u.x, u.y);
   grid.forNear(foe.x, foe.y, SWEEP.radius, (o, d) => {
-    if (o !== foe && o.owner !== u.owner && (o.owner !== NEUTRAL || o.mood === 'angry')) near.push({ o, d });
+    if (o !== foe && o.owner !== u.owner && (o.owner !== NEUTRAL ? !peace : o.mood === 'angry')) near.push({ o, d });
   });
   if (near.length === 0) return;
   near.sort((a, b) => a.d - b.d || a.o.id - b.o.id);
@@ -103,11 +109,18 @@ export function sweepHit(m: Match, grid: SpatialGrid, u: Unit, foe: Unit, damage
 }
 
 /** Devolve se o golpe entrou. */
+/** Parte do dano que não entra agora: vale o melhor escudo, eles não se somam. */
+export function guard(m: Match, u: Unit): number {
+  const ward = m.tick < u.wardUntil ? u.ward : 0;
+  return u.owner !== NEUTRAL && m.tick < m.empires[u.owner].heartUntil ? Math.max(ward, m.cfg.rares.shield) : ward;
+}
+
 export function hurt(m: Match, target: Unit, byEmpire: number, damage: number, byUnit: number, x: number, y: number, relic?: RelicId): boolean {
   // No começo da arrancada nada acerta o herói.
   if (m.tick < target.safeUntil) return false;
   if (target.raft) damage *= m.cfg.move.raft.hurt;
-  if (m.tick < target.wardUntil) damage *= 1 - target.ward;
+  damage *= 1 - guard(m, target);
+  if (target.kind === 'hero') damage *= 1 - rankOf(m, m.empires[target.owner]);
   target.hp -= damage;
   target.lastHurt = m.tick;
   target.straight = 0;
@@ -137,6 +150,9 @@ export function knockOut(m: Match, u: Unit, by: number): void {
     e.stats.heroDeaths++;
     returns = true;
     needHelp(m, e, 'fallen');
+  } else if (u.kind === 'beast' && isBoss(u)) {
+    // Chefe domado que cai não volta.
+    e.pets--;
   } else if (u.kind === 'beast') {
     u.reviveAt = m.tick + ticks(m.cfg.beast.reviveSec);
     returns = true;
@@ -149,6 +165,8 @@ export function knockOut(m: Match, u: Unit, by: number): void {
 /** O animal se rende. Os dois terrenos de escolha surgem de lado, à mesma distância do herói. */
 export function surrender(m: Match, wolf: Unit, by: Unit): void {
   const c = m.cfg.beast;
+  // Se foi o bando que o venceu, os terrenos saem virados para o herói: é ele quem escolhe.
+  if (by.kind !== 'hero' && by.owner !== NEUTRAL && heroOf(m, by.owner).alive) by = heroOf(m, by.owner);
   wolf.hp = Math.max(1, wolf.hp);
   wolf.mood = 'weak';
   wolf.moodUntil = m.tick + ticks(c.weakSec);
@@ -178,7 +196,7 @@ export function surrender(m: Match, wolf: Unit, by: Unit): void {
     [-1, 0],
     [0, 1],
   ];
-  const o = c.choiceOffset * (wolf.giant ? 1.35 : 1);
+  const o = c.choiceOffset * (isBoss(wolf) ? 1.7 : wolf.giant ? 1.35 : 1);
   for (const [x, y] of tries) {
     // Espelha o segundo terreno em relação à linha herói-lobo.
     const along = x * dx + y * dy;
@@ -255,11 +273,15 @@ export function damageSite(m: Match, site: Site, by: number, damage: number, her
     recountPosts(m);
     return;
   }
-  // Torre derrubada volta a ser posto, exposto por um tempo; a de canto some.
   w.stats.towersTaken++;
   w.coin += m.cfg.tower.lootCoin;
   w.stats.looted += m.cfg.tower.lootCoin;
   m.events.push({ type: 'loot', empire: by, from: site.owner, x: site.x, y: site.y, coin: m.cfg.tower.lootCoin });
+  fallTower(m, site, by);
+}
+
+/** Torre derrubada volta a ser posto, exposto por um tempo; a de canto some. */
+export function fallTower(m: Match, site: Site, by: number): void {
   m.events.push({ type: 'towerDown', empire: site.owner, by, site: site.id });
   if (site.kind === 'corner') {
     site.owner = NEUTRAL;
@@ -291,11 +313,17 @@ export function stepSites(m: Match, grid: SpatialGrid): void {
     const c = s.throne ? m.cfg.throne : m.cfg.tower;
     let best: Unit | null = null;
     let bestD = Infinity;
-    grid.forNear(s.x, s.y, c.range, (u, d2) => {
-      if (u.owner === s.owner || u.owner === NEUTRAL || d2 >= bestD) return;
-      best = u;
-      bestD = d2;
-    });
+    // Com o chefe ao alcance, torre e casa atiram nele e dão trégua a quem veio ajudar.
+    const beast = bossUnit(m);
+    if (beast && beast.mood !== 'weak' && (beast.x - s.x) * (beast.x - s.x) + (beast.y - s.y) * (beast.y - s.y) <= c.range * c.range) best = beast;
+    else {
+      grid.forNear(s.x, s.y, c.range, (u, d2) => {
+        if (u.owner === s.owner || u.owner === NEUTRAL || d2 >= bestD) return;
+        best = u;
+        bestD = d2;
+      });
+      if (best && truce(m, (best as Unit).x, (best as Unit).y)) best = null;
+    }
     const target = best as Unit | null;
     if (!target) {
       // Reavalia algumas vezes por segundo, não a cada passo.
@@ -305,7 +333,11 @@ export function stepSites(m: Match, grid: SpatialGrid): void {
     s.readyAt = m.tick + ticks(c.attackEverySec);
     m.events.push({ type: 'shot', site: s.id, x: target.x, y: target.y });
     const owner = m.empires[s.owner];
-    hurt(m, target, s.owner, s.throne ? m.cfg.throne.damage[owner.house - 1] : m.cfg.tower.damage * (1 + bonus(m, 'damage', owner, 'tower', null)), -1, s.x, s.y);
+    const damage = s.throne ? m.cfg.throne.damage[owner.house - 1] : m.cfg.tower.damage * (1 + bonus(m, 'damage', owner, 'tower', null));
+    if (target.owner === NEUTRAL) {
+      woundBoss(m, target, s.owner, damage);
+      m.events.push({ type: 'hit', unit: target.id, by: -1, x: s.x, y: s.y, damage });
+    } else hurt(m, target, s.owner, damage, -1, s.x, s.y);
   }
   if (m.tick % 30 === 0) {
     for (const w of m.walls) if (w.hp < w.maxHp && m.tick - w.lastHit > calm) w.hp = Math.min(w.maxHp, w.hp + m.cfg.wall.regenPerSec);

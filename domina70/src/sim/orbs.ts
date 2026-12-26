@@ -1,5 +1,6 @@
 import { powersOf, type PowerId } from '../config/powers';
 import { inYard } from './base';
+import { drawRare, takeRare } from './items';
 import { RESOURCES, type Command, type Empire, type Match, type Orb } from './types';
 import { heroOf, ticks } from './units';
 
@@ -19,7 +20,12 @@ export function stepOrbs(m: Match, commands: readonly (Command | undefined)[]): 
     for (let i = m.orbs.length - 1; i >= 0; i--) {
       const o = m.orbs[i];
       const d2 = (o.x - hero.x) * (o.x - hero.x) + (o.y - hero.y) * (o.y - hero.y);
-      if (o.kind === 'gift') {
+      if (o.kind === 'rare') {
+        if (d2 > m.cfg.rares.reach * m.cfg.rares.reach) continue;
+        m.orbs.splice(i, 1);
+        m.orbNext.rare = Math.max(m.orbNext.rare, m.tick + ticks(m.cfg.rares.againSec));
+        takeRare(m, e, o);
+      } else if (o.kind === 'gift') {
         if (d2 <= m.cfg.disasters.gift.reach * m.cfg.disasters.gift.reach) unwrap(m, e, i);
       } else if (o.kind === 'power') {
         if (d2 > c.reach * c.reach) continue;
@@ -40,6 +46,7 @@ export function stepOrbs(m: Match, commands: readonly (Command | undefined)[]): 
   if (m.wave || m.tick % 10 !== 0) return;
   if (m.setup.orbs !== false) grow(m, 'power', c.count, c.againSec);
   if (wanted) grow(m, 'weapon', c.weapon.count, c.weapon.againSec);
+  if (m.cfg.rares.on && m.setup.rares !== false) grow(m, 'rare', m.cfg.rares.count, m.cfg.rares.againSec);
 }
 
 /** Presente que o desastre deixou: moedas e o recurso que mais falta para quem chegou. */
@@ -92,8 +99,9 @@ function grow(m: Match, kind: Exclude<Orb['kind'], 'gift'>, count: number, again
     if (cell < 0) return;
     const x = (cell % m.map.w) + 0.5;
     const y = Math.floor(cell / m.map.w) + 0.5;
-    m.orbs.push({ id: m.orbNext.id++, kind, x, y, at: m.tick });
-    m.events.push({ type: 'orbBorn', kind, x, y });
+    const item = kind === 'rare' ? drawRare(m) : undefined;
+    m.orbs.push({ id: m.orbNext.id++, kind, item, x, y, at: m.tick });
+    m.events.push({ type: 'orbBorn', kind, item, x, y });
     have++;
     if (first) continue;
     m.orbNext[kind] = m.tick + ticks(againSec);

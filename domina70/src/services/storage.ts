@@ -1,5 +1,5 @@
 import { QUALITY_IDS, type QualityId } from '../config/quality';
-import { MAX_COUNT, MAX_PIECES, PIECE } from './progress';
+import { cleanItems, MAX_COUNT, MAX_PIECES, PIECE } from './progress';
 
 /** Salvamento no aparelho. Se o navegador bloquear, o jogo segue sem lembrar. */
 export interface SaveData {
@@ -22,6 +22,8 @@ export interface SaveData {
   outfit: number;
   /** Anúncios vistos até o fim. */
   ads: number;
+  /** Inventário de consumíveis: quantos de cada. Salvamento sem isto começa vazio. */
+  items: Record<string, number>;
   music: boolean;
   sound: boolean;
   vibrate: boolean;
@@ -42,7 +44,7 @@ export interface Storage {
 const KEY = 'domina70';
 const MATCH = 'domina70-partida';
 const EMPTY: SaveData = {
-  v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0,
+  v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, items: {},
   music: true, sound: true, vibrate: true, auto: true, seen: [],
 };
 
@@ -65,6 +67,7 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     hero: typeof raw.hero === 'string' ? raw.hero : EMPTY.hero,
     outfit: count(raw.outfit),
     ads: count(raw.ads),
+    items: cleanItems(raw.items),
     music: raw.music !== false,
     sound: raw.sound !== false,
     vibrate: raw.vibrate !== false,

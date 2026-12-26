@@ -1,9 +1,11 @@
 import { CIVS } from '../config/civs';
-import { GIANT, SPECIES, type SpeciesId } from '../config/species';
+import { growthOf, isBoss, SPECIES, type SpeciesId } from '../config/species';
+import { bossDone } from './boss';
 import { scheduleWild } from './match';
 import { basePads, payable, raiseHouse, raiseWall, type BasePad } from './base';
 import { sell, shopPads, type ShopPad } from './merchant';
 import { soldierCost } from './mods';
+import { grant } from './relics';
 import { finishWork, worksNear, type Work } from './works';
 import { claimAround, recountPosts } from './territory';
 import { heroOf, padOf, spawnUnit, ticks } from './units';
@@ -24,13 +26,14 @@ export function spoils(m: Match, site: Site, empire: number): boolean {
 /** Comida para domar este animal: cada espécie tem o seu preço, e o bando grande encarece o próximo. */
 export function tameCost(m: Match, empire: number, beast: { species: SpeciesId; giant: boolean } = { species: 'lobo', giant: false }): number {
   const e = m.empires[empire];
-  const base = SPECIES[beast.species].tameCost * (beast.giant ? GIANT.tameCost : 1);
+  const base = SPECIES[beast.species].tameCost * growthOf(beast).tameCost;
   return Math.round((base + m.cfg.beast.tameCostStep * e.pets) * CIVS[e.civ].tameCostFactor);
 }
 
 export function huntPrize(beast: { species: SpeciesId; giant: boolean }): { food: number; coin: number } {
   const s = SPECIES[beast.species];
-  return { food: s.huntFood * (beast.giant ? GIANT.huntFood : 1), coin: s.huntCoin * (beast.giant ? GIANT.huntCoin : 1) };
+  const k = growthOf(beast);
+  return { food: s.huntFood * k.huntFood, coin: s.huntCoin * k.huntCoin };
 }
 
 export function soldierCap(m: Match, empire: number): number {
@@ -279,7 +282,9 @@ function choosePad(m: Match, e: Empire, hero: Unit): boolean {
   const c = m.cfg.beast;
   const r2 = c.choiceRadius * c.choiceRadius;
   for (const w of m.units) {
-    if (!w.alive || w.owner !== NEUTRAL || w.mood !== 'weak' || w.captor !== e.id) continue;
+    const boss = isBoss(w);
+    // Chefe rendido é de quem chegar.
+    if (!w.alive || w.owner !== NEUTRAL || w.mood !== 'weak' || (!boss && w.captor !== e.id)) continue;
     const onHunt = (hero.x - w.huntX) * (hero.x - w.huntX) + (hero.y - w.huntY) * (hero.y - w.huntY) <= r2;
     const onTame = (hero.x - w.tameX) * (hero.x - w.tameX) + (hero.y - w.tameY) * (hero.y - w.tameY) <= r2;
     if (!onHunt && !onTame) continue;
@@ -296,11 +301,21 @@ function choosePad(m: Match, e: Empire, hero: Unit): boolean {
       e.stats.coins += prize.coin;
       e.stats.hunted++;
       m.events.push({ type: 'hunt', unit: w.id, empire: e.id, x: w.x, y: w.y, food: prize.food, coin: prize.coin });
-      scheduleWild(m, w.giant);
+      if (boss) {
+        bossDone(m, w, e, 'hunt');
+        grant(m, e.id);
+      } else scheduleWild(m, w.giant);
       return true;
     }
-    w.tame = advance(m, e, 'food', tameCost(m, e.id, w), c.tameSec * (w.giant ? 1.8 : 1), w.tame, w.x, w.y);
-    if (w.tame < 1) return true;
+    if (boss && m.boss) {
+      // Cada um paga a sua conta: o que um já pôs não serve para outro.
+      const part = advance(m, e, 'food', tameCost(m, e.id, w), m.cfg.boss.tameSec, m.boss.tame[e.id], w.x, w.y);
+      m.boss.tame[e.id] = part;
+      if (part < 1) return true;
+    } else {
+      w.tame = advance(m, e, 'food', tameCost(m, e.id, w), c.tameSec * (w.giant ? 1.8 : 1), w.tame, w.x, w.y);
+      if (w.tame < 1) return true;
+    }
     w.owner = e.id;
     w.mood = 'calm';
     w.goX = w.goY = 0;
@@ -310,7 +325,8 @@ function choosePad(m: Match, e: Empire, hero: Unit): boolean {
     e.tamed++;
     e.stats.tamed++;
     m.events.push({ type: 'tame', unit: w.id, empire: e.id, x: w.x, y: w.y });
-    scheduleWild(m, w.giant);
+    if (boss) bossDone(m, w, e, 'tame');
+    else scheduleWild(m, w.giant);
     return true;
   }
   return false;

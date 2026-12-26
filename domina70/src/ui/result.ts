@@ -1,7 +1,10 @@
 import { TICK_RATE } from '../config/balance';
 import { EMPIRE_LOOKS } from '../config/empires';
+import type { HeroId } from '../config/heroes';
 import type { History } from '../game/history';
 import { t } from '../i18n';
+import { heroName } from '../i18n/names';
+import { Gallery, portraitTag } from '../render/art/atlas';
 import { iconSvg } from '../render/art/icons';
 import { Miniature } from '../render/miniature';
 import type { EndCause, Match } from '../sim/types';
@@ -23,9 +26,10 @@ export class ResultScreen {
   onShop: () => void = () => {};
   onFresh: () => void = () => {};
   private raf = 0;
+  private readonly gallery = new Gallery();
 
   /** `names`: apelido de cada império, com "Você" no lugar da pessoa. */
-  show(m: Match, names: readonly string[], history: History, me: number, out: Outcome, record: boolean, gold: number): void {
+  show(m: Match, names: readonly string[], history: History, me: number, out: Outcome, record: boolean, gold: number, secrets: readonly HeroId[] = []): void {
     const e = m.empires[me];
     const best = Math.floor(e.bestShare * 100);
     const sec = Math.floor(m.tick / TICK_RATE);
@@ -71,9 +75,10 @@ export class ResultScreen {
       links.append(fresh);
     }
     links.append(shop);
-    card.append(mid, el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), again, links);
+    card.append(mid, el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), ...secrets.map((id) => el('p', 'secret-won', `<span>${portraitTag(id, 0)}</span><b>${heroName(id)}</b>${t('secretWon')}`)), again, links);
     this.root.replaceChildren(card);
     this.root.classList.add('on');
+    if (secrets.length) this.gallery.hang(this.root);
     this.play(m, history, canvas);
     again.focus({ preventScroll: true });
   }
@@ -82,6 +87,7 @@ export class ResultScreen {
     cancelAnimationFrame(this.raf);
     this.root.classList.remove('on');
     this.root.replaceChildren();
+    this.gallery.clear();
   }
 
   private play(m: Match, history: History, canvas: HTMLCanvasElement): void {

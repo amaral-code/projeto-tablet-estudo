@@ -1,4 +1,5 @@
 import type { HeroId } from '../../config/heroes';
+import { weaponIdOf, type WeaponId } from '../../config/weapons';
 import { curve, gleam, ink, line, oval, poly, rod, type C, type Pt } from './brush';
 
 /** As armas de herói, com a mão em (0, 0) e a ponta para cima. São maiores que as ferramentas comuns de propósito. */
@@ -6,7 +7,7 @@ export const WEAPON_BOX: [number, number, number, number] = [-0.85, -1.75, 0.95,
 const WOOD = '#A8693C';
 
 export function weapon(c: C, hero: HeroId): void {
-  DRAW[hero](c);
+  DRAW[weaponIdOf(hero)](c);
 }
 
 const star = (c: C, x: number, y: number, r: number, fill: string, w = 0.045) => {
@@ -19,7 +20,7 @@ const star = (c: C, x: number, y: number, r: number, fill: string, w = 0.045) =>
   poly(c, pts, fill, w);
 };
 
-const DRAW: Record<HeroId, (c: C) => void> = {
+const DRAW: Record<WeaponId, (c: C) => void> = {
   // Frigideira gigante com um ovo que não cai.
   novato(c) {
     rod(c, [[0, 0.4], [0.02, -0.42]], '#8A3B2A', 0.1);

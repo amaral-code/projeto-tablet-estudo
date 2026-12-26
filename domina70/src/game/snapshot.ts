@@ -4,13 +4,13 @@ import type { Match } from '../sim/types';
 import { Session, type Plan } from './session';
 
 /** Muda quando o formato muda. Partida guardada em outro formato é descartada. */
-const FORMAT = 6;
+const FORMAT = 7;
 
 type Grid = Int8Array | Int16Array | Uint8Array | Uint16Array | Int32Array;
 /** Listas por célula que mudam durante a partida. O resto do mapa nasce de novo da semente. */
 const CELLS = ['owner', 'claim', 'nodeAt', 'nearBlocked', 'wallAt', 'road', 'tide'] as const;
 const PATHS = ['blocked', 'float', 'building'] as const;
-const PLAIN = ['tick', 'walls', 'bridges', 'rams', 'sites', 'nodes', 'units', 'empires', 'nextUnitId', 'wildRespawns', 'fires', 'orbs', 'orbNext', 'merchant', 'disaster', 'storm', 'wave'] as const;
+const PLAIN = ['tick', 'walls', 'bridges', 'rams', 'sites', 'nodes', 'units', 'empires', 'nextUnitId', 'wildRespawns', 'fires', 'orbs', 'orbNext', 'merchant', 'disaster', 'storm', 'boss', 'bossAt', 'wave'] as const;
 
 interface Packed {
   format: number;

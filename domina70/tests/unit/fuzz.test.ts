@@ -4,6 +4,9 @@ import { TICK_RATE } from '../../src/config/balance';
 import { BOT_PROFILES } from '../../src/config/bots';
 import { MAPS } from '../../src/config/empires';
 import { HERO_IDS } from '../../src/config/heroes';
+import { ITEM_IDS } from '../../src/config/items';
+import { DISASTER_IDS } from '../../src/config/disasters';
+import { isBoss } from '../../src/config/species';
 import { createMatch, step } from '../../src/sim/match';
 import { Rng } from '../../src/sim/rng';
 import { NEUTRAL, type Command, type Match } from '../../src/sim/types';
@@ -41,7 +44,9 @@ function broken(m: Match): string[] {
     if (!u.alive) continue;
     no(u.hp > 0, `unidade ${u.id} viva sem vida`);
     const c = Math.floor(u.y) * w + Math.floor(u.x);
-    no(m.paths.blocked[c] === 0 || (u.raft > 0 && m.paths.float[c] === 1), `unidade ${u.id} (${u.kind}, dono ${u.owner}) dentro de água, pedra ou muro`);
+    // O chefe secreto anda por cima de tudo; rendido ou domado, tem de estar onde dá para chegar.
+    const roams = isBoss(u) && u.owner === NEUTRAL && u.mood !== 'weak';
+    no(roams || m.paths.blocked[c] === 0 || (u.raft > 0 && m.paths.float[c] === 1), `unidade ${u.id} (${u.kind}, dono ${u.owner}) dentro de água, pedra ou muro`);
     if (u.rider >= 0) no(m.byId.get(u.rider)?.mount === u.id, `animal ${u.id} com cavaleiro que não monta nele`);
   }
   for (const s of m.sites) no(s.hp <= s.maxHp && (s.owner === NEUTRAL) === (s.level === 0), `lugar ${s.id}: dono ${s.owner}, nível ${s.level}`);
@@ -51,10 +56,12 @@ function broken(m: Match): string[] {
 describe('partidas ao acaso não quebram as regras', () => {
   it.each([0, 1, 2, 3, 4, 5, 6, 7])('mapa oficial %i, com dedo nervoso', { timeout: 60_000 }, (k) => {
     const rng = new Rng(900 + k);
-    const m = createMatch({ mapSeed: MAPS[k % MAPS.length], seed: 50 + k, empires: HERO_IDS.slice(0, 6).map((_, i) => ({ civ: 'egito', bot: true, hero: HERO_IDS[(i + k) % 8] })) });
+    const m = createMatch({ mapSeed: MAPS[k % MAPS.length], seed: 50 + k, empires: HERO_IDS.slice(0, 6).map((_, i) => ({ civ: 'egito', bot: true, hero: HERO_IDS[(i + k * 2) % HERO_IDS.length], storms: i < 2 ? 1 : 0 })) });
     const bots = m.empires.map((e) => new Bot(e.id, BOT_PROFILES.equilibrado, 'normal', 50 + k));
     // Dois impérios apertam tudo sem pensar: direção que muda, arrancada, poder e ferramenta a qualquer hora.
     const mad: Command[] = [{ dx: 0, dy: 0 }, { dx: 0, dy: 0 }];
+    // Metade dos mapas com chefe garantido, para as três espécies passarem por aqui.
+    if (k % 2) m.bossAt = 200 * TICK_RATE;
     const bad: string[] = [];
     for (let t = 0; t < 14 * 60 * TICK_RATE && !m.over && bad.length < 5; t++) {
       mad.forEach((c) => {
@@ -62,6 +69,9 @@ describe('partidas ao acaso não quebram as regras', () => {
         c.dash = rng.chance(0.08);
         c.power = rng.chance(0.05);
         c.tool = (['axe', 'sword', 'bow'] as const)[rng.int(3)];
+        // Consumível e desastre também, em qualquer lugar, até fora do mapa.
+        c.item = rng.chance(0.01) ? ITEM_IDS[rng.int(ITEM_IDS.length)] : undefined;
+        c.storm = rng.chance(0.003) ? { kind: DISASTER_IDS[rng.int(DISASTER_IDS.length)], x: rng.range(-9, m.map.w + 9), y: rng.range(-9, m.map.h + 9) } : undefined;
       });
       // Metade do tempo o apertador segue o bot, para também chegar longe na partida.
       step(m, bots.map((b, i) => {

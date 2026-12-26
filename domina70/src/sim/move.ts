@@ -1,4 +1,4 @@
-import { SPECIES, GIANT } from '../config/species';
+import { growthOf, isBoss, SPECIES } from '../config/species';
 import { NEUTRAL, type Match, type Unit } from './types';
 import { heroOf, ticks } from './units';
 
@@ -7,7 +7,7 @@ import { heroOf, ticks } from './units';
 export function weightOf(m: Match, u: Unit): number {
   if (u.kind === 'hero') return u.mount >= 0 ? m.cfg.weight.mounted : m.cfg.weight.hero;
   if (u.kind === 'soldier') return m.cfg.weight.soldier;
-  return SPECIES[u.species].weight * (u.giant ? GIANT.weight : 1);
+  return SPECIES[u.species].weight * growthOf(u).weight;
 }
 
 export function rideable(u: Unit): boolean {
@@ -130,7 +130,7 @@ export function land(m: Match, u: Unit): void {
 /** Golpe forte empurra na direção de quem bateu para quem apanhou. */
 export function pushBack(m: Match, by: Unit, target: Unit, damage: number): void {
   const c = m.cfg.move.push;
-  if (damage < c.minDamage || !target.alive || m.tick < target.pushAt) return;
+  if (damage < c.minDamage || !target.alive || m.tick < target.pushAt || isBoss(target)) return;
   const ratio = Math.min(1, weightOf(m, by) / weightOf(m, target));
   if (ratio < 0.3) return;
   const dx = target.x - by.x;

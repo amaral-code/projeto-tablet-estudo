@@ -89,7 +89,7 @@ describe('cama', () => {
   });
   it('os rivais também dormem quando estão machucados em casa', () => {
     let naps = 0;
-    for (const seed of [1]) {
+    for (const seed of [1, 3]) {
       const m = newMatch(seed);
       const bots = botsFor(m, seed);
       for (let i = 0; i < secs(420) && !m.over; i++) {

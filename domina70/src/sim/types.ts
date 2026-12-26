@@ -4,7 +4,8 @@ import type { DisasterId, PrizeId } from '../config/disasters';
 import type { HeroId } from '../config/heroes';
 import type { PowerId } from '../config/powers';
 import type { ComboId, RelicId } from '../config/relics';
-import type { SpeciesId } from '../config/species';
+import type { ItemId, RareId, StormCall } from '../config/items';
+import type { BossId, SpeciesId } from '../config/species';
 import type { Rng } from './rng';
 import type { PathFinder } from './path';
 
@@ -36,6 +37,10 @@ export interface Command {
   pick?: number;
   /** Trocar as três cartas por moedas, uma vez por partida. */
   swap?: boolean;
+  /** Usar um consumível. A tela só manda o que a pessoa tem no inventário, e desconta quando a regra confirma. */
+  item?: ItemId;
+  /** Jogar um desastre guardado, no lugar escolhido. */
+  storm?: StormCall;
   /** Girar a roda da sorte, quando ela está aberta. A tela só manda na volta grátis ou depois do anúncio. */
   spin?: boolean;
 }
@@ -232,6 +237,15 @@ export interface Empire {
   picks: number;
   /** Roda da sorte: se há uma volta esperando, quantas já foram e quando pode abrir outra. */
   spin: { open: boolean; used: number; readyAt: number };
+  /** Consumíveis usados nesta partida e quando pode o próximo. */
+  items: { used: number; readyAt: number };
+  /** Desastres guardados para jogar onde quiser. */
+  storms: number;
+  /** Coroa do Gigante: bate mais forte até este passo. */
+  mightUntil: number;
+  /** Asas e Coração de rubi: correm à parte dos poderes, para um não apagar o outro. */
+  wingsUntil: number;
+  heartUntil: number;
   /** Postos de graça que a roda deu e ainda não foram usados. */
   freePosts: number;
   /** Passo em que o poder fica pronto de novo, até quando dura a pressa e de quanto ela é. */
@@ -289,10 +303,12 @@ export interface Offer {
   until: number;
 }
 
-/** Ponto que se pega no mapa: cristal de poder e presente de desastre, para todos, ou arma de herói, só para a pessoa. */
+/** Ponto que se pega no mapa: cristal de poder, presente de desastre e item forte, para todos, ou arma de herói, só para a pessoa. */
 export interface Orb {
   id: number;
-  kind: 'power' | 'weapon' | 'gift';
+  kind: 'power' | 'weapon' | 'gift' | 'rare';
+  /** Qual item forte é. */
+  item?: RareId;
   x: number;
   y: number;
   /** Passo em que nasceu. */
@@ -302,6 +318,8 @@ export interface Orb {
 /** Um desastre, do aviso ao fim. */
 export interface Disaster {
   kind: DisasterId;
+  /** Quem chamou, ou NEUTRAL quando veio sozinho. */
+  by: number;
   /** Desenha a beira irregular da região. */
   seed: number;
   /** Passos do aviso, do começo e do fim. */
@@ -328,6 +346,29 @@ export interface Disaster {
   /** Construções que já foram atingidas uma vez, e quantos postos se foram. */
   touched: number[];
   swept: number;
+}
+
+/** Chefe secreto, do aviso ao fim. */
+export interface Boss {
+  kind: BossId;
+  /** A unidade dele, ou -1 enquanto só há o aviso. */
+  unit: number;
+  /** Onde vai levantar. */
+  x: number;
+  y: number;
+  warnAt: number;
+  from: number;
+  until: number;
+  /** Base para onde anda, as que já visitou e quando sai da atual. */
+  to: number;
+  seen: number[];
+  leaveAt: number;
+  /** Pisão já marcado no chão. */
+  mark: { at: number; spots: { x: number; y: number }[] } | null;
+  nextAt: number;
+  /** Dano que cada império deu, e quanto cada um já pagou para domar, de 0 a 1. */
+  hurt: number[];
+  tame: number[];
 }
 
 /** Pedaço de chão pegando fogo. */
@@ -417,6 +458,10 @@ export interface EmpireStats {
   /** Postos que a natureza levou e presentes de desastre que pegou. */
   swept: number;
   gifts: number;
+  /** Chefes que domou ou venceu, itens fortes que pegou e desastres que jogou. */
+  bosses: number;
+  rares: number;
+  storms: number;
 }
 
 export type EndCause = 'share' | 'time' | 'last' | 'throne';
@@ -457,10 +502,10 @@ export type SimEvent =
   | { type: 'power'; empire: number; hero: HeroId; power: PowerId; x: number; y: number; radius: number }
   /** Pegou um cristal. `power` nulo: já tinha os cinco, então o poder só recarregou. */
   | { type: 'orb'; empire: number; power: PowerId | null; x: number; y: number }
-  | { type: 'orbBorn'; kind: Orb['kind']; x: number; y: number }
+  | { type: 'orbBorn'; kind: Orb['kind']; item?: RareId; x: number; y: number }
   | { type: 'gift'; empire: number; x: number; y: number; kind: ResourceKind; amount: number; coin: number }
   /** Desastre: aviso, começo e fim. */
-  | { type: 'warn'; disaster: DisasterId; x: number; y: number; sec: number }
+  | { type: 'warn'; disaster: DisasterId; x: number; y: number; sec: number; by: number }
   | { type: 'strike'; disaster: DisasterId; x: number; y: number }
   | { type: 'calm'; disaster: DisasterId; x: number; y: number }
   /** Células que alagaram (1), congelaram (2) ou voltaram ao normal (0). */
@@ -468,9 +513,20 @@ export type SimEvent =
   | { type: 'meteor'; x: number; y: number; radius: number; sec: number }
   | { type: 'impact'; x: number; y: number; radius: number }
   | { type: 'tossed'; unit: number; x: number; y: number }
-  /** A natureza levou um posto; a madeira volta para o dono. */
-  | { type: 'swept'; disaster: DisasterId; empire: number; site: number; x: number; y: number; wood: number }
+  /** Um desastre ou o chefe (nulo) levou um posto; a madeira volta para o dono. */
+  | { type: 'swept'; disaster: DisasterId | null; empire: number; site: number; x: number; y: number; wood: number }
   | { type: 'flew'; empire: number; from: number; to: number; sec: number }
+  /** Chefe secreto: aviso, chegada, pisão marcado, pisão, rendição, moedas de quem ajudou e fim. */
+  | { type: 'bossWarn'; boss: BossId; x: number; y: number; sec: number }
+  | { type: 'bossBorn'; boss: BossId; x: number; y: number }
+  | { type: 'stomp'; boss: BossId; spots: { x: number; y: number }[]; radius: number; sec: number }
+  | { type: 'crash'; boss: BossId; x: number; y: number; radius: number }
+  | { type: 'bossWeak'; boss: BossId; x: number; y: number }
+  | { type: 'bossShare'; empire: number; coin: number }
+  | { type: 'bossOver'; boss: BossId; how: 'tame' | 'hunt' | 'gone'; empire: number; x: number; y: number }
+  /** Consumível usado e item forte achado. */
+  | { type: 'item'; empire: number; item: ItemId; x: number; y: number }
+  | { type: 'rare'; empire: number; item: RareId; x: number; y: number }
   /** Roda da sorte: abriu, e o que saiu. */
   | { type: 'spinOpen'; empire: number; why: 'fallen' | 'storm' | 'house' }
   | { type: 'spin'; empire: number; prize: PrizeId; x: number; y: number }
@@ -510,6 +566,8 @@ export interface EmpireSetup {
   fast?: boolean;
   /** Relíquias certas no lugar da primeira escolha. Usado pelo simulador e pelos testes. */
   gift?: RelicId[];
+  /** Desastres guardados desde o começo: é o que o Passe da Tempestade dá. */
+  storms?: number;
 }
 
 export interface MatchSetup {
@@ -526,6 +584,11 @@ export interface MatchSetup {
   weapons?: boolean;
   /** Falso tira os desastres da partida. */
   disasters?: boolean;
+  /** Falso tira o chefe secreto, e falso tira os itens fortes do mapa. */
+  boss?: boolean;
+  rares?: boolean;
+  /** Falso tira o bônus de raridade dos personagens: é assim entre pessoas. */
+  ranks?: boolean;
   /** Liga a roda da sorte. Só faz sentido com uma pessoa contra o computador. */
   wheel?: boolean;
 }
@@ -562,11 +625,14 @@ export interface Match {
   fires: Fire[];
   orbs: Orb[];
   /** Quando pode nascer o próximo de cada tipo, e o próximo número. */
-  orbNext: { power: number; weapon: number; id: number };
+  orbNext: { power: number; weapon: number; rare: number; id: number };
   merchant: Merchant | null;
   disaster: Disaster | null;
   /** Quando vem o próximo desastre, o baralho dos que faltam, o último e o lado do último tsunami. */
   storm: { at: number; deck: DisasterId[]; last: DisasterId | null; side: number };
+  boss: Boss | null;
+  /** Quando vem o chefe secreto, ou -1 se não vem mais. */
+  bossAt: number;
   /** O que o desastre fez com cada célula: 0 nada, 1 alagada, 2 água congelada. */
   tide: Uint8Array;
   wave: Wave | null;

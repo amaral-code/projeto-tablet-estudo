@@ -1,6 +1,7 @@
 import type { EmpireLook } from '../../config/empires';
 import type { SpeciesId } from '../../config/species';
 import { curve, gleam, line, oval, poly, rod, tone, type C } from './brush';
+import { crown, golem } from './bosses';
 import { INK } from './icons';
 import { dots, fur, scales, strands, tufts, within } from './textures';
 
@@ -15,6 +16,8 @@ export function beast(c: C, id: SpeciesId, look: EmpireLook | null): void {
   else if (id === 'aranha') spider(c, look);
   else if (id === 'tricera') tricera(c, look);
   else if (id === 'rex') rex(c, look);
+  else if (id === 'colosso' || id === 'geleira') golem(c, id, look);
+  else if (id === 'brasa') king(c, look);
   else dragon(c, look);
 }
 const GOLD = '#FFC21A';
@@ -249,11 +252,17 @@ function spider(c: C, look: EmpireLook | null): void {
   }
 }
 
-function dragon(c: C, look: EmpireLook | null): void {
-  const scale = look ? '#E8543F' : '#8A2F3E';
-  const dark = look ? '#A82F2A' : '#571B2C';
-  const belly = look ? '#FFD98A' : '#E8A65A';
-  const wing = look ? '#FFB05A' : '#D9743F';
+/** Rei Dragão: o mesmo bicho, maior, de escama escura e coroa. */
+function king(c: C, look: EmpireLook | null): void {
+  c.save();
+  c.scale(1.42, 1.42);
+  dragon(c, look, ['#4B2A78', '#2C1650', '#FF9A3C', '#E8432E']);
+  crown(c, look);
+  c.restore();
+}
+
+function dragon(c: C, look: EmpireLook | null, skin?: readonly [string, string, string, string]): void {
+  const [scale, dark, belly, wing] = skin ?? (look ? ['#E8543F', '#A82F2A', '#FFD98A', '#FFB05A'] : ['#8A2F3E', '#571B2C', '#E8A65A', '#D9743F']);
   // Cauda com chama de três cores
   const tail = 'M-.4 -.52C-.7 -.5 -.94 -.66 -.98 -1 -.84 -.86 -.62 -.86 -.34 -.8Z';
   curve(c, tail, scale);

@@ -434,6 +434,33 @@ export class Sound {
         case 'gift':
           if (e.empire === me) this.play('upgrade', { key: true });
           break;
+        case 'bossWarn':
+          this.play('siren', { key: true });
+          break;
+        case 'bossBorn': {
+          const p = place(e.x, e.y);
+          // O rugido chega ao mapa inteiro: longe fica mais baixo, mas nunca some.
+          if (this.sound) beastVoice(this.out(Math.max(0.45, p.vol) * 1.3, p.pan, 1), e.boss, true);
+          break;
+        }
+        case 'stomp':
+          far('warn', e.spots[0].x, e.spots[0].y, 0.8);
+          break;
+        case 'crash':
+          far('impact', e.x, e.y, 1);
+          break;
+        case 'bossWeak':
+          this.play('offer', { key: true });
+          break;
+        case 'bossOver':
+          if (e.empire === me) this.play('prize', { key: true });
+          break;
+        case 'item':
+          if (e.empire === me) this.play('upgrade', { key: true });
+          break;
+        case 'rare':
+          if (e.empire === me) this.play('combo', { key: true });
+          break;
         case 'spinOpen':
           if (e.empire === me) this.play('offer', { key: true });
           break;

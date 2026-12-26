@@ -1,5 +1,9 @@
 import { TICK_RATE } from '../config/balance';
 import { powerOf, type PowerId, type PowerKind } from '../config/powers';
+import { DISASTER_IDS } from '../config/disasters';
+import { isBoss } from '../config/species';
+import { bossUnit } from '../sim/boss';
+import { canStorm } from '../sim/items';
 import { DIFFICULTY, type BotProfile, type Difficulty } from '../config/bots';
 import { autoTool } from '../sim/arsenal';
 import { basePads, type BasePad } from '../sim/base';
@@ -19,7 +23,7 @@ import { heroOf, padOf } from '../sim/units';
 import { evolvable, ramSpots, roadTarget, worksNear, type WorkKind } from '../sim/works';
 import { NEUTRAL, RESOURCES, WARES, type Command, type Match, type ResourceKind, type Site, type Tool, type Unit } from '../sim/types';
 
-type GoalKind = 'gather' | 'build' | 'tower' | 'recruit' | 'wolf' | 'attack' | 'defend' | 'home' | 'base' | 'corner' | 'shop' | 'orb' | 'flee' | WorkKind | 'idle';
+type GoalKind = 'gather' | 'build' | 'tower' | 'recruit' | 'wolf' | 'attack' | 'defend' | 'home' | 'base' | 'corner' | 'shop' | 'orb' | 'boss' | 'flee' | WorkKind | 'idle';
 
 interface Goal {
   kind: GoalKind;
@@ -58,6 +62,11 @@ const COLD = 7;
 const FLEE_SPARE = 2.5;
 /** Até onde a cama vale o desvio, em células. */
 const NAP_NEAR = 9;
+/** Força do bando para entrar na briga com o chefe secreto, e o quanto perto dele parece longe para quem não vai brigar. */
+const BOSS_BAND = 6;
+const BOSS_NEAR = 5;
+/** De quanto em quanto tempo olha se é hora de jogar o desastre guardado, em passos. */
+const STORM_EVERY = 90;
 const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
 
 /** Poderes que servem quase a qualquer hora, e quanto o rival espera antes de gastar a recarga com um deles. */
@@ -114,8 +123,31 @@ export class Bot {
     const e = m.empires[this.empire];
     if (!e.alive) return { dx: 0, dy: 0 };
     const cmd = this.act(m, e);
+    if (e.storms > 0 && (m.tick + this.empire * 13) % STORM_EVERY === 0) this.throwStorm(m, e, cmd);
     if (e.offer && m.tick >= e.offer.at + PICK_AFTER + this.empire * 7) this.pickRelic(e, cmd);
     return cmd;
+  }
+
+  /** O desastre guardado vai para onde quem está na frente tem mais postos juntos, longe dos seus. */
+  private throwStorm(m: Match, e: Match['empires'][number], cmd: Command): void {
+    if (!canStorm(m, e) || m.boss) return;
+    let foe = -1;
+    for (const o of m.empires) if (o.alive && o.id !== e.id && (foe < 0 || o.cells > m.empires[foe].cells)) foe = o.id;
+    let best: Site | null = null;
+    let bestV = 1;
+    for (const s of m.sites) {
+      if (s.owner !== foe || s.level === 0 || s.kind === 'corner') continue;
+      let v = 0;
+      for (const o of m.sites) {
+        if (o.level === 0 || o.kind === 'corner' || (o.x - s.x) * (o.x - s.x) + (o.y - s.y) * (o.y - s.y) > 100) continue;
+        v += o.owner === foe ? 1 : o.owner === e.id ? -1.5 : 0.3;
+      }
+      if (v > bestV) {
+        bestV = v;
+        best = s;
+      }
+    }
+    if (best) cmd.storm = { kind: DISASTER_IDS[this.rng.int(DISASTER_IDS.length)], x: best.x, y: best.y };
   }
 
   /** Prefere fechar uma combinação, depois o que ajuda o seu herói; o resto é gosto do momento. */
@@ -260,6 +292,7 @@ export class Bot {
     if (g.kind === 'ram') return this.ramAt(m, g.id) !== null;
     if (g.kind === 'shop') return this.shopPad(m, g.id) !== null;
     if (g.kind === 'flee') return timeLeft(m, heroOf(m, this.empire).x, heroOf(m, this.empire).y) !== Infinity;
+    if (g.kind === 'boss') return bossUnit(m) !== null && bossUnit(m)!.mood !== 'weak';
     if (g.kind === 'orb') return m.orbs.some((o) => o.id === g.id);
     if (g.kind === 'wolf') {
       const w = m.byId.get(g.id);
@@ -353,6 +386,10 @@ export class Bot {
       }
     }
 
+    // Item forte: raro, então vale uma viagem mais longa.
+    for (const o of m.orbs) if (o.kind === 'rare' && far(o.x, o.y) < 30) consider('orb', o.id, 8.4 - far(o.x, o.y) * 0.2 - (this.enemyLand(m, o.x, o.y) ? 1.5 : 0));
+    this.considerBoss(m, e, power * wounded, far, consider);
+
     // Presente que o desastre deixou: quem chega primeiro leva.
     for (const o of m.orbs) if (o.kind === 'gift' && far(o.x, o.y) < 22) consider('orb', o.id, 6.6 - far(o.x, o.y) * 0.24);
 
@@ -382,12 +419,15 @@ export class Bot {
     for (const u of m.units) {
       if (!u.alive || u.owner !== NEUTRAL) continue;
       const d = far(u.x, u.y);
-      if (d > 16) continue;
+      const boss = isBoss(u);
+      if (d > 16 && !(boss && u.mood === 'weak' && d < 40)) continue;
       if (u.mood === 'weak') {
-        if (u.captor === this.empire) consider('wolf', u.id, 11 - d * 0.3);
+        // Chefe rendido: com comida para domar, larga tudo e corre.
+        if (boss) consider('wolf', u.id, (e.food >= tameCost(m, this.empire, u) ? 20 : 9) - d * 0.3);
+        else if (u.captor === this.empire) consider('wolf', u.id, 11 - d * 0.3);
         continue;
       }
-      if (wounded < 0.6) continue;
+      if (wounded < 0.6 || boss) continue;
       // Gigante só com bando: sozinho o herói perde.
       if (u.giant && power < 7) continue;
       const useful = (e.food >= tameCost(m, this.empire, u) ? 5.6 : 3.4) + (u.giant ? 2.4 : 0);
@@ -431,9 +471,23 @@ export class Bot {
 
   /** Região avisada ou em desastre parece longe: ninguém marca compromisso lá. */
   private peril(m: Match, x: number, y: number): number {
+    const boss = bossUnit(m);
+    if (boss && boss.mood !== 'weak' && this.goal.kind !== 'boss' && (boss.x - x) * (boss.x - x) + (boss.y - y) * (boss.y - y) < BOSS_NEAR * BOSS_NEAR) return PERIL;
     const d = m.disaster;
     if (!d || !inside(m, d, x, y)) return 0;
     return d.kind === 'nevasca' ? COLD : PERIL;
+  }
+
+  /** Chefe secreto: quem tem bando ajuda, e quem está com ele na porta larga o que estiver fazendo. */
+  private considerBoss(m: Match, e: Match['empires'][number], ready: number, far: (x: number, y: number) => number, consider: (kind: GoalKind, id: number, value: number) => void): void {
+    const u = bossUnit(m);
+    if (!u || u.mood === 'weak' || !m.boss) return;
+    const d = far(u.x, u.y);
+    const home = m.boss.to === e.throneSite;
+    if (ready < (home ? BOSS_BAND * 0.5 : BOSS_BAND) || d > (home ? 60 : 28)) return;
+    // Já apanhou bastante: vale ainda mais chegar para o fim.
+    const worn = 1 - u.hp / u.maxHp;
+    consider('boss', u.id, (home ? 15 : 7.6) + worn * 5 + Math.min(2, ready / 10) - d * 0.16);
   }
 
   /** Vê o mesmo aviso que a pessoa e sai quando o tempo aperta. No frio, só foge machucado. */
@@ -596,6 +650,10 @@ export class Bot {
         const o = m.orbs.find((k) => k.id === g.id);
         return o ? { x: o.x, y: o.y, stop: 0.3 } : null;
       }
+      case 'boss': {
+        const u = bossUnit(m);
+        return u ? { x: u.x, y: u.y, stop: 1.7 } : null;
+      }
       case 'flee':
         return { x: (g.id % m.map.w) + 0.5, y: Math.floor(g.id / m.map.w) + 0.5, stop: 0.4 };
       case 'feast':
@@ -629,11 +687,11 @@ export class Bot {
         const w = m.byId.get(g.id);
         if (!w) return null;
         if (w.mood !== 'weak') return { x: w.x, y: w.y, stop: 0.8 };
-        if (w.captor !== this.empire) return null;
+        if (w.captor !== this.empire && !isBoss(w)) return null;
         let tame = this.wantsTame.get(w.id);
         if (tame === undefined) {
           const e = m.empires[this.empire];
-          tame = e.food >= tameCost(m, this.empire, w) && this.rng.chance(this.profile.tameChance);
+          tame = e.food >= tameCost(m, this.empire, w) && (isBoss(w) || this.rng.chance(this.profile.tameChance));
           this.wantsTame.set(w.id, tame);
         }
         return tame ? { x: w.tameX, y: w.tameY, stop: 0.3 } : { x: w.huntX, y: w.huntY, stop: 0.3 };

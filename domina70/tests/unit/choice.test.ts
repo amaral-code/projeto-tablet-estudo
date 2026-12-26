@@ -56,7 +56,7 @@ describe('partida guardada de uma versão antiga', () => {
     expect(gold).toBeGreaterThan(0);
     expect(save.gold).toBe(300 + gold);
     // O resto do progresso não é tocado.
-    expect(save).toMatchObject({ owned: ['novato-0', 'arqueira-0'], hero: 'arqueira', wins: 4 });
+    expect(save).toMatchObject({ owned: ['novato-0', 'arqueira-0', 'robo-0'], hero: 'arqueira', wins: 4 });
   });
 
   it('texto estragado ou mexido não dá ouro', () => {

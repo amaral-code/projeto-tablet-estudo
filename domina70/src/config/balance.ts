@@ -278,6 +278,71 @@ export const BALANCE = {
     /** Pontos de arma: só para a pessoa e só contra o computador. */
     weapon: { on: true, count: 3, firstSec: 75, againSec: 12, reach: 1.1, safeSec: 2 },
   },
+  /** Item forte do mapa: um de cada vez, para quem chegar primeiro. `chance` é peso no sorteio. */
+  rares: {
+    on: true,
+    count: 1,
+    firstSec: 110,
+    againSec: 75,
+    reach: 1.1,
+    chance: { coroa: 26, asas: 22, coracao: 22, totem: 18, ovo: 12 },
+    /** Coroa: dano a mais do herói e do bando. Asas: vezes a velocidade. Coração: parte do dano que não entra. */
+    might: 0.35,
+    mightSec: 40,
+    haste: 1.28,
+    hasteSec: 35,
+    shield: 0.45,
+    shieldSec: 30,
+    /** Desastres guardados ao mesmo tempo, no máximo. */
+    storms: 2,
+  },
+  /** Consumíveis: quantos por partida, de quanto em quanto tempo, e o que cada um faz. */
+  items: {
+    perMatch: 3,
+    againSec: 12,
+    radius: 6,
+    heal: 0.6,
+    goods: 18,
+    soldiers: 3,
+    rallySec: 18,
+    shield: 0.6,
+    shieldSec: 8,
+    baitRadius: 7,
+  },
+  /**
+   * Chefe secreto: aparece no meio de algumas partidas, sempre avisado, e vai de base em base quebrando tudo. Posto e
+   * torre caem, casa fica por um fio e nunca cai. Perto dele há trégua: todos batem nele, e não uns nos outros.
+   */
+  boss: {
+    on: true,
+    /** Chance de aparecer numa partida e entre que segundos. */
+    chance: 0.6,
+    fromSec: [270, 450],
+    warnSec: 10,
+    staySec: 190,
+    /** Distância das casas ao nascer. */
+    clear: 9,
+    hp: { colosso: 4200, geleira: 3600, brasa: 3200 },
+    weakAt: 0.1,
+    weakSec: 22,
+    /** Ninguém quis: levanta com esta parte da vida. */
+    wakeAt: 0.35,
+    /** Quanto fica quebrando cada base, e até que distância da casa ele procura postos. */
+    baseSec: 20,
+    yard: 10.8,
+    /** Pisão: de quanto em quanto tempo, aviso no chão, raio, e o dano em gente, posto, torre e muralha. */
+    stomp: { everySec: 2.4, aimSec: 0.75, radius: 2.5, reach: 2.6, site: 380, tower: 330, wall: 150, house: 0.045 },
+    /** Gelo de quem é acertado pela Geleira, em segundos, e as marcas a mais da Brasa. */
+    chill: 0.9,
+    flames: 2,
+    houseFloor: 0.25,
+    truce: 7,
+    /** Moedas divididas entre todos que bateram, conforme o dano, e a pressa para domar. */
+    coin: 150,
+    tameSec: 3,
+    /** Parte do tempo de gelo dos poderes que vale nele. */
+    freeze: 0.25,
+  },
   /**
    * Desastres naturais: um por vez, em região sorteada e sempre avisado. Posto de madeira pode ir embora (a madeira
    * volta para o dono), torre de pedra aguenta e casa nunca cai.

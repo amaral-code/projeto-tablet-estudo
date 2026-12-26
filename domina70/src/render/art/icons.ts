@@ -1,4 +1,5 @@
 import type { SymbolId } from '../../config/empires';
+import { ITEM_ICONS, type ItemIconId } from './itemIcons';
 import { gleam, relief, type C } from './brush';
 import { POWER_ICONS, type PowerIconId } from './powerIcons';
 import { RELIC_ICONS, type RelicIconId } from './relicIcons';
@@ -15,7 +16,8 @@ export type IconId =
   | 'dash' | 'saddle' | 'bed' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve'
   | PowerIconId
   | RelicIconId
-  | StormIconId;
+  | StormIconId
+  | ItemIconId;
 
 export const INK = '#2A1636';
 
@@ -25,6 +27,7 @@ export const ICONS: Record<IconId, Part[]> = {
   ...RELIC_ICONS,
   ...POWER_ICONS,
   ...STORM_ICONS,
+  ...ITEM_ICONS,
   // Bota correndo, com riscos de vento.
   dash: [
     ['#2A1636', 'M1.6 8.2 6 8.2M1 12.4 5 12.4M2.2 16.6 6 16.6', 1.7],

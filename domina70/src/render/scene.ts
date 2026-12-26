@@ -4,7 +4,9 @@ import type { EmpireLook } from '../config/empires';
 import { BALANCE, TICK_RATE } from '../config/balance';
 import { powerOf, type PowerIcon, type PowerId, type PowerKind } from '../config/powers';
 import type { Quality } from '../config/quality';
-import { GIANT } from '../config/species';
+import { GIANT, isBoss, type BossId } from '../config/species';
+import { ITEMS, RARES } from '../config/items';
+import { weaponIdOf } from '../config/weapons';
 import type { Session } from '../game/session';
 import { basePads, inYard, leftOf, payable } from '../sim/base';
 import { asleep, bedOf } from '../sim/bed';
@@ -393,6 +395,7 @@ export class Stage extends Phaser.Scene {
     this.drawFalls(m, dt);
     this.drawRams(m, dt);
     this.drawAims(m, alpha);
+    this.drawBoss(m, alpha);
     this.drawPads(m);
     this.drawChoices(m);
     this.drawMarkers(m);
@@ -463,6 +466,44 @@ export class Stage extends Phaser.Scene {
         } else for (let i = 0; i < 8; i++) spoke(i, 8, 0.78, 1);
       }
     }
+  }
+
+  /** Chefe secreto: a rachadura crescendo antes de ele sair do chão, e onde o pé vai cair. */
+  private drawBoss(m: Match, alpha: number): void {
+    const b = m.boss;
+    if (!b) return;
+    const g = this.lines;
+    if (b.unit < 0) {
+      if (!this.onScreen(b.x, b.y, 4)) return;
+      const k = clamp((m.tick + alpha - b.warnAt) / (b.from - b.warnAt), 0, 1);
+      const x = b.x * CELL;
+      const y = b.y * CELL;
+      g.fillStyle(0x2a1636, 0.35).fillEllipse(x, y, CELL * 5.6 * k, CELL * 3.4 * k);
+      for (let i = 0; i < 9; i++) {
+        const t = (i / 9) * Math.PI * 2 + 0.3;
+        const long = (1.5 + (i % 3) * 0.7) * k;
+        const at = (d: number, off: number): [number, number] => [x + Math.cos(t + off) * d * CELL, y + Math.sin(t + off) * d * CELL * 0.62];
+        g.lineStyle(CELL * 0.2, 0x2a1636, 0.95).beginPath().moveTo(x, y);
+        g.lineTo(...at(long * 0.5, 0.18)).lineTo(...at(long, -0.05)).strokePath();
+        g.lineStyle(CELL * 0.08, BOSS_LIGHT[b.kind], 1).beginPath().moveTo(x, y);
+        g.lineTo(...at(long * 0.5, 0.18)).lineTo(...at(long * 0.92, -0.05)).strokePath();
+      }
+      if (this.frameNo % 14 === 0) this.fx.burst('chipStone', b.x + (Math.random() - 0.5) * 2, b.y, 2, { speed: 1.4, up: 2.4, gravity: 8, life: 0.7, from: 1.2, to: 0.4 });
+      return;
+    }
+    if (!b.mark) return;
+    const c = m.cfg.boss.stomp;
+    const k = clamp(1 - (b.mark.at - m.tick - alpha) / ticks(c.aimSec), 0, 1);
+    b.mark.spots.forEach((p, i) => {
+      const r = c.radius * (i === 0 ? 1 : 0.55);
+      if (!this.onScreen(p.x, p.y, r)) return;
+      const x = p.x * CELL;
+      const y = p.y * CELL;
+      g.fillStyle(0xff3b3b, 0.2).fillCircle(x, y, r * CELL);
+      g.fillStyle(0xff3b3b, 0.32).fillCircle(x, y, r * CELL * k);
+      g.lineStyle(CELL * 0.17, 0x2a1636, 0.85).strokeCircle(x, y, r * CELL);
+      g.lineStyle(CELL * 0.09, 0xff5a4e, 1).strokeCircle(x, y, r * CELL);
+    });
   }
 
   private drawRams(m: Match, dt: number): void {
@@ -559,9 +600,10 @@ export class Stage extends Phaser.Scene {
       here.add(o.id);
       const arm = o.kind === 'weapon';
       const box = o.kind === 'gift';
+      const rare = o.kind === 'rare';
       let v = this.orbs.get(o.id);
       if (!v) {
-        v = { base: this.pool.take(arm ? 'pedestal' : box ? 'shadow' : 'orbRing'), item: this.pool.take(arm ? `arm-${m.empires[Math.max(0, this.human)].hero}` : box ? 'gift' : 'orb'), sign: arm ? this.pool.take('i-ad') : null };
+        v = { base: this.pool.take(arm ? 'pedestal' : box || rare ? 'shadow' : 'orbRing'), item: this.pool.take(arm ? `arm-${weaponIdOf(m.empires[Math.max(0, this.human)].hero)}` : box ? 'gift' : rare ? `rare-${o.item!}` : 'orb'), sign: arm ? this.pool.take('i-ad') : null };
         this.orbs.set(o.id, v);
       }
       const age = (m.tick - o.at) / TICK_RATE;
@@ -569,11 +611,11 @@ export class Stage extends Phaser.Scene {
       // Sobe e desce bem devagar, cada um no seu tempo.
       const lift = (1 + Math.sin(this.clock * 1.5 + o.id)) * 0.07;
       const x = o.x * CELL;
-      v.base.setVisible(true).setPosition(x, (o.y + (arm ? 0.05 : 0.12)) * CELL).setScale(SCALE * grow * (arm ? 1.1 : box ? 1.5 : 1 - lift * 0.5)).setDepth(arm ? depthAt(o.y - 0.4) : -4);
+      v.base.setVisible(true).setPosition(x, (o.y + (arm ? 0.05 : 0.12)) * CELL).setScale(SCALE * grow * (arm ? 1.1 : box ? 1.5 : rare ? 1.7 : 1 - lift * 0.5)).setDepth(arm ? depthAt(o.y - 0.4) : -4);
       v.item
         .setVisible(true)
         .setPosition(x, (o.y - (arm ? 0.62 : box ? -0.1 : 0.1) - lift) * CELL)
-        .setScale(SCALE * grow * (arm ? 1.15 : 1))
+        .setScale(SCALE * grow * (arm ? 1.15 : rare ? 1.3 : 1))
         .setDepth(depthAt(o.y + 0.12));
       v.sign?.setVisible(true).setPosition(x + 0.95 * CELL, (o.y - 0.35) * CELL).setScale(SCALE * 0.62 * grow).setDepth(depthAt(o.y + 0.2));
       if (this.effectsOn && (this.frameNo + o.id * 17) % 70 === 0) this.fx.burst('spark', o.x + (Math.random() - 0.5) * 0.8, o.y - 0.9, 1, { speed: 0.3, up: 0.7, life: 0.9, from: 0.7, to: 0.1 });
@@ -718,9 +760,13 @@ export class Stage extends Phaser.Scene {
   heroOnScreen(): { x: number; y: number } | null {
     if (!this.session || this.human < 0) return null;
     const h = heroOf(this.session.match, this.human);
+    return this.toScreen(h.x, h.y - 0.6);
+  }
+  /** Um lugar do mapa na tela, em pixels de CSS, mesmo fora dela. */
+  toScreen(x: number, y: number): { x: number; y: number } {
     const cam = this.cameras.main;
     const ratio = this.scale.displaySize.width / this.scale.width;
-    return { x: (h.x * CELL - cam.worldView.x) * cam.zoom * ratio, y: ((h.y - 0.6) * CELL - cam.worldView.y) * cam.zoom * ratio };
+    return { x: (x * CELL - cam.worldView.x) * cam.zoom * ratio, y: (y * CELL - cam.worldView.y) * cam.zoom * ratio };
   }
 
   // ------------------------------------------------------------ unidades
@@ -736,7 +782,8 @@ export class Stage extends Phaser.Scene {
       if (!u.alive) continue;
       const beast = u.kind === 'beast';
       // O gigante solto é enorme; domado encolhe um pouco para não cobrir o herói.
-      const big = u.giant ? (u.owner === NEUTRAL ? GIANT.size : GIANT.size * 0.86) : 1;
+      const boss = beast && isBoss(u);
+      const big = bulk(u);
       const frozen = m.tick < u.frozenUntil;
       if (!v) {
         v = {
@@ -817,7 +864,7 @@ export class Stage extends Phaser.Scene {
       const seat = u.mount >= 0 ? this.seatOf(m, u) : 0;
       const long = v.rush > 0 ? 1 + Math.sin((v.rush / RUSH_SEC) * Math.PI) * 0.16 : 1;
       // Ajudante ou animal de qualquer lado na frente do herói fica meio transparente, e o herói sai por cima dele.
-      const wide = u.kind !== 'beast' ? 0.8 : u.giant ? 1.7 : 1.15;
+      const wide = u.kind !== 'beast' ? 0.8 : boss ? 2.2 : u.giant ? 1.7 : 1.15;
       const covers = me !== null && me.alive && u !== me && u.rider < 0 && (u.owner === this.human || u.kind === 'beast') && y > me.y - 0.1 && y - me.y < wide + 0.7 && Math.abs(x - me.x) < wide;
       v.alpha += ((covers ? 0.55 : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
       body
@@ -876,13 +923,14 @@ export class Stage extends Phaser.Scene {
         v.tag ??= this.pool.take('star');
         v.tag.setPosition(x * CELL, (y - 1.5 * big) * CELL).setDepth(TOP - 3).setScale(SCALE * (0.9 + u.evolved * 0.35));
       }
-      if (m.tick < u.wardUntil && this.onScreen(x, y)) this.bubble(u.kind === 'hero', x, y, big, (u.wardUntil - m.tick) / TICK_RATE);
+      const ward = u.owner === NEUTRAL ? u.wardUntil : Math.max(u.wardUntil, m.empires[u.owner].heartUntil);
+      if (m.tick < ward && this.onScreen(x, y)) this.bubble(u.kind === 'hero', x, y, big, (ward - m.tick) / TICK_RATE);
       if (u.kind === 'soldier' && u.owner >= 0 && m.tick < m.empires[u.owner].feastUntil && (this.frameNo + u.id * 5) % 40 === 0 && this.onScreen(x, y)) {
         this.fx.burst('ember', x, y - 0.9, 1, { speed: 0.4, up: 0.8, life: 0.6, from: 1.6, to: 0.2 });
       }
       if (u.kind === 'hero' && this.onScreen(x, y)) this.glow(m, u, x, y);
       if (frozen && this.frameNo % 12 === 0 && this.onScreen(x, y)) this.fx.burst('flake', x, y - 0.6 * big, 1, { speed: 0.8, up: 0.3, life: 0.6, from: 1, to: 0.2 });
-      else if (u.owner === NEUTRAL && (u.giant || u.mood === 'angry')) this.bar(x, y - 1.45 * big, u.giant ? 1.8 : 0.9, u.hp / u.maxHp, 0xffc21a, true);
+      else if (u.owner === NEUTRAL && (u.giant || u.mood === 'angry')) this.bar(x, y - (boss ? 2.45 : 1.45) * big, boss ? 3 : u.giant ? 1.8 : 0.9, u.hp / u.maxHp, 0xffc21a, true);
       if (weak && this.frameNo % 14 === 0 && this.onScreen(x, y)) {
         this.fx.burst('spark', x + 0.3 * u.face, y - 1.35, 1, { speed: 0.5, up: 0.4, life: 0.6, from: 0.7, to: 0.1 });
       }
@@ -970,7 +1018,9 @@ export class Stage extends Phaser.Scene {
   /** Altura do lombo do animal montado. */
   private seatOf(m: Match, hero: Unit): number {
     const b = m.byId.get(hero.mount);
-    return b ? 0.62 * (b.giant ? GIANT.size * 0.86 : 1) * (1 + b.evolved * 0.09) : 0;
+    if (!b) return 0;
+    // Nos ombros do gigante de pedra o herói fica bem mais alto.
+    return (isBoss(b) ? BOSS_SEAT[b.species as BossId] : 0.62) * bulk(b) * (1 + b.evolved * 0.09);
   }
 
   private dropUnit(v: UnitView): void {
@@ -987,7 +1037,7 @@ export class Stage extends Phaser.Scene {
   /** A ferramenta fica na mão e gira no golpe. Rival leva o apelido em cima da cabeça. */
   private dressHero(m: Match, u: Unit, v: UnitView, x: number, y: number, size: number, depth: number): void {
     const armed = m.empires[u.owner].armed;
-    const frame = armed ? `arm-${m.empires[u.owner].hero}` : `tool-${u.tool}`;
+    const frame = armed ? `arm-${weaponIdOf(m.empires[u.owner].hero)}` : `tool-${u.tool}`;
     v.tool = v.tool ? this.pool.dress(v.tool, frame) : this.pool.take(frame);
     const swing = Math.sin(v.lunge * Math.PI);
     const side = u.face < 0 ? -1 : 1;
@@ -1044,7 +1094,7 @@ export class Stage extends Phaser.Scene {
     if (this.human < 0) return;
     const spots = [heroOf(m, this.human) as { x: number; y: number }];
     for (const u of m.units) {
-      if (u.alive && u.mood === 'weak' && u.captor === this.human) spots.push({ x: u.huntX, y: u.huntY }, { x: u.tameX, y: u.tameY });
+      if (u.alive && u.mood === 'weak' && (u.captor === this.human || isBoss(u))) spots.push({ x: u.huntX, y: u.huntY }, { x: u.tameX, y: u.tameY });
     }
     for (const p of this.faded) p.img?.setAlpha(1);
     this.faded.length = 0;
@@ -1405,7 +1455,8 @@ export class Stage extends Phaser.Scene {
     const open = new Set<number>();
     if (this.human >= 0) {
       for (const u of m.units) {
-        if (!u.alive || u.owner !== NEUTRAL || u.mood !== 'weak' || u.captor !== this.human) continue;
+        // Chefe rendido é de quem chegar: os terrenos aparecem para todo mundo.
+        if (!u.alive || u.owner !== NEUTRAL || u.mood !== 'weak' || (u.captor !== this.human && !isBoss(u))) continue;
         open.add(u.id);
         this.drawChoice(m, u);
       }
@@ -1424,11 +1475,12 @@ export class Stage extends Phaser.Scene {
       this.choices.set(u.id, v);
     }
     const cost = tameCost(m, this.human, u);
-    const left = cost - Math.floor(u.tame * cost + 1e-6);
+    const paid = isBoss(u) && m.boss ? m.boss.tame[this.human] : u.tame;
+    const left = cost - Math.floor(paid * cost + 1e-6);
     const can = m.empires[this.human].food >= left;
     const spots = [
       { x: u.huntX, y: u.huntY, text: `+${huntPrize(u).food}`, part: u.hunt, ok: true, color: 0xb4603f },
-      { x: u.tameX, y: u.tameY, text: `-${left}`, part: u.tame, ok: can, color: 0xc2185b },
+      { x: u.tameX, y: u.tameY, text: `-${left}`, part: paid, ok: can, color: 0xc2185b },
     ];
     spots.forEach((s, i) => {
       const pulse = s.ok ? 1 + Math.sin(this.clock * 2.6 + i * 2) * 0.025 : 0.94;
@@ -1777,6 +1829,47 @@ export class Stage extends Phaser.Scene {
           this.storm.hear(m, e, this.human);
           if (this.onScreen(e.x, e.y, 2)) this.pulses.push({ x: e.x, y: e.y, r: e.radius * 1.3, age: 0, color: 0xff7a2b });
           break;
+        case 'stomp':
+          for (const u of m.units) if (m.boss && u.id === m.boss.unit) this.lungeTo(u.id, e.spots[0].x + (u.face > 0 ? 1 : -1));
+          break;
+        case 'crash': {
+          if (!this.onScreen(e.x, e.y, 2)) break;
+          this.pulses.push({ x: e.x, y: e.y, r: e.radius * 1.15, age: 0, color: BOSS_LIGHT[e.boss] });
+          this.fx.dust(e.x, e.y, true);
+          this.fx.burst(e.boss === 'brasa' ? 'ember' : e.boss === 'geleira' ? 'flake' : 'chipStone', e.x, e.y - 0.2, 18, { speed: 4.6, up: 3.2, gravity: 9, life: 0.7, from: 1.8, to: 0.4 });
+          this.shake(0.35);
+          break;
+        }
+        case 'bossBorn':
+          if (!this.onScreen(e.x, e.y, 3)) break;
+          this.pulses.push({ x: e.x, y: e.y, r: 5, age: 0, color: BOSS_LIGHT[e.boss] });
+          for (const dx of [-1, 0, 1]) this.fx.dust(e.x + dx, e.y, true);
+          this.fx.burst('chipStone', e.x, e.y - 0.5, 26, { speed: 5.4, up: 5, gravity: 10, life: 1, from: 2, to: 0.5 });
+          break;
+        case 'bossWeak':
+          if (this.onScreen(e.x, e.y, 3)) this.fx.burst('spark', e.x, e.y - 1.6, 24, { speed: 4, up: 2.4, life: 0.9, from: 1.5, to: 0.2 });
+          break;
+        case 'bossOver':
+          if (e.how === 'gone' && this.onScreen(e.x, e.y, 3)) for (const dx of [-1, 0, 1]) this.fx.dust(e.x + dx, e.y, true);
+          break;
+        case 'bossShare': {
+          const h = heroOf(m, e.empire);
+          if (mine(e.empire)) this.fx.number(`+${e.coin}`, h.x, h.y - 2, 'i-coin', 1);
+          break;
+        }
+        case 'item':
+          if (!this.onScreen(e.x, e.y)) break;
+          this.pulses.push({ x: e.x, y: e.y, r: 2.4, age: 0, color: parseInt(ITEMS[e.item].color.slice(1), 16) });
+          this.fx.burst('spark', e.x, e.y - 0.8, 14, { speed: 3.4, up: 2, life: 0.7, from: 1.2, to: 0.1, tint: parseInt(ITEMS[e.item].color.slice(1), 16) });
+          if (e.item === 'pocao') this.fx.burst('heart', e.x, e.y - 0.7, 12, { speed: 2.8, up: 2.4, gravity: 2, life: 0.9, from: 1.2, to: 0.3 });
+          break;
+        case 'rare': {
+          if (!this.onScreen(e.x, e.y)) break;
+          const tint = parseInt(RARES[e.item].color.slice(1), 16);
+          this.pulses.push({ x: e.x, y: e.y, r: 3.2, age: 0, color: tint });
+          this.fx.burst('spark', e.x, e.y - 0.8, 26, { speed: 4.8, up: 2.6, gravity: 3, life: 0.9, from: 1.5, to: 0.2, tint });
+          break;
+        }
         case 'flew':
         case 'swept':
         case 'gift':
@@ -1859,6 +1952,15 @@ function nodeFrame(m: Match, n: ResourceNode, full: boolean): string {
   const biome = m.map.biome[Math.floor(n.y) * m.map.w + Math.floor(n.x)];
   return `${n.kind === 'wood' ? 'tree' : n.kind === 'stone' ? 'rock' : 'bush'}${biome}-${n.id % 2}`;
 }
+/** Tamanho do animal na tela: gigante solto é enorme, e domado encolhe um pouco para não cobrir o herói. */
+function bulk(u: Unit): number {
+  if (!u.giant) return 1;
+  const wild = u.owner === NEUTRAL;
+  return isBoss(u) ? (wild ? 1.6 : 1.05) : wild ? GIANT.size : GIANT.size * 0.86;
+}
+/** Altura do lombo de cada chefe domado, em vezes o tamanho dele. */
+const BOSS_SEAT: Record<BossId, number> = { colosso: 1.75, geleira: 1.8, brasa: 0.92 };
+const BOSS_LIGHT: Record<BossId, number> = { colosso: 0xffb02e, geleira: 0x8fdcff, brasa: 0xff7a2b };
 const WORK_VIEW = 9;
 const WORK_ICON: Record<WorkKind, string> = { road: 'i-road', bridge: 'i-bridge', ram: 'i-ram', feast: 'i-feast', evolve: 'i-evolve' };
 /** Quanto dura o corpo esticado da arrancada. */

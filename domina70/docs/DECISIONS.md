@@ -11,6 +11,48 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Versão 0.10.0: raridade, loja, mochila, chefe secreto e placas (26/12/2026)
+
+Pedido de quem é dono do jogo: loja na tela de início, personagens por raridade, secretos, pacote, consumíveis, itens fortes no mapa, chefe que destrói bases, passe do tsunami e desastre fácil de entender sem abrir o mapa.
+
+### Personagens e raridade
+
+- **17 personagens em três grupos:** 8 normais (comum a épico), 7 heróis (lendários) e 2 secretos. Cada um com cinco poderes próprios e cinco roupas, uma de cada raridade.
+- **Raridade maior é melhor, e a loja diz quanto:** +4%, +8%, +12% e +16% de força, resistência e rapidez do poder. A primeira versão só dava força e rapidez, até 12%, e em 640 partidas não aparecia na vitória. Por isso entrou a resistência.
+- **Entre pessoas o bônus desliga** (`MatchSetup.ranks`). O que se compra não pode decidir partida contra gente de verdade.
+- **Roupa é só aparência.** A diferença de força está no personagem.
+- **Secreto não se vende nem se sorteia.** Rei Cogumelo: domar ou derrubar o chefe secreto. Robô Antigo: ganhar 3 partidas, contando as que a pessoa já ganhou.
+
+### Loja e inventário
+
+- **Tudo se compra com ouro ganho jogando.** Dinheiro de verdade depende das contas das lojas, que são da pessoa dona. Não há botão de compra falso.
+- **Preços antigos não mudaram.** Os novos são proposta: normais de 40 a 140, roupas de 90 a 380, consumíveis de 20 a 45, pacote com 30% de desconto e só do que falta, passe por 900.
+- **Compra desconta uma vez, grava na hora e vale na partida seguinte.** `tests/e2e/loja.spec.ts` compra de verdade, recarrega a página e confere o herói dentro da partida.
+- **Inventário é de cada um:** fica no aparelho, e quem entra com a conta leva junto. Juntar dois aparelhos soma o que se ganhou sem devolver o que já se gastou.
+- **Três consumíveis por partida, com 12 segundos entre eles.** Ajuda, mas não vira partida paga.
+
+### Chefe secreto
+
+- **Aparece em 6 de cada 10 partidas,** entre 4 minutos e meio e 7 e meio, com 10 segundos de aviso, direção e passos.
+- **Vai de base em base:** posto, torre e muralha caem. **Casa nunca cai por causa dele,** só fica machucada: ser eliminado por sorteio seria injusto. É escolha minha, e um número muda isso (`boss.houseFloor`).
+- **Perto dele há trégua:** ninguém bate em ninguém, só nele. Quem ajuda divide as moedas pelo dano que causou.
+- **Rendido, tem 22 segundos para alguém levar a comida.** Ninguém quis: ele levanta com parte da vida.
+
+### Itens fortes, desastre escolhido e placas
+
+- **Item forte nasce um por vez,** em lugar sorteado, e vale para quem chegar primeiro, pessoa ou rival.
+- **Desastre escolhido** vem do totem achado no mapa ou do passe. Avisa os mesmos 12 segundos, para todos, e também quebra o que é de quem jogou.
+- **Placa na borda da tela** diz qual desastre, para que lado, a quantos passos e em quanto tempo. No lugar certo, ela pousa em cima. Some quando dá para ver o que ela apontava.
+- **A equipe bate no bicho que o herói está batendo,** e no bicho que atacar o império. Antes a regra mandava ignorar animal selvagem: era erro de ideia, não impressão de quem jogou.
+
+## Versão 0.9.0: tamanho, tela de início e segurança (26/12/2026)
+
+- **Tamanho máximo e alarme** em `TAMANHO.md`.
+- **O motor gráfico é montado só com as partes usadas.** Peça do Phaser que faltar entra em `src/render/motor/entrada.cjs`, senão o jogo final quebra e o de desenvolvimento não.
+- **Tela de início viva,** desenhada com as mesmas peças do jogo, e a apresentação dos rivais antes da partida.
+- **A próxima partida é montada atrás do menu.** Tocar em jogar entra quase na hora.
+- **O carregamento mostra passos de verdade.** A ilha ganha cor quando cada parte termina; não é barra que anda sozinha.
+
 ## Versão 0.8.0: personagens, segurança, água e cama (26/12/2026)
 
 - **Personagens: mesma silhueta, mais acabamento.** Pelo, escama, casco, costura, brilho e olho com cor saem de `art/textures.ts`. O formato que o dono aprovou não mudou.

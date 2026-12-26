@@ -419,6 +419,21 @@ export function beastVoice(o: Out, id: SpeciesId, giant: boolean): void {
       tone(b, { f: 560, to: 120, dur: 0.75 * k, vol: 0.4, type: 'sawtooth', dull: 1500, delay: 0.24 * k, attack: 0.03, shake: [33, 46] });
       hiss(b, { f: 1500, to: 380, dur: 0.95 * k, vol: 0.42, q: 0.8, delay: 0.1, attack: 0.05 });
       break;
+    // Chefes: pedra arrastando, gelo estalando e o dragão com dois fôlegos.
+    case 'colosso':
+      for (let i = 0; i < 4; i++) hiss(b, { f: 900 - i * 90, to: 420, dur: 0.24, vol: 0.5, q: 1.2, delay: i * 0.17, attack: 0.02 });
+      tone(b, { f: 250, to: 95, dur: 1.1, vol: 0.42, type: 'sawtooth', dull: 1300, delay: 0.12, attack: 0.05, shake: [19, 26] });
+      break;
+    case 'geleira':
+      for (let i = 0; i < 6; i++) tone(b, { f: 2600 - i * 260, to: 1700 - i * 160, dur: 0.12, vol: 0.2, type: 'triangle', delay: i * 0.06 });
+      tone(b, { f: 330, to: 130, dur: 1.05, vol: 0.4, type: 'sawtooth', dull: 1500, delay: 0.2, attack: 0.05, shake: [25, 30] });
+      hiss(b, { f: 2400, to: 900, dur: 0.9, vol: 0.26, q: 0.9, delay: 0.2, attack: 0.08 });
+      break;
+    case 'brasa':
+      tone(b, { f: 300, to: 90, dur: 0.7, vol: 0.4, type: 'sawtooth', dull: 1400, attack: 0.04, shake: [31, 34] });
+      tone(b, { f: 420, to: 110, dur: 0.95, vol: 0.42, type: 'sawtooth', dull: 1600, delay: 0.6, attack: 0.05, shake: [34, 46] });
+      hiss(b, { f: 1500, to: 300, dur: 1.5, vol: 0.42, q: 0.8, delay: 0.1, attack: 0.08 });
+      break;
   }
 }
 
@@ -445,5 +460,31 @@ export function heroVoice(o: Out, id: HeroId): void {
       return voice(o, 'o', 128, 88, 0.3, 0.44, 0.17);
     case 'ventania':
       return voice(o, 'a', 360, 560, 0.26, 0.28);
+    case 'padeiro':
+      voice(o, 'o', 210, 260, 0.12, 0.34);
+      return voice(o, 'a', 240, 190, 0.2, 0.34, 0.13);
+    case 'pescadora':
+      voice(o, 'e', 330, 280, 0.12, 0.3);
+      return voice(o, 'a', 300, 420, 0.2, 0.3, 0.13);
+    case 'carteiro':
+      voice(o, 'e', 270, 340, 0.08, 0.3);
+      return voice(o, 'e', 300, 400, 0.11, 0.3, 0.1);
+    case 'ferreira':
+      return voice(o, 'a', 230, 170, 0.3, 0.36);
+    case 'pirata':
+      return voice(o, 'a', 170, 240, 0.4, 0.4);
+    case 'alquimista':
+      voice(o, 'e', 340, 470, 0.09, 0.3);
+      voice(o, 'e', 380, 510, 0.09, 0.3, 0.1);
+      return voice(o, 'a', 520, 330, 0.16, 0.3, 0.2);
+    case 'cavaleira':
+      return voice(o, 'a', 290, 400, 0.34, 0.34);
+    case 'cogumelo':
+      voice(o, 'u', 420, 300, 0.14, 0.3);
+      return voice(o, 'o', 310, 460, 0.2, 0.3, 0.15);
+    case 'robo':
+      voice(o, 'u', 220, 220, 0.09, 0.3);
+      voice(o, 'e', 330, 330, 0.09, 0.3, 0.11);
+      return voice(o, 'u', 260, 260, 0.14, 0.3, 0.22);
   }
 }

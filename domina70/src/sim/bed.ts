@@ -23,7 +23,7 @@ export function stepNap(m: Match, grid: SpatialGrid, u: Unit, cmd: Command, stil
   const near = (u.x - b.x) * (u.x - b.x) + (u.y - b.y) * (u.y - b.y) <= c.radius * c.radius;
   const was = asleep(m, u);
   const calm = still && near && !cmd.dash && !cmd.power && u.mount < 0 && u.raft === 0 && !m.empires[u.owner].cast && m.tick >= u.frozenUntil
-    && m.tick - u.lastHurt >= ticks(m.cfg.calmBeforeHealSec) && m.tide[Math.floor(u.y) * m.map.w + Math.floor(u.x)] !== 1 && !nearestFoe(grid, u, c.alert, false);
+    && m.tick - u.lastHurt >= ticks(m.cfg.calmBeforeHealSec) && m.tide[Math.floor(u.y) * m.map.w + Math.floor(u.x)] !== 1 && !nearestFoe(m, grid, u, c.alert, false);
   u.nap = calm ? u.nap + 1 : 0;
   const now = asleep(m, u);
   if (now !== was) m.events.push({ type: 'nap', empire: u.owner, on: now, x: b.x, y: b.y });

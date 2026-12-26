@@ -2,18 +2,21 @@ import { EMPIRE_LOOKS, type EmpireLook } from '../config/empires';
 import { t } from '../i18n';
 import { powerOf, type PowerId } from '../config/powers';
 import { iconSvg, symbolSvg } from '../render/art/icons';
+import { bossUnit } from '../sim/boss';
+import { glow } from '../sim/items';
 import { Miniature } from '../render/miniature';
 import { soldierCap } from '../sim/pads';
 import { share } from '../sim/territory';
 import { secondsLeft } from '../sim/match';
 import { TICK_RATE, TOOLS } from '../config/balance';
 import { RELICS, type ComboId, type RelicId } from '../config/relics';
-import { comboName, comboText, disasterName, powerName, relicName } from '../i18n/names';
+import { comboName, comboText, disasterName, powerName, rareName, relicName, speciesName } from '../i18n/names';
 import type { DisasterId } from '../config/disasters';
 import type { Match, Tool } from '../sim/types';
 import { cooldownOf } from '../sim/mods';
 import { heroOf } from '../sim/units';
 import type { Hint } from './guide';
+import { Pins, type ToScreen } from './pins';
 
 type ResId = 'wood' | 'stone' | 'food' | 'coin' | 'soldier' | 'wolf';
 const TOOL_TEXT = { axe: 'toolAxe', sword: 'toolSword', bow: 'toolBow' } as const;
@@ -56,6 +59,14 @@ export class Hud {
   private readonly alert = el('span', 'storm-tag');
   /** Roda da sorte à espera. */
   readonly wheelButton = el('button', 'to-wheel', iconSvg('wheel'));
+  /** Mochila: só aparece com alguma coisa dentro. */
+  readonly bagButton = el('button', 'to-bag', `${iconSvg('bag')}<b></b>`);
+  /** Placas que apontam para o desastre, o chefe e o item forte. */
+  private readonly pins = new Pins();
+  /** Chefe secreto: nome, vida e quanto falta. */
+  private readonly boss = el('div', 'boss-bar', `${iconSvg('boss')}<span></span><i><u></u></i>`);
+  /** Itens fortes ligados agora, com os segundos que restam. */
+  private readonly buffs = el('div', 'buffs');
   /** Arrancada. Parado ao lado de um animal grande, vira sela. */
   private readonly dash = el('button', 'tool dash', `<span></span><small>${'\u2423'}</small>`);
   onDash: () => void = () => {};
@@ -81,7 +92,7 @@ export class Hud {
     this.mapButton.append(this.map, el('i', '', iconSvg('map')), this.alert);
     right.append(this.clock, this.mapButton);
     const middle = el('div', 'middle');
-    middle.append(this.pct, this.goal, this.hint);
+    middle.append(this.pct, this.goal, this.boss, this.buffs, this.hint);
     const row = el('div', 'row');
     row.append(left, middle, right);
     for (const l of looks) {
@@ -92,8 +103,8 @@ export class Hud {
       this.race.append(b);
     }
     this.race.append(el('u', 'finish', iconSvg('crown')));
-    right.append(this.pauseButton, this.wheelButton);
-    this.wheelButton.hidden = true;
+    right.append(this.pauseButton, this.bagButton, this.wheelButton);
+    this.wheelButton.hidden = this.bagButton.hidden = true;
     this.power.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       this.onPower();
@@ -120,7 +131,9 @@ export class Hud {
       this.picks.append(b);
     });
     this.arsenal.append(this.picks, this.spare, this.power, this.dash);
-    this.root.append(this.race, row, this.banner, this.toasts, this.arsenal);
+    // Acabou o anúncio grande: a dica, que saiu da frente dele, volta.
+    this.banner.addEventListener('animationend', () => this.banner.classList.remove('on'));
+    this.root.append(this.pins.root, this.race, row, this.banner, this.toasts, this.arsenal);
   }
 
   open(m: Match): void {
@@ -131,6 +144,8 @@ export class Hud {
     for (const [id, b] of this.tools) b.setAttribute('aria-label', t(TOOL_TEXT[id]));
     this.mapButton.setAttribute('aria-label', t('openMap'));
     this.wheelButton.setAttribute('aria-label', t('wheelOpen'));
+    this.bagButton.setAttribute('aria-label', t('bag'));
+    this.pins.clear();
     this.alert.className = 'storm-tag';
     this.toasts.replaceChildren();
     this.toastKeys.clear();
@@ -203,6 +218,14 @@ export class Hud {
       }
     }
 
+    this.showBoss(m);
+    const on = glow(m, e);
+    const lit = on.map((g) => `${g.item}:${Math.ceil(g.sec)}`).join();
+    if (this.last.lit !== lit) {
+      this.last.lit = lit;
+      this.buffs.innerHTML = on.map((g) => `<span title="${rareName(g.item)}">${iconSvg(`r-${g.item}`)}${Math.ceil(g.sec)}</span>`).join('');
+    }
+
     this.slow -= dt;
     if (this.slow > 0) return;
     this.slow = 0.25;
@@ -223,13 +246,54 @@ export class Hud {
       if (o.alive) this.mini!.mark(o.id, s.x, s.y, o.id === me ? 9 : 7.5);
     }
     for (const o of m.orbs) if (o.kind === 'power') this.mini!.gem(o.x, o.y, '#8A5CF0');
+    const beast = m.boss && (bossUnit(m) ?? (m.boss.unit < 0 ? m.boss : null));
+    if (beast) this.mini!.icon('boss', beast.x, beast.y, 13);
     if (m.merchant) this.mini!.icon('merchant', m.merchant.x, m.merchant.y, 8);
     for (const o of m.orbs) {
       if (o.kind === 'weapon') this.mini!.icon('weapon', o.x, o.y, 10);
       else if (o.kind === 'gift') this.mini!.gem(o.x, o.y, '#FFC21A');
+      else if (o.kind === 'rare') this.mini!.icon(`r-${o.item!}`, o.x, o.y, 9);
     }
     const h = heroOf(m, me);
     if (h.alive) this.mini!.dot(h.x, h.y);
+  }
+
+  /** Quantas coisas há na mochila. Vazia, o botão some. */
+  setBag(n: number, storms: number): void {
+    const key = `${n}:${storms}`;
+    if (this.last.bag === key) return;
+    this.last.bag = key;
+    this.bagButton.hidden = n + storms === 0;
+    this.bagButton.classList.toggle('storm', storms > 0);
+    this.bagButton.querySelector('b')!.textContent = String(n + storms);
+  }
+  /** As placas andam a cada quadro, junto da câmera. */
+  track(m: Match, me: number, to: ToScreen): void {
+    this.pins.update(m, heroOf(m, me), to, innerWidth, innerHeight);
+  }
+
+  private showBoss(m: Match): void {
+    const b = m.boss;
+    const u = bossUnit(m);
+    const show = b !== null && (b.unit < 0 || u !== null);
+    if (this.last.bossOn !== String(show)) {
+      this.last.bossOn = String(show);
+      this.boss.classList.toggle('on', show);
+    }
+    if (!b || !show) return;
+    const weak = u?.mood === 'weak';
+    const wait = b.unit < 0 ? Math.max(0, Math.ceil((b.from - m.tick) / TICK_RATE)) : 0;
+    const say = `${speciesName(b.kind, true)}${b.unit < 0 ? ` ${t('bossSoon')} ${wait} s` : weak ? ` ${t('bossDown')}` : ''}`;
+    if (this.last.bossSay !== say) {
+      this.last.bossSay = say;
+      this.boss.querySelector('span')!.textContent = say;
+      this.boss.classList.toggle('weak', weak);
+    }
+    const life = `${Math.round(u ? (u.hp / u.maxHp) * 100 : 100)}%`;
+    if (this.last.bossLife !== life) {
+      this.last.bossLife = life;
+      this.boss.querySelector('u')!.style.width = life;
+    }
   }
 
   /** O poder da vez no botão grande e os outros em volta, na ordem em que foram achados. */
@@ -268,6 +332,10 @@ export class Hud {
   /** Um desastre a caminho: nome grande, o que vem e para onde ir. Fica na tela por alguns segundos, sem parar a partida. */
   storm(id: DisasterId, text: string): void {
     this.shout(iconSvg(`d-${id}`, 6), `${disasterName(id)}!`, text, ` storm ${id}`);
+  }
+  /** Chefe secreto a caminho. */
+  alarm(big: string, small: string): void {
+    this.shout(iconSvg('boss', 6), big, small, ' storm boss');
   }
   private shout(icon: string, big: string, small: string, kind: string): void {
     this.banner.innerHTML = `${icon}<b>${big}</b><span>${small}</span>`;

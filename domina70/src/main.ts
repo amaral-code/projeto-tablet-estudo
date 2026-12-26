@@ -6,7 +6,9 @@ import { Account } from './services/account';
 import { Metrics } from './services/metrics';
 import { localSave, type Storage } from './services/storage';
 import { App } from './ui/app';
+import { Loading } from './ui/loading';
 
+const loading = new Loading();
 const metrics = new Metrics();
 const account = new Account();
 /** Tudo o que é salvo no aparelho avisa a conta, que decide se há o que guardar. */
@@ -20,19 +22,24 @@ const storage: Storage = {
 
 async function boot(): Promise<void> {
   const root = document.getElementById('app')!;
+  setLang(storage.load().lang ?? detectLang());
+  loading.say(t('loading'));
+  loading.step(1);
   const stageBox = document.getElementById('stage')!;
   const probe = document.createElement('canvas');
   if (!probe.getContext('webgl')) {
-    setLang(detectLang());
+    loading.hide();
     root.textContent = t('noWebgl');
     root.classList.add('blocked');
     return;
   }
   // Os números do mapa usam a mesma letra do placar: espera a fonte antes de desenhar as peças.
   await Promise.race([document.fonts.load('72px Lalezar', '0123456789'), new Promise((ok) => setTimeout(ok, 2500))]);
+  loading.step(2);
   const engine = await startEngine(stageBox, EMPIRE_LOOKS);
+  loading.step(4);
   const { stage } = engine;
-  const app = new App(root, engine, storage, metrics, account);
+  const app = new App(root, engine, storage, metrics, account, loading);
   // Porta de teste: só existe em desenvolvimento e no `npm run build:teste`. No jogo das pessoas este trecho nem é compilado:
   // as lojas não aceitam função escondida.
   if ((import.meta.env.DEV || import.meta.env.VITE_PORTA_TESTE) && new URLSearchParams(location.search).has('teste')) {
@@ -51,5 +58,6 @@ async function boot(): Promise<void> {
 metrics.start();
 boot().catch((e: unknown) => {
   metrics.error('boot', e);
+  loading.fail();
   throw e;
 });

@@ -1,5 +1,5 @@
 import type { HeroId } from '../config/heroes';
-import { WEAPONS } from '../config/weapons';
+import { weaponOf } from '../config/weapons';
 import { t } from '../i18n';
 import { weaponName, weaponPerks } from '../i18n/names';
 import { iconSvg } from '../render/art/icons';
@@ -23,7 +23,7 @@ export class WeaponScreen {
   }
 
   open(hero: HeroId): void {
-    const spec = WEAPONS[hero];
+    const spec = weaponOf(hero);
     const card = el(
       'div',
       'card arm-card',

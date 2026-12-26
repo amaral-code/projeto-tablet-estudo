@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE, TICK_RATE } from '../../src/config/balance';
 import { MAPS } from '../../src/config/empires';
 import { powersOf } from '../../src/config/powers';
-import { SWEEP, WEAPONS } from '../../src/config/weapons';
+import { SWEEP, weaponOf } from '../../src/config/weapons';
 import { HERO_IDS } from '../../src/config/heroes';
 import { bonus, cooldownOf } from '../../src/sim/mods';
 import { createMatch, step } from '../../src/sim/match';
@@ -186,7 +186,7 @@ describe('arma de herói', () => {
   it.each(HERO_IDS)('a arma de %s dá todos os bônus que a carta promete, dentro dos tetos', (hero) => {
     const m = createMatch({ mapSeed: MAPS[0], seed: 1, weapons: true, empires: [{ civ: 'egito', bot: false, hero }, ...Array.from({ length: 5 }, () => ({ civ: 'egito' as const, bot: true }))] });
     const e = m.empires[0];
-    for (const k of WEAPONS[hero].mods) {
+    for (const k of weaponOf(hero).mods) {
       const who = k.who === 'band' ? 'soldier' : k.who === 'all' ? 'soldier' : k.who;
       const read = () => bonus(m, k.stat, e, who, null, k.site);
       e.armed = false;

@@ -1,9 +1,13 @@
 import { TICK_RATE } from '../config/balance';
-import { HERO_IDS, HEROES, OUTFITS, type HeroId } from '../config/heroes';
+import { FEAT_WINS, HERO_IDS, HEROES, isSecret, OUTFITS, PACK, type Feat, type HeroId } from '../config/heroes';
+import { ITEM_IDS, ITEM_MAX, ITEMS, type ItemId } from '../config/items';
 import { SHOP } from '../config/shop';
 import type { SaveData } from '../services/storage';
 import type { Match } from '../sim/types';
 import type { Loadout } from './session';
+
+/** O Passe da Tempestade fica junto das peças, para ir com a conta de um aparelho a outro. */
+const PASS = 'passe-0';
 
 /** Regras da loja: o que a pessoa tem, quanto custa e o que cada anúncio libera. Não sabe nada de tela. */
 export class Wardrobe {
@@ -14,6 +18,8 @@ export class Wardrobe {
   mend(): void {
     const { save } = this;
     if (!this.has('novato', 0)) save.owned.push(key('novato', 0));
+    // Quem já tinha as vitórias antes de o secreto existir também leva.
+    if (save.wins >= FEAT_WINS) this.feat('vitorias');
     if (!HERO_IDS.includes(save.hero as HeroId) || !this.has(save.hero as HeroId, save.outfit)) {
       save.hero = 'novato';
       save.outfit = 0;
@@ -30,7 +36,7 @@ export class Wardrobe {
     return this.save.ads >= SHOP.adsForSkin + SHOP.adsForSpeed;
   }
   get loadout(): Loadout {
-    return { hero: this.save.hero as HeroId, outfit: this.save.outfit, fast: this.fast };
+    return { hero: this.save.hero as HeroId, outfit: this.save.outfit, fast: this.fast, storms: this.pass ? 1 : 0 };
   }
 
   has(hero: HeroId, outfit = 0): boolean {
@@ -39,9 +45,9 @@ export class Wardrobe {
   price(hero: HeroId, outfit: number): number {
     return outfit === 0 ? HEROES[hero].price : SHOP.outfitPrice[outfit];
   }
-  /** Roupa extra só depois de ter o herói. */
+  /** Roupa extra só depois de ter o personagem. Secreto não se compra: só as roupas dele. */
   canBuy(hero: HeroId, outfit: number): boolean {
-    return !this.has(hero, outfit) && (outfit === 0 || this.has(hero)) && this.save.gold >= this.price(hero, outfit);
+    return !this.has(hero, outfit) && !(outfit === 0 && isSecret(hero)) && (outfit === 0 || this.has(hero)) && this.save.gold >= this.price(hero, outfit);
   }
   buy(hero: HeroId, outfit: number): boolean {
     if (outfit < 0 || outfit >= OUTFITS || !this.canBuy(hero, outfit)) return false;
@@ -54,6 +60,73 @@ export class Wardrobe {
     this.save.hero = hero;
     this.save.outfit = outfit;
     return true;
+  }
+
+  // ---------------------------------------------------------- pacote de heróis e passe
+
+  /** Heróis do pacote que ainda faltam. */
+  get packLeft(): HeroId[] {
+    return PACK.filter((id) => !this.has(id));
+  }
+  /** O que esses heróis custam um a um. */
+  get packFull(): number {
+    return this.packLeft.reduce((a, id) => a + HEROES[id].price, 0);
+  }
+  /** Quem já tem alguns paga só pelos que faltam, com o mesmo desconto. */
+  get packPrice(): number {
+    return Math.round((this.packFull * SHOP.packPart) / 10) * 10;
+  }
+  buyPack(): boolean {
+    const left = this.packLeft;
+    if (left.length === 0 || this.save.gold < this.packPrice) return false;
+    this.save.gold -= this.packPrice;
+    this.save.owned.push(...left.map((id) => key(id, 0)));
+    return true;
+  }
+
+  /** Passe da Tempestade: um desastre guardado em toda partida. */
+  get pass(): boolean {
+    return this.save.owned.includes(PASS);
+  }
+  buyPass(): boolean {
+    if (this.pass || this.save.gold < SHOP.passPrice) return false;
+    this.save.gold -= SHOP.passPrice;
+    this.save.owned.push(PASS);
+    return true;
+  }
+
+  // ---------------------------------------------------------- inventário de consumíveis
+
+  count(item: ItemId): number {
+    return this.save.items[item] ?? 0;
+  }
+  /** Quantos há ao todo. */
+  get bag(): number {
+    return ITEM_IDS.reduce((a, id) => a + this.count(id), 0);
+  }
+  buyItem(item: ItemId): boolean {
+    const { price } = ITEMS[item];
+    if (this.save.gold < price || this.count(item) >= ITEM_MAX) return false;
+    this.save.gold -= price;
+    this.save.items[item] = this.count(item) + 1;
+    return true;
+  }
+  /** Tira um do inventário. Só depois que a partida confirmou o uso. */
+  spend(item: ItemId): void {
+    const n = this.count(item) - 1;
+    if (n > 0) this.save.items[item] = n;
+    else delete this.save.items[item];
+  }
+
+  /** Façanha cumprida: libera os secretos dela e devolve só os que são novidade. */
+  feat(kind: Feat): HeroId[] {
+    const won = HERO_IDS.filter((id) => HEROES[id].feat === kind && !this.has(id));
+    this.save.owned.push(...won.map((id) => key(id, 0)));
+    return won;
+  }
+  /** Vitórias que ainda faltam para o secreto das vitórias. */
+  get winsLeft(): number {
+    return Math.max(0, FEAT_WINS - this.save.wins);
   }
 
   /** O que o próximo anúncio dá. */

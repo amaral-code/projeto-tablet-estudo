@@ -7,14 +7,17 @@ import { pack, peek, salvage, unpack } from '../game/snapshot';
 import { buzz, Sound } from '../audio/sound';
 import { SHOP } from '../config/shop';
 import { detectLang, getLang, setLang, t } from '../i18n';
-import { heroName, petName, powerName, powerText, relicName, relicText, speciesName, weaponName } from '../i18n/names';
+import { disasterName, heroName, itemName, outfitName, petName, powerName, powerText, rareName, rareText, relicName, relicText, speciesName, weaponName } from '../i18n/names';
+import { FEAT_WINS, HERO_IDS, HEROES, isSecret, OUTFITS, RARITIES, RARITY, type Feat, type HeroId } from '../config/heroes';
+import { ITEM_IDS, ITEMS } from '../config/items';
+import { Gallery, portraitTag } from '../render/art/atlas';
 import { powerOf } from '../config/powers';
 import { timeLeft } from '../sim/disasters';
 import { freeSpin, slices, type Need } from '../sim/wheel';
 import { Wardrobe } from '../game/wardrobe';
 import { Vista } from '../render/art/vista';
 import { DemoAds } from './demo-ad';
-import { ShopScreen } from './shop';
+import { ShopScreen, type Tab } from './shop';
 import { GAME_NAME } from '../config/game';
 import { DRAWING } from '../config/quality';
 import { MeetScreen } from './meet';
@@ -42,7 +45,10 @@ import { el, empireTag, Hud } from './hud';
 import { Controls } from './input';
 import { ResultScreen, type Outcome } from './result';
 import { RelicScreen } from './relics';
+import { BagScreen } from './bag';
+import type { Loading } from './loading';
 import { MapScreen } from './map';
+import { steps } from './pins';
 import { settingsList } from './settings';
 import { WeaponScreen } from './weapon';
 import { WheelScreen } from './wheel';
@@ -74,10 +80,13 @@ export class App {
   /** O que está escrito na tela de início; o cenário pintado fica atrás e não é refeito a cada troca. */
   private readonly face = el('div', 'face');
   private readonly vista = new Vista();
+  /** Retratos da banca da loja na tela de início. */
+  private readonly gallery = new Gallery();
   private readonly meet = new MeetScreen();
   private readonly pauseBox = el('div', 'pausebox');
   private readonly relics = new RelicScreen();
   private readonly bigMap = new MapScreen();
+  private readonly bag = new BagScreen();
   private readonly armory: WeaponScreen;
   private readonly wheel: WheelScreen;
   /** Por que a roda abriu, e quanto falta para ela se mostrar sozinha. Só a volta de graça se mostra. */
@@ -99,6 +108,8 @@ export class App {
   private startY = 0;
   private hintIn = 0;
   private hint: Hint | null = null;
+  /** Tela de carregar na frente: outro toque em jogar não monta outra partida. */
+  private waiting = false;
   private endIn = -1;
   private outcome: Outcome | null = null;
   private warned = 0;
@@ -134,6 +145,7 @@ export class App {
     private readonly storage: Storage,
     private readonly metrics: Metrics,
     private readonly account: Account,
+    private readonly loading: Loading,
   ) {
     const stage = (this.stage = engine.stage);
     engine.cap = () => this.fps;
@@ -169,6 +181,13 @@ export class App {
       this.resume();
     };
     this.bigMap.onClose = () => this.resume();
+    this.bigMap.onStorm = (call) => (this.controls.command.storm = call);
+    this.bag.onClose = () => this.resume();
+    this.bag.onUse = (item) => {
+      this.controls.command.item = item;
+      this.resume();
+    };
+    this.bag.onAim = () => this.bigMap.open(this.session, ME, this.names, true);
     this.shop.onChange = () => storage.save(this.save);
     stage.shakeOn = this.save.shake;
     this.sound.music = this.save.music;
@@ -187,7 +206,7 @@ export class App {
     };
     account.onChange = () => this.accounts.refresh();
     this.title.append(this.vista.root, this.face);
-    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.meet.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
+    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
     this.hud.pauseButton.onclick = () => this.pause();
     this.hud.mapButton.onclick = this.controls.onMap = () => this.openMap();
     this.hud.mapButton.addEventListener('pointerdown', (e) => {
@@ -196,6 +215,10 @@ export class App {
     this.hud.wheelButton.onclick = () => this.openWheel();
     this.hud.wheelButton.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') this.openWheel();
+    });
+    this.hud.bagButton.onclick = this.controls.onBag = () => this.openBag();
+    this.hud.bagButton.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') this.openBag();
     });
     // Com um dedo no direcional, o navegador não gera clique para o segundo: a pausa escuta o toque.
     this.hud.pauseButton.addEventListener('pointerdown', (e) => {
@@ -246,7 +269,7 @@ export class App {
       this.shop.onClose = () => this.showTitle();
       this.shop.open();
     };
-    for (const box of [this.hud.pauseButton, this.hud.mapButton, this.hud.wheelButton, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root]) {
+    for (const box of [this.hud.pauseButton, this.hud.mapButton, this.hud.wheelButton, this.hud.bagButton, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root]) {
       // Toque em botão não vira joystick.
       box.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
@@ -261,6 +284,8 @@ export class App {
     // Fechar de vez no iPhone às vezes só avisa por aqui.
     window.addEventListener('pagehide', () => this.keep());
     this.showTitle();
+    // O cenário pintado aparece na mesma leva: só então a tela de carregar sai.
+    requestAnimationFrame(() => requestAnimationFrame(() => loading.hide()));
     account.start();
     if (account.mode !== 'off' && !account.asked) this.accounts.open();
   }
@@ -282,6 +307,7 @@ export class App {
     else if (this.armory.isOpen) this.armory.back();
     else if (this.wheel.isOpen) this.wheel.back();
     else if (this.bigMap.isOpen) this.bigMap.close();
+    else if (this.bag.isOpen) this.bag.close();
     else if (this.pauseBox.classList.contains('on')) {
       if (this.playing) this.resume();
       else this.pauseBox.classList.remove('on');
@@ -371,6 +397,7 @@ export class App {
     this.armory.drop();
     this.wheel.drop();
     this.bigMap.drop();
+    this.bag.drop();
     this.stage.guide = null;
     this.stage.running = false;
     this.reveal(false);
@@ -414,7 +441,7 @@ export class App {
     if (!this.next || this.next === this.saved) return this.next !== null;
     const { me, difficulty } = this.next.plan;
     const mine = this.wardrobe.loadout;
-    return difficulty === this.level && me!.hero === mine.hero && me!.outfit === mine.outfit && me!.fast === mine.fast;
+    return difficulty === this.level && me!.hero === mine.hero && me!.outfit === mine.outfit && me!.fast === mine.fast && me!.storms === mine.storms;
   }
   private planFor(seed: number): Plan {
     const plan = planMatch(seed, this.level, this.wardrobe.loadout);
@@ -433,9 +460,10 @@ export class App {
     const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : t('goalLine', { goal: BALANCE.match.winShare * 100 });
     const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><button class="lang fresh">${t('newMatch')}</button>` : `<button class="cta play">${t('play')}</button>`;
     const other = getLang() === 'pt' ? 'EN' : 'PT';
-    const mineTag = this.account.mode === 'off' ? '' : `<button class="tile to-account">${iconSvg('person')}<b>${t(this.account.inside ? 'accMineShort' : 'accOpen')}</b></button>`;
+    const mineTag = this.account.mode === 'off' ? '' : `<button class="round to-account" aria-label="${t(this.account.inside ? 'accMine' : 'accOpen')}">${iconSvg('person')}<b>${t(this.account.inside ? 'accMineShort' : 'accOpen')}</b></button>`;
     const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t(this.notice)}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
-    this.face.innerHTML = `<nav><button class="round flip" aria-label="${t('langSwitch')}">${other}</button><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button></nav>${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small></p>${cta}<div class="tiles"><button class="tile open-shop">${iconSvg('crown')}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button>${mineTag}</div></div>`;
+    this.face.innerHTML = `<nav><span><button class="round flip" aria-label="${t('langSwitch')}">${other}</button>${mineTag}</span><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button></nav>${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small></p>${cta}${this.shelf()}</div>`;
+    this.gallery.hang(this.face);
     if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
     this.title.classList.add('on');
     this.vista.show(me, this.face);
@@ -446,17 +474,38 @@ export class App {
     (this.title.querySelector('.options') as HTMLButtonElement).onclick = () => this.showOptions();
     const mine = this.title.querySelector<HTMLButtonElement>('.to-account');
     if (mine) mine.onclick = () => this.accounts.open();
-    (this.title.querySelector('.open-shop') as HTMLButtonElement).onclick = () => {
-      this.title.classList.remove('on');
-      this.shop.onClose = () => this.writeTitle();
-      this.shop.open();
-    };
+    for (const b of this.title.querySelectorAll<HTMLButtonElement>('.shelf button')) {
+      b.onclick = () => {
+        this.title.classList.remove('on');
+        this.shop.onClose = () => this.writeTitle();
+        const { tab, hero, outfit } = b.dataset;
+        this.shop.open(tab as Tab | undefined, hero as HeroId | undefined, outfit ? Number(outfit) : undefined);
+      };
+    }
     (this.title.querySelector('.flip') as HTMLButtonElement).onclick = () => {
       setLang(getLang() === 'pt' ? 'en' : 'pt');
       this.save.lang = getLang();
       this.storage.save(this.save);
       this.writeTitle();
     };
+  }
+
+  /** A banca da loja na própria tela de início: o que dá para levar agora, com o preço. Tocar abre a loja já naquilo. */
+  private shelf(): string {
+    const w = this.wardrobe;
+    const { hero } = w.loadout;
+    // O próximo personagem: o mais caro que o ouro já paga; sem ouro para nenhum, o mais barato.
+    const wanted = HERO_IDS.filter((id) => !w.has(id) && !isSecret(id)).sort((a, b) => HEROES[a].price - HEROES[b].price);
+    const next = wanted.filter((id) => HEROES[id].price <= w.gold).pop() ?? wanted[0];
+    const look = Array.from({ length: OUTFITS }, (_, i) => i).find((i) => !w.has(hero, i));
+    const item = ITEM_IDS[this.save.matches % ITEM_IDS.length];
+    const goods = (n: number) => `<em>${iconSvg('coin')}${n}</em>`;
+    const cards: string[] = [];
+    if (next) cards.push(`<button data-tab="heroes" data-hero="${next}" style="--r:${RARITY[HEROES[next].rarity].color}" aria-label="${heroName(next)}: ${HEROES[next].price}">${portraitTag(next, 0)}${goods(HEROES[next].price)}</button>`);
+    if (look) cards.push(`<button data-tab="heroes" data-hero="${hero}" data-outfit="${look}" style="--r:${RARITY[RARITIES[look]].color}" aria-label="${outfitName(hero, look)}: ${w.price(hero, look)}">${portraitTag(hero, look)}${goods(w.price(hero, look))}</button>`);
+    cards.push(`<button data-tab="items" style="--r:${ITEMS[item].color}" aria-label="${itemName(item)}: ${ITEMS[item].price}">${iconSvg(`t-${item}`)}${goods(ITEMS[item].price)}</button>`);
+    if (w.packLeft.length) cards.push(`<button data-tab="offers" style="--r:${RARITY.lendario.color}" aria-label="${t('packTitle')}: ${w.packPrice}">${iconSvg('crown')}${goods(w.packPrice)}</button>`);
+    return `<section class="shelf"><button class="open-shop"><b>${t('shopOpen')}</b><em>${iconSvg('coin')}${w.gold}</em></button><div>${cards.join('')}</div></section>`;
   }
 
   /** Pergunta antes de contar. Não tampa o botão de jogar, e "Não" tem o mesmo tamanho de "Pode". */
@@ -479,7 +528,26 @@ export class App {
 
   /** O botão de jogar: apresenta os rivais com a partida parada, e o primeiro toque começa. */
   private launch(): void {
-    this.start(undefined, undefined, true);
+    // Mapa ainda não montado: a tela de carregar entra antes, senão o botão pareceria travado.
+    if (this.next && this.fits) this.start(undefined, undefined, true);
+    else this.behind(() => this.start(undefined, undefined, true));
+  }
+  /** Faz um trabalho pesado com a tela de carregar na frente. */
+  private behind(work: () => void): void {
+    if (this.waiting) return;
+    this.waiting = true;
+    this.loading.show();
+    // Dois quadros: o primeiro pinta a tela de carregar, o segundo garante que ela apareceu.
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        this.waiting = false;
+        try {
+          work();
+        } finally {
+          this.loading.hide();
+        }
+      }, 30),
+    );
   }
 
   start(seed?: number, plan?: Plan, meet = false): void {
@@ -512,7 +580,8 @@ export class App {
 
   /** Volta à partida guardada, no passo em que parou. */
   private goOn(s: Session): void {
-    this.enter(s, true);
+    if (s === this.next) this.enter(s, true);
+    else this.behind(() => this.enter(s, true));
   }
 
   private enter(session: Session, going: boolean): void {
@@ -524,6 +593,7 @@ export class App {
     this.pauseBox.classList.remove('on');
     this.meet.drop();
     this.vista.hide();
+    this.gallery.clear();
     this.scenes++;
     this.session = session;
     this.stage.running = true;
@@ -555,10 +625,13 @@ export class App {
     this.controls.command.use = undefined;
     this.controls.command.arm = false;
     this.controls.command.spin = false;
+    this.controls.command.item = undefined;
+    this.controls.command.storm = undefined;
     this.wheelIn = 0;
     this.armory.drop();
     this.wheel.drop();
     this.bigMap.drop();
+    this.bag.drop();
     this.armIn = 0;
     this.armNo = null;
     this.armOwed = false;
@@ -614,7 +687,7 @@ export class App {
   }
   /** Com cartas, arma ou mapa na tela e a partida parada, não há o que pausar. */
   private get choosing(): boolean {
-    if (this.armory.isOpen || this.wheel.isOpen || this.bigMap.isOpen) return true;
+    if (this.armory.isOpen || this.wheel.isOpen || this.bigMap.isOpen || this.bag.isOpen) return true;
     return this.relics.isOpen && !this.session.match.empires[ME].offer?.until;
   }
 
@@ -690,6 +763,31 @@ export class App {
     if (!this.playing || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
     this.freeze();
     this.bigMap.open(this.session, ME, this.names);
+  }
+
+  /** Mochila: consumíveis e o desastre guardado, com a partida parada. */
+  private openBag(): void {
+    if (!this.playing || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
+    if (this.hud.bagButton.hidden) return;
+    this.freeze();
+    this.bag.open(this.session.match, ME, (item) => this.wardrobe.count(item));
+  }
+
+  /** Para que lado e a quantos passos fica um lugar do mapa, em palavras. */
+  private whereIs(x: number, y: number): string {
+    const h = heroOf(this.session.match, ME);
+    const dx = x - h.x;
+    const dy = y - h.y;
+    const side: TextId = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'toLeft' : 'toRight') : dy < 0 ? 'toTop' : 'toBottom';
+    return t('placeOf', { side: t(side), n: steps(x, y, h) });
+  }
+  /** Façanha cumprida: o personagem secreto entra no inventário na hora. */
+  private unlock(kind: Feat): HeroId[] {
+    const won = this.wardrobe.feat(kind);
+    if (won.length === 0) return won;
+    this.storage.save(this.save);
+    this.sound.play('prize', { key: true });
+    return won;
   }
 
   /** Marca uma dica como vista, para não voltar em partida nenhuma. */
@@ -780,6 +878,8 @@ export class App {
     if (!this.playing) return;
     this.session.input = this.controls.read();
     this.hud.update(m, ME, dt);
+    this.hud.track(m, ME, (x, y) => this.stage.toScreen(x, y));
+    this.hud.setBag(this.wardrobe.bag, m.empires[ME].storms);
     if (this.relics.isOpen) {
       const o = m.empires[ME].offer;
       if (!o) this.relics.close();
@@ -889,7 +989,7 @@ export class App {
       this.metrics.send('wheel_prize', { prize: spun.prize });
       this.wheel.land(spun.prize);
       // O fim da partida no mesmo passo não pode se perder: sem ele a tela final nunca viria.
-      events = events.filter((e) => e.type === 'eliminated' || e.type === 'end' || e.type === 'wave');
+      events = events.filter((e) => e.type === 'eliminated' || e.type === 'end' || e.type === 'wave' || e.type === 'bossOver' || e.type === 'item');
     }
     this.sound.hear(events, m, ME);
     if (this.endIn >= 0) return;
@@ -931,7 +1031,9 @@ export class App {
           if (!d) break;
           const inIt = timeLeft(m, h.x, h.y) !== Infinity;
           shiver(inIt ? BUZZ.down : BUZZ.built);
-          this.hud.storm(d.kind, inIt ? t(STORM_TEXT[d.kind], { side: t(SIDES[d.side]) }) : t('stormFar'));
+          this.hud.storm(d.kind, inIt ? t(STORM_TEXT[d.kind], { side: t(SIDES[d.side]) }) : t('stormFar', { place: this.whereIs(d.x, d.y) }));
+          if (e.by === ME) this.hud.toast(t('stormMine'), 'good');
+          else if (e.by >= 0) this.hud.toast(t('stormBy', { name: this.tag(e.by), storm: disasterName(d.kind) }), 'info', 'chamou', 0, 4);
           break;
         }
         case 'calm':
@@ -940,7 +1042,43 @@ export class App {
         case 'swept':
           if (e.empire !== ME) break;
           shiver(BUZZ.lost);
-          this.hud.toast(t('stormTook'), 'bad', 'perdeu', 3, 3.4);
+          this.hud.toast(t(e.disaster ? 'stormTook' : 'bossTook'), 'bad', 'perdeu', 3, 3.4);
+          break;
+        case 'bossWarn':
+          shiver(BUZZ.down);
+          this.hud.alarm(t('bossWakes'), `${speciesName(e.boss, true)}: ${this.whereIs(e.x, e.y)}. ${t('bossRules')}`);
+          break;
+        case 'bossWeak':
+          shiver(BUZZ.built);
+          this.hud.toast(t('bossWeak', { boss: speciesName(e.boss, true) }), 'good', 'chefe', 0, 5);
+          break;
+        case 'bossShare':
+          if (e.empire === ME) this.hud.toast(t('bossShare', { coin: e.coin }), 'good', 'parte', 0, 4);
+          break;
+        case 'bossOver': {
+          const boss = speciesName(e.boss, true);
+          if (e.how === 'gone') this.hud.toast(t('bossGone', { boss }), 'info', 'chefe', 0, 4);
+          else if (e.empire === ME) {
+            shiver(BUZZ.win);
+            this.hud.toast(e.how === 'tame' ? t('bossTame', { boss }) : t('bossHunt'), 'good', 'chefe', 0, 5);
+            for (const id of this.unlock('chefe')) this.hud.toast(t('unlocked', { name: heroName(id) }), 'good', `secreto-${id}`, 0, 7);
+          } else this.hud.toast(t(e.how === 'tame' ? 'bossTaken' : 'bossSlain', { name: this.tag(e.empire), boss }), 'info', 'chefe', 0, 4);
+          break;
+        }
+        case 'item':
+          if (e.empire !== ME) break;
+          // Só agora sai do inventário: a regra confirmou o uso. E a partida é guardada junto, para os dois baterem.
+          this.wardrobe.spend(e.item);
+          this.storage.save(this.save);
+          this.keep();
+          shiver(BUZZ.built);
+          this.hud.toast(t('itemUsed', { name: itemName(e.item) }), 'good');
+          break;
+        case 'rare':
+          if (e.empire === ME) {
+            shiver(BUZZ.win);
+            this.hud.toast(t('rareGot', { name: rareName(e.item), text: rareText(e.item) }), 'good', 'forte', 0, 4.5);
+          } else if (heroOf(m, ME).alive && steps(e.x, e.y, heroOf(m, ME)) < MERCHANT_NEAR) this.hud.toast(t('rareBy', { name: this.tag(e.empire), item: rareName(e.item) }), 'info', 'forte-rival', 8);
           break;
         case 'flew':
           if (e.empire === ME) this.hud.toast(t('stormFlew'), 'info', 'voou', 4, 3.4);
@@ -1122,6 +1260,7 @@ export class App {
     this.armory.drop();
     this.wheel.drop();
     this.bigMap.drop();
+    this.bag.drop();
     this.storage.saveMatch(null);
     this.sound.play(out.won ? 'win' : 'lose', { key: true });
     buzz(this.save.vibrate, out.won ? BUZZ.win : BUZZ.lose);
@@ -1141,10 +1280,11 @@ export class App {
     const record = best > this.save.best;
     this.save.matches++;
     if (this.outcome!.won) this.save.wins++;
+    const secret = this.save.wins >= FEAT_WINS ? this.unlock('vitorias') : [];
     this.save.best = Math.max(this.save.best, best);
     const gold = this.wardrobe.reward(m, ME, this.outcome!.won);
     this.storage.save(this.save);
-    this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold);
+    this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret);
   }
 }
 

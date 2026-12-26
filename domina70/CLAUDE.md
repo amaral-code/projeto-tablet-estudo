@@ -12,10 +12,11 @@ npm test             # regras do jogo (Vitest)
 npm run build        # o jogo das pessoas, sem porta de teste
 npm run build:teste && npm run test:e2e     # joga no navegador em 390 x 844; os testes entram por `?teste`, que só existe neste build
 npm run simulate -- --matches 160 --vs out/antes.json   # partidas só de bots, antes e depois nas mesmas sementes
-npm run check        # tipos + testes + build, obrigatório antes de cada commit
+npm run check        # tipos + testes + build + tamanho, obrigatório antes de cada commit
+npm run tamanho      # mede o jogo pronto e dá erro se passar do limite (docs/TAMANHO.md)
 node tools/perf.mjs --qualidade low --lotado 200   # precisa do build:teste; tempo por quadro, memória e abertura, com o processador 6x mais lento
 npx tsx tools/carga.ts --partidas 60     # quantas partidas cabem num servidor ao mesmo tempo, se um dia houver um
-npm run apk          # APK de teste em android/app/build/outputs/apk/debug (precisa do SDK do Android; docs/APK.md)
+npm run apk          # APK de teste em android/app/build/outputs/apk/release (precisa do SDK do Android; docs/APK.md)
 
 cd admin             # painel: leia docs/ADMIN_PLAN.md antes
 npm run check        # tipos + testes do servidor + build
@@ -54,10 +55,17 @@ npm run check && npm run game && npm run test:e2e
 - Qualidade (`src/config/quality.ts`) só muda capricho. Aviso de perigo aparece em todas.
 - Som importante precisa de pico acima de 0,2 depois do corte em 400 Hz: entra na lista de `tests/e2e/som.spec.ts`.
 - Bônus de dano, velocidade, recarga, cura e preço só se somam em `src/sim/mods.ts`. Efeito novo é um `Mod` na configuração, nunca uma condição solta.
+- Personagem é dado em `src/config/heroes.ts`, com raridade, cinco roupas, cinco poderes, arma, nome e desenho em `src/render/art/cast.ts`. A raridade só dá o que está em `RARITY`, escrito na loja, e desliga entre pessoas (`MatchSetup.ranks`). Secreto se ganha por façanha (`Feat`): nunca por compra ou sorteio.
+- Consumível, item forte do mapa e desastre escolhido estão em `src/config/items.ts` e `src/sim/items.ts`. Item gasto na partida sai do inventário pelo evento `item`, uma vez só. Compra nova passa por `src/game/wardrobe.ts` e entra em `tests/e2e/loja.spec.ts`.
+- Chefe secreto (`src/sim/boss.ts`) sempre avisa antes, luta igual contra pessoa e rival e nunca derruba casa.
+- Aviso com lugar no mapa usa a placa de `src/ui/pins.ts`: lado, passos e tempo, sem precisar abrir o mapa.
+- O Phaser é montado só com as partes usadas (`src/render/motor/entrada.cjs`). Usou parte nova? Acrescente lá e rode a e2e, que joga o build de verdade.
+- A tela de carregamento (`#carga` em `index.html`, `src/ui/loading.ts`) só avança quando uma etapa termina de verdade.
 - Poder é dado em `src/config/powers.ts` (cinco por herói, o primeiro é o de nascença) e quem age é `src/sim/powers.ts`, pelo tipo. Poder novo pede desenho em `powerIcons.ts`, nome e uma frase curta em PT e EN; `tests/unit/rules.test.ts` cobra que ele tenha efeito. Alcance de empurrão fica até 2 células.
 - Cristal e ponto de arma nascem por sorteio em `src/sim/orbs.ts`, em qualquer célula livre. Nunca use lista fixa de lugares. Arma de herói é só da pessoa contra o computador e nunca entra em partida entre pessoas.
 - Anel na água é sempre de `src/render/wake.ts` (lista fixa). Remada: desenho e som leem `move.raft.rowSec`; mudou um, mudou o outro.
 - Cama (`src/sim/bed.ts`): vale igual para pessoa e rival e fica fora de todo terreno. Terreno novo na base passa por `tests/unit/bed.test.ts`.
+- Bicho selvagem: o bando bate no que o herói está batendo e no que atacar o império (`nearestFoe` em `src/sim/units.ts`).
 - Desastre (`src/config/disasters.ts`, `src/sim/disasters.ts`) sempre avisa 12 segundos antes, igual para pessoa e rival, nunca derruba casa e devolve o mapa como era. O desenho fica em `src/render/storm.ts` e no fim do sombreador de `ground.ts`. Desastre novo entra nos testes de `tests/unit/disasters.test.ts`.
 - Roda da sorte (`src/sim/wheel.ts`, `src/ui/wheel.ts`): quem sorteia é a regra, toda volta ganha, a chance aparece antes do botão, anúncio nunca abre sozinho e não há dinheiro. Não acrescente quase ganhar fingido, contagem falsa nem volta automática.
 - O mapa tem o continente e seis ilhas (`src/sim/isles.ts`). O continente dos mapas oficiais não muda de lugar quando as ilhas mudam. Quem anda em grupo atravessa de jangada junto com o herói.

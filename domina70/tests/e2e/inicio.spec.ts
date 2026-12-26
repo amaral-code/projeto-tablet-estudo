@@ -37,7 +37,7 @@ for (const kept of [false, true]) test(`tela de início${kept ? ' com partida gu
   for (const [w, h] of SIZES) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(120);
-    expect(await clash(page, ['.round', '.bottom p', '.play', '.fresh', '.tile']), `${w}x${h}`).toEqual([]);
+    expect(await clash(page, ['.round', '.bottom p', '.play', '.fresh', '.shelf']), `${w}x${h}`).toEqual([]);
     // O herói tem lugar entre a marca e os botões.
     const room = await page.evaluate(() => {
       const a = document.querySelector('.logo')!.getBoundingClientRect();

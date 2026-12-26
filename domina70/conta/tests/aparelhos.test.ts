@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Account, maskMail } from '../../src/services/account';
-import { mergeProgress, progressOf, START, type Progress } from '../../src/services/progress';
+import { cleanProgress, mergeProgress, progressOf, START, type Progress } from '../../src/services/progress';
 import { startStack, type Stack } from '../tools/stack.mjs';
 
 let s: Stack;
@@ -168,6 +168,32 @@ describe('sem servidor', () => {
   it('o e-mail guardado no aparelho é tapado', () => {
     expect(maskMail('Fulana@Exemplo.com')).toBe('fu•••@exemplo.com');
     expect(maskMail('ab@x.com')).toBe('a•••@x.com');
+  });
+
+  it('o inventário de consumíveis vai junto: compra num, gasta no outro, e a conta fecha', async () => {
+    const mail = someone();
+    const [a, b] = [phone({ items: { pocao: 3 } }), phone()];
+    const [one, two] = [a.make(), b.make()];
+    await enter(one, mail);
+    await enter(two, mail);
+    expect(b.have.items).toEqual({ pocao: 3 });
+    a.net.up = b.net.up = false;
+    a.have.items = { pocao: 1, isca: 2 };
+    b.have.items = { pocao: 2 };
+    a.net.up = b.net.up = true;
+    await one.sync(true);
+    await two.sync(true);
+    await one.sync(true);
+    // Dois gastos num aparelho e um no outro: das três poções não sobra nenhuma.
+    expect(a.have.items).toEqual({ isca: 2 });
+    expect(b.have.items).toEqual({ isca: 2 });
+  });
+
+  it('conta de antes dos consumíveis abre com o inventário vazio, e lixo não entra', () => {
+    const old = JSON.parse(JSON.stringify({ ...progressOf(START), gold: 7 })) as Record<string, unknown>;
+    delete old.items;
+    expect(cleanProgress(old)).toMatchObject({ gold: 7, items: {} });
+    expect(cleanProgress({ ...old, items: { pocao: 2, isca: -1, bolha: 1.5, '<b>': 4, cesta: 1e99, __proto__: 3 } })!.items).toEqual({ pocao: 2 });
   });
 
   it('gastar nos dois aparelhos nunca deixa ouro negativo', () => {

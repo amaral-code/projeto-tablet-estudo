@@ -1,6 +1,8 @@
 import { powerOf, type PowerSpec } from '../config/powers';
 import { RELIC_RULES, RELICS } from '../config/relics';
 import { hitWall } from './base';
+import { isBoss } from '../config/species';
+import { truce } from './boss';
 import { attackable, attackUnit, damageSite, gatherHit, surrender } from './combat';
 import type { SpatialGrid } from './grid';
 import { cooldownOf, wreckPower } from './mods';
@@ -18,7 +20,7 @@ export function usePower(m: Match, grid: SpatialGrid, u: Unit): void {
   if (!c.warns) return release(m, grid, u, null);
   const cast: Cast = { power: e.power, at: m.tick + ticks(m.cfg.aim.sec), x: u.x, y: u.y, radius: c.radius, marks: [] };
   if (c.marks) {
-    const foes = around(grid, u.owner, u.x, u.y, c.radius);
+    const foes = around(m, grid, u.owner, u.x, u.y, c.radius);
     // Sem ninguém por perto as flechas não saem e o poder não é gasto.
     if (foes.length === 0) {
       m.events.push({ type: 'noTarget', empire: e.id });
@@ -44,10 +46,11 @@ export function firePowers(m: Match, grid: SpatialGrid): void {
 }
 
 /** Quem apanha de um poder, do mais perto para o mais longe. */
-function around(grid: SpatialGrid, owner: number, x: number, y: number, r: number): Unit[] {
+function around(m: Match, grid: SpatialGrid, owner: number, x: number, y: number, r: number): Unit[] {
   const foes: { o: Unit; d: number }[] = [];
+  const peace = truce(m, x, y);
   grid.forNear(x, y, r, (o, d) => {
-    if (o.owner !== owner && !(o.owner === NEUTRAL && o.mood === 'weak')) foes.push({ o, d });
+    if (o.owner !== owner && (o.owner === NEUTRAL ? o.mood !== 'weak' : !peace)) foes.push({ o, d });
   });
   return foes.sort((a, b) => a.d - b.d || a.o.id - b.o.id).map((f) => f.o);
 }
@@ -79,12 +82,12 @@ function release(m: Match, grid: SpatialGrid, u: Unit, cast: Cast | null): void 
     case 'rain':
       for (const p of cast!.marks) m.events.push({ type: 'arrow', unit: u.id, x: p.x, y: p.y, power: id });
       // Uma marca em cima da outra não conta duas vezes na mesma pessoa.
-      for (const o of around(grid, u.owner, at.x, at.y, c.radius + cast!.radius)) {
+      for (const o of around(m, grid, u.owner, at.x, at.y, c.radius + cast!.radius)) {
         if (cast!.marks.some((p) => (p.x - o.x) * (p.x - o.x) + (p.y - o.y) * (p.y - o.y) <= cast!.radius * cast!.radius)) attackUnit(m, u, o, c.amount);
       }
       break;
     case 'befriend': {
-      const wild = around(grid, u.owner, at.x, at.y, c.radius).find((o) => o.owner === NEUTRAL);
+      const wild = around(m, grid, u.owner, at.x, at.y, c.radius).find((o) => o.owner === NEUTRAL && !isBoss(o));
       // Sem animal por perto o poder não é gasto.
       if (!wild) {
         m.events.push({ type: 'noTarget', empire: e.id });
@@ -135,10 +138,11 @@ function release(m: Match, grid: SpatialGrid, u: Unit, cast: Cast | null): void 
 
 /** Pancada em volta: dano, gelo, empurrão e, em alguns, construção também. */
 function blow(m: Match, grid: SpatialGrid, u: Unit, at: { x: number; y: number }, c: PowerSpec): void {
-  for (const o of around(grid, u.owner, at.x, at.y, c.radius)) {
-    if (c.durationSec > 0) o.frozenUntil = m.tick + ticks(c.durationSec);
+  for (const o of around(m, grid, u.owner, at.x, at.y, c.radius)) {
+    const boss = isBoss(o);
+    if (c.durationSec > 0) o.frozenUntil = m.tick + ticks(c.durationSec * (boss ? m.cfg.boss.freeze : 1));
     attackUnit(m, u, o, c.amount);
-    if (c.push && o.alive) fling(m, o, at, c.push);
+    if (c.push && o.alive && !boss) fling(m, o, at, c.push);
   }
   if (!c.wreck) return;
   const r2 = c.radius * c.radius;

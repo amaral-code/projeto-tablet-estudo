@@ -1,5 +1,6 @@
 import { TICK_RATE } from '../config/balance';
 import { DISASTER_IDS, type DisasterId } from '../config/disasters';
+import { isBoss } from '../config/species';
 import { inYard } from './base';
 import { hurt } from './combat';
 import { fits } from './orbs';
@@ -23,12 +24,19 @@ const RAYS = [
   [0.3827, 0.9239], [-0.3827, 0.9239], [0.3827, -0.9239], [-0.3827, -0.9239], [0.9239, 0.3827], [-0.9239, 0.3827], [0.9239, -0.3827], [-0.9239, -0.3827],
 ] as const;
 
+/** Esta partida tem desastre? Vale para o sorteado e para o chamado. */
+export function stormy(m: Match): boolean {
+  return m.cfg.disasters.on && m.setup.disasters !== false;
+}
+
 export function stepDisaster(m: Match): void {
   const c = m.cfg.disasters;
-  if (!c.on || m.setup.disasters === false) return;
+  if (!stormy(m)) return;
   const d = m.disaster;
   if (!d) {
-    if (!m.wave && m.tick >= m.storm.at) announce(m);
+    // Um susto de cada vez: com o chefe secreto no mapa, a natureza espera.
+    if (m.boss) m.storm.at = Math.max(m.storm.at, m.tick + ticks(c.gapSec[0] / 2));
+    else if (!m.wave && m.tick >= m.storm.at) announce(m);
     return;
   }
   if (m.tick === d.from) m.events.push({ type: 'strike', disaster: d.kind, x: d.x, y: d.y });
@@ -54,51 +62,43 @@ function announce(m: Match): void {
   start(m, s.deck.pop()!);
 }
 
-/** Põe um desastre no mapa, a partir do aviso. Os testes e as gravações chamam direto. */
-export function start(m: Match, kind: DisasterId): Disaster {
+/**
+ * Põe um desastre no mapa, a partir do aviso. `call`: alguém escolheu o lugar. A regra é a mesma, com o mesmo aviso para
+ * todos. Os testes e as gravações chamam direto.
+ */
+export function start(m: Match, kind: DisasterId, call?: { x: number; y: number; by: number }): Disaster {
   const c = m.cfg.disasters;
-  const { w, h, main } = m.map;
+  const { w, h } = m.map;
   const from = m.tick + ticks(c.warnSec);
   const d: Disaster = {
-    kind, seed: m.rng.int(1 << 30), warnAt: m.tick, from, until: from, x: 0, y: 0, radius: 0, side: 0,
+    kind, by: call ? call.by : NEUTRAL, seed: m.rng.int(1 << 30), warnAt: m.tick, from, until: from, x: 0, y: 0, radius: 0, side: 0,
     box: [0, 0, w, h], vx: 0, vy: 0, path: [], marks: [], flying: [], left: 0, nextAt: from, touched: [], swept: 0,
   };
   if (kind === 'tsunami') {
-    const t = c.tsunami;
-    d.side = m.rng.int(4);
-    if (d.side === m.storm.side) d.side = (d.side + 1 + m.rng.int(3)) % 4;
-    m.storm.side = d.side;
-    if (d.side < 2) {
-      const depth = Math.round((d.side === 0 ? main.y : h - main.y - main.h) + main.h * t.area);
-      d.box = d.side === 0 ? [0, 0, w, depth] : [0, h - depth, w, h];
-    } else {
-      // De lado, a mesma quantidade de terra: mais fundo e só num trecho da costa.
-      const depth = Math.round((d.side === 2 ? main.x : w - main.x - main.w) + main.w * t.sideDepth);
-      const tall = Math.round((main.h * t.area) / t.sideDepth);
-      const top = main.y + m.rng.int(main.h - tall + 1);
-      d.box = d.side === 2 ? [0, top, depth, top + tall] : [w - depth, top, w, top + tall];
-    }
+    if (call) Object.assign(d, waveAt(m, call));
+    else crossWave(m, d);
     d.x = (d.box[0] + d.box[2]) / 2;
     d.y = (d.box[1] + d.box[3]) / 2;
-    d.until = from + ticks(t.riseSec) + ticks(t.holdSec) + ticks(t.fallSec);
+    d.until = from + ticks(c.tsunami.riseSec) + ticks(c.tsunami.holdSec) + ticks(c.tsunami.fallSec);
   } else if (kind === 'nevasca') {
     d.radius = c.nevasca.radius;
     d.until = from + ticks(c.nevasca.sec);
     // Prefere lugar com água por perto: é o gelo que deixa atravessar a pé.
     for (let k = 0; k < 10; k++) {
-      place(m, d, anywhere(m, 0));
+      place(m, d, call ? cellAt(m, call) : anywhere(m, 0));
+      if (call) break;
       if (waterIn(m, d) >= c.nevasca.water) break;
     }
   } else if (kind === 'meteoros') {
     d.radius = c.meteoros.radius;
     d.left = c.meteoros.count;
     d.until = from + ticks(c.meteoros.count * c.meteoros.everySec);
-    place(m, d, anywhere(m, 0));
+    place(m, d, call ? cellAt(m, call) : anywhere(m, 0));
   } else {
     const t = c.tornado;
     d.radius = t.pull;
     d.until = from + ticks(t.sec);
-    place(m, d, anywhere(m, t.clear));
+    place(m, d, call ? cellAt(m, call) : anywhere(m, t.clear));
     let at = { x: d.x, y: d.y };
     for (let k = 0; k < 6; k++) {
       let to = at;
@@ -114,8 +114,15 @@ export function start(m: Match, kind: DisasterId): Disaster {
   }
   m.disaster = d;
   m.storm.last = kind;
-  m.events.push({ type: 'warn', disaster: kind, x: d.x, y: d.y, sec: c.warnSec });
+  m.events.push({ type: 'warn', disaster: kind, x: d.x, y: d.y, sec: c.warnSec, by: d.by });
   return d;
+}
+
+/** Área de um desastre chamado ali, para a tela mostrar antes de soltar. Não muda nada na partida. */
+export function aimArea(m: Match, kind: DisasterId, at: { x: number; y: number }): { side: number; box: [number, number, number, number]; radius: number } {
+  const c = m.cfg.disasters;
+  if (kind === 'tsunami') return { ...waveAt(m, at), radius: 0 };
+  return { side: 0, box: [0, 0, 0, 0], radius: kind === 'tornado' ? c.tornado.pull : c[kind].radius };
 }
 
 function finish(m: Match, d: Disaster): void {
@@ -133,18 +140,63 @@ function finish(m: Match, d: Disaster): void {
   m.events.push({ type: 'calm', disaster: d.kind, x: d.x, y: d.y });
 }
 
+/** A onda que vem sozinha: um lado sorteado, nunca o mesmo duas vezes seguidas. */
+function crossWave(m: Match, d: Disaster): void {
+  const { w, h, main } = m.map;
+  const t = m.cfg.disasters.tsunami;
+  d.side = m.rng.int(4);
+  if (d.side === m.storm.side) d.side = (d.side + 1 + m.rng.int(3)) % 4;
+  m.storm.side = d.side;
+  if (d.side < 2) {
+    const depth = Math.round((d.side === 0 ? main.y : h - main.y - main.h) + main.h * t.area);
+    d.box = d.side === 0 ? [0, 0, w, depth] : [0, h - depth, w, h];
+    return;
+  }
+  // De lado, a mesma quantidade de terra: mais fundo e só num trecho da costa.
+  const depth = Math.round((d.side === 2 ? main.x : w - main.x - main.w) + main.w * t.sideDepth);
+  const tall = Math.round((main.h * t.area) / t.sideDepth);
+  const top = main.y + m.rng.int(main.h - tall + 1);
+  d.box = d.side === 2 ? [0, top, depth, top + tall] : [w - depth, top, w, top + tall];
+}
+
+/**
+ * A onda chamada vem da costa mais perto do ponto e entra até passar dele. A quantidade de terra é a mesma de sempre:
+ * quanto mais fundo, mais estreita.
+ */
+function waveAt(m: Match, at: { x: number; y: number }): { side: number; box: [number, number, number, number] } {
+  const { w, h, main } = m.map;
+  const t = m.cfg.disasters.tsunami;
+  const gap = [at.y - main.y, main.y + main.h - at.y, at.x - main.x, main.x + main.w - at.x];
+  const side = gap.indexOf(Math.min(...gap));
+  const area = main.w * main.h * t.area;
+  const deep = Math.max(gap[side] + 4, side < 2 ? main.h * t.area : main.w * t.sideDepth * 0.7);
+  const across = Math.round(area / deep);
+  const tall = side < 2;
+  const line = tall ? w : h;
+  const from = Math.round(Math.min(line - across, Math.max(0, (tall ? at.x : at.y) - across / 2)));
+  const depth = Math.round((side === 0 ? main.y : side === 1 ? h - main.y - main.h : side === 2 ? main.x : w - main.x - main.w) + deep);
+  const box: [number, number, number, number] =
+    side === 0 ? [from, 0, from + across, depth] : side === 1 ? [from, h - depth, from + across, h] : side === 2 ? [0, from, depth, from + across] : [w - depth, from, w, from + across];
+  return { side, box };
+}
+
+function cellAt(m: Match, p: { x: number; y: number }): number {
+  return Math.floor(p.y) * m.map.w + Math.floor(p.x);
+}
+
 function place(m: Match, d: Disaster, cell: number): void {
   d.x = (cell % m.map.w) + 0.5;
   d.y = Math.floor(cell / m.map.w) + 0.5;
 }
 
 /** Uma célula de terra qualquer, a pelo menos `clear` das casas de pé. */
-function anywhere(m: Match, clear: number): number {
+export function anywhere(m: Match, clear: number, inland = false): number {
   const { w, h, land } = m.map;
   let c = 0;
   for (let k = 0; k < 400; k++) {
     c = m.rng.int(w * h);
-    if (land[c] === 0) continue;
+    // `inland`: só no continente.
+    if (inland ? land[c] !== 1 : land[c] === 0) continue;
     const x = c % w;
     const y = Math.floor(c / w);
     if (clear > 0 && m.sites.some((s) => s.throne && (s.cx - x) * (s.cx - x) + (s.cy - y) * (s.cy - y) < clear * clear)) continue;
@@ -184,8 +236,9 @@ export function frontOf(m: Match, d: Disaster): Float32Array {
       let v: number;
       if (d.kind === 'tsunami') {
         const deep = d.side === 0 ? y / y1 : d.side === 1 ? (h - 1 - y) / (h - y0) : d.side === 2 ? x / x1 : (w - 1 - x) / (w - x0);
-        const half = (y1 - y0) / 2;
-        const off = d.side < 2 ? 0 : Math.abs(y + 0.5 - d.y) / half;
+        // De ponta a ponta ela não tem lados; a que entra só por um trecho, sim.
+        const full = d.side < 2 && x1 - x0 >= w;
+        const off = full ? 0 : d.side < 2 ? Math.abs(x + 0.5 - d.x) / ((x1 - x0) / 2) : Math.abs(y + 0.5 - d.y) / ((y1 - y0) / 2);
         v = off > 1 + rough ? 9 : deep + rough;
         // A casa fica num morro: a base inteira vira uma ilha.
         if (v < 1 && houses.some((s) => inYard(m.cfg.wall, s, x, y, 1))) v = 9;
@@ -324,7 +377,7 @@ function adrift(m: Match): void {
   const { float } = m.paths;
   const { w } = m.map;
   for (const u of m.units) {
-    if (!u.alive || u.raft === 2 || !float[Math.floor(u.y) * w + Math.floor(u.x)]) continue;
+    if (!u.alive || u.raft === 2 || (u.owner === NEUTRAL && isBoss(u)) || !float[Math.floor(u.y) * w + Math.floor(u.x)]) continue;
     if (u.kind === 'hero') {
       dismount(m, u);
       m.events.push({ type: 'raft', empire: u.owner, on: true, x: u.x, y: u.y });
@@ -432,17 +485,19 @@ function batter(m: Match, d: Disaster, s: Site, damage: number): void {
 }
 
 /** O posto foi embora: terra livre, madeira de volta para o dono. */
-function sweepAway(m: Match, d: Disaster, s: Site): void {
+export function sweepAway(m: Match, d: Disaster | null, s: Site): void {
   const e = m.empires[s.owner];
   const wood = Math.round(m.cfg.post.costWood * m.cfg.disasters.refund);
   clearSite(m, s);
   recountPosts(m);
   e.wood += wood;
   e.stats.swept++;
-  d.swept++;
-  d.touched.push(s.id);
+  if (d) {
+    d.swept++;
+    d.touched.push(s.id);
+  }
   s.richUntil = Math.max(s.richUntil, m.tick + ticks(m.cfg.disasters.richSec));
-  m.events.push({ type: 'swept', disaster: d.kind, empire: e.id, site: s.id, x: s.x, y: s.y, wood });
+  m.events.push({ type: 'swept', disaster: d ? d.kind : null, empire: e.id, site: s.id, x: s.x, y: s.y, wood });
   needHelp(m, e, 'storm');
 }
 
@@ -473,7 +528,7 @@ function tornado(m: Match, d: Disaster): void {
   }
 
   for (const u of m.units.slice()) {
-    if (!u.alive || u.rider >= 0) continue;
+    if (!u.alive || u.rider >= 0 || (u.owner === NEUTRAL && isBoss(u))) continue;
     const dx = d.x - u.x;
     const dy = d.y - u.y;
     const r2 = dx * dx + dy * dy;

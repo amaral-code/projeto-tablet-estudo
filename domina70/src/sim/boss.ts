@@ -1,0 +1,317 @@
+import { TICK_RATE } from '../config/balance';
+import { BOSS_IDS, isBoss, SPECIES, type BossId } from '../config/species';
+import { hitWall, inYard } from './base';
+import { fallTower, hurt, surrender } from './combat';
+import { anywhere, sweepAway } from './disasters';
+import { Rng } from './rng';
+import { NEUTRAL, type Boss, type Empire, type Match, type Site, type Unit } from './types';
+import { spawnUnit, ticks } from './units';
+import { needHelp } from './wheel';
+
+/**
+ * Chefe secreto. Em algumas partidas, no meio do jogo, chega um aviso e dez segundos depois ele levanta do chão. Vai de
+ * base em base quebrando o que encontra, sem escolher lado. Perto dele há trégua: o bando de todo mundo bate nele. Quem
+ * ajuda recebe moedas pelo dano que deu, e quando ele se rende qualquer um com comida bastante pode ficar com ele.
+ */
+
+const SEC = 1 / TICK_RATE;
+
+/** O passo em que o chefe vem, ou -1. Sorteio à parte: ligar ou desligar o chefe não muda o resto da partida. */
+export function bossTime(cfg: Match['cfg'], seed: number): { at: number; kind: BossId } {
+  const rng = new Rng(seed * 13 + 7);
+  const c = cfg.boss;
+  const comes = rng.next() < c.chance;
+  const at = ticks(rng.range(c.fromSec[0], c.fromSec[1]));
+  return { at: comes ? at : -1, kind: BOSS_IDS[rng.int(BOSS_IDS.length)] };
+}
+
+/** O chefe de pé e lutando, se houver. */
+export function bossUnit(m: Match): Unit | null {
+  const u = m.boss ? m.byId.get(m.boss.unit) : undefined;
+  return u && u.alive && u.owner === NEUTRAL ? u : null;
+}
+
+/** Perto do chefe ninguém bate em ninguém: é hora de juntar forças. Quando ele se rende, a trégua acaba. */
+export function truce(m: Match, x: number, y: number): boolean {
+  const u = bossUnit(m);
+  if (!u || u.mood === 'weak') return false;
+  const r = m.cfg.boss.truce;
+  return (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) < r * r;
+}
+
+export function stepBoss(m: Match): void {
+  const c = m.cfg.boss;
+  if (!c.on || m.setup.boss === false) return;
+  const b = m.boss;
+  if (!b) {
+    // Um susto de cada vez: espera o desastre passar.
+    if (m.bossAt < 0 || m.tick < m.bossAt || m.wave || m.disaster) return;
+    summon(m, bossTime(m.cfg, m.setup.seed).kind);
+    return;
+  }
+  if (m.wave) return leave(m, b);
+  if (b.unit < 0) {
+    if (m.tick < b.from) return;
+    const u = spawnUnit(m, 'beast', NEUTRAL, b.x, b.y, b.kind, true);
+    u.hp = u.maxHp = c.hp[b.kind];
+    u.mood = 'angry';
+    b.unit = u.id;
+    m.events.push({ type: 'bossBorn', boss: b.kind, x: u.x, y: u.y });
+    return;
+  }
+  const u = bossUnit(m);
+  if (!u) return;
+  if (u.mood !== 'weak' && m.tick >= b.until) leave(m, b);
+}
+
+/** Avisa o lugar e marca a hora. Os testes e as gravações chamam direto. */
+export function summon(m: Match, kind: BossId, at?: { x: number; y: number }): Boss {
+  const c = m.cfg.boss;
+  const cell = at ? -1 : anywhere(m, c.clear, true);
+  const x = at ? at.x : (cell % m.map.w) + 0.5;
+  const y = at ? at.y : Math.floor(cell / m.map.w) + 0.5;
+  const from = m.tick + ticks(c.warnSec);
+  const b: Boss = {
+    kind, unit: -1, x, y, warnAt: m.tick, from, until: from + ticks(c.staySec),
+    to: -1, seen: [], leaveAt: 0, mark: null, nextAt: from + ticks(2), hurt: m.empires.map(() => 0), tame: m.empires.map(() => 0),
+  };
+  m.boss = b;
+  m.bossAt = -1;
+  m.events.push({ type: 'bossWarn', boss: kind, x, y, sec: c.warnSec });
+  return b;
+}
+
+/** O tempo acabou: ele volta para debaixo da terra. */
+function leave(m: Match, b: Boss): void {
+  const u = m.byId.get(b.unit);
+  if (u) u.alive = false;
+  m.boss = null;
+  m.events.push({ type: 'bossOver', boss: b.kind, how: 'gone', empire: NEUTRAL, x: u?.x ?? b.x, y: u?.y ?? b.y });
+}
+
+/** Um passo dele: anda por cima de tudo até a próxima base e pisa no que estiver perto. */
+export function stepBossUnit(m: Match, u: Unit): void {
+  const b = m.boss;
+  const c = m.cfg.boss;
+  if (!b) return;
+  u.vx = u.vy = 0;
+  u.kx = u.ky = 0;
+  u.raft = 0;
+  u.sail = false;
+  if (u.mood === 'weak') {
+    if (m.tick < u.moodUntil) return;
+    // Ninguém o levou: levanta de novo, com menos força.
+    u.mood = 'angry';
+    u.hp = u.maxHp * c.wakeAt;
+    b.tame.fill(0);
+    b.until = Math.max(b.until, m.tick + ticks(30));
+    m.events.push({ type: 'recovered', unit: u.id });
+    return;
+  }
+  if (b.mark) {
+    // Parado enquanto o pé está no alto: é a hora de sair de baixo.
+    if (m.tick >= b.mark.at) crash(m, u, b);
+    return;
+  }
+  if (m.tick >= b.nextAt && near(m, u)) {
+    b.nextAt = m.tick + ticks(c.stomp.everySec);
+    raise(m, u, b);
+    return;
+  }
+  const home = b.to >= 0 && m.sites[b.to].throne ? m.sites[b.to] : nextBase(m, u, b);
+  if (!home) return;
+  if (b.leaveAt > 0 && m.tick >= b.leaveAt) {
+    b.seen.push(b.to);
+    b.to = -1;
+    b.leaveAt = 0;
+    return;
+  }
+  // Chegou à base: enquanto houver posto ou torre de pé em volta, é para lá que ele vai.
+  const s = b.leaveAt > 0 ? (standing(m, u, home) ?? home) : home;
+  const dx = s.x - u.x;
+  const dy = s.y - u.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d <= (s.throne ? 2.9 : 1.5)) {
+    if (b.leaveAt === 0) b.leaveAt = m.tick + ticks(c.baseSec);
+    return;
+  }
+  const v = SPECIES[u.species].wildSpeed;
+  u.vx = (dx / d) * v;
+  u.vy = (dy / d) * v;
+  u.x += u.vx * SEC;
+  u.y += u.vy * SEC;
+  if (Math.abs(dx) > 0.3) u.face = dx > 0 ? 1 : -1;
+}
+
+/** A base mais perto entre as que ele ainda não visitou. Visitou todas, começa de novo. */
+function nextBase(m: Match, u: Unit, b: Boss): Site | null {
+  for (let turn = 0; turn < 2; turn++) {
+    let best: Site | null = null;
+    let bestD = Infinity;
+    for (const e of m.empires) {
+      if (!e.alive || b.seen.includes(e.throneSite)) continue;
+      const s = m.sites[e.throneSite];
+      const d = (s.x - u.x) * (s.x - u.x) + (s.y - u.y) * (s.y - u.y);
+      if (d < bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    if (best) {
+      b.to = best.id;
+      return best;
+    }
+    b.seen = [];
+  }
+  return null;
+}
+
+/** O posto ou a torre mais perto dele, entre os que cercam a casa. */
+function standing(m: Match, u: Unit, home: Site): Site | null {
+  const r = m.cfg.boss.yard;
+  let best: Site | null = null;
+  let bestD = Infinity;
+  for (const s of m.sites) {
+    if (s.throne || s.level === 0 || s.owner === NEUTRAL || (s.x - home.x) * (s.x - home.x) + (s.y - home.y) * (s.y - home.y) > r * r) continue;
+    const d = (s.x - u.x) * (s.x - u.x) + (s.y - u.y) * (s.y - u.y);
+    if (d < bestD) {
+      bestD = d;
+      best = s;
+    }
+  }
+  return best;
+}
+
+/** Há em quem ou no que pisar? */
+function near(m: Match, u: Unit): boolean {
+  const r = m.cfg.boss.stomp.reach;
+  const close = (p: { x: number; y: number }, k: number) => (p.x - u.x) * (p.x - u.x) + (p.y - u.y) * (p.y - u.y) < k * k;
+  return m.units.some((o) => o.alive && o.owner !== NEUTRAL && close(o, r)) || m.sites.some((s) => s.owner !== NEUTRAL && s.level > 0 && close(s, r + 0.5)) || m.walls.some((w) => close(w, r));
+}
+
+/** Levanta o pé e marca onde vai cair: na direção de quem está mais perto. */
+function raise(m: Match, u: Unit, b: Boss): void {
+  const c = m.cfg.boss.stomp;
+  const spots = [{ x: u.x, y: u.y + 0.2 }];
+  if (b.kind === 'brasa') {
+    // A Brasa cospe também em quem está mais longe.
+    const far = m.units
+      .filter((o) => o.alive && o.owner !== NEUTRAL && o.rider < 0 && (o.x - u.x) * (o.x - u.x) + (o.y - u.y) * (o.y - u.y) < 64 && (o.x - u.x) * (o.x - u.x) + (o.y - u.y) * (o.y - u.y) > c.radius * c.radius)
+      .slice(0, 12);
+    for (let k = 0; k < m.cfg.boss.flames && far.length > 0; k++) {
+      const [o] = far.splice(m.rng.int(far.length), 1);
+      spots.push({ x: o.x, y: o.y });
+    }
+  }
+  b.mark = { at: m.tick + ticks(c.aimSec), spots };
+  m.events.push({ type: 'stomp', boss: b.kind, spots, radius: c.radius, sec: c.aimSec });
+}
+
+function crash(m: Match, u: Unit, b: Boss): void {
+  const c = m.cfg.boss;
+  const { spots } = b.mark!;
+  b.mark = null;
+  const damage = SPECIES[u.species].wildDamage;
+  spots.forEach((p, i) => {
+    const r = i === 0 ? c.stomp.radius : c.stomp.radius * 0.55;
+    const at = (o: { x: number; y: number }, k: number) => (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y) <= k * k;
+    m.events.push({ type: 'crash', boss: b.kind, x: p.x, y: p.y, radius: r });
+    for (const o of m.units.slice()) {
+      if (!o.alive || o.owner === NEUTRAL || o.rider >= 0 || !at(o, r)) continue;
+      const landed = hurt(m, o, NEUTRAL, damage, u.id, p.x, p.y);
+      if (landed && o.alive && b.kind === 'geleira') o.frozenUntil = Math.max(o.frozenUntil, m.tick + ticks(c.chill));
+    }
+    if (i > 0) return;
+    for (const w of m.walls.slice()) if (at(w, r)) hitWall(m, w, NEUTRAL, c.stomp.wall);
+    for (const s of m.sites) if (s.owner !== NEUTRAL && s.level > 0 && at(s, r + 0.6)) wreck(m, s);
+  });
+}
+
+/** Posto vai embora, torre desce a posto, casa perde um pedaço e segura no fim. */
+function wreck(m: Match, s: Site): void {
+  const c = m.cfg.boss;
+  s.lastHit = m.tick;
+  if (s.throne) {
+    const floor = s.maxHp * c.houseFloor;
+    if (s.hp > floor) s.hp = Math.max(floor, s.hp - s.maxHp * c.stomp.house);
+    if (s.hp < s.maxHp * 0.5) needHelp(m, m.empires[s.owner], 'house');
+    return;
+  }
+  s.hp -= s.level === 2 ? c.stomp.tower : c.stomp.site;
+  if (s.hp > 0) return;
+  if (s.level === 2) fallTower(m, s, NEUTRAL);
+  else sweepAway(m, null, s);
+}
+
+/** Um golpe nele. Guarda quem bateu quanto; no fim da vida ele se rende, no chão firme mais perto. */
+export function woundBoss(m: Match, u: Unit, empire: number, damage: number): void {
+  const b = m.boss;
+  u.hp -= damage;
+  u.lastHurt = m.tick;
+  if (!b) return;
+  b.hurt[empire] += damage;
+  if (u.hp > u.maxHp * m.cfg.boss.weakAt) return;
+  b.mark = null;
+  dryLand(m, u);
+  let by: Unit = u;
+  let bestD = Infinity;
+  for (const e of m.empires) {
+    const h = m.byId.get(e.heroId)!;
+    const d = (h.x - u.x) * (h.x - u.x) + (h.y - u.y) * (h.y - u.y);
+    if (h.alive && d < bestD) {
+      bestD = d;
+      by = h;
+    }
+  }
+  surrender(m, u, by);
+  // Rendido, é de quem chegar com comida.
+  u.captor = NEUTRAL;
+  u.moodUntil = m.tick + ticks(m.cfg.boss.weakSec);
+  share(m, b);
+  m.events.push({ type: 'bossWeak', boss: b.kind, x: u.x, y: u.y });
+}
+
+/** As moedas de quem ajudou, conforme o dano de cada um. */
+function share(m: Match, b: Boss): void {
+  const total = b.hurt.reduce((a, v) => a + v, 0);
+  if (total <= 0) return;
+  for (const e of m.empires) {
+    const coin = Math.round((m.cfg.boss.coin * b.hurt[e.id]) / total);
+    b.hurt[e.id] = 0;
+    if (!e.alive || coin <= 0) continue;
+    e.coin += coin;
+    e.stats.coins += coin;
+    m.events.push({ type: 'bossShare', empire: e.id, coin });
+  }
+}
+
+/** Ele anda por cima de água e montanha, mas só se rende onde dá para chegar a pé. */
+function dryLand(m: Match, u: Unit): void {
+  const ok = (x: number, y: number) => m.paths.landAt(x, y) > 0 && m.paths.walkable(x, y) && !m.empires.some((e) => e.alive && inYard(m.cfg.wall, m.sites[e.throneSite], Math.floor(x), Math.floor(y), 1));
+  if (ok(u.x, u.y)) return;
+  const cx = Math.floor(u.x);
+  const cy = Math.floor(u.y);
+  for (let r = 1; r < 30; r++) {
+    for (let y = cy - r; y <= cy + r; y++) {
+      for (let x = cx - r; x <= cx + r; x++) {
+        if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== r || x < 1 || y < 1 || x >= m.map.w - 1 || y >= m.map.h - 1 || !ok(x + 0.5, y + 0.5)) continue;
+        u.x = x + 0.5;
+        u.y = y + 0.5;
+        return;
+      }
+    }
+  }
+}
+
+/** Domado ou caçado: a história dele nesta partida acabou. */
+export function bossDone(m: Match, u: Unit, e: Empire, how: 'tame' | 'hunt'): void {
+  if (!m.boss || !isBoss(u)) return;
+  if (how === 'tame') {
+    // No bando ele é forte, não invencível.
+    u.maxHp = SPECIES[u.species].hp;
+    u.hp = u.maxHp;
+  }
+  e.stats.bosses++;
+  m.events.push({ type: 'bossOver', boss: m.boss.kind, how, empire: e.id, x: u.x, y: u.y });
+  m.boss = null;
+}

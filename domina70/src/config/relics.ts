@@ -84,6 +84,15 @@ export const COMBO_IDS = Object.keys(COMBOS) as ComboId[];
 /** O que cada herói aproveita melhor. Só orienta a escolha dos bots. */
 export const LIKES: Record<HeroId, readonly RelicId[]> = {
   novato: ['pressa', 'enxame'],
+  padeiro: ['enxame', 'colheita'],
+  pescadora: ['pressa', 'espinhos'],
+  carteiro: ['rastro', 'enxame'],
+  ferreira: ['marreta', 'torre'],
+  pirata: ['estouro', 'corrente'],
+  alquimista: ['pressa', 'vampiro'],
+  cavaleira: ['furia', 'rastro'],
+  cogumelo: ['enxame', 'espinhos'],
+  robo: ['corrente', 'torre'],
   lenhadora: ['colheita', 'torre'],
   gladiador: ['corrente', 'vampiro'],
   arqueira: ['pressa', 'corrente'],

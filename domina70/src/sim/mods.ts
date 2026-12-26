@@ -1,10 +1,10 @@
 import { drag } from './disasters';
 import { TICK_RATE } from '../config/balance';
-import { SPEED_PERK } from '../config/heroes';
 import { commonMods, MOD_CAP, MOD_FLOOR, type Mod, type Stat, type When, type Who } from '../config/mods';
 import { powerOf } from '../config/powers';
 import { relicMods, RELICS } from '../config/relics';
-import { WEAPONS } from '../config/weapons';
+import { HEROES, RARITY, SPEED_PERK } from '../config/heroes';
+import { weaponOf } from '../config/weapons';
 import type { Empire, Match, Unit } from './types';
 import { onRoad, ownerAt } from './units';
 
@@ -36,9 +36,18 @@ function amount(m: Match, e: Empire, u: Unit | null, when: When): number {
       return e.powers.length - 1;
     case 'home':
       return u && ownerAt(m, u.x, u.y) === u.owner ? 1 : 0;
+    case 'rank':
+      return rankOf(m, e);
+    case 'might':
+      return m.tick < e.mightUntil ? 1 : 0;
     case 'wounded':
       return u && u.hp < u.maxHp * RELICS.furia.below ? 1 : 0;
   }
+}
+
+/** O que a raridade do personagem dá. Entre pessoas, nada. */
+export function rankOf(m: Match, e: Empire): number {
+  return m.setup.ranks === false ? 0 : RARITY[HEROES[e.hero].rarity].bonus;
 }
 
 /** Embalo: de 0 a 1, conforme o tempo correndo para o mesmo lado. */
@@ -60,13 +69,17 @@ export function bonus(m: Match, stat: Stat, e: Empire, kind: Who, u: Unit | null
   // Lista -1: o que vale para todos. Depois as relíquias, e por último a arma de herói.
   const last = e.relics.length + (e.armed ? 1 : 0);
   for (let i = -1; i < last; i++) {
-    for (const k of i < 0 ? base(m) : i < e.relics.length ? relicMods(e.relics[i]) : WEAPONS[e.hero].mods) {
+    for (const k of i < 0 ? base(m) : i < e.relics.length ? relicMods(e.relics[i]) : weaponOf(e.hero).mods) {
       if (k.stat !== stat || !fits(k.who, kind) || (k.site && !site)) continue;
       sum += k.when ? k.add * amount(m, e, u, k.when) : k.add;
     }
   }
   const cap = MOD_CAP[stat];
-  if (cap !== undefined && sum > cap) return cap;
+  if (cap !== undefined && sum > cap) {
+    // A raridade soma por fora do teto: sem isto a arma de um herói lendário entregaria menos do que a carta diz.
+    const rank = stat === 'damage' && kind === 'hero' ? amount(m, e, u, 'rank') : 0;
+    return Math.min(sum, cap + rank);
+  }
   const floor = MOD_FLOOR[stat];
   return floor !== undefined && sum < floor ? floor : sum;
 }
@@ -81,7 +94,9 @@ export function pace(m: Match, u: Unit, speed: number): number {
   return speed * drag(m, u) * hasteOf(m, u.owner) * (1 + bonus(m, 'speed', m.empires[u.owner], u.kind, u));
 }
 export function hasteOf(m: Match, empire: number): number {
-  return m.tick < m.empires[empire].hasteUntil ? m.empires[empire].hasteBy : 1;
+  const e = m.empires[empire];
+  const by = m.tick < e.hasteUntil ? e.hasteBy : 1;
+  return m.tick < e.wingsUntil ? Math.max(by, m.cfg.rares.haste) : by;
 }
 
 /** Dano em construção que não sai de um golpe: bomba e aríete. */

@@ -1,3 +1,4 @@
+import { isBoss } from '../config/species';
 import { attackable } from './combat';
 import { NEUTRAL, type Match, type Tool, type Unit } from './types';
 import { nodeInReach } from './units';
@@ -19,7 +20,11 @@ export function autoTool(m: Match, hero: Unit): Tool {
   for (const u of m.units) {
     if (!u.alive || u.owner === hero.owner || u.rider >= 0) continue;
     if (u.owner === NEUTRAL && u.mood === 'weak') continue;
-    const d = (u.x - hero.x) * (u.x - hero.x) + (u.y - hero.y) * (u.y - hero.y);
+    let d = (u.x - hero.x) * (u.x - hero.x) + (u.y - hero.y) * (u.y - hero.y);
+    if (isBoss(u)) {
+      const edge = Math.max(0, Math.sqrt(d) - u.radius);
+      d = edge * edge;
+    }
     if (u.owner === NEUTRAL && u.mood === 'calm') calm = Math.min(calm, d);
     else if (d < near) near = d;
   }

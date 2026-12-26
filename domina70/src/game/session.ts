@@ -2,7 +2,7 @@ import { Bot } from '../ai/bot';
 import { TICK_RATE } from '../config/balance';
 import { BOT_PROFILES, type Difficulty } from '../config/bots';
 import { MAPS, PHASE1 } from '../config/empires';
-import { HERO_IDS, OUTFITS, type HeroId } from '../config/heroes';
+import { HERO_IDS, HEROES, isSecret, OUTFITS, type HeroId } from '../config/heroes';
 import { NICKS } from '../config/nicks';
 import { Rng } from '../sim/rng';
 import { createMatch, step } from '../sim/match';
@@ -16,6 +16,8 @@ export interface Loadout {
   hero: HeroId;
   outfit: number;
   fast: boolean;
+  /** Tem o Passe da Tempestade: começa com um desastre guardado. */
+  storms?: number;
 }
 
 /** Tudo que define uma partida antes do primeiro passo. */
@@ -48,7 +50,7 @@ export class Session {
   private debt = 0;
 
   constructor(readonly plan: Plan) {
-    this.match = createMatch({ mapSeed: plan.mapSeed, seed: plan.seed, empires: cast(plan.castSeed, plan.me, plan.empires), choiceSec: plan.choiceSec, weapons: plan.me !== null, wheel: plan.me !== null });
+    this.match = createMatch({ mapSeed: plan.mapSeed, seed: plan.seed, empires: cast(plan.castSeed, plan.me, plan.empires, plan.difficulty), choiceSec: plan.choiceSec, weapons: plan.me !== null, wheel: plan.me !== null });
     this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES.equilibrado, plan.difficulty, plan.seed) : null));
     this.history = new History(this.match);
     this.names = new Rng(plan.castSeed * 31 + 11).shuffle([...NICKS]).slice(0, this.match.empires.length);
@@ -69,6 +71,8 @@ export class Session {
       this.input.use = undefined;
       this.input.arm = false;
       this.input.spin = false;
+      this.input.item = undefined;
+      this.input.storm = undefined;
       this.history.record(this.match);
       if (this.match.events.length) onEvents(this.match.events);
     }
@@ -80,10 +84,13 @@ export class Session {
   }
 }
 
-/** Cada bot sorteia um herói diferente, com uma roupa qualquer. */
-function cast(seed: number, me: Loadout | null, empires: number): EmpireSetup[] {
+/**
+ * Cada bot sorteia um personagem diferente, com uma roupa qualquer. Os secretos ficam de fora, para continuarem segredo,
+ * e nas primeiras partidas nenhum rival vem de herói lendário.
+ */
+function cast(seed: number, me: Loadout | null, empires: number, difficulty: Difficulty): EmpireSetup[] {
   const rng = new Rng(seed * 17 + 3);
-  const pool = rng.shuffle(HERO_IDS.filter((h) => h !== 'novato' && h !== me?.hero));
+  const pool = rng.shuffle(HERO_IDS.filter((h) => h !== 'novato' && h !== me?.hero && !isSecret(h) && (difficulty !== 'facil' || HEROES[h].rarity !== 'lendario')));
   return Array.from({ length: empires }, (_, i) => {
     if (me && i === 0) return { civ: 'egito' as const, bot: false, ...me };
     return { civ: 'egito' as const, bot: true, hero: pool[i % pool.length], outfit: rng.int(OUTFITS) };

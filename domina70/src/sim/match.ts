@@ -1,11 +1,13 @@
 import { BALANCE, TICK_RATE, type Balance } from '../config/balance';
 import { powerOf, powersOf } from '../config/powers';
-import { GIANT } from '../config/species';
+import { GIANT, isBoss } from '../config/species';
 import { regrow, stepSites } from './combat';
 import { SpatialGrid } from './grid';
 import { generateMap } from './map';
 import { stepMerchant } from './merchant';
 import { stepDisaster } from './disasters';
+import { bossTime, stepBoss, stepBossUnit } from './boss';
+import { stepItems } from './items';
 import { stepOrbs } from './orbs';
 import { stepWheel } from './wheel';
 import { stepPads } from './pads';
@@ -105,10 +107,12 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     wildRespawns: [],
     fires: [],
     orbs: [],
-    orbNext: { power: ticks(cfg.orbs.firstSec), weapon: ticks(cfg.orbs.weapon.firstSec), id: 1 },
+    orbNext: { power: ticks(cfg.orbs.firstSec), weapon: ticks(cfg.orbs.weapon.firstSec), rare: ticks(cfg.rares.firstSec), id: 1 },
     merchant: null,
     disaster: null,
     storm: { at: ticks(cfg.disasters.firstSec), deck: [], last: null, side: -1 },
+    boss: null,
+    bossAt: bossTime(cfg, setup.seed).at,
     tide: new Uint8Array(size),
     wave: null,
     events: [],
@@ -187,6 +191,11 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
     picks: 0,
     spin: { open: false, used: 0, readyAt: 0 },
     freePosts: 0,
+    items: { used: 0, readyAt: 0 },
+    storms: setup.storms ?? 0,
+    mightUntil: -1,
+    wingsUntil: -1,
+    heartUntil: -1,
     powerAt: Math.round(powerOf(power).cooldownSec * 0.5 * TICK_RATE),
     hasteUntil: -1,
     hasteBy: 1,
@@ -245,6 +254,9 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
       rafts: 0,
       swept: 0,
       gifts: 0,
+      bosses: 0,
+      rares: 0,
+      storms: 0,
     },
   };
 }
@@ -264,7 +276,9 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
   stepMerchant(m);
   stepOrbs(m, commands);
   stepWheel(m, commands);
+  stepItems(m, commands);
   stepDisaster(m);
+  stepBoss(m);
   if (m.tick % 10 === 0) formUp(m);
   for (const e of m.empires) stepGuard(m, e);
   grid.rebuild(m.units);
@@ -280,7 +294,8 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
       u.vx = u.vy = 0;
       continue;
     }
-    if (u.owner === NEUTRAL) stepWild(m, u);
+    if (u.owner === NEUTRAL && isBoss(u)) stepBossUnit(m, u);
+    else if (u.owner === NEUTRAL) stepWild(m, u);
     else if (u.kind === 'hero') stepHero(m, grid, u, commands[u.owner] ?? STILL);
     else stepAlly(m, grid, u);
     if (m.over) return;
@@ -367,7 +382,8 @@ export function eliminate(m: Match, loser: number, by: number, throne: Site): vo
   splitLand(m, loser, by, throne);
   for (const u of m.units) {
     if (u.owner !== loser) continue;
-    if (u.kind === 'beast' && u.alive) {
+    // O chefe domado vai embora com o dono.
+    if (u.kind === 'beast' && u.alive && !isBoss(u)) {
       setFree(u);
       continue;
     }

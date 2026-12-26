@@ -1,0 +1,123 @@
+import { TICK_RATE } from '../config/balance';
+import { t } from '../i18n';
+import { iconSvg, type IconId } from '../render/art/icons';
+import { bossUnit } from '../sim/boss';
+import { inside } from '../sim/disasters';
+import type { Match, Unit } from '../sim/types';
+import { el } from './hud';
+
+/** Até que distância o item forte ganha placa, em passos. Longe demais seria só mais uma coisa na tela. */
+const RARE_NEAR = 30;
+/** Espaço que os botões e o placar ocupam em volta, em pixels: a placa nunca fica debaixo deles. */
+const EDGE = { side: 46, top: 196, bottom: 118 };
+const EDGE_LOW = { side: 74, top: 92, bottom: 74 };
+
+type PinId = 'storm' | 'boss' | 'rare';
+interface Pin {
+  box: HTMLElement;
+  icon: HTMLElement;
+  arrow: HTMLElement;
+  text: HTMLElement;
+  last: string;
+  drawn: string;
+}
+
+/** De onde a câmera olha: onde um ponto do mapa cai na tela, em pixels de CSS. */
+export type ToScreen = (x: number, y: number) => { x: number; y: number };
+
+/**
+ * Placas de aviso: dizem para que lado fica o desastre, o chefe e o item forte, a quantos passos e em quanto tempo, sem
+ * abrir o mapa. Fora da tela a placa anda pela borda com uma seta; dentro da tela ela pousa em cima do lugar.
+ */
+export class Pins {
+  readonly root = el('div', 'signs');
+  private readonly pins: Record<PinId, Pin>;
+
+  constructor() {
+    const make = (id: PinId): Pin => {
+      const box = el('div', `sign ${id}`);
+      const arrow = el('i', '');
+      const icon = el('span', '');
+      const text = el('b', '');
+      box.append(arrow, icon, text);
+      this.root.append(box);
+      return { box, icon, arrow, text, last: '', drawn: '' };
+    };
+    this.pins = { rare: make('rare'), storm: make('storm'), boss: make('boss') };
+  }
+
+  update(m: Match, hero: Unit, to: ToScreen, wide: number, high: number): void {
+    const d = m.disaster;
+    if (d) {
+      const wait = Math.ceil((d.from - m.tick) / TICK_RATE);
+      // A onda não tem um centro: a placa aponta para a parte mais perto dela.
+      const x = d.kind === 'tsunami' ? Math.min(d.box[2] - 1, Math.max(d.box[0] + 1, hero.x)) : d.x;
+      const y = d.kind === 'tsunami' ? Math.min(d.box[3] - 1, Math.max(d.box[1] + 1, hero.y)) : d.y;
+      this.place('storm', `d-${d.kind}`, x, y, wait > 0 ? wait : null, hero, to, wide, high, inside(m, d, hero.x, hero.y));
+    } else this.hide('storm');
+
+    const b = m.boss;
+    if (b) {
+      const u = bossUnit(m);
+      const at = u ?? b;
+      const wait = b.unit < 0 ? Math.max(1, Math.ceil((b.from - m.tick) / TICK_RATE)) : null;
+      if (b.unit < 0 || u) this.place('boss', 'boss', at.x, at.y - (u ? 2.6 : 0), wait, hero, to, wide, high, false);
+      else this.hide('boss');
+    } else this.hide('boss');
+
+    const o = m.orbs.find((k) => k.kind === 'rare');
+    if (o && steps(o.x, o.y, hero) <= RARE_NEAR) this.place('rare', `r-${o.item!}`, o.x, o.y - 1, null, hero, to, wide, high, false);
+    else this.hide('rare');
+  }
+
+  private place(id: PinId, icon: IconId, x: number, y: number, wait: number | null, hero: Unit, to: ToScreen, wide: number, high: number, within: boolean): void {
+    const p = this.pins[id];
+    const far = steps(x, y, hero);
+    const say = `${wait === null ? '' : `${wait}s`}|${within ? '' : far}`;
+    if (p.drawn !== icon) {
+      p.drawn = icon;
+      p.icon.innerHTML = iconSvg(icon);
+    }
+    if (p.last !== say) {
+      p.last = say;
+      p.text.textContent = [wait === null ? '' : `${wait} s`, within ? '' : t('pinSteps', { n: far })].filter(Boolean).join(' · ');
+      p.box.classList.toggle('soon', wait !== null);
+    }
+    const edge = high < 520 ? EDGE_LOW : EDGE;
+    const at = to(x, y);
+    const left = edge.side;
+    const right = wide - edge.side;
+    const top = edge.top;
+    const bottom = high - edge.bottom;
+    // A elipse foge dos cantos, onde ficam os botões.
+    const cx = (left + right) / 2;
+    const cy = (top + bottom) / 2;
+    const rx = (right - left) / 2;
+    const ry = (bottom - top) / 2;
+    const dx = at.x - cx;
+    const dy = at.y - cy;
+    const out = Math.sqrt((dx / rx) * (dx / rx) + (dy / ry) * (dy / ry));
+    const off = out > 1;
+    // Já dá para ver o chefe ou o item: a placa só taparia. Lugar que ainda vai acontecer continua marcado.
+    if (!off && wait === null && id !== 'storm') return this.hide(id);
+    const px = off ? cx + dx / out : at.x;
+    const py = off ? cy + dy / out : at.y - 34;
+    p.box.classList.add('on');
+    // O nome fica do lado contrário ao da seta.
+    p.box.classList.toggle('up', !off || dy / out > ry * 0.35);
+    p.box.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+    p.arrow.style.transform = `rotate(${off ? Math.atan2(dy, dx) : Math.PI / 2}rad)`;
+  }
+
+  private hide(id: PinId): void {
+    const p = this.pins[id];
+    if (p.box.classList.contains('on')) p.box.classList.remove('on');
+  }
+  clear(): void {
+    for (const id of Object.keys(this.pins) as PinId[]) this.hide(id);
+  }
+}
+
+export function steps(x: number, y: number, hero: { x: number; y: number }): number {
+  return Math.round(Math.sqrt((x - hero.x) * (x - hero.x) + (y - hero.y) * (y - hero.y)));
+}

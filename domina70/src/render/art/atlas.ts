@@ -1,8 +1,10 @@
 import { EMPIRE_LOOKS, type EmpireLook } from '../../config/empires';
 import { BIOMES } from '../../config/biomes';
 import type { HeroId } from '../../config/heroes';
-import { SPECIES_IDS } from '../../config/species';
+import { ITEM_IDS, RARE_IDS, RARES, type RareId } from '../../config/items';
+import { BOSS_IDS, isBoss, SPECIES_IDS, type SpeciesId } from '../../config/species';
 import { beast } from './beasts';
+import { BOSS_BOX } from './bosses';
 import { INK, type IconId } from './icons';
 import { RELIC_ICONS, type RelicIconId } from './relicIcons';
 import * as N from './nature';
@@ -131,7 +133,7 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
   for (const id of Object.keys(POWER_ICONS).filter((k) => k.startsWith('p-')) as PowerIconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
-  for (const id of ['d-tsunami', 'd-meteoros', 'd-tornado', 'd-nevasca', 'gift', 'wheel'] satisfies IconId[]) {
+  for (const id of ['d-tsunami', 'd-meteoros', 'd-tornado', 'd-nevasca', 'gift', 'wheel', 'boss', ...ITEM_IDS.map((i) => `t-${i}` as const)] satisfies IconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
   for (const id of Object.keys(RELIC_ICONS) as RelicIconId[]) {
@@ -141,6 +143,7 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
     { name: 'orb', box: [-0.6, -1.45, 0.6, 0], paint: orb },
     { name: 'orbRing', box: [-0.8, -0.5, 0.8, 0.5], paint: orbRing },
     { name: 'pedestal', box: [-1.05, -0.55, 1.05, 0.7], paint: pedestal },
+    ...RARE_IDS.map((id): Piece => ({ name: `rare-${id}`, box: [-0.95, -1.85, 0.95, 0.12], paint: (c) => rare(c, id) })),
     { name: 'gift', box: [-0.72, -1.3, 0.72, 0.12], paint: (c) => P.icon(c, 'gift', 0, -0.55, 1.2) },
     { name: 'meteor', box: [-0.95, -2.8, 0.95, 0.68], paint: S.meteor },
     { name: 'crater', box: [-1.3, -0.85, 1.32, 0.95], paint: S.crater },
@@ -169,9 +172,11 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
   for (const v of [0, 1]) {
     pieces.push({ name: `sand-${v}`, box: [-0.3, -0.3, 0.3, 0.25], paint: (c) => N.sand(c, v) }, { name: `coral-${v}`, box: [-0.4, -0.3, 0.4, 0.25], paint: (c) => N.coral(c, v) });
   }
-  for (const id of SPECIES_IDS) pieces.push({ name: `wild-${id}`, box: BEAST_BOX, paint: (c) => beast(c, id, null) });
+  const boxOf = (id: SpeciesId) => (isBoss({ species: id }) ? BOSS_BOX : BEAST_BOX);
+  const animals: readonly SpeciesId[] = [...SPECIES_IDS, ...BOSS_IDS];
+  for (const id of animals) pieces.push({ name: `wild-${id}`, box: boxOf(id), paint: (c) => beast(c, id, null) });
   looks.forEach((look, i) => {
-    for (const id of SPECIES_IDS) pieces.push({ name: `beast${i}-${id}`, box: BEAST_BOX, paint: (c) => beast(c, id, look) });
+    for (const id of animals) pieces.push({ name: `beast${i}-${id}`, box: boxOf(id), paint: (c) => beast(c, id, look) });
     pieces.push(
       { name: `hero${i}`, box: HERO_BOX, paint: (c) => hero(c, look, cast()[i].hero, cast()[i].outfit) },
       { name: `row${i}`, box: HERO_BOX, paint: (c) => rower(c, look, cast()[i].hero, cast()[i].outfit) },
@@ -193,6 +198,35 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
   }
 
   return new Map(pieces.map((p) => [p.name, p]));
+}
+
+/** Item forte do mapa: anel no chão, raios da cor dele atrás e o desenho grande, para ler de longe. */
+function rare(c: CanvasRenderingContext2D, id: RareId): void {
+  const { color } = RARES[id];
+  c.save();
+  c.fillStyle = `${color}59`;
+  c.strokeStyle = '#FFFFFF';
+  c.lineWidth = 0.06;
+  c.beginPath();
+  c.ellipse(0, -0.08, 0.72, 0.32, 0, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  c.translate(0, -0.98);
+  c.beginPath();
+  for (let k = 0; k < 20; k++) {
+    const a = (k / 20) * Math.PI * 2;
+    const r = k % 2 ? 0.52 : 0.86;
+    c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  c.closePath();
+  c.fillStyle = `${color}B0`;
+  c.fill();
+  c.beginPath();
+  c.arc(0, 0, 0.56, 0, Math.PI * 2);
+  c.fillStyle = '#FFFBEA';
+  c.fill();
+  c.restore();
+  P.icon(c, `r-${id}`, 0, -0.98, 1.12);
 }
 
 type Dressed = { hero: HeroId; outfit: number };

@@ -5,6 +5,7 @@ import { powerOf } from '../config/powers';
 import type { IconId } from '../render/art/icons';
 import { basePads } from '../sim/base';
 import { asleep, bedOf } from '../sim/bed';
+import { bossUnit } from '../sim/boss';
 import { refuge, timeLeft } from '../sim/disasters';
 import { rideable } from '../sim/move';
 import { canArm } from '../sim/orbs';
@@ -12,6 +13,9 @@ import { soldierCost } from '../sim/mods';
 import { postCost, tameCost } from '../sim/pads';
 import { NEUTRAL, type Match, type ResourceKind, type Tool } from '../sim/types';
 import { heroOf, padOf } from '../sim/units';
+
+/** Até que distância o chefe vira a dica da vez, em passos. */
+const BOSS_NEAR = 18;
 
 export interface Hint {
   text: TextId;
@@ -74,6 +78,15 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   const node = (kind: ResourceKind) => near(m.nodes.filter((n) => n.kind === kind && n.left > 0));
 
   if (!moved) return { text: touch ? 'hintMoveTouch' : 'hintMoveMouse', icon: 'hammer', at: null };
+
+  // Chefe secreto por perto: primeiro bater com todo mundo, depois levar comida a quem se rendeu.
+  const boss = bossUnit(m);
+  if (boss && m.boss && (boss.x - hero.x) ** 2 + (boss.y - hero.y) ** 2 < BOSS_NEAR * BOSS_NEAR) {
+    if (boss.mood !== 'weak') return { text: 'hintBoss', icon: 'boss', at: null };
+    const cost = tameCost(m, empire, boss);
+    const left = cost - Math.floor(m.boss.tame[empire] * cost + 1e-6);
+    return e.food >= left ? { text: 'hintBossTame', icon: 'heart', at: { x: boss.tameX, y: boss.tameY } } : { text: 'hintBossFood', icon: 'food', at: near(m.nodes.filter((n) => n.kind === 'food' && n.left > 0)), have: e.food, need: left };
+  }
 
   // A escolha do lobo vem na frente de tudo: ela tem hora para acabar.
   const weak = m.units.find((u) => u.alive && u.owner === NEUTRAL && u.mood === 'weak' && u.captor === empire);

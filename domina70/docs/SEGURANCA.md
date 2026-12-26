@@ -1,6 +1,6 @@
 # Segurança
 
-Revisão feita na versão 0.8.0, lendo o código do jogo, da conta (`conta/`), do painel (`admin/`) e do Android, procurando chaves no histórico do repositório e peças com falha conhecida. Nada está no ar ainda: a conta e o painel só rodaram na máquina.
+Revisão feita na versão 0.8.0, lendo o código do jogo, da conta (`conta/`), do painel (`admin/`) e do Android, procurando chaves no histórico do repositório e peças com falha conhecida. Nada está no ar ainda: a conta e o painel só rodaram na máquina. Conferida de novo na 0.10.0.
 
 ## O que já estava certo
 
@@ -22,6 +22,9 @@ Revisão feita na versão 0.8.0, lendo o código do jogo, da conta (`conta/`), d
 | No máximo 10 aparelhos por conta | entrada esquecida em aparelho antigo valia para sempre | `conta/server/conta.ts` |
 | Salvamento mexido à mão volta para dentro do limite | um número absurdo fazia a conta recusar todo envio dali em diante | `src/services/storage.ts` |
 | Chaves de assinatura e do Google barradas no repositório | proteção contra descuido | `.gitignore` |
+| Partida guardada mexida à mão é descartada, não quebra o jogo (0.9.0) | arquivo estragado prendia a pessoa numa tela morta | `src/game/snapshot.ts`, `src/ui/app.ts` |
+| Código do Android enxugado e sem depuração no arquivo de teste (0.9.0) | menos peças para alguém mexer, e arquivo menor | `android/app/build.gradle` |
+| Inventário com limite de 99 de cada item e nome conferido (0.10.0) | item inventado à mão não entra na partida nem na conta | `src/services/progress.ts`, `src/services/storage.ts` |
 
 ## O que é da pessoa dona do jogo
 
@@ -31,6 +34,6 @@ Revisão feita na versão 0.8.0, lendo o código do jogo, da conta (`conta/`), d
 
 ## O que é preciso saber
 
-- Quem joga pode mudar o próprio ouro no aparelho. Hoje isso só afeta a própria pessoa, porque não há partida entre pessoas nem venda. **Antes de vender ouro ou abrir partida entre pessoas, o servidor precisa conferir.**
+- Quem joga pode mudar o próprio ouro no aparelho. Hoje isso só afeta a própria pessoa, porque não há partida entre pessoas nem venda. **Antes de vender ouro, passe ou pacote por dinheiro, ou de abrir partida entre pessoas, o servidor precisa conferir.** O inventário, o passe e os personagens secretos entram na mesma regra.
 - No link de teste a lista da página fica desligada (`VITE_SEM_GUARDA=1`), porque quem hospeda já tem a dele.
 - Quando a conta for para o ar, vale ligar o verificador gratuito de robôs do Cloudflare (Turnstile) no pedido de código.

@@ -143,9 +143,9 @@ test('a tela não treme: câmera parada com o herói parado, mesmo com tremor pe
 
 test('loja: anúncio de demonstração veste o novato e tudo fica salvo', async ({ page }) => {
   await page.locator('.open-shop').click();
-  await expect(page.locator('.shop.on .card-hero')).toHaveCount(8);
+  await expect(page.locator('.shop.on .card-hero')).toHaveCount(17);
   // Sem ouro não compra.
-  await page.locator('[data-hero=maga]').click();
+  await page.locator('.shop [data-hero=maga]').click();
   await expect(page.locator('.shop-act .cta')).toBeDisabled();
   // Fechar antes do fim não libera nada.
   await page.locator('.watch').click();

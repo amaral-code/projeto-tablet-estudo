@@ -1,6 +1,5 @@
 import { EMPIRE_LOOKS, type EmpireLook } from '../config/empires';
 import { t } from '../i18n';
-import { HEROES } from '../config/heroes';
 import { powerName } from '../i18n/names';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { Miniature } from '../render/miniature';
@@ -9,6 +8,7 @@ import { share } from '../sim/territory';
 import { secondsLeft } from '../sim/match';
 import { TICK_RATE, TOOLS } from '../config/balance';
 import type { Match, Tool } from '../sim/types';
+import { cooldownOf } from '../sim/mods';
 import { heroOf } from '../sim/units';
 import type { Hint } from './guide';
 
@@ -155,7 +155,7 @@ export class Hud {
       this.power.querySelector('b')!.textContent = rest;
       this.power.classList.toggle('ready', !rest);
     }
-    this.power.style.setProperty('--wait', `${(wait / HEROES[e.hero].cooldownSec) * 360}deg`);
+    this.power.style.setProperty('--wait', `${(wait / cooldownOf(m, e)) * 360}deg`);
 
     const h0 = heroOf(m, me);
     const cool = Math.max(0, h0.dashAt - m.tick) / TICK_RATE;

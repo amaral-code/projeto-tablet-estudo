@@ -1,11 +1,11 @@
 import { TICK_RATE } from '../config/balance';
 import { CIVS } from '../config/civs';
-import { HEROES, SPEED_PERK } from '../config/heroes';
 import { GIANT, SPECIES, type SpeciesId } from '../config/species';
 import type { SpatialGrid } from './grid';
 import { wallInReach, hitWall } from './base';
 import { attackable, attackSite, attackUnit, gatherHit } from './combat';
-import { carry, runBonus, stepRaft, useDash } from './move';
+import { bonus, hasteOf, hitPower, pace } from './mods';
+import { carry, countRun, stepRaft, useDash } from './move';
 import { usePower } from './powers';
 import { NEUTRAL, type Command, type Match, type Site, type Unit, type UnitKind } from './types';
 
@@ -22,17 +22,15 @@ export interface Fighter {
   radius: number;
 }
 const beasts = new Map<string, Fighter>();
-export function fighterOf(m: Match, u: { kind: UnitKind; species: SpeciesId; giant: boolean; evolved?: number }): Fighter {
+export function fighterOf(m: Match, u: { kind: UnitKind; species: SpeciesId; giant: boolean }): Fighter {
   if (u.kind !== 'beast') return m.cfg.soldier;
-  const level = u.evolved ?? 0;
-  const key = `${u.species}${u.giant ? '+' : ''}${level}`;
+  const key = `${u.species}${u.giant ? '+' : ''}`;
   let f = beasts.get(key);
   if (!f) {
     const s = SPECIES[u.species];
     f = u.giant
       ? { hp: s.hp * GIANT.hp, damage: s.damage * GIANT.damage, attackEverySec: s.attackEverySec, speed: s.speed, reach: s.reach * GIANT.reach, radius: 0.62 }
       : s;
-    if (level > 0) f = { ...f, damage: f.damage * (1 + m.cfg.works.evolve.damage * level) };
     beasts.set(key, f);
   }
   return f;
@@ -224,13 +222,8 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
     return;
   }
   stepRaft(m, u, dx, dy);
-  const run = runBonus(m, u, dx, dy);
-  let speed = c.speed * hasteOf(m, u.owner);
-  if (u.raft) speed *= m.cfg.move.raft.speed;
-  else {
-    const bonus = run + (e.fast ? SPEED_PERK - 1 : 0) + (onRoad(m, u) ? m.cfg.move.road : 0) + (u.mount >= 0 ? m.cfg.move.mount.bonus : 0);
-    speed *= 1 + Math.min(m.cfg.move.bonusMax, bonus);
-  }
+  countRun(m, u, dx, dy);
+  let speed = u.raft ? c.speed * hasteOf(m, u.owner) * m.cfg.move.raft.speed : pace(m, u, c.speed);
   if (e.cast) speed *= m.cfg.aim.slow;
   if (ownerAt(m, u.x, u.y) === u.owner) speed *= CIVS[e.civ].homeSpeedFactor;
   move(m, u, dx * speed, dy * speed);
@@ -254,20 +247,20 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
   if (foe) {
     strike(foe.x);
     if (t.range > 0) m.events.push({ type: 'arrow', unit: u.id, x: foe.x, y: foe.y });
-    attackUnit(m, u, foe, t.damage);
+    attackUnit(m, u, foe, hitPower(m, u, t.damage));
     return;
   }
   const site = enemySiteInReach(m, u, Math.max(c.reach, t.range - 1));
   if (site) {
     strike(site.x);
     if (t.range > 0) m.events.push({ type: 'arrow', unit: u.id, x: site.x, y: site.y - 0.4 });
-    attackSite(m, u, site, t.site);
+    attackSite(m, u, site, hitPower(m, u, t.site, true));
     return;
   }
   const wall = t.range > 0 ? null : wallInReach(m, u.x, u.y, u.owner, c.reach);
   if (wall) {
     strike(wall.x);
-    hitWall(m, wall, u.owner, t.site);
+    hitWall(m, wall, u.owner, hitPower(m, u, t.site, true));
     return;
   }
   // Montado não coleta.
@@ -288,11 +281,6 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
 export function onRoad(m: Match, u: Unit): boolean {
   const cell = Math.floor(u.y) * m.map.w + Math.floor(u.x);
   return m.road[cell] === 1 && m.owner[cell] === u.owner;
-}
-
-/** Quanto mais rápido o bando anda agora: só passa de 1 com o poder do vento. */
-export function hasteOf(m: Match, empire: number): number {
-  return m.tick < m.empires[empire].hasteUntil ? HEROES.ventania.amount : 1;
 }
 
 function face(u: Unit, x: number): void {
@@ -355,8 +343,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
   const hero = heroOf(m, u.owner);
   const c = fighterOf(m, u);
   const zone = m.cfg[u.kind as 'soldier' | 'beast'];
-  const pace = c.speed * hasteOf(m, u.owner) * (onRoad(m, u) ? 1 + m.cfg.move.road : 1);
-  const damage = m.tick < e.feastUntil ? c.damage * (1 + m.cfg.works.feast.bonus) : c.damage;
+  const speed = pace(m, u, c.speed);
   const rally = hero.alive ? hero : padOf(m, m.sites[e.throneSite]);
   const fromHero2 = (u.x - rally.x) * (u.x - rally.x) + (u.y - rally.y) * (u.y - rally.y);
 
@@ -364,7 +351,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
 
   const foe = u.target >= 0 ? m.byId.get(u.target) : undefined;
   if (foe && foe.alive && foe.owner !== u.owner) {
-    chase(m, u, foe.x, foe.y, c.reach + foe.radius * 0.5, pace, () => attackUnit(m, u, foe, damage), c.attackEverySec);
+    chase(m, u, foe.x, foe.y, c.reach + foe.radius * 0.5, speed, () => attackUnit(m, u, foe, hitPower(m, u, c.damage)), c.attackEverySec);
     return;
   }
   u.target = -1;
@@ -372,7 +359,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
     const s = m.sites[u.targetSite];
     if (attackable(s, u.owner)) {
       const reach = m.cfg.building.solidRadius + c.reach * 0.8;
-      chase(m, u, s.x, s.y, reach, pace, () => attackSite(m, u, s, damage), c.attackEverySec);
+      chase(m, u, s.x, s.y, reach, speed, () => attackSite(m, u, s, hitPower(m, u, c.damage, true)), c.attackEverySec);
       return;
     }
     u.targetSite = -1;
@@ -386,7 +373,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
       const node = m.nodes[n];
       const heroNear = (node.x - hero.x) * (node.x - hero.x) + (node.y - hero.y) * (node.y - hero.y) < 4;
       if (heroNear) {
-        chase(m, u, node.x, node.y, 1, pace, () => gatherHit(m, u, node), m.cfg.soldier.gatherEverySec);
+        chase(m, u, node.x, node.y, 1, speed, () => gatherHit(m, u, node), m.cfg.soldier.gatherEverySec);
         return;
       }
     }
@@ -404,7 +391,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
         move(m, u, calm ? 0 : hero.vx, calm ? 0 : hero.vy);
         return;
       }
-      walkTo(m, u, tx, ty, pace * (off2 > 4 ? 1.3 : 1.1));
+      walkTo(m, u, tx, ty, speed * (off2 > 4 ? 1.3 : 1.1));
       return;
     }
   }
@@ -416,7 +403,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
     return;
   }
   const hurry = fromHero2 > 36 ? 1.3 : 1;
-  walkTo(m, u, rally.x, rally.y, pace * hurry);
+  walkTo(m, u, rally.x, rally.y, speed * hurry);
 }
 
 /** Distribui o bando pelos anéis: soldados perto do herói, animais por fora. */
@@ -632,6 +619,6 @@ export function heal(m: Match): void {
   for (const u of m.units) {
     if (!u.alive || u.owner === NEUTRAL || u.hp >= u.maxHp || m.tick - u.lastHurt < calm) continue;
     if (ownerAt(m, u.x, u.y) !== u.owner) continue;
-    u.hp = Math.min(u.maxHp, u.hp + m.cfg[u.kind].healPerSec * DT);
+    u.hp = Math.min(u.maxHp, u.hp + m.cfg[u.kind].healPerSec * DT * (1 + bonus(m, 'heal', m.empires[u.owner], u.kind, u)));
   }
 }

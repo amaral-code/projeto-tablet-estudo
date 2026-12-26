@@ -1,6 +1,6 @@
 # Versão 2
 
-Só uma fase por vez. A próxima começa quando a pessoa dona do jogo pedir.
+A fase A está pronta. As outras foram trocadas pelas etapas de `V3_PLAN.md`; esta tabela fica como registro.
 
 | Fase | Conteúdo | Situação |
 |---|---|---|

@@ -2,6 +2,7 @@ import { HEROES } from '../config/heroes';
 import { hitWall } from './base';
 import { attackable, attackUnit, damageSite, gatherHit, surrender } from './combat';
 import type { SpatialGrid } from './grid';
+import { cooldownOf } from './mods';
 import { NEUTRAL, type Cast, type Match, type Unit } from './types';
 import { heroOf, ticks } from './units';
 
@@ -26,7 +27,7 @@ export function usePower(m: Match, grid: SpatialGrid, u: Unit): void {
     cast.marks = foes.slice(0, 8).map(({ o }) => ({ x: o.x, y: o.y }));
   }
   e.cast = cast;
-  e.powerAt = m.tick + ticks(c.cooldownSec);
+  e.powerAt = m.tick + ticks(cooldownOf(m, e));
   m.events.push({ type: 'aim', empire: e.id, hero: e.hero, x: cast.x, y: cast.y, radius: cast.radius, marks: cast.marks });
 }
 
@@ -106,6 +107,6 @@ function release(m: Match, grid: SpatialGrid, u: Unit, cast: Cast | null): void 
       break;
   }
   e.stats.powers++;
-  if (!cast) e.powerAt = m.tick + ticks(c.cooldownSec);
+  if (!cast) e.powerAt = m.tick + ticks(cooldownOf(m, e));
   m.events.push({ type: 'power', empire: e.id, hero: e.hero, x: at.x, y: at.y, radius: Math.max(1.6, c.radius) });
 }

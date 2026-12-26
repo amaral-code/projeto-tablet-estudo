@@ -45,8 +45,6 @@ export const BALANCE = {
     road: 0.15,
     mount: { bonus: 0.25, hits: 3, reach: 2.6, againSec: 1.5 },
     raft: { speed: 0.45, boardSec: 0.35, hurt: 1.5 },
-    /** Soma de embalo, estrada, montaria e pé ligeiro nunca passa disto. */
-    bonusMax: 0.35,
     /** Golpe a partir de `minDamage` empurra; pesado empurra leve. Distância em células. */
     push: { minDamage: 12, cells: 0.55, everySec: 0.45 },
   },

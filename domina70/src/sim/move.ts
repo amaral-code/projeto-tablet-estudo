@@ -71,13 +71,13 @@ export function useDash(m: Match, u: Unit, dx: number, dy: number): void {
   m.events.push({ type: 'dash', empire: u.owner, x: u.x, y: u.y, dx: u.dashX, dy: u.dashY });
 }
 
-/** Conta quanto tempo faz que o herói corre para o mesmo lado e devolve o bônus de agora. */
-export function runBonus(m: Match, u: Unit, dx: number, dy: number): number {
+/** Conta há quantos passos o herói corre para o mesmo lado. O bônus sai em `mods.ts`. */
+export function countRun(m: Match, u: Unit, dx: number, dy: number): void {
   const c = m.cfg.move.run;
   const len = Math.sqrt(dx * dx + dy * dy);
   if (len < 0.6) {
     u.straight = 0;
-    return 0;
+    return;
   }
   const nx = dx / len;
   const ny = dy / len;
@@ -86,14 +86,12 @@ export function runBonus(m: Match, u: Unit, dx: number, dy: number): number {
     u.straight = 0;
     u.dirX = nx;
     u.dirY = ny;
-    return 0;
+    return;
   }
   // A direção de referência acompanha devagar: curva aberta mantém o embalo, curva fechada zera.
   u.dirX += (nx - u.dirX) * 0.12;
   u.dirY += (ny - u.dirY) * 0.12;
   u.straight++;
-  const k = (u.straight - ticks(c.afterSec)) / ticks(c.growSec);
-  return Math.min(1, Math.max(0, k)) * c.bonus;
 }
 
 /** Empurrar a margem por um instante põe a jangada na água. Pisar em terra de novo guarda a jangada. */

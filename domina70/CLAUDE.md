@@ -1,6 +1,6 @@
 # Domina 80
 
-Jogo de conquista de território para celular na vertical. TypeScript estrito, Phaser 4, Vite. Leia `docs/V2_PLAN.md` para saber a fase atual e `docs/DECISIONS.md` antes de mudar uma decisão.
+Jogo de conquista de território para celular na vertical. TypeScript estrito, Phaser 4, Vite. Leia `docs/V3_PLAN.md` para saber a etapa atual e `docs/DECISIONS.md` antes de mudar uma decisão.
 
 ## Comandos
 
@@ -41,6 +41,7 @@ npm run local        # tudo na máquina, com a entrada simulada
 - As ações do jogo nascem do movimento do herói. O comando de um império é `{ dx, dy, tool, power, dash }`, igual para pessoa e bot. A ferramenta automática (`src/sim/arsenal.ts`) é a mesma para os dois.
 - Arte só em desenho de cartoon por código. O 3D realista foi recusado.
 - Nada treme na tela sem a pessoa ligar.
+- Bônus de dano, velocidade, recarga, cura e preço só se somam em `src/sim/mods.ts`. Efeito novo é um `Mod` na configuração, nunca uma condição solta.
 - Número de balanceamento só em `src/config/`. Mudança de equilíbrio só com antes e depois nas mesmas sementes, cobrindo os 8 mapas.
 - Campo novo em `Match`, `Unit` ou `Bot` que muda durante a partida precisa entrar em `src/game/snapshot.ts`; o teste de guardar e continuar acusa. Se o formato mudar, suba `FORMAT`.
 - Salvamento (`domina70`) só muda de versão com migração em `migrate` e teste. Nunca perca o que a pessoa ganhou.

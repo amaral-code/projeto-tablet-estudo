@@ -351,13 +351,27 @@ export class Stage extends Phaser.Scene {
   // ------------------------------------------------------------ recursos e construções
 
   private drawNodes(m: Match, dt: number): void {
+    this.seeThrough(m);
     for (let i = 0; i < this.nodes.length; i++) {
       if (this.nodeShake[i] <= 0) continue;
       this.nodeShake[i] = Math.max(0, this.nodeShake[i] - dt * 4);
       const k = this.nodeShake[i];
       this.nodes[i].setAngle(Math.sin(k * 14) * 7 * k).setScale(SCALE * (1 + k * 0.08), SCALE * (1 - k * 0.07));
     }
-    void m;
+  }
+
+  /** Árvore na frente do herói ou de um terreno de escolha fica transparente. */
+  private seeThrough(m: Match): void {
+    if (this.human < 0) return;
+    const spots = [heroOf(m, this.human) as { x: number; y: number }];
+    for (const u of m.units) {
+      if (u.alive && u.mood === 'weak' && u.captor === this.human) spots.push({ x: u.huntX, y: u.huntY }, { x: u.tameX, y: u.tameY });
+    }
+    for (const n of m.nodes) {
+      if (n.kind !== 'wood') continue;
+      const hides = n.left > 0 && spots.some((s) => n.y > s.y - 0.3 && n.y - s.y < 1.9 && Math.abs(n.x - s.x) < 1.25);
+      this.nodes[n.id].setAlpha(hides ? 0.42 : 1);
+    }
   }
 
   private drawSites(m: Match, dt: number): void {
@@ -503,7 +517,7 @@ export class Stage extends Phaser.Scene {
     const v = this.cameras.main.worldView;
     const pad = CELL * 1.1;
     // O topo da tela é do placar: a seta para um pouco antes.
-    const head = v.height * 0.2;
+    const head = v.height * 0.27;
     want.forEach((w, i) => {
       const img = this.markers[i];
       const bounce = Math.abs(Math.sin(this.clock * 4.5)) * 0.28;

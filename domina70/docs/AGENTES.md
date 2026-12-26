@@ -2,22 +2,22 @@
 
 Cada agente recebe uma missão desta lista, mais o contrato em `docs/CONTRATO.md`. Trabalham em ondas porque dividem um computador de 4 núcleos. Toda missão entrega prints.
 
-Situação: `—` na fila, `em curso`, `feito`.
+Situação: `—` na fila, `pausado` (começou; veja `em-andamento/LEIA.md`), `feito`.
 
 ## Fundação e pedidos diretos
 
 | Nº | Missão | Situação |
 |---|---|---|
-| 1 | **Andarilho.** Robô que anda o mapa inteiro, célula por célula, tira prints e relata cada lugar onde trava, atravessa ou fica feio | — |
-| 2 | **Testador geral.** Passa por todas as funções do jogo, uma a uma, e relata o que falha | — |
-| 3 | **Botões de recurso e jogabilidade.** Placar, custos, avisos e toque: tudo funciona e é claro para uma pessoa? | — |
-| 4 | **Mundo.** Regras de biomas, cavernas, chefes, relíquias e animais secretos | — |
-| 5 | **Gráficos 1: chão.** Terra, areia, deserto, gelo, água e território com textura realista | — |
+| 1 | **Andarilho.** Robô que anda o mapa inteiro, célula por célula, tira prints e relata cada lugar onde trava, atravessa ou fica feio | feito |
+| 2 | **Testador geral.** Passa por todas as funções do jogo, uma a uma, e relata o que falha | pausado |
+| 3 | **Botões de recurso e jogabilidade.** Placar, custos, avisos e toque: tudo funciona e é claro para uma pessoa? | pausado |
+| 4 | **Mundo.** Regras de biomas, cavernas, chefes, relíquias e animais secretos | pausado |
+| 5 | **Gráficos 1: chão.** Terra, areia, deserto, gelo, água e território com textura realista | pausado |
 | 6 | **Gráficos 2: vegetação.** Árvores e plantas de cada bioma | — |
 | 7 | **Gráficos 3: rochas, penhascos e recursos** | — |
 | 8 | **Gráficos 4: construções** do posto ao palácio | — |
 | 9 | **Gráficos 5: luz, sombra e efeitos** (poeira, faíscas, fogo, neve, areia ao vento) | — |
-| 10 | **Personagem 1: o nosso herói** | — |
+| 10 | **Personagem 1: o nosso herói** | pausado |
 | 11 | **Personagem 2: Nórdicos**, herói e lanceiro | — |
 | 12 | **Personagem 3: Japão feudal**, herói e lanceiro | — |
 | 13 | **Personagem 4: Maias**, herói e lanceiro | — |
@@ -27,7 +27,7 @@ Situação: `—` na fila, `em curso`, `feito`.
 
 | Nº | Missão | Situação |
 |---|---|---|
-| 15 | Lobo, selvagem e domado | — |
+| 15 | Lobo, selvagem e domado | pausado |
 | 16 | Javali | — |
 | 17 | Urso | — |
 | 18 | Hiena | — |

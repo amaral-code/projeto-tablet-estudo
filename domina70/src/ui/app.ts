@@ -48,6 +48,10 @@ export class App {
     this.controls = new Controls(root, () => stage.heroOnScreen());
     root.append(this.hud.root, this.title, this.pauseBox, this.result.root);
     this.hud.pauseButton.onclick = () => this.pause();
+    // Com um dedo no direcional, o navegador não gera clique para o segundo: a pausa escuta o toque.
+    this.hud.pauseButton.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') this.pause();
+    });
     this.result.onAgain = () => this.start();
     for (const box of [this.hud.pauseButton, this.title, this.pauseBox, this.result.root]) {
       // Toque em botão não vira joystick.
@@ -122,7 +126,8 @@ export class App {
   }
 
   private pause(): void {
-    if (!this.playing) return;
+    // Partida decidida: a tela final já está a caminho.
+    if (!this.playing || this.endIn >= 0 || this.pauseBox.classList.contains('on')) return;
     this.stage.running = false;
     this.controls.enabled = false;
     this.controls.release();
@@ -188,6 +193,9 @@ export class App {
     const m = this.session.match;
     for (const e of events) {
       switch (e.type) {
+        case 'hunt':
+          if (e.empire === ME) this.hud.toast(t('hunted', { food: e.food }), 'good');
+          break;
         case 'tame':
           if (e.empire === ME) this.hud.toast(t('tamed', { name: `<b>${wolfName(e.unit)}</b>` }), 'good');
           break;

@@ -1,0 +1,2835 @@
+diff --git a/domina70/src/config/balance.ts b/domina70/src/config/balance.ts
+index 5b1a212..a49b9ea 100644
+--- a/domina70/src/config/balance.ts
++++ b/domina70/src/config/balance.ts
+@@ -8,16 +8,58 @@ export const BALANCE = {
+   },
+   map: {
+     /** Área por império: o mapa cresce com o número de impérios. */
+-    cellsPerEmpire: 400,
++    cellsPerEmpire: 450,
+     /** Largura dividida por altura. Em pé, como o celular e o vídeo vertical. */
+     aspect: 2 / 3,
+     siteSpacing: 6.9,
++    /** Distâncias aceitas para tapar buraco sem terreno por perto, da melhor para a pior. */
++    gapSpacing: [5, 4.2, 3.6],
+     riverHalfWidth: 1.15,
+     fordEvery: 9,
+     fordWidth: 3,
+     mountainLevel: 0.735,
+     nodesPerSiteMin: 2,
+     nodesPerSiteMax: 4,
++    /** Fronteira entre biomas: ondas largas mais um recorte miúdo, em células. */
++    biomeWarp: 8,
++    biomeWarpScale: 0.075,
++    biomeRag: 3,
++    biomeRagScale: 0.26,
++    /** Menor parte da terra que cada bioma precisa ter. */
++    biomeMinShare: 0.15,
++    /** Quintal do trono: terra num raio de 5 e de 10 células, comparada com um círculo cheio e com o melhor trono. */
++    yardLand: 0.8,
++    yardRatio: 0.55,
++    /** Distância mínima do trono até covil, boca de caverna e esconderijo. */
++    throneToLair: 8.5,
++    throneToDoor: 7,
++    throneToHide: 7.5,
++    /** Raio limpo em volta do covil e distância até o terreno marcado mais perto. */
++    lairClear: 2.5,
++    lairToSite: 4.3,
++    hidesPerSecret: 3,
++  },
++  cave: {
++    /** Cavernas por império, com um mínimo. */
++    perEmpire: 0.5,
++    min: 2,
++    w: 24,
++    h: 28,
++    /** Rocha entre uma gruta e outra, e entre a gruta e a superfície. */
++    gap: 9,
++    /** A que distância da passagem o herói troca de zona, e onde aparece do outro lado. */
++    doorRadius: 0.75,
++    landing: 1.8,
++    /** Quem está até aqui do herói atravessa junto. O resto caminha até a boca. */
++    bandRadius: 7,
++    nodes: 10,
++    beasts: 4,
++    /** Recurso de caverna: rende mais por golpe e dura mais. */
++    richYield: 2,
++    richAmount: 16,
++    /** Fera de caverna avança em quem chega mais perto que isto. */
++    beastSight: 2.6,
++    chest: { wood: 24, stone: 16, food: 24, openSec: 0.9, radius: 1.3 },
+   },
+   hero: {
+     hp: 100,
+@@ -30,16 +72,7 @@ export const BALANCE = {
+     healPerSec: 9,
+   },
+   soldier: {
+-    hp: 42,
+-    speed: 5.7,
+-    radius: 0.3,
+-    damage: 5,
+-    attackEverySec: 0.7,
+-    reach: 0.95,
+-    healPerSec: 4,
+-    /** Até onde enxerga um alvo, e até onde se afasta do herói para brigar. */
+-    sight: 4.2,
+-    leash: 6,
++    /** Comum a todas as tropas. Vida, golpe e alcance de cada uma ficam em `troops.ts`. */
+     costFood: 5,
+     recruitSec: 0.55,
+     capBase: 4,
+@@ -49,35 +82,48 @@ export const BALANCE = {
+     gatherEverySec: 1.5,
+     gatherRange: 3.2,
+   },
+-  wolf: {
+-    hp: 55,
+-    speed: 7,
+-    radius: 0.34,
+-    damage: 7,
+-    attackEverySec: 0.55,
+-    reach: 0.95,
+-    healPerSec: 5,
+-    sight: 6.5,
+-    leash: 9,
+-    /** Lobo domado desmaia e volta ao trono. */
++  /** Comum a todas as feras. Os números de cada espécie ficam em `species.ts`. */
++  beast: {
++    /** Fera domada desmaia e volta ao trono. */
+     reviveSec: 14,
+-    wildDamage: 4,
+-    wildAttackEverySec: 0.9,
+-    wildSpeed: 3.4,
+-    calmSpeed: 0.9,
+     angrySec: 6,
+-    /** Abaixo desta fração da vida o lobo se rende e a escolha aparece. */
++    /** Abaixo desta fração da vida a fera se rende e a escolha aparece. */
+     weakAt: 0.34,
+     weakSec: 12,
+-    huntFood: 8,
+     huntSec: 0.7,
+-    tameCostBase: 6,
++    /** Cada fera no bando encarece a próxima. */
+     tameCostStep: 2,
+     tameSec: 0.9,
+     choiceOffset: 1.75,
+     choiceRadius: 0.95,
+-    perEmpire: 1.6,
++    /** Feras soltas na superfície, por império. As das cavernas são à parte. */
++    perEmpire: 1.8,
+     respawnSec: 16,
++    /** Urso: até onde o herói precisa estar para ser protegido. */
++    shieldRange: 2.6,
++    /** Velocidade de quem está preso (crocodilo, ferroada). */
++    slowPace: 0.55,
++  },
++  secret: {
++    /** Chance de cada espécie existir numa partida. */
++    chance: 0.7,
++    /** Distância em que o herói conta como tendo visto, em que o animal escuta e em que ele aceita. */
++    seeRange: 6.5,
++    hearRange: 5,
++    trustRange: 2.1,
++    /** Parte da velocidade do herói que já assusta. Metade do dedo é 0,5. */
++    quietPace: 0.55,
++    /** Quanto tempo espera a pessoa decidir, e quanto demora a se acalmar depois de fugir. */
++    trustSec: 14,
++    padRadius: 1.15,
++    padOffset: 1.05,
++  },
++  boss: {
++    /** Vida recuperada por segundo ao voltar ao covil, em parte do total. */
++    healShare: 0.12,
++    /** Sem ninguém por perto este tempo, ele desiste. */
++    giveUpSec: 3,
++    turnSec: 0.5,
+   },
+   nodes: {
+     radius: 0.42,
+diff --git a/domina70/src/config/biomes.ts b/domina70/src/config/biomes.ts
+new file mode 100644
+index 0000000..7bf5cee
+--- /dev/null
++++ b/domina70/src/config/biomes.ts
+@@ -0,0 +1,30 @@
++/** Número de cada bioma na grade (`GameMap.biome`). */
++export const EARTH = 0;
++export const SAND = 1;
++export const DESERT = 2;
++export const ICE = 3;
++export const CAVE = 4;
++
++/** Nome usado nos arquivos de arte: `arvore-gelo-1`, `pedra-caverna-0`. */
++export type BiomeId = 'terra' | 'areia' | 'deserto' | 'gelo' | 'caverna';
++
++export interface Biome {
++  id: BiomeId;
++  /** Multiplicador de velocidade, igual para todos: areia fofa cansa. */
++  pace: number;
++  /** Quanto o pé obedece a cada passo, de 0 a 1. 1 = para e vira na hora; menos que isso, escorrega. */
++  grip: number;
++  /** Peso de cada recurso no sorteio dos terrenos. O quintal dos tronos não muda. */
++  resources: { wood: number; stone: number; food: number };
++}
++
++export const BIOMES: readonly Biome[] = [
++  { id: 'terra', pace: 1, grip: 1, resources: { wood: 5, stone: 2, food: 3 } },
++  { id: 'areia', pace: 1, grip: 1, resources: { wood: 3, stone: 2, food: 5 } },
++  { id: 'deserto', pace: 0.94, grip: 1, resources: { wood: 3, stone: 4, food: 3 } },
++  { id: 'gelo', pace: 1, grip: 0.45, resources: { wood: 4, stone: 3, food: 3 } },
++  { id: 'caverna', pace: 1, grip: 1, resources: { wood: 1, stone: 2, food: 2 } },
++];
++
++/** Aderência em cima da água congelada, menor que na neve. */
++export const FROZEN_GRIP = 0.14;
+diff --git a/domina70/src/config/civs.ts b/domina70/src/config/civs.ts
+index 3ffafe9..f5b5cd8 100644
+--- a/domina70/src/config/civs.ts
++++ b/domina70/src/config/civs.ts
+@@ -1,13 +1,24 @@
+-/** Vantagem pequena de cada civilização. A fase 1 usa só o Egito; a fase 2 acrescenta as outras. */
++import type { Perks } from './perks';
++
++export type CivId = 'egito' | 'nordicos' | 'japao' | 'maias';
++
++/** Uma vantagem pequena por civilização, sentida desde o primeiro minuto. */
+ export interface Civ {
+   id: CivId;
+-  claimRadiusBonus: number;
+-  tameCostFactor: number;
+-  homeSpeedFactor: number;
+-  stonePerHit: number;
++  perks: Partial<Perks>;
+ }
+-export type CivId = 'egito';
+ 
+ export const CIVS: Record<CivId, Civ> = {
+-  egito: { id: 'egito', claimRadiusBonus: 0.35, tameCostFactor: 1, homeSpeedFactor: 1, stonePerHit: 1 },
++  /** Fronteira: cada posto alcança um pouco mais longe. */
++  egito: { id: 'egito', perks: { claimRadius: 0.3 } },
++  /** Bando: domar custa menos. */
++  nordicos: { id: 'nordicos', perks: { tameCost: 0.75 } },
++  /** Disciplina: o herói anda mais rápido em casa. */
++  japao: { id: 'japao', perks: { homeSpeed: 1.08 } },
++  /** Pedreira: a pedra rende mais. */
++  maias: { id: 'maias', perks: { extraStone: 0.5 } },
+ };
++export const CIV_IDS = Object.keys(CIVS) as CivId[];
++
++/** Civilização da pessoa enquanto não há tela de escolha. */
++export const HUMAN_CIV: CivId = 'egito';
+diff --git a/domina70/src/config/perks.ts b/domina70/src/config/perks.ts
+new file mode 100644
+index 0000000..b044c5e
+--- /dev/null
++++ b/domina70/src/config/perks.ts
+@@ -0,0 +1,76 @@
++/**
++ * Vantagens de um império. Civilização, relíquia e animal secreto falam a mesma língua:
++ * cada um traz só os números que muda, e a soma fica em `Empire.perks`.
++ */
++export interface Perks {
++  // Somam. 0 = nada.
++  /** Células a mais no raio que cada posto toma. */
++  claimRadius: number;
++  /** Soldados a mais no limite. */
++  troopCap: number;
++  /** Parte a mais em cada coleta: 0,25 rende um a mais a cada quatro golpes. */
++  extraGather: number;
++  /** O mesmo, só para pedra. */
++  extraStone: number;
++  /** Parte da cura de casa que vale também fora do território. */
++  fieldHeal: number;
++  /** Quanto o herói deixa de escorregar no gelo, de 0 a 1. */
++  sureFoot: number;
++  // Multiplicam. 1 = nada.
++  heroDamage: number;
++  heroSpeed: number;
++  /** Só dentro do próprio território. */
++  homeSpeed: number;
++  troopDamage: number;
++  beastDamage: number;
++  /** Velocidade de tropa e fera. */
++  bandSpeed: number;
++  /** Dano que as construções recebem: 0,8 = aguentam mais. */
++  siteHurt: number;
++  siteRepair: number;
++  /** Tempo entre tiros de torre e trono: 0,8 = atira mais vezes. */
++  towerWait: number;
++  tameCost: number;
++  postCost: number;
++}
++
++export const NO_PERKS: Perks = {
++  claimRadius: 0,
++  troopCap: 0,
++  extraGather: 0,
++  extraStone: 0,
++  fieldHeal: 0,
++  sureFoot: 0,
++  heroDamage: 1,
++  heroSpeed: 1,
++  homeSpeed: 1,
++  troopDamage: 1,
++  beastDamage: 1,
++  bandSpeed: 1,
++  siteHurt: 1,
++  siteRepair: 1,
++  towerWait: 1,
++  tameCost: 1,
++  postCost: 1,
++};
++
++/** Os que somam. Todo o resto multiplica. */
++export const ADDED: ReadonlySet<keyof Perks> = new Set<keyof Perks>([
++  'claimRadius',
++  'troopCap',
++  'extraGather',
++  'extraStone',
++  'fieldHeal',
++  'sureFoot',
++]);
++
++export function joinPerks(parts: readonly Partial<Perks>[]): Perks {
++  const out: Perks = { ...NO_PERKS };
++  for (const p of parts) {
++    for (const k of Object.keys(p) as (keyof Perks)[]) {
++      const v = p[k]!;
++      out[k] = ADDED.has(k) ? out[k] + v : out[k] * v;
++    }
++  }
++  return out;
++}
+diff --git a/domina70/src/config/relics.ts b/domina70/src/config/relics.ts
+new file mode 100644
+index 0000000..b7ce0bd
+--- /dev/null
++++ b/domina70/src/config/relics.ts
+@@ -0,0 +1,43 @@
++import type { Perks } from './perks';
++import type { BossId } from './species';
++
++export type RelicId =
++  | 'garra-anci'
++  | 'escama-real'
++  | 'ferrao-de-ambar'
++  | 'presa-do-mamute'
++  | 'coracao-de-pedra'
++  | 'bolsa-de-cristal'
++  | 'tambor-antigo'
++  | 'marco-de-bronze';
++
++/** O que o chefe deixa ao cair. Vale para o império inteiro até o fim da partida e não acumula repetida. */
++export interface Relic {
++  id: RelicId;
++  /** De quem cai. As dos guardiões são repartidas entre as cavernas da partida. */
++  from: BossId;
++  perks: Partial<Perks>;
++}
++
++export const RELICS: Record<RelicId, Relic> = {
++  /** Feras domadas batem mais forte. */
++  'garra-anci': { id: 'garra-anci', from: 'urso-anciao', perks: { beastDamage: 1.3 } },
++  /** Postos, torres e trono aguentam mais. */
++  'escama-real': { id: 'escama-real', from: 'crocodilo-rei', perks: { siteHurt: 0.78 } },
++  /** O herói bate mais forte. */
++  'ferrao-de-ambar': { id: 'ferrao-de-ambar', from: 'escorpiao-gigante', perks: { heroDamage: 1.35 } },
++  /** Mais soldados no bando. */
++  'presa-do-mamute': { id: 'presa-do-mamute', from: 'mamute', perks: { troopCap: 4 } },
++  /** Construções se consertam mais rápido e atiram mais vezes. */
++  'coracao-de-pedra': { id: 'coracao-de-pedra', from: 'guardiao-de-pedra', perks: { siteRepair: 2, towerWait: 0.8 } },
++  /** Um recurso a mais a cada quatro golpes. */
++  'bolsa-de-cristal': { id: 'bolsa-de-cristal', from: 'guardiao-de-pedra', perks: { extraGather: 0.25 } },
++  /** Tropa e fera andam mais rápido, e o bando se recupera em qualquer lugar. */
++  'tambor-antigo': { id: 'tambor-antigo', from: 'guardiao-de-pedra', perks: { bandSpeed: 1.1, fieldHeal: 0.3 } },
++  /** Postos saem mais baratos. */
++  'marco-de-bronze': { id: 'marco-de-bronze', from: 'guardiao-de-pedra', perks: { postCost: 0.85 } },
++};
++export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
++export function relicsOf(boss: BossId): RelicId[] {
++  return RELIC_IDS.filter((r) => RELICS[r].from === boss);
++}
+diff --git a/domina70/src/config/species.ts b/domina70/src/config/species.ts
+new file mode 100644
+index 0000000..8f2cc01
+--- /dev/null
++++ b/domina70/src/config/species.ts
+@@ -0,0 +1,412 @@
++import { CAVE, DESERT, EARTH, ICE, SAND } from './biomes';
++import type { Perks } from './perks';
++
++export type AnimalId = 'lobo' | 'javali' | 'urso' | 'hiena' | 'crocodilo';
++export type SecretId = 'cervo-branco' | 'leao-dourado' | 'feneco' | 'leopardo-das-neves' | 'pantera';
++export type BossId = 'urso-anciao' | 'crocodilo-rei' | 'escorpiao-gigante' | 'mamute' | 'guardiao-de-pedra';
++export type BeastId = AnimalId | SecretId;
++export type SpeciesId = BeastId | BossId;
++
++interface Creature {
++  /** Biomas onde nasce. */
++  biomes: readonly number[];
++  hp: number;
++  speed: number;
++  radius: number;
++  /** Altura até o ombro, em células, para a tela. */
++  height: number;
++}
++
++/** Fera que se doma. Os números principais valem para o aliado; `wild` é como ela age solta. */
++export interface Beast extends Creature {
++  id: BeastId;
++  role: 'animal' | 'secret';
++  damage: number;
++  attackEverySec: number;
++  reach: number;
++  healPerSec: number;
++  sight: number;
++  /** Até onde se afasta do herói para brigar. */
++  leash: number;
++  tameCost: number;
++  /** Comida ao caçar. Secreto não se caça. */
++  huntFood: number;
++  /** Quanto fica solta em volta do herói: 0 anda colada, 1 anda na beira do bando. */
++  roam: number;
++  trait: Trait;
++  wild: { damage: number; attackEverySec: number; speed: number; calmSpeed: number };
++  /** Só para secreto: vantagem do império enquanto a fera for dele. */
++  perks: Partial<Perks>;
++}
++
++/** Jeito próprio de cada espécie. Valor neutro = não tem o traço. */
++export interface Trait {
++  /** Javali: multiplica o dano em construção, e ele procura construção primeiro. Neutro 1. */
++  siteDamage: number;
++  /** Urso: parte do dano no herói que ele toma no lugar, quando está perto. Neutro 0. */
++  shield: number;
++  /** Hiena: multiplica o dano em quem está com menos da metade da vida. Neutro 1. */
++  finisher: number;
++  /** Crocodilo: segundos em que a mordida prende o alvo, que fica lento. Neutro 0. */
++  hold: number;
++}
++const PLAIN: Trait = { siteDamage: 1, shield: 0, finisher: 1, hold: 0 };
++
++export type AttackShape = 'circle' | 'line';
++
++/** Golpe de chefe. A área aparece `warnSec` antes de doer: dá tempo de sair. */
++export interface BossAttack {
++  id: string;
++  shape: AttackShape;
++  /** Círculo: no pé do alvo ou em volta do próprio chefe. Linha: sempre sai do chefe na direção do alvo. */
++  from: 'target' | 'self';
++  /** A que distância o alvo pode estar. Na linha é também o comprimento. */
++  range: number;
++  /** Raio do círculo ou meia largura da linha. */
++  radius: number;
++  damage: number;
++  warnSec: number;
++  restSec: number;
++  /** Corre pela linha e termina na ponta. */
++  dash: boolean;
++  /** Quem é pego fica lento por este tempo. */
++  slowSec: number;
++}
++
++export interface Boss extends Creature {
++  id: BossId;
++  role: 'boss';
++  /** Chegar mais perto do covil que isto acorda o chefe. */
++  aggro: number;
++  /** Levado mais longe que isto, ele desiste e volta ao covil. */
++  leash: number;
++  attacks: readonly BossAttack[];
++}
++
++const hit = (a: Partial<BossAttack> & Pick<BossAttack, 'id' | 'range' | 'radius' | 'damage'>): BossAttack => ({
++  shape: 'circle',
++  from: 'target',
++  warnSec: 0.8,
++  restSec: 1,
++  dash: false,
++  slowSec: 0,
++  ...a,
++});
++
++export const BEASTS: Record<BeastId, Beast> = {
++  /** Rápido e fiel: o melhor negócio do começo. */
++  lobo: {
++    id: 'lobo',
++    role: 'animal',
++    biomes: [EARTH, ICE, SAND],
++    hp: 55,
++    speed: 7,
++    radius: 0.34,
++    height: 0.85,
++    damage: 7,
++    attackEverySec: 0.55,
++    reach: 0.95,
++    healPerSec: 5,
++    sight: 6.5,
++    leash: 9,
++    tameCost: 6,
++    huntFood: 8,
++    roam: 1,
++    trait: PLAIN,
++    wild: { damage: 4, attackEverySec: 0.9, speed: 3.4, calmSpeed: 0.9 },
++    perks: {},
++  },
++  /** Aríete: procura construção e bate nela com tudo. Contra gente é comum. */
++  javali: {
++    id: 'javali',
++    role: 'animal',
++    biomes: [EARTH, SAND, CAVE],
++    hp: 70,
++    speed: 6,
++    radius: 0.38,
++    height: 0.75,
++    damage: 5,
++    attackEverySec: 0.7,
++    reach: 0.95,
++    healPerSec: 5,
++    sight: 5,
++    leash: 7,
++    tameCost: 8,
++    huntFood: 10,
++    roam: 0.8,
++    trait: { ...PLAIN, siteDamage: 3 },
++    wild: { damage: 5, attackEverySec: 1, speed: 3.6, calmSpeed: 0.7 },
++    perks: {},
++  },
++  /** Guarda-costas: anda colado no herói e toma parte dos golpes no lugar dele. */
++  urso: {
++    id: 'urso',
++    role: 'animal',
++    biomes: [EARTH, ICE, CAVE],
++    hp: 140,
++    speed: 5.6,
++    radius: 0.48,
++    height: 1.1,
++    damage: 10,
++    attackEverySec: 0.95,
++    reach: 1.05,
++    healPerSec: 6,
++    sight: 3.2,
++    leash: 3.5,
++    tameCost: 11,
++    huntFood: 15,
++    roam: 0,
++    trait: { ...PLAIN, shield: 0.4 },
++    wild: { damage: 8, attackEverySec: 1.2, speed: 3, calmSpeed: 0.6 },
++    perks: {},
++  },
++  /** Oportunista: bate muito mais em quem já está ferido. */
++  hiena: {
++    id: 'hiena',
++    role: 'animal',
++    biomes: [DESERT, SAND],
++    hp: 46,
++    speed: 7.2,
++    radius: 0.33,
++    height: 0.8,
++    damage: 6,
++    attackEverySec: 0.55,
++    reach: 0.95,
++    healPerSec: 5,
++    sight: 7,
++    leash: 9.5,
++    tameCost: 5,
++    huntFood: 7,
++    roam: 1,
++    trait: { ...PLAIN, finisher: 1.8 },
++    wild: { damage: 4, attackEverySec: 0.8, speed: 3.6, calmSpeed: 1 },
++    perks: {},
++  },
++  /** Agarra: a mordida é forte e deixa o alvo lento. */
++  crocodilo: {
++    id: 'crocodilo',
++    role: 'animal',
++    biomes: [SAND, DESERT, CAVE],
++    hp: 95,
++    speed: 5.3,
++    radius: 0.42,
++    height: 0.45,
++    damage: 13,
++    attackEverySec: 1.25,
++    reach: 1.05,
++    healPerSec: 5,
++    sight: 4.2,
++    leash: 6,
++    tameCost: 9,
++    huntFood: 12,
++    roam: 0.5,
++    trait: { ...PLAIN, hold: 1 },
++    wild: { damage: 9, attackEverySec: 1.4, speed: 2.8, calmSpeed: 0.5 },
++    perks: {},
++  },
++
++  // Secretos: um por partida no máximo. Fogem de quem corre, aceitam quem chega devagar.
++  /** O bando se cura também longe de casa. */
++  'cervo-branco': {
++    id: 'cervo-branco',
++    role: 'secret',
++    biomes: [EARTH],
++    hp: 80,
++    speed: 7,
++    radius: 0.36,
++    height: 1.15,
++    damage: 7,
++    attackEverySec: 0.7,
++    reach: 1,
++    healPerSec: 6,
++    sight: 4,
++    leash: 6,
++    tameCost: 14,
++    huntFood: 0,
++    roam: 0.4,
++    trait: PLAIN,
++    wild: { damage: 0, attackEverySec: 1, speed: 8, calmSpeed: 0.7 },
++    perks: { fieldHeal: 0.5 },
++  },
++  /** As tropas batem mais forte ao lado dele. */
++  'leao-dourado': {
++    id: 'leao-dourado',
++    role: 'secret',
++    biomes: [SAND],
++    hp: 120,
++    speed: 6.6,
++    radius: 0.42,
++    height: 1,
++    damage: 12,
++    attackEverySec: 0.7,
++    reach: 1,
++    healPerSec: 6,
++    sight: 6,
++    leash: 8,
++    tameCost: 16,
++    huntFood: 0,
++    roam: 0.7,
++    trait: PLAIN,
++    wild: { damage: 0, attackEverySec: 1, speed: 8, calmSpeed: 0.7 },
++    perks: { troopDamage: 1.12 },
++  },
++  /** Fareja: toda coleta rende um pouco mais. */
++  feneco: {
++    id: 'feneco',
++    role: 'secret',
++    biomes: [DESERT],
++    hp: 50,
++    speed: 7.4,
++    radius: 0.26,
++    height: 0.45,
++    damage: 5,
++    attackEverySec: 0.55,
++    reach: 0.9,
++    healPerSec: 6,
++    sight: 4,
++    leash: 6,
++    tameCost: 12,
++    huntFood: 0,
++    roam: 0.6,
++    trait: PLAIN,
++    wild: { damage: 0, attackEverySec: 1, speed: 8.4, calmSpeed: 0.9 },
++    perks: { extraGather: 0.2 },
++  },
++  /** Pé firme no gelo e passo mais leve para o herói. */
++  'leopardo-das-neves': {
++    id: 'leopardo-das-neves',
++    role: 'secret',
++    biomes: [ICE],
++    hp: 90,
++    speed: 7.4,
++    radius: 0.36,
++    height: 0.75,
++    damage: 10,
++    attackEverySec: 0.6,
++    reach: 1,
++    healPerSec: 6,
++    sight: 6.5,
++    leash: 9,
++    tameCost: 15,
++    huntFood: 0,
++    roam: 0.8,
++    trait: PLAIN,
++    wild: { damage: 0, attackEverySec: 1, speed: 8.4, calmSpeed: 0.8 },
++    perks: { heroSpeed: 1.06, sureFoot: 1 },
++  },
++  /** O golpe do herói fica mais forte. */
++  pantera: {
++    id: 'pantera',
++    role: 'secret',
++    biomes: [CAVE],
++    hp: 90,
++    speed: 7.4,
++    radius: 0.36,
++    height: 0.78,
++    damage: 12,
++    attackEverySec: 0.6,
++    reach: 1,
++    healPerSec: 6,
++    sight: 6.5,
++    leash: 9,
++    tameCost: 15,
++    huntFood: 0,
++    roam: 0.8,
++    trait: PLAIN,
++    wild: { damage: 0, attackEverySec: 1, speed: 8.4, calmSpeed: 0.8 },
++    perks: { heroDamage: 1.2 },
++  },
++};
++
++export const BOSSES: Record<BossId, Boss> = {
++  'urso-anciao': {
++    id: 'urso-anciao',
++    role: 'boss',
++    biomes: [EARTH],
++    hp: 900,
++    speed: 3.8,
++    radius: 0.85,
++    height: 1.9,
++    aggro: 3.2,
++    leash: 7.5,
++    attacks: [
++      hit({ id: 'patada', range: 2.6, radius: 1.5, damage: 24 }),
++      hit({ id: 'urro', from: 'self', range: 3, radius: 2.9, damage: 18, warnSec: 1.1, restSec: 1.4 }),
++    ],
++  },
++  'crocodilo-rei': {
++    id: 'crocodilo-rei',
++    role: 'boss',
++    biomes: [SAND],
++    hp: 900,
++    speed: 3.6,
++    radius: 0.8,
++    height: 0.9,
++    aggro: 3.2,
++    leash: 7.5,
++    attacks: [
++      hit({ id: 'bote', shape: 'line', range: 5, radius: 0.9, damage: 26, warnSec: 0.9, restSec: 1.3, dash: true }),
++      hit({ id: 'rabada', from: 'self', range: 2.6, radius: 2.5, damage: 18, warnSec: 0.8 }),
++    ],
++  },
++  'escorpiao-gigante': {
++    id: 'escorpiao-gigante',
++    role: 'boss',
++    biomes: [DESERT],
++    hp: 820,
++    speed: 4.1,
++    radius: 0.8,
++    height: 1.1,
++    aggro: 3.4,
++    leash: 7.5,
++    attacks: [
++      hit({ id: 'ferroada', range: 4.4, radius: 1.15, damage: 20, warnSec: 0.75, restSec: 0.9, slowSec: 1.4 }),
++      hit({ id: 'pincas', range: 2.4, radius: 1.6, damage: 22, warnSec: 0.85, restSec: 1.1 }),
++    ],
++  },
++  mamute: {
++    id: 'mamute',
++    role: 'boss',
++    biomes: [ICE],
++    hp: 1100,
++    speed: 3.4,
++    radius: 1,
++    height: 2.4,
++    aggro: 3.4,
++    leash: 8,
++    attacks: [
++      hit({ id: 'investida', shape: 'line', range: 6.5, radius: 1.15, damage: 28, warnSec: 1.1, restSec: 1.6, dash: true }),
++      hit({ id: 'pisada', from: 'self', range: 3, radius: 3, damage: 20, warnSec: 1, restSec: 1.2 }),
++    ],
++  },
++  'guardiao-de-pedra': {
++    id: 'guardiao-de-pedra',
++    role: 'boss',
++    biomes: [CAVE],
++    hp: 700,
++    speed: 3,
++    radius: 0.85,
++    height: 2,
++    aggro: 3.6,
++    leash: 6.5,
++    attacks: [
++      hit({ id: 'murro', range: 2.8, radius: 1.6, damage: 22, warnSec: 0.85, restSec: 1.1 }),
++      hit({ id: 'tremor', shape: 'line', range: 6, radius: 0.9, damage: 20, warnSec: 1, restSec: 1.3 }),
++    ],
++  },
++};
++
++export type Species = Beast | Boss;
++export const SPECIES: Record<SpeciesId, Species> = { ...BEASTS, ...BOSSES };
++
++export const ANIMAL_IDS = (Object.keys(BEASTS) as BeastId[]).filter((k) => BEASTS[k].role === 'animal') as AnimalId[];
++export const SECRET_IDS = (Object.keys(BEASTS) as BeastId[]).filter((k) => BEASTS[k].role === 'secret') as SecretId[];
++export const BOSS_IDS = Object.keys(BOSSES) as BossId[];
++
++export function isSecret(id: SpeciesId | null): id is SecretId {
++  return id !== null && SPECIES[id].role === 'secret';
++}
++/** Chefe de cada bioma: um por região, e o guardião nas cavernas. */
++export function bossOf(biome: number): BossId {
++  return BOSS_IDS.find((b) => BOSSES[b].biomes.includes(biome))!;
++}
+diff --git a/domina70/src/config/troops.ts b/domina70/src/config/troops.ts
+new file mode 100644
+index 0000000..8022311
+--- /dev/null
++++ b/domina70/src/config/troops.ts
+@@ -0,0 +1,63 @@
++export type TroopId = 'lanceiro' | 'arqueiro' | 'guarda';
++
++/** Custo, limite e coleta são iguais para todos e ficam em `BALANCE.soldier`. */
++export interface Troop {
++  id: TroopId;
++  hp: number;
++  speed: number;
++  radius: number;
++  damage: number;
++  attackEverySec: number;
++  reach: number;
++  healPerSec: number;
++  /** Até onde enxerga um alvo, e até onde se afasta do herói para brigar. */
++  sight: number;
++  leash: number;
++  /** Ataca de longe: cada golpe é um tiro (evento `arrow`). */
++  ranged: boolean;
++}
++
++export const TROOPS: Record<TroopId, Troop> = {
++  lanceiro: {
++    id: 'lanceiro',
++    hp: 42,
++    speed: 5.7,
++    radius: 0.3,
++    damage: 5,
++    attackEverySec: 0.7,
++    reach: 0.95,
++    healPerSec: 4,
++    sight: 4.2,
++    leash: 6,
++    ranged: false,
++  },
++  arqueiro: {
++    id: 'arqueiro',
++    hp: 28,
++    speed: 5.7,
++    radius: 0.28,
++    damage: 5,
++    attackEverySec: 1,
++    reach: 3.8,
++    healPerSec: 4,
++    sight: 5,
++    leash: 6.5,
++    ranged: true,
++  },
++  guarda: {
++    id: 'guarda',
++    hp: 78,
++    speed: 5.4,
++    radius: 0.33,
++    damage: 6,
++    attackEverySec: 0.75,
++    reach: 1,
++    healPerSec: 5,
++    sight: 4,
++    leash: 5.5,
++    ranged: false,
++  },
++};
++
++/** Um arqueiro a cada três recrutas. Com muitos postos, um guarda a cada quatro. */
++export const RECRUIT_ORDER = { archerEvery: 3, guardEvery: 4, guardPosts: 8 };
+diff --git a/domina70/src/sim/boss.ts b/domina70/src/sim/boss.ts
+new file mode 100644
+index 0000000..2c3a7c4
+--- /dev/null
++++ b/domina70/src/sim/boss.ts
+@@ -0,0 +1,209 @@
++import { TICK_RATE } from '../config/balance';
++import { BOSSES, type BossAttack } from '../config/species';
++import type { SpatialGrid } from './grid';
++import { hurt } from './combat';
++import { refreshPerks } from './perks';
++import { move, ticks, walkTo } from './units';
++import { NEUTRAL, type BossState, type Match, type Unit } from './types';
++
++/**
++ * Chefe: dorme no covil, acorda com quem chega perto ou bate, e só ataca com golpe avisado.
++ * Levado longe ou sem ninguém por perto, volta ao covil e se cura.
++ */
++export function stepBoss(m: Match, grid: SpatialGrid, u: Unit): void {
++  const c = BOSSES[u.species as keyof typeof BOSSES];
++  if (u.mood === 'home') {
++    u.hp = Math.min(u.maxHp, u.hp + (u.maxHp * m.cfg.boss.healShare) / TICK_RATE);
++    const left2 = (u.x - u.homeX) * (u.x - u.homeX) + (u.y - u.homeY) * (u.y - u.homeY);
++    // Preso no caminho: depois de um tempo aparece de volta no covil.
++    if (left2 > 0.2 && m.tick < u.moodUntil) {
++      walkTo(m, u, u.homeX, u.homeY, c.speed);
++      return;
++    }
++    u.x = u.homeX;
++    u.y = u.homeY;
++    u.mood = 'calm';
++    stateOf(m, u).dealt.fill(0);
++    return;
++  }
++  if (u.mood !== 'angry') {
++    move(m, u, 0, 0);
++    if (u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + (u.maxHp * m.cfg.boss.healShare) / TICK_RATE);
++    if ((m.tick + u.id) % 5 !== 0) return;
++    const near = pick(grid, u, c.aggro);
++    if (near) wake(m, u, near);
++    return;
++  }
++
++  if (u.cast) {
++    move(m, u, 0, 0);
++    if (m.tick >= u.cast.at) strike(m, grid, u);
++    return;
++  }
++  if (m.tick < u.dashUntil) {
++    // Corrida do golpe em linha: chega na ponta no fim do tempo.
++    const left = u.dashUntil - m.tick;
++    move(m, u, ((u.goX - u.x) / left) * TICK_RATE, ((u.goY - u.y) / left) * TICK_RATE);
++    return;
++  }
++  const away2 = (u.x - u.homeX) * (u.x - u.homeX) + (u.y - u.homeY) * (u.y - u.homeY);
++  const foe = pick(grid, u, c.leash);
++  if (foe) u.moodUntil = m.tick + ticks(m.cfg.boss.giveUpSec);
++  if (away2 > c.leash * c.leash || m.tick >= u.moodUntil) {
++    goHome(m, u);
++    return;
++  }
++  if (!foe) {
++    move(m, u, 0, 0);
++    return;
++  }
++  const dx = foe.x - u.x;
++  const dy = foe.y - u.y;
++  const d = Math.sqrt(dx * dx + dy * dy);
++  if (Math.abs(dx) > 0.2) u.face = dx > 0 ? 1 : -1;
++  if (m.tick >= u.readyAt) {
++    const usable = c.attacks.filter((a) => (a.from === 'self' ? d <= a.radius - 0.2 : d <= a.range));
++    if (usable.length) {
++      announce(m, u, usable[m.rng.int(usable.length)], foe, d);
++      return;
++    }
++  }
++  if (d > u.radius + foe.radius + 0.4) walkTo(m, u, foe.x, foe.y, c.speed);
++  else move(m, u, 0, 0);
++}
++
++export function stateOf(m: Match, u: Unit): BossState {
++  return m.bosses.find((b) => b.unit === u.id)!;
++}
++
++/** Alvo do chefe: o herói mais perto; sem herói, quem estiver mais perto. */
++function pick(grid: SpatialGrid, u: Unit, r: number): Unit | null {
++  let best: Unit | null = null;
++  let bestD = Infinity;
++  grid.forNear(u.x, u.y, r, (o, d2) => {
++    if (o.owner === NEUTRAL) return;
++    const d = o.kind === 'hero' ? d2 : d2 + 100;
++    if (d < bestD) {
++      bestD = d;
++      best = o;
++    }
++  });
++  return best;
++}
++
++export function wake(m: Match, u: Unit, by: Unit): void {
++  if (u.mood !== 'calm') return;
++  u.mood = 'angry';
++  u.moodUntil = m.tick + ticks(m.cfg.boss.giveUpSec);
++  u.readyAt = m.tick + ticks(m.cfg.boss.turnSec);
++  const s = stateOf(m, u);
++  m.events.push({ type: 'bossWake', empire: by.owner, unit: u.id, species: s.species, x: u.x, y: u.y });
++}
++
++function goHome(m: Match, u: Unit): void {
++  u.mood = 'home';
++  u.cast = null;
++  u.repathAt = 0;
++  u.path = null;
++  u.moodUntil = m.tick + ticks(m.cfg.boss.homeSec);
++  m.events.push({ type: 'bossHome', unit: u.id, species: stateOf(m, u).species });
++}
++
++/** Marca a área no chão. Quem sair antes da hora não leva nada. */
++function announce(m: Match, u: Unit, a: BossAttack, foe: Unit, d: number): void {
++  let x = u.x;
++  let y = u.y;
++  let x2 = u.x;
++  let y2 = u.y;
++  if (a.shape === 'line') {
++    // A linha para na primeira pedra ou água.
++    const nx = d > 0.01 ? (foe.x - u.x) / d : 0;
++    const ny = d > 0.01 ? (foe.y - u.y) / d : 1;
++    let len = 0;
++    while (len < a.range && m.paths.walkable(u.x + nx * (len + 0.5), u.y + ny * (len + 0.5))) len += 0.5;
++    x2 = u.x + nx * len;
++    y2 = u.y + ny * len;
++  } else if (a.from === 'target') {
++    x = x2 = foe.x;
++    y = y2 = foe.y;
++  }
++  u.cast = { attack: a.id, shape: a.shape, x, y, x2, y2, radius: a.radius, from: m.tick, at: m.tick + ticks(a.warnSec) };
++  m.events.push({
++    type: 'warn',
++    unit: u.id,
++    species: stateOf(m, u).species,
++    attack: a.id,
++    shape: a.shape,
++    x,
++    y,
++    x2,
++    y2,
++    radius: a.radius,
++    sec: a.warnSec,
++  });
++}
++
++function strike(m: Match, grid: SpatialGrid, u: Unit): void {
++  const k = u.cast!;
++  const c = BOSSES[u.species as keyof typeof BOSSES];
++  const a = c.attacks.find((o) => o.id === k.attack)!;
++  u.cast = null;
++  u.readyAt = m.tick + ticks(a.restSec);
++  const reach = Math.sqrt((k.x2 - k.x) * (k.x2 - k.x) + (k.y2 - k.y) * (k.y2 - k.y)) + k.radius;
++  const hits: Unit[] = [];
++  grid.forNear(k.x, k.y, reach, (o) => {
++    if (o.owner !== NEUTRAL && inArea(k, o.x, o.y)) hits.push(o);
++  });
++  m.events.push({
++    type: 'strike',
++    unit: u.id,
++    species: c.id,
++    attack: a.id,
++    shape: a.shape,
++    x: k.x,
++    y: k.y,
++    x2: k.x2,
++    y2: k.y2,
++    radius: k.radius,
++    hits: hits.map((o) => o.id),
++  });
++  for (const o of hits) {
++    if (!o.alive) continue;
++    if (a.slowSec > 0) o.slowUntil = Math.max(o.slowUntil, m.tick + ticks(a.slowSec));
++    hurt(m, o, NEUTRAL, a.damage, u.id, u.x, u.y);
++  }
++  if (a.dash) {
++    u.goX = k.x2;
++    u.goY = k.y2;
++    u.dashUntil = m.tick + ticks(m.cfg.boss.dashSec);
++  }
++}
++
++/** O ponto está dentro da área do golpe? Serve também aos bots e à tela. */
++export function inArea(k: { x: number; y: number; x2: number; y2: number; radius: number }, x: number, y: number, slack = 0): boolean {
++  const dx = k.x2 - k.x;
++  const dy = k.y2 - k.y;
++  const len2 = dx * dx + dy * dy;
++  const t = len2 > 1e-6 ? Math.min(1, Math.max(0, ((x - k.x) * dx + (y - k.y) * dy) / len2)) : 0;
++  const px = k.x + dx * t;
++  const py = k.y + dy * t;
++  const r = k.radius + slack;
++  return (x - px) * (x - px) + (y - py) * (y - py) <= r * r;
++}
++
++/** Caiu: a relíquia vai para o império que mais bateu nesta luta. */
++export function fell(m: Match, u: Unit, by: Unit): void {
++  const s = stateOf(m, u);
++  let winner = by.owner;
++  for (const e of m.empires) if (e.alive && s.dealt[e.id] > (s.dealt[winner] ?? 0)) winner = e.id;
++  u.alive = false;
++  u.hp = 0;
++  u.cast = null;
++  s.downBy = winner;
++  const e = m.empires[winner];
++  e.stats.bosses++;
++  if (!e.relics.includes(s.relic)) e.relics.push(s.relic);
++  refreshPerks(e);
++  m.events.push({ type: 'bossDown', empire: winner, unit: u.id, species: s.species, x: u.x, y: u.y, relic: s.relic });
++  m.events.push({ type: 'relic', empire: winner, relic: s.relic, species: s.species, x: u.x, y: u.y });
++}
+diff --git a/domina70/src/sim/caves.ts b/domina70/src/sim/caves.ts
+new file mode 100644
+index 0000000..08f1bf1
+--- /dev/null
++++ b/domina70/src/sim/caves.ts
+@@ -0,0 +1,179 @@
++import type { Balance } from '../config/balance';
++import { valueNoise, type Rng } from './rng';
++import { LAND, MOUNTAIN, SURFACE, type Cave, type GameMap, type Point } from './types';
++
++/** Onde cada gruta fica na grade: em colunas e linhas abaixo da superfície, separadas por rocha. */
++export function caveBoxes(count: number, w: number, landH: number, c: Balance['cave']): { h: number; boxes: Cave['box'][] } {
++  const cols = Math.max(1, Math.floor((w + c.gap - 4) / (c.w + c.gap)));
++  const rows = Math.ceil(count / cols);
++  const left = Math.floor((w - (cols * c.w + (cols - 1) * c.gap)) / 2);
++  const boxes = Array.from({ length: count }, (_, i) => {
++    const x0 = left + (i % cols) * (c.w + c.gap);
++    const y0 = landH + c.gap + Math.floor(i / cols) * (c.h + c.gap);
++    return { x0, y0, x1: x0 + c.w, y1: y0 + c.h };
++  });
++  return { h: landH + c.gap + rows * (c.h + c.gap), boxes };
++}
++
++export interface Interior {
++  exit: Point;
++  inside: Point;
++  chest: Point;
++  guardian: Point;
++  /** Salas do caminho, onde ficam recursos e feras, e o fundo escondido. */
++  rooms: Point[];
++  nook: Point;
++}
++
++/**
++ * Escava a gruta: entrada embaixo, salas em zigue-zague, um beco escondido e a sala do tesouro em cima.
++ * Devolve null se o baú ficou sem caminho.
++ */
++export function carveCave(terrain: Uint8Array, w: number, box: Cave['box'], seed: number, rng: Rng): Interior | null {
++  const bw = box.x1 - box.x0;
++  const bh = box.y1 - box.y0;
++  const flip = rng.chance(0.5);
++  const at = (fx: number, fy: number, jitter: number): Point => ({
++    x: box.x0 + bw * (flip ? 1 - fx : fx) + rng.range(-jitter, jitter),
++    y: box.y0 + bh * fy + rng.range(-jitter, jitter),
++  });
++  const inBox = (x: number, y: number) => x > box.x0 && y > box.y0 && x < box.x1 - 1 && y < box.y1 - 1;
++  const dig = (cx: number, cy: number, r: number) => {
++    for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) {
++      for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
++        if (!inBox(x, y)) continue;
++        const rough = (valueNoise(seed + 5, x * 0.45, y * 0.45) - 0.5) * 1.5;
++        const dx = x + 0.5 - cx;
++        const dy = y + 0.5 - cy;
++        if (dx * dx + dy * dy < (r + rough) * (r + rough)) terrain[y * w + x] = LAND;
++      }
++    }
++  };
++  const tunnel = (a: Point, b: Point, r: number) => {
++    const dx = b.x - a.x;
++    const dy = b.y - a.y;
++    const len = Math.sqrt(dx * dx + dy * dy);
++    const steps = Math.ceil(len);
++    // Curva de leve para um lado, como passagem de gruta.
++    const bend = rng.range(-2, 2);
++    for (let i = 0; i <= steps; i++) {
++      const t = i / steps;
++      const off = 4 * t * (1 - t) * bend;
++      dig(a.x + dx * t - (dy / len) * off, a.y + dy * t + (dx / len) * off, r);
++    }
++  };
++
++  const exit = { x: Math.floor(box.x0 + bw / 2) + 0.5, y: box.y1 - 2 + 0.5 };
++  const foyer = { x: exit.x, y: exit.y - 3.4 };
++  const a = at(0.24, 0.64, 0.8);
++  const b = at(0.76, 0.55, 0.8);
++  const c = at(0.27, 0.34, 0.8);
++  const vault = at(0.6, 0.16, 0.6);
++  const nook = at(0.86, 0.3, 0.4);
++  dig(foyer.x, foyer.y, 2.9);
++  dig(a.x, a.y, 3.3);
++  dig(b.x, b.y, 3.5);
++  dig(c.x, c.y, 3.2);
++  dig(vault.x, vault.y, 3.9);
++  dig(nook.x, nook.y, 2.1);
++  tunnel(foyer, a, 1.5);
++  tunnel(foyer, b, 1.5);
++  tunnel(a, c, 1.5);
++  tunnel(b, c, 1.4);
++  tunnel(c, vault, 1.6);
++  tunnel(b, nook, 1.1);
++  // Boca reta: uma passagem de três células, com rocha dos dois lados.
++  for (let y = Math.floor(foyer.y); y <= exit.y; y++) {
++    for (let x = Math.floor(exit.x) - 1; x <= Math.floor(exit.x) + 1; x++) {
++      if (y < Math.floor(exit.y) || x === Math.floor(exit.x)) terrain[y * w + x] = LAND;
++    }
++  }
++  for (const side of [-1, 1]) terrain[Math.floor(exit.y) * w + Math.floor(exit.x) + side] = MOUNTAIN;
++
++  const reached = flood(terrain, w, box, Math.floor(exit.y) * w + Math.floor(exit.x));
++  for (let y = box.y0; y < box.y1; y++) {
++    for (let x = box.x0; x < box.x1; x++) if (!reached.has(y * w + x)) terrain[y * w + x] = MOUNTAIN;
++  }
++  const open = (p: Point): Point | null => {
++    for (let r = 0; r <= 3; r++) {
++      for (let dy = -r; dy <= r; dy++) {
++        for (let dx = -r; dx <= r; dx++) {
++          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
++          const x = Math.floor(p.x) + dx;
++          const y = Math.floor(p.y) + dy;
++          if (reached.has(y * w + x)) return { x: x + 0.5, y: y + 0.5 };
++        }
++      }
++    }
++    return null;
++  };
++  const chest = open({ x: vault.x, y: vault.y - 1.6 });
++  const guardian = open({ x: vault.x, y: vault.y + 0.9 });
++  const inside = { x: exit.x, y: exit.y - 1.8 };
++  const rooms = [a, b, c].map(open);
++  const deep = open(nook);
++  if (!chest || !guardian || !deep || !reached.has(Math.floor(inside.y) * w + Math.floor(inside.x))) return null;
++  if (rooms.some((r) => r === null)) return null;
++  return { exit, inside, chest, guardian, rooms: rooms as Point[], nook: deep };
++}
++
++function flood(terrain: Uint8Array, w: number, box: Cave['box'], from: number): Set<number> {
++  const seen = new Set<number>([from]);
++  const stack = [from];
++  while (stack.length) {
++    const c = stack.pop()!;
++    for (const n of [c - 1, c + 1, c - w, c + w]) {
++      const x = n % w;
++      const y = (n - x) / w;
++      if (x < box.x0 || y < box.y0 || x >= box.x1 || y >= box.y1) continue;
++      if (terrain[n] !== LAND || seen.has(n)) continue;
++      seen.add(n);
++      stack.push(n);
++    }
++  }
++  return seen;
++}
++
++/** Em que zona está um ponto: SURFACE ou o id da caverna. */
++export function zoneAt(map: GameMap, x: number, y: number): number {
++  if (y < map.landH) return SURFACE;
++  for (const c of map.caves) if (x >= c.box.x0 && x < c.box.x1 && y >= c.box.y0 && y < c.box.y1) return c.id;
++  return SURFACE;
++}
++
++/**
++ * Próximo passo para ir de um ponto a outro. Na mesma zona é o próprio destino; de uma zona
++ * para outra é a passagem mais à frente: primeiro a saída de onde está, depois a boca da outra.
++ */
++export function towards(map: GameMap, x: number, y: number, tx: number, ty: number): Point {
++  if (y < map.landH && ty < map.landH) return { x: tx, y: ty };
++  const here = zoneAt(map, x, y);
++  const there = zoneAt(map, tx, ty);
++  if (here === there) return { x: tx, y: ty };
++  return here === SURFACE ? map.caves[there].door : map.caves[here].exit;
++}
++
++/** Distância de caminhada, contando a passagem pela boca quando as zonas são diferentes. */
++export function travelDistance(map: GameMap, x: number, y: number, tx: number, ty: number): number {
++  const line = (ax: number, ay: number, bx: number, by: number) => Math.sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
++  if (y < map.landH && ty < map.landH) return line(x, y, tx, ty);
++  const here = zoneAt(map, x, y);
++  const there = zoneAt(map, tx, ty);
++  if (here === there) return line(x, y, tx, ty);
++  let total = 0;
++  let px = x;
++  let py = y;
++  if (here !== SURFACE) {
++    const c = map.caves[here];
++    total += line(px, py, c.exit.x, c.exit.y);
++    px = c.outside.x;
++    py = c.outside.y;
++  }
++  if (there !== SURFACE) {
++    const c = map.caves[there];
++    total += line(px, py, c.door.x, c.door.y);
++    px = c.inside.x;
++    py = c.inside.y;
++  }
++  return total + line(px, py, tx, ty);
++}
+diff --git a/domina70/src/sim/map.ts b/domina70/src/sim/map.ts
+index fbafd9c..6fcbd75 100644
+--- a/domina70/src/sim/map.ts
++++ b/domina70/src/sim/map.ts
+@@ -1,13 +1,42 @@
+ import type { Balance } from '../config/balance';
++import { BIOMES } from '../config/biomes';
++import { BEASTS, bossOf, SECRET_IDS, ANIMAL_IDS, type AnimalId } from '../config/species';
++import { carveCave, caveBoxes } from './caves';
+ import { Rng, valueNoise } from './rng';
+-import { LAND, MOUNTAIN, WATER, type GameMap, type ResourceKind } from './types';
++import {
++  CAVE,
++  DESERT,
++  EARTH,
++  FROZEN,
++  ICE,
++  LAND,
++  MOUNTAIN,
++  SAND,
++  SURFACE,
++  WATER,
++  type Cave,
++  type GameMap,
++  type Lair,
++  type Point,
++  type ResourceKind,
++} from './types';
++
++type Spot = { cx: number; cy: number };
++/** Só a superfície, enquanto o mapa é montado. */
++interface Land {
++  w: number;
++  h: number;
++  terrain: Uint8Array;
++  biome: Uint8Array;
++}
+ 
+ /**
+- * Gera o mapa do rio: borda de água, rio de cima a baixo com passagens, mesas de pedra,
+- * terrenos marcados espalhados por igual e recursos perto de cada um.
++ * Gera o mapa: quatro biomas em regiões inteiras, rio de cima a baixo com passagens, mesas de pedra,
++ * covis de chefe, bocas de caverna, terrenos marcados espalhados por igual e recursos perto de cada um.
++ * As grutas ficam na mesma grade, abaixo de `landH`.
+  */
+ export function generateMap(seed: number, empires: number, cfg: Balance): GameMap {
+-  for (let attempt = 0; attempt < 40; attempt++) {
++  for (let attempt = 0; attempt < 60; attempt++) {
+     const map = tryGenerate(seed + attempt * 7919, empires, cfg);
+     if (map) return { ...map, seed };
+   }
+@@ -20,28 +49,170 @@ function tryGenerate(seed: number, empires: number, cfg: Balance): GameMap | nul
+   const w = Math.round(Math.sqrt(area * m.aspect));
+   const h = Math.round(w / m.aspect);
+   const rng = new Rng(seed);
+-  const terrain = carveTerrain(seed, w, h, m);
+-  keepLargestLand(terrain, w, h);
++  const biome = paintBiomes(seed, w, h, m, rng);
++  const land: Land = { w, h, biome, terrain: carveTerrain(seed, w, h, m, biome) };
++  keepReachable(land);
++  // Tronos primeiro, o mais longe possível uns dos outros. Covis e cavernas se ajeitam depois, longe deles.
++  const seats = pickThrones(land, placeSites(land, cfg, rng, [], [], []), empires, cfg);
++  if (!seats) return null;
++  // Mapa pequeno, com poucos impérios, aceita ficar sem algum covil ou caverna.
++  const full = empires >= 6;
++  const lairs = placeLairs(land, seats, cfg, rng);
++  if (full && lairs.length < 4) return null;
++  const doors = placeDoors(land, seats, lairs, Math.max(cfg.cave.min, Math.round(empires * cfg.cave.perEmpire)), cfg, rng);
++  if (full && doors.length < cfg.cave.min) return null;
++  keepReachable(land);
++  if (lairs.some((l) => at(land, l.x, l.y) !== LAND) || doors.some((d) => at(land, d.x, d.y + 1) !== LAND)) return null;
+ 
++  const count = [0, 0, 0, 0];
+   let conquerable = 0;
+-  for (let i = 0; i < terrain.length; i++) if (terrain[i] === LAND) conquerable++;
+-  if (conquerable < w * h * 0.62) return null;
++  for (let i = 0; i < land.terrain.length; i++) {
++    if (land.terrain[i] !== LAND) continue;
++    conquerable++;
++    count[biome[i]]++;
++  }
++  if (conquerable < w * h * 0.6) return null;
++  if (full && count.some((c) => c < conquerable * m.biomeMinShare)) return null;
+ 
+-  const sites = placeSites(terrain, w, h, cfg, rng);
++  const sites = placeSites(land, cfg, rng, seats, lairs, doors);
+   if (sites.length < empires * 3) return null;
+-  if (coverage(terrain, w, h, sites, cfg.post.claimRadius) < 0.96) return null;
+-
+-  const thrones = pickThrones(sites, empires, w, h);
+-  if (!thrones) return null;
+-  rng.shuffle(thrones);
++  if (coverage(land.terrain, w, h, sites, cfg.post.claimRadius) < 0.96) return null;
++  // Os tronos são os primeiros da lista de terrenos.
++  const thrones = rng.shuffle(seats.map((_, i) => i));
+ 
+-  const nodes = placeNodes(terrain, w, h, sites, thrones, cfg, rng);
+-  const dens = placeDens(terrain, w, h, sites, thrones, rng);
++  const nodes = placeNodes(land, sites, thrones, cfg, rng, lairs, doors);
++  const dens = placeDens(land, sites, thrones, rng, lairs, doors);
+   if (dens.length < empires) return null;
+-  return { seed, w, h, terrain, conquerable, sites, thrones, nodes, dens };
++  const hides = placeHides(land, sites, thrones, cfg, rng, lairs, doors);
++
++  // Daqui para baixo, as grutas.
++  const under = caveBoxes(doors.length, w, h, cfg.cave);
++  const terrain = new Uint8Array(w * under.h).fill(MOUNTAIN);
++  terrain.set(land.terrain);
++  const zones = new Uint8Array(w * under.h).fill(CAVE);
++  zones.set(biome);
++  const caves: Cave[] = [];
++  for (let id = 0; id < doors.length; id++) {
++    const box = under.boxes[id];
++    const inner = carveCave(terrain, w, box, seed + 101 * (id + 1), rng);
++    if (!inner) return null;
++    const door = doors[id];
++    caves.push({
++      id,
++      biome: biome[Math.floor(door.y) * w + Math.floor(door.x)],
++      door,
++      outside: { x: door.x, y: door.y + cfg.cave.landing },
++      exit: inner.exit,
++      inside: inner.inside,
++      box,
++      chest: inner.chest,
++    });
++    lairs.push({ ...inner.guardian, boss: bossOf(CAVE), biome: CAVE, cave: id });
++    furnish(terrain, w, box, inner.rooms, [inner.guardian, inner.chest, inner.exit, inner.inside], cfg, rng, nodes, dens);
++    // Dois esconderijos por gruta: o beco e a sala do outro lado, para onde fugir.
++    const secret = SECRET_IDS.find((s) => BEASTS[s].biomes.includes(CAVE))!;
++    hides.push({ ...inner.nook, species: secret }, { ...inner.rooms[2], species: secret });
++  }
++  return { seed, w, h: under.h, landH: h, terrain, biome: zones, conquerable, sites, thrones, nodes, dens, caves, lairs, hides };
++}
++
++function at(land: Land, x: number, y: number): number {
++  const cx = Math.floor(x);
++  const cy = Math.floor(y);
++  return cx < 0 || cy < 0 || cx >= land.w || cy >= land.h ? WATER : land.terrain[cy * land.w + cx];
++}
++function walkable(t: number): boolean {
++  return t === LAND || t === FROZEN;
++}
++function apart(list: readonly Point[], x: number, y: number, min: number): boolean {
++  return list.every((p) => (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) >= min * min);
++}
++
++/** Um bioma por quadrante, com a fronteira entortada por ruído. Gelo e deserto ficam em cantos opostos. */
++function paintBiomes(seed: number, w: number, h: number, m: Balance['map'], rng: Rng): Uint8Array {
++  const ice = rng.int(4);
++  const mild = rng.chance(0.5) ? [EARTH, SAND] : [SAND, EARTH];
++  const anchors = [0, 1, 2, 3].map((q) => ({
++    x: (q % 2 ? 0.74 : 0.26) + rng.range(-0.05, 0.05),
++    y: (q > 1 ? 0.74 : 0.26) + rng.range(-0.05, 0.05),
++    biome: q === ice ? ICE : q === 3 - ice ? DESERT : mild.pop()!,
++  }));
++  const wave = (s: number, x: number, y: number, k: number) => (valueNoise(seed + s, x * k, y * k) - 0.5) * 2;
++  const out = new Uint8Array(w * h);
++  for (let y = 0; y < h; y++) {
++    for (let x = 0; x < w; x++) {
++      const px = x + 0.5 + wave(71, x, y, m.biomeWarpScale) * m.biomeWarp + wave(73, x, y, m.biomeRagScale) * m.biomeRag;
++      const py = y + 0.5 + wave(79, x, y, m.biomeWarpScale) * m.biomeWarp + wave(83, x, y, m.biomeRagScale) * m.biomeRag;
++      let best = Infinity;
++      for (const a of anchors) {
++        const dx = px / w - a.x;
++        const dy = py / h - a.y;
++        const d = dx * dx + dy * dy;
++        if (d < best) {
++          best = d;
++          out[y * w + x] = a.biome;
++        }
++      }
++    }
++  }
++  joinRegions(out, w, h);
++  return out;
+ }
+ 
+-function carveTerrain(seed: number, w: number, h: number, m: Balance['map']): Uint8Array {
++/** Cada bioma vira uma região só: ilhas soltas passam para o vizinho. */
++function joinRegions(biome: Uint8Array, w: number, h: number): void {
++  const region = new Int32Array(w * h).fill(-1);
++  const size: number[] = [];
++  const stack: number[] = [];
++  const around = (c: number, visit: (n: number) => void) => {
++    const x = c % w;
++    if (x > 0) visit(c - 1);
++    if (x < w - 1) visit(c + 1);
++    if (c >= w) visit(c - w);
++    if (c < w * (h - 1)) visit(c + w);
++  };
++  const main = new Map<number, number>();
++  for (let i = 0; i < biome.length; i++) {
++    if (region[i] !== -1) continue;
++    const id = size.length;
++    size.push(0);
++    region[i] = id;
++    stack.push(i);
++    while (stack.length) {
++      const c = stack.pop()!;
++      size[id]++;
++      around(c, (n) => {
++        if (region[n] !== -1 || biome[n] !== biome[i]) return;
++        region[n] = id;
++        stack.push(n);
++      });
++    }
++    const top = main.get(biome[i]);
++    if (top === undefined || size[id] > size[top]) main.set(biome[i], id);
++  }
++  // Onda a partir das regiões principais, cobrindo as ilhas.
++  let wave: number[] = [];
++  const done = new Uint8Array(w * h);
++  for (let i = 0; i < biome.length; i++) {
++    if (main.get(biome[i]) !== region[i]) continue;
++    done[i] = 1;
++    wave.push(i);
++  }
++  while (wave.length) {
++    const next: number[] = [];
++    for (const c of wave) {
++      around(c, (n) => {
++        if (done[n]) return;
++        done[n] = 1;
++        biome[n] = biome[c];
++        next.push(n);
++      });
++    }
++    wave = next;
++  }
++}
++
++function carveTerrain(seed: number, w: number, h: number, m: Balance['map'], biome: Uint8Array): Uint8Array {
+   const terrain = new Uint8Array(w * h);
+   const riverX = (y: number) => w * 0.5 + (valueNoise(seed + 11, 0.5, y * 0.075) - 0.5) * w * 0.62;
+   for (let y = 0; y < h; y++) {
+@@ -50,13 +221,10 @@ function carveTerrain(seed: number, w: number, h: number, m: Balance['map']): Ui
+     for (let x = 0; x < w; x++) {
+       const i = y * w + x;
+       const edge = Math.min(x + 0.5, y + 0.5, w - x - 0.5, h - y - 0.5);
+-      if (edge < 0.9 + valueNoise(seed + 3, x * 0.24, y * 0.24) * 1.7) {
+-        terrain[i] = WATER;
+-        continue;
+-      }
+       const river = Math.abs(x + 0.5 - rx);
+-      if (river < m.riverHalfWidth && !ford) {
+-        terrain[i] = WATER;
++      if (edge < 0.9 + valueNoise(seed + 3, x * 0.24, y * 0.24) * 1.7 || (river < m.riverHalfWidth && !ford)) {
++        // No gelo a água congela. A última célula fica de mar aberto, para o mapa ter fim.
++        terrain[i] = biome[i] === ICE && edge > 1 ? FROZEN : WATER;
+         continue;
+       }
+       if (river > 3.2 && edge > 4 && valueNoise(seed + 29, x * 0.19, y * 0.19) > m.mountainLevel) terrain[i] = MOUNTAIN;
+@@ -65,18 +233,102 @@ function carveTerrain(seed: number, w: number, h: number, m: Balance['map']): Ui
+   return terrain;
+ }
+ 
+-/** Terra isolada vira água: ninguém fica com célula que não dá para alcançar. */
+-function keepLargestLand(terrain: Uint8Array, w: number, h: number): void {
++/** Um covil por bioma, no meio da região e longe dos outros. Abre a clareira onde ficar. */
++function placeLairs(land: Land, seats: readonly Spot[], cfg: Balance, rng: Rng): Lair[] {
++  const { w, h, biome, terrain } = land;
++  const lairs: Lair[] = [];
++  for (const b of rng.shuffle([EARTH, SAND, DESERT, ICE])) {
++    let best: Point | null = null;
++    let bestScore = 0;
++    for (let k = 0; k < 160; k++) {
++      const x = 6 + rng.int(Math.max(1, w - 12));
++      const y = 6 + rng.int(Math.max(1, h - 12));
++      if (biome[y * w + x] !== b || terrain[y * w + x] !== LAND) continue;
++      const away = Math.sqrt(Math.min(...seats.map((s) => d2(s, { cx: x, cy: y }))));
++      if (away < cfg.map.throneToLair) continue;
++      let same = 0;
++      let open = 0;
++      for (let dy = -4; dy <= 4; dy++) {
++        for (let dx = -4; dx <= 4; dx++) {
++          const c = (y + dy) * w + x + dx;
++          if (biome[c] === b) same++;
++          if (terrain[c] === LAND) open++;
++        }
++      }
++      if (same < 60 || open < 55 || !apart(lairs, x + 0.5, y + 0.5, 13)) continue;
++      const score = same + open + away * 4 + rng.range(0, 24);
++      if (score > bestScore) {
++        bestScore = score;
++        best = { x: x + 0.5, y: y + 0.5 };
++      }
++    }
++    if (!best) continue;
++    const r = cfg.map.lairClear;
++    for (let y = Math.floor(best.y - r); y <= best.y + r; y++) {
++      for (let x = Math.floor(best.x - r); x <= best.x + r; x++) {
++        if ((x + 0.5 - best.x) * (x + 0.5 - best.x) + (y + 0.5 - best.y) * (y + 0.5 - best.y) <= r * r) terrain[y * w + x] = LAND;
++      }
++    }
++    lairs.push({ ...best, boss: bossOf(b), biome: b, cave: SURFACE });
++  }
++  return lairs;
++}
++
++/** Bocas de caverna: um nicho na pedra, aberto para baixo da tela, uma em cada bioma enquanto der. */
++function placeDoors(land: Land, seats: readonly Spot[], lairs: readonly Lair[], want: number, cfg: Balance, rng: Rng): Point[] {
++  const { w, h, biome, terrain } = land;
++  const doors: Point[] = [];
++  const order = rng.shuffle([EARTH, SAND, DESERT, ICE]);
++  for (let n = 0; n < want; n++) {
++    let best: Point | null = null;
++    let bestScore = -1;
++    for (let k = 0; k < 220; k++) {
++      const x = 5 + rng.int(Math.max(1, w - 10));
++      const y = 5 + rng.int(Math.max(1, h - 12));
++      if (biome[y * w + x] !== order[n % 4]) continue;
++      if (seats.some((s) => d2(s, { cx: x, cy: y }) < cfg.map.throneToDoor * cfg.map.throneToDoor)) continue;
++      // Chão firme na frente, para chegar e para o bando sair.
++      let ok = true;
++      for (let dy = 0; dy <= 4 && ok; dy++) for (let dx = -2; dx <= 2 && ok; dx++) ok = terrain[(y + dy) * w + x + dx] === LAND;
++      if (!ok || !apart(doors, x + 0.5, y + 0.5, 15) || !apart(lairs, x + 0.5, y + 0.5, 8.5)) continue;
++      let rock = 0;
++      for (let dy = -3; dy <= 0; dy++) for (let dx = -3; dx <= 3; dx++) if (terrain[(y + dy) * w + x + dx] === MOUNTAIN) rock++;
++      const score = rock + rng.range(0, 4);
++      if (score > bestScore) {
++        bestScore = score;
++        best = { x: x + 0.5, y: y + 0.5 };
++      }
++    }
++    if (!best) continue;
++    const x = Math.floor(best.x);
++    const y = Math.floor(best.y);
++    const stone = [[-1, 0], [1, 0], [-1, -1], [0, -1], [1, -1], [-2, -1], [2, -1], [0, -2]];
++    if (rng.chance(0.5)) stone.push([-1, -2], [-2, 0]);
++    else stone.push([1, -2], [2, 0]);
++    for (const [dx, dy] of stone) if (terrain[(y + dy) * w + x + dx] === LAND) terrain[(y + dy) * w + x + dx] = MOUNTAIN;
++    doors.push(best);
++  }
++  return doors;
++}
++
++/** Terra que não dá para alcançar vira água: ninguém fica com célula impossível. */
++function keepReachable(land: Land): void {
++  const { w, h, terrain } = land;
+   const region = new Int32Array(w * h).fill(-1);
+   let best = -1;
+   let bestSize = 0;
+   let count = 0;
+   const stack: number[] = [];
++  const visit = (c: number) => {
++    if (walkable(terrain[c]) && region[c] === -1) {
++      region[c] = count;
++      stack.push(c);
++    }
++  };
+   for (let i = 0; i < terrain.length; i++) {
+-    if (terrain[i] !== LAND || region[i] !== -1) continue;
++    if (!walkable(terrain[i]) || region[i] !== -1) continue;
+     let size = 0;
+-    region[i] = count;
+-    stack.push(i);
++    visit(i);
+     while (stack.length) {
+       const c = stack.pop()!;
+       size++;
+@@ -93,12 +345,6 @@ function keepLargestLand(terrain: Uint8Array, w: number, h: number): void {
+     }
+     count++;
+   }
+-  function visit(c: number) {
+-    if (terrain[c] === LAND && region[c] === -1) {
+-      region[c] = count;
+-      stack.push(c);
+-    }
+-  }
+   for (let i = 0; i < terrain.length; i++) if (terrain[i] === LAND && region[i] !== best) terrain[i] = WATER;
+ }
+ 
+@@ -112,10 +358,21 @@ function clearAround(terrain: Uint8Array, w: number, h: number, cx: number, cy:
+   return true;
+ }
+ 
+-function placeSites(terrain: Uint8Array, w: number, h: number, cfg: Balance, rng: Rng): GameMap['sites'] {
++function placeSites(
++  land: Land,
++  cfg: Balance,
++  rng: Rng,
++  fixed: readonly Spot[],
++  lairs: readonly Lair[],
++  doors: readonly Point[],
++): GameMap['sites'] {
++  const { w, h, terrain } = land;
+   const spacing = cfg.map.siteSpacing;
+-  const sites: GameMap['sites'] = [];
++  const sites: GameMap['sites'] = fixed.map((s) => ({ ...s }));
++  // Covil e boca de caverna ficam livres de construção, mas dentro do alcance de um posto.
+   const farFrom = (cx: number, cy: number, min: number) =>
++    apart(lairs, cx + 0.5, cy + 0.5, cfg.map.lairToSite) &&
++    doors.every((d) => Math.abs(d.x - cx - 0.5) >= 3 || cy + 0.5 < d.y - 4 || cy + 0.5 > d.y + 4) &&
+     sites.every((s) => (s.cx - cx) * (s.cx - cx) + (s.cy - cy) * (s.cy - cy) >= min * min);
+ 
+   // Malha de colmeia com um pouco de bagunça.
+@@ -157,17 +414,19 @@ function placeSites(terrain: Uint8Array, w: number, h: number, cfg: Balance, rng
+     if (worst < 0) break;
+     const wx = worst % w;
+     const wy = (worst - wx) / w;
+-    let bestD = 24;
+-    let best: { cx: number; cy: number } | null = null;
+-    for (let dy = -4; dy <= 4; dy++) {
+-      for (let dx = -4; dx <= 4; dx++) {
+-        const d = dx * dx + dy * dy;
+-        if (d >= bestD) continue;
+-        if (clearAround(terrain, w, h, wx + dx, wy + dy) && farFrom(wx + dx, wy + dy, 5)) {
++    let best: Spot | null = null;
++    // Primeiro com folga dos vizinhos; se não couber, aceita apertar.
++    for (const min of cfg.map.gapSpacing) {
++      let bestD = 26;
++      for (let dy = -5; dy <= 5; dy++) {
++        for (let dx = -5; dx <= 5; dx++) {
++          const d = dx * dx + dy * dy;
++          if (d >= bestD || !clearAround(terrain, w, h, wx + dx, wy + dy) || !farFrom(wx + dx, wy + dy, min)) continue;
+           bestD = d;
+           best = { cx: wx + dx, cy: wy + dy };
+         }
+       }
++      if (best) break;
+     }
+     // Canto sem espaço para construir: aceita e segue adiante.
+     gap[worst] = 0;
+@@ -192,28 +451,42 @@ export function coverage(terrain: Uint8Array, w: number, h: number, sites: GameM
+   return covered / land;
+ }
+ 
+-/** Tronos o mais longe possível uns dos outros: tenta cada terreno como ponto de partida. */
+-function pickThrones(sites: GameMap['sites'], empires: number, w: number, h: number): number[] | null {
+-  let best: number[] | null = null;
++/** Células de terra num raio em volta de um terreno: o tamanho do quintal. */
++function landWithin(land: Land, s: Spot, r: number): number {
++  let n = 0;
++  for (let dy = -r; dy <= r; dy++) {
++    for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r && at(land, s.cx + dx, s.cy + dy) === LAND) n++;
++  }
++  return n;
++}
++
++/** Tronos o mais longe possível uns dos outros, só onde o quintal é cheio e parecido. Tenta cada terreno como começo. */
++function pickThrones(land: Land, sites: readonly Spot[], empires: number, cfg: Balance): Spot[] | null {
++  const m = cfg.map;
++  const wide = sites.map((s) => landWithin(land, s, 10));
++  const top = Math.max(...wide);
++  const list = sites.filter(
++    (s, i) =>
++      Math.min(s.cx, s.cy, land.w - s.cx, land.h - s.cy) >= 4 &&
++      landWithin(land, s, 5) >= 81 * m.yardLand &&
++      wide[i] >= top * m.yardRatio,
++  );
++  let best: Spot[] | null = null;
+   let bestScore = 0;
+-  const step = Math.max(1, Math.floor(sites.length / 24));
+-  for (let start = 0; start < sites.length; start += step) {
+-    const chosen = [start];
+-    const dist = sites.map((s) => d2(s, sites[start]));
++  const step = Math.max(1, Math.floor(list.length / 40));
++  for (let start = 0; start < list.length; start += step) {
++    const chosen = [list[start]];
++    const dist = list.map((s) => d2(s, list[start]));
+     let min = Infinity;
+     while (chosen.length < empires) {
+-      let far = -1;
+-      for (let i = 0; i < sites.length; i++) {
+-        const s = sites[i];
+-        const margin = Math.min(s.cx, s.cy, w - s.cx, h - s.cy);
+-        if (margin >= 4 && (far < 0 || dist[i] > dist[far])) far = i;
+-      }
+-      if (far < 0) return null;
++      let far = 0;
++      for (let i = 1; i < list.length; i++) if (dist[i] > dist[far]) far = i;
++      if (dist[far] === 0) break;
+       min = Math.min(min, dist[far]);
+-      chosen.push(far);
+-      for (let i = 0; i < sites.length; i++) dist[i] = Math.min(dist[i], d2(sites[i], sites[far]));
++      chosen.push(list[far]);
++      for (let i = 0; i < list.length; i++) dist[i] = Math.min(dist[i], d2(list[i], list[far]));
+     }
+-    if (min > bestScore) {
++    if (chosen.length === empires && min > bestScore) {
+       bestScore = min;
+       best = chosen;
+     }
+@@ -221,23 +494,23 @@ function pickThrones(sites: GameMap['sites'], empires: number, w: number, h: num
+   return best;
+ }
+ 
+-function d2(a: { cx: number; cy: number }, b: { cx: number; cy: number }): number {
++function d2(a: Spot, b: Spot): number {
+   return (a.cx - b.cx) * (a.cx - b.cx) + (a.cy - b.cy) * (a.cy - b.cy);
+ }
+ 
+ function placeNodes(
+-  terrain: Uint8Array,
+-  w: number,
+-  h: number,
++  land: Land,
+   sites: GameMap['sites'],
+   thrones: number[],
+   cfg: Balance,
+   rng: Rng,
++  lairs: readonly Lair[],
++  doors: readonly Point[],
+ ): GameMap['nodes'] {
++  const { w, biome } = land;
+   const nodes: GameMap['nodes'] = [];
+   const free = (cx: number, cy: number) => {
+-    if (cx < 1 || cy < 1 || cx >= w - 1 || cy >= h - 1 || terrain[cy * w + cx] !== LAND) return false;
+-    if (terrain[cy * w + cx - 1] !== LAND || terrain[cy * w + cx + 1] !== LAND) return false;
++    if (at(land, cx, cy) !== LAND || at(land, cx - 1, cy) !== LAND || at(land, cx + 1, cy) !== LAND) return false;
+     for (const s of sites) {
+       const dx = cx - s.cx;
+       const dy = cy - s.cy;
+@@ -245,11 +518,15 @@ function placeNodes(
+       if (dx * dx + dy * dy < 5) return false;
+       if (Math.abs(dx) <= 1 && dy > 0 && dy <= 3) return false;
+     }
++    if (!apart(lairs, cx + 0.5, cy + 0.5, 3)) return false;
++    // Corredor livre na frente da caverna.
++    for (const d of doors) if (Math.abs(cx + 0.5 - d.x) <= 1.5 && cy + 0.5 >= d.y && cy + 0.5 <= d.y + 4) return false;
+     return nodes.every((n) => Math.abs(n.cx - cx) + Math.abs(n.cy - cy) >= 2);
+   };
+-  const scatter = (kind: ResourceKind, s: { cx: number; cy: number }, amount: number, rMin: number, rMax: number) => {
++  const scatter = (kind: ResourceKind, s: Spot, amount: number, rMin: number, rMax: number, must = false) => {
+     for (let k = 0; k < amount; k++) {
+-      for (let t = 0; t < 40; t++) {
++      let done = false;
++      for (let t = 0; t < 40 && !done; t++) {
+         const dx = rng.range(-rMax, rMax);
+         const dy = rng.range(-rMax, rMax);
+         const d = dx * dx + dy * dy;
+@@ -257,64 +534,184 @@ function placeNodes(
+         const cx = Math.floor(s.cx + 0.5 + dx);
+         const cy = Math.floor(s.cy + 0.5 + dy);
+         if (!free(cx, cy)) continue;
+-        nodes.push({ kind, cx, cy });
+-        break;
++        nodes.push({ kind, cx, cy, rich: false });
++        done = true;
+       }
++      if (done || !must) continue;
++      // Quintal apertado: pega a célula livre mais próxima, para nenhum trono sair com menos.
++      let best: Spot | null = null;
++      for (let dy = -8; dy <= 8; dy++) {
++        for (let dx = -8; dx <= 8; dx++) {
++          const c = { cx: s.cx + dx, cy: s.cy + dy };
++          if (free(c.cx, c.cy) && (!best || d2(c, s) < d2(best, s))) best = c;
++        }
++      }
++      if (best) nodes.push({ kind, ...best, rich: false });
+     }
+   };
+   // Todo trono começa com o mesmo quintal: madeira perto, comida e pedra um pouco além.
+   for (const t of thrones) {
+-    scatter('wood', sites[t], 3, 2.3, 3.8);
+-    scatter('wood', sites[t], 3, 3.5, 6);
+-    scatter('food', sites[t], 3, 3, 5.5);
+-    scatter('stone', sites[t], 2, 3.5, 6);
++    scatter('wood', sites[t], 3, 2.3, 3.8, true);
++    scatter('wood', sites[t], 3, 3.5, 6, true);
++    scatter('food', sites[t], 3, 3, 5.5, true);
++    scatter('stone', sites[t], 2, 3.5, 6, true);
+   }
+-  const bag: ResourceKind[] = ['wood', 'wood', 'food', 'stone'];
+   for (let i = 0; i < sites.length; i++) {
+     if (thrones.includes(i)) continue;
++    const weights = BIOMES[biome[sites[i].cy * w + sites[i].cx]].resources;
+     const n = cfg.map.nodesPerSiteMin + rng.int(cfg.map.nodesPerSiteMax - cfg.map.nodesPerSiteMin + 1);
+-    const main = bag[rng.int(bag.length)];
+-    for (let k = 0; k < n; k++) scatter(k === n - 1 ? bag[rng.int(bag.length)] : main, sites[i], 1, 2.4, 4.6);
++    const main = drawKind(weights, rng);
++    for (let k = 0; k < n; k++) scatter(k === n - 1 ? drawKind(weights, rng) : main, sites[i], 1, 2.4, 4.6);
+   }
+   return nodes;
+ }
+ 
++function drawKind(weights: Record<ResourceKind, number>, rng: Rng): ResourceKind {
++  let left = rng.range(0, weights.wood + weights.stone + weights.food);
++  for (const k of ['wood', 'stone', 'food'] as const) {
++    left -= weights[k];
++    if (left < 0) return k;
++  }
++  return 'wood';
++}
++
++/** Animais de um bioma. O primeiro da lista é o do quintal: leve e barato. */
++export function animalsOf(biome: number): AnimalId[] {
++  return ANIMAL_IDS.filter((a) => BEASTS[a].biomes.includes(biome));
++}
++
+ function placeDens(
+-  terrain: Uint8Array,
+-  w: number,
+-  h: number,
++  land: Land,
+   sites: GameMap['sites'],
+   thrones: number[],
+   rng: Rng,
++  lairs: readonly Lair[],
++  doors: readonly Point[],
+ ): GameMap['dens'] {
++  const { w, h, biome } = land;
+   const dens: GameMap['dens'] = [];
+   const open = (x: number, y: number, minThrone: number) => {
+-    for (let yy = y - 1; yy <= y + 1; yy++) {
+-      for (let xx = x - 1; xx <= x + 1; xx++) {
+-        if (xx < 0 || yy < 0 || xx >= w || yy >= h || terrain[yy * w + xx] !== LAND) return false;
+-      }
+-    }
+-    for (const s of sites) if ((s.cx - x) * (s.cx - x) + (s.cy - y) * (s.cy - y) < 6) return false;
++    for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (at(land, xx, yy) !== LAND) return false;
++    for (const s of sites) if (d2(s, { cx: x, cy: y }) < 6) return false;
+     for (const t of thrones) if (d2(sites[t], { cx: x, cy: y }) < minThrone * minThrone) return false;
+-    return dens.every((d) => (d.x - x) * (d.x - x) + (d.y - y) * (d.y - y) > 16);
++    return apart(dens, x + 0.5, y + 0.5, 4) && apart(lairs, x + 0.5, y + 0.5, 6.5) && apart(doors, x + 0.5, y + 0.5, 4);
+   };
+-  // Um lobo ao alcance de cada trono, e o resto espalhado.
++  const put = (x: number, y: number, light: boolean) => {
++    const list = animalsOf(biome[y * w + x]);
++    dens.push({ x: x + 0.5, y: y + 0.5, species: light ? list[0] : list[rng.int(list.length)] });
++  };
++  // Um animal leve ao alcance de cada trono, e o resto espalhado.
+   for (const t of thrones) {
+     for (let k = 0; k < 200; k++) {
+       const x = Math.floor(sites[t].cx + rng.range(-8, 8));
+       const y = Math.floor(sites[t].cy + rng.range(-8, 8));
+-      const d = d2(sites[t], { cx: x, cy: y });
+-      if (d < 72 && open(x, y, 5.5)) {
+-        dens.push({ x: x + 0.5, y: y + 0.5 });
++      if (d2(sites[t], { cx: x, cy: y }) < 72 && open(x, y, 5.5)) {
++        put(x, y, true);
+         break;
+       }
+     }
+   }
+   const want = thrones.length * 3;
+-  for (let k = 0; k < 600 && dens.length < want; k++) {
++  for (let k = 0; k < 900 && dens.length < want; k++) {
+     const x = rng.int(w);
+     const y = rng.int(h);
+-    if (open(x, y, 7)) dens.push({ x: x + 0.5, y: y + 0.5 });
++    if (open(x, y, 7)) put(x, y, false);
+   }
+   return dens;
+ }
++
++/** Esconderijos: atrás de pedra, em canto do mapa e longe de tudo que chama gente. */
++function placeHides(
++  land: Land,
++  sites: GameMap['sites'],
++  thrones: number[],
++  cfg: Balance,
++  rng: Rng,
++  lairs: readonly Lair[],
++  doors: readonly Point[],
++): GameMap['hides'] {
++  const { w, h, biome } = land;
++  const hides: GameMap['hides'] = [];
++  for (const species of SECRET_IDS) {
++    const home = BEASTS[species].biomes[0];
++    if (home === CAVE) continue;
++    const list: (Point & { score: number })[] = [];
++    for (let y = 2; y < h - 2; y++) {
++      for (let x = 2; x < w - 2; x++) {
++        if (biome[y * w + x] !== home || at(land, x, y) !== LAND) continue;
++        const px = x + 0.5;
++        const py = y + 0.5;
++        if (thrones.some((t) => d2(sites[t], { cx: x, cy: y }) < cfg.map.throneToHide * cfg.map.throneToHide)) continue;
++        if (sites.some((s) => d2(s, { cx: x, cy: y }) < 7) || !apart(lairs, px, py, 7) || !apart(doors, px, py, 5)) continue;
++        let score = rng.range(0, 1.5);
++        // A pedra logo abaixo tapa a vista: a câmera olha de baixo para cima.
++        for (let dx = -1; dx <= 1; dx++) if (at(land, x + dx, y + 1) === MOUNTAIN) score += 2;
++        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (!walkable(at(land, x + dx, y + dy))) score += 0.35;
++        if (Math.min(x, y, w - 1 - x, h - 1 - y) < 5) score += 1.5;
++        list.push({ x: px, y: py, score });
++      }
++    }
++    list.sort((a, b) => b.score - a.score || a.y - b.y || a.x - b.x);
++    const mine: Point[] = [];
++    for (const p of list) {
++      if (mine.length >= cfg.map.hidesPerSecret) break;
++      if (!apart(mine, p.x, p.y, 7)) continue;
++      mine.push(p);
++      hides.push({ x: p.x, y: p.y, species });
++    }
++  }
++  return hides;
++}
++
++/** Recursos ricos encostados na parede e feras nas salas do caminho. */
++function furnish(
++  terrain: Uint8Array,
++  w: number,
++  box: Cave['box'],
++  rooms: readonly Point[],
++  keep: readonly Point[],
++  cfg: Balance,
++  rng: Rng,
++  nodes: GameMap['nodes'],
++  dens: GameMap['dens'],
++): void {
++  const c = cfg.cave;
++  const mine: Point[] = [];
++  const walls: Spot[] = [];
++  for (let y = box.y0 + 1; y < box.y1 - 1; y++) {
++    for (let x = box.x0 + 1; x < box.x1 - 1; x++) {
++      if (terrain[y * w + x] !== LAND) continue;
++      let rock = 0;
++      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (terrain[(y + dy) * w + x + dx] !== LAND) rock++;
++      // Beirada de sala: nem no meio do caminho nem fechando corredor.
++      if (rock >= 2 && rock <= 5) walls.push({ cx: x, cy: y });
++    }
++  }
++  rng.shuffle(walls);
++  const kinds: ResourceKind[] = ['stone', 'food', 'stone', 'wood', 'food'];
++  let placed = 0;
++  for (const s of walls) {
++    if (placed >= c.nodes) break;
++    const p = { x: s.cx + 0.5, y: s.cy + 0.5 };
++    if (!apart(mine, p.x, p.y, 2.2) || !apart(keep, p.x, p.y, 2.4)) continue;
++    // O corredor precisa continuar largo depois de pôr o recurso.
++    let open = 0;
++    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (terrain[(s.cy + dy) * w + s.cx + dx] === LAND) open++;
++    if (open < 13) continue;
++    mine.push(p);
++    nodes.push({ kind: kinds[placed % kinds.length], cx: s.cx, cy: s.cy, rich: true });
++    placed++;
++  }
++  const list = animalsOf(CAVE);
++  for (let k = 0; k < c.beasts; k++) {
++    const r = rooms[k % rooms.length];
++    for (let t = 0; t < 30; t++) {
++      const x = Math.floor(r.x + rng.range(-1.8, 1.8));
++      const y = Math.floor(r.y + rng.range(-1.8, 1.8));
++      if (terrain[y * w + x] !== LAND || !apart(mine, x + 0.5, y + 0.5, 1.3)) continue;
++      if (dens.some((d) => (d.x - x - 0.5) * (d.x - x - 0.5) + (d.y - y - 0.5) * (d.y - y - 0.5) < 2)) continue;
++      dens.push({ x: x + 0.5, y: y + 0.5, species: list[(k + rng.int(list.length)) % list.length] });
++      break;
++    }
++  }
++}
+diff --git a/domina70/src/sim/passages.ts b/domina70/src/sim/passages.ts
+new file mode 100644
+index 0000000..d017ad6
+--- /dev/null
++++ b/domina70/src/sim/passages.ts
+@@ -0,0 +1,129 @@
++import { ticks, heroOf, padOf } from './units';
++import { zoneAt } from './caves';
++import { NEUTRAL, SURFACE, type Cave, type Match, type Point, type Unit } from './types';
++
++/** Lugares em volta do ponto de chegada, do mais perto para o mais longe, para o bando não cair num ponto só. */
++const RING: Point[] = [];
++for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x || y) RING.push({ x: x * 0.72, y: y * 0.72 });
++RING.sort((a, b) => a.x * a.x + a.y * a.y - (b.x * b.x + b.y * b.y) || a.y - b.y || a.x - b.x);
++
++const near = (u: Unit, p: Point, r: number) => (u.x - p.x) * (u.x - p.x) + (u.y - p.y) * (u.y - p.y) <= r * r;
++
++/** Boca de caverna: o herói passa e leva quem está perto. Quem ficou para trás passa sozinho quando chega. */
++export function stepPassages(m: Match): void {
++  const { map } = m;
++  if (map.caves.length === 0) return;
++  const c = m.cfg.cave;
++  for (const e of m.empires) {
++    if (!e.alive) continue;
++    const hero = heroOf(m, e.id);
++    if (!hero.alive) continue;
++    const zone = zoneAt(map, hero.x, hero.y);
++    const cave = zone === SURFACE ? map.caves.find((k) => near(hero, k.door, c.doorRadius)) : near(hero, map.caves[zone].exit, c.doorRadius) ? map.caves[zone] : undefined;
++    if (cave) lead(m, hero, cave, zone === SURFACE);
++  }
++  for (const u of m.units) {
++    if (!u.alive || u.owner === NEUTRAL || u.kind === 'hero') continue;
++    const hero = heroOf(m, u.owner);
++    const rally = hero.alive ? hero : padOf(m, m.sites[m.empires[u.owner].throneSite]);
++    if (u.y < map.landH && rally.y < map.landH) continue;
++    const here = zoneAt(map, u.x, u.y);
++    const there = zoneAt(map, rally.x, rally.y);
++    if (here === there) continue;
++    const into = here === SURFACE;
++    const cave = map.caves[into ? there : here];
++    if (near(u, into ? cave.door : cave.exit, c.doorRadius)) place(m, u, cave, into, u.id % 5);
++  }
++}
++
++function lead(m: Match, hero: Unit, cave: Cave, into: boolean): void {
++  const fromX = hero.x;
++  const fromY = hero.y;
++  const zone = into ? SURFACE : cave.id;
++  const band = m.units.filter(
++    (u) => u.alive && u.owner === hero.owner && u !== hero && near(u, hero, m.cfg.cave.bandRadius) && zoneAt(m.map, u.x, u.y) === zone,
++  );
++  put(hero, into ? cave.inside : cave.outside);
++  band.forEach((u, i) => place(m, u, cave, into, i));
++  const state = m.caves[cave.id];
++  const bit = 1 << hero.owner;
++  const first = into && (state.visited & bit) === 0;
++  if (first) {
++    state.visited |= bit;
++    m.empires[hero.owner].stats.caves++;
++  }
++  m.events.push({
++    type: 'travel',
++    empire: hero.owner,
++    unit: hero.id,
++    cave: cave.id,
++    into,
++    first,
++    fromX,
++    fromY,
++    x: hero.x,
++    y: hero.y,
++    followers: band.map((u) => u.id),
++  });
++}
++
++/** Põe no k-ésimo lugar livre em volta da chegada, sem cair de volta na passagem. */
++function place(m: Match, u: Unit, cave: Cave, into: boolean, k: number): void {
++  const at = into ? cave.inside : cave.outside;
++  const hole = into ? cave.exit : cave.door;
++  let left = k;
++  for (const o of RING) {
++    const p = { x: at.x + o.x, y: at.y + o.y };
++    const gap = (p.x - hole.x) * (p.x - hole.x) + (p.y - hole.y) * (p.y - hole.y);
++    if (gap < 1.2 || !m.paths.clear(at.x, at.y, p.x, p.y) || left-- > 0) continue;
++    put(u, p);
++    return;
++  }
++  put(u, at);
++}
++
++function put(u: Unit, p: Point): void {
++  u.x = u.px = p.x;
++  u.y = u.py = p.y;
++  u.vx = 0;
++  u.vy = 0;
++  u.path = null;
++  u.repathAt = 0;
++  u.target = -1;
++  u.targetSite = -1;
++}
++
++/** Baú: abre para quem fica ao lado, depois que o guardião cai. */
++export function stepChests(m: Match): void {
++  const c = m.cfg.cave.chest;
++  for (const cave of m.map.caves) {
++    const s = m.caves[cave.id];
++    if (s.openedBy !== NEUTRAL) continue;
++    if (m.bosses.some((b) => b.cave === cave.id && b.downBy === NEUTRAL)) continue;
++    let by: Unit | null = null;
++    for (const e of m.empires) {
++      const h = heroOf(m, e.id);
++      // Quem já está abrindo tem a vez.
++      if (e.alive && h.alive && near(h, cave.chest, c.radius) && (!by || s.opener === e.id)) by = h;
++    }
++    if (!by) {
++      s.opening = 0;
++      s.opener = NEUTRAL;
++      continue;
++    }
++    if (s.opener !== by.owner) {
++      s.opener = by.owner;
++      s.opening = 0;
++    }
++    s.opening += 1 / ticks(c.openSec);
++    if (s.opening < 1) continue;
++    s.opening = 1;
++    s.openedBy = by.owner;
++    const e = m.empires[by.owner];
++    e.wood += c.wood;
++    e.stone += c.stone;
++    e.food += c.food;
++    e.stats.chests++;
++    m.events.push({ type: 'chest', empire: e.id, cave: cave.id, x: cave.chest.x, y: cave.chest.y, wood: c.wood, stone: c.stone, food: c.food });
++  }
++}
+diff --git a/domina70/src/sim/path.ts b/domina70/src/sim/path.ts
+index ccbf399..2b61701 100644
+--- a/domina70/src/sim/path.ts
++++ b/domina70/src/sim/path.ts
+@@ -1,4 +1,9 @@
+-import { LAND } from './types';
++import { FROZEN, LAND } from './types';
++
++/** Terra e água congelada: onde dá para pisar. */
++export function passable(terrain: number): boolean {
++  return terrain === LAND || terrain === FROZEN;
++}
+ 
+ /** Busca de caminho A* na grade, com 8 direções e sem cortar canto. Reaproveita a memória entre buscas. */
+ export class PathFinder {
+@@ -8,13 +13,16 @@ export class PathFinder {
+   private readonly stamp: Int32Array;
+   private readonly closed: Int32Array;
+   private readonly heap: Int32Array;
++  /** 1 onde dá para pisar, e o número da região ligada a pé. */
++  private readonly open: Uint8Array;
++  private readonly region: Int32Array;
+   private heapSize = 0;
+   private run = 0;
+ 
+   constructor(
+     private readonly w: number,
+     private readonly h: number,
+-    private readonly terrain: Uint8Array,
++    terrain: Uint8Array,
+     private readonly nodeAt: Int16Array,
+   ) {
+     const n = w * h;
+@@ -24,12 +32,14 @@ export class PathFinder {
+     this.stamp = new Int32Array(n);
+     this.closed = new Int32Array(n);
+     this.heap = new Int32Array(n * 8);
++    this.open = Uint8Array.from(terrain, (t) => (passable(t) ? 1 : 0));
++    this.region = this.label();
+   }
+ 
+   walkable(x: number, y: number): boolean {
+     const cx = Math.floor(x);
+     const cy = Math.floor(y);
+-    return cx >= 0 && cy >= 0 && cx < this.w && cy < this.h && this.terrain[cy * this.w + cx] === LAND;
++    return cx >= 0 && cy >= 0 && cx < this.w && cy < this.h && this.open[cy * this.w + cx] === 1;
+   }
+ 
+   /** Linha reta livre de água e montanha, com folga para o corpo. */
+@@ -49,12 +59,12 @@ export class PathFinder {
+     return true;
+   }
+ 
+-  /** Lista de células do início ao destino, ou null se não há caminho. */
++  /** Lista de células do início ao destino, ou null se não há caminho. Entre zonas (superfície e gruta) nunca há. */
+   find(sx: number, sy: number, tx: number, ty: number): number[] | null {
+-    const { w, h, terrain, g, f, from, stamp, closed } = this;
++    const { w, h, open, g, f, from, stamp, closed } = this;
+     const start = this.nearestLand(sx, sy);
+     const goal = this.nearestLand(tx, ty);
+-    if (start < 0 || goal < 0) return null;
++    if (start < 0 || goal < 0 || this.region[start] !== this.region[goal]) return null;
+     if (start === goal) return [goal];
+     const run = ++this.run;
+     this.heapSize = 0;
+@@ -83,9 +93,9 @@ export class PathFinder {
+           const ny = cy + dy;
+           if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+           const n = ny * w + nx;
+-          if (terrain[n] !== LAND || closed[n] === run) continue;
++          if (!open[n] || closed[n] === run) continue;
+           const diagonal = dx !== 0 && dy !== 0;
+-          if (diagonal && (terrain[cy * w + nx] !== LAND || terrain[ny * w + cx] !== LAND)) continue;
++          if (diagonal && (!open[cy * w + nx] || !open[ny * w + cx])) continue;
+           const cost = g[c] + (diagonal ? 1.41421356 : 1) + (this.nodeAt[n] >= 0 ? 3 : 0);
+           if (stamp[n] === run && cost >= g[n]) continue;
+           stamp[n] = run;
+@@ -99,6 +109,33 @@ export class PathFinder {
+     return null;
+   }
+ 
++  /** Marca cada pedaço de chão ligado a pé: destino em outro pedaço nem começa a busca. */
++  private label(): Int32Array {
++    const { w, h, open } = this;
++    const out = new Int32Array(w * h).fill(-1);
++    const stack: number[] = [];
++    let id = 0;
++    const visit = (c: number) => {
++      if (!open[c] || out[c] !== -1) return;
++      out[c] = id;
++      stack.push(c);
++    };
++    for (let i = 0; i < out.length; i++) {
++      if (!open[i] || out[i] !== -1) continue;
++      visit(i);
++      while (stack.length) {
++        const c = stack.pop()!;
++        const x = c % w;
++        if (x > 0) visit(c - 1);
++        if (x < w - 1) visit(c + 1);
++        if (c >= w) visit(c - w);
++        if (c < w * (h - 1)) visit(c + w);
++      }
++      id++;
++    }
++    return out;
++  }
++
+   private nearestLand(x: number, y: number): number {
+     const cx = Math.floor(x);
+     const cy = Math.floor(y);
+@@ -108,7 +145,7 @@ export class PathFinder {
+           if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+           const nx = cx + dx;
+           const ny = cy + dy;
+-          if (nx >= 0 && ny >= 0 && nx < this.w && ny < this.h && this.terrain[ny * this.w + nx] === LAND) {
++          if (nx >= 0 && ny >= 0 && nx < this.w && ny < this.h && this.open[ny * this.w + nx]) {
+             return ny * this.w + nx;
+           }
+         }
+diff --git a/domina70/src/sim/perks.ts b/domina70/src/sim/perks.ts
+new file mode 100644
+index 0000000..fa5e5dc
+--- /dev/null
++++ b/domina70/src/sim/perks.ts
+@@ -0,0 +1,17 @@
++import { CIVS } from '../config/civs';
++import { joinPerks, type Perks } from '../config/perks';
++import { RELICS } from '../config/relics';
++import { BEASTS } from '../config/species';
++import type { Empire, Match, Unit } from './types';
++
++/** Refaz a soma das vantagens. Chamar quando muda relíquia ou secreto. */
++export function refreshPerks(e: Empire): void {
++  e.perks = joinPerks([CIVS[e.civ].perks, ...e.relics.map((r) => RELICS[r].perks), ...e.secrets.map((s) => BEASTS[s].perks)]);
++}
++
++/** Dano de um golpe já com as vantagens do império. */
++export function power(m: Match, u: Unit, damage: number): number {
++  if (u.owner < 0) return damage;
++  const p: Perks = m.empires[u.owner].perks;
++  return damage * (u.kind === 'hero' ? p.heroDamage : u.kind === 'beast' ? p.beastDamage : p.troopDamage);
++}
+diff --git a/domina70/src/sim/types.ts b/domina70/src/sim/types.ts
+index 96802d8..14abb9f 100644
+--- a/domina70/src/sim/types.ts
++++ b/domina70/src/sim/types.ts
+@@ -1,12 +1,22 @@
+ import type { Balance } from '../config/balance';
+ import type { CivId } from '../config/civs';
++import type { Perks } from '../config/perks';
++import type { RelicId } from '../config/relics';
++import type { AttackShape, BeastId, BossId, SecretId, SpeciesId } from '../config/species';
++import type { TroopId } from '../config/troops';
+ import type { Rng } from './rng';
+ import type { PathFinder } from './path';
+ 
++export { CAVE, DESERT, EARTH, ICE, SAND } from '../config/biomes';
++
+ export const LAND = 0;
+ export const WATER = 1;
+ export const MOUNTAIN = 2;
++/** Água congelada: dá para andar (escorrega), não dá para conquistar nem construir. */
++export const FROZEN = 3;
+ export const NEUTRAL = -1;
++/** Zona da superfície. As cavernas usam o próprio id, de 0 em diante. */
++export const SURFACE = -1;
+ 
+ export type ResourceKind = 'wood' | 'stone' | 'food';
+ export const RESOURCES: readonly ResourceKind[] = ['wood', 'stone', 'food'];
+@@ -17,17 +27,58 @@ export interface Command {
+   dy: number;
+ }
+ 
++export interface Point {
++  x: number;
++  y: number;
++}
++
++/**
++ * Caverna: uma gruta na mesma grade, abaixo de `landH`. Pisar em `door` leva para `inside`;
++ * pisar em `exit` traz de volta para `outside`.
++ */
++export interface Cave {
++  id: number;
++  /** Bioma da superfície onde fica a entrada. */
++  biome: number;
++  /** Boca da caverna, na superfície. */
++  door: Point;
++  /** Saída, do lado de dentro. */
++  exit: Point;
++  /** Onde se aparece ao entrar e ao sair, um passo adiante da passagem. */
++  inside: Point;
++  outside: Point;
++  /** Células do interior, com a parede de rocha em volta. `x1` e `y1` ficam fora. */
++  box: { x0: number; y0: number; x1: number; y1: number };
++  chest: Point;
++}
++
++export interface Lair extends Point {
++  boss: BossId;
++  biome: number;
++  /** Caverna do guardião, ou SURFACE. */
++  cave: number;
++}
++
+ export interface GameMap {
+   seed: number;
+   w: number;
++  /** Altura total da grade, com as cavernas embaixo. */
+   h: number;
++  /** Altura da superfície. Câmera, minimapa, porcentagem e conquista usam só até aqui. */
++  landH: number;
+   terrain: Uint8Array;
+-  /** Células de terra: as que contam para a porcentagem. */
++  /** Bioma de cada célula: EARTH, SAND, DESERT, ICE ou CAVE. */
++  biome: Uint8Array;
++  /** Células de terra da superfície: as que contam para a porcentagem. */
+   conquerable: number;
+   sites: { cx: number; cy: number }[];
+   thrones: number[];
+-  nodes: { kind: ResourceKind; cx: number; cy: number }[];
+-  dens: { x: number; y: number }[];
++  nodes: { kind: ResourceKind; cx: number; cy: number; rich: boolean }[];
++  dens: { x: number; y: number; species: BeastId }[];
++  caves: Cave[];
++  lairs: Lair[];
++  /** Esconderijos dos animais secretos. Nem todos são usados numa partida. */
++  hides: { x: number; y: number; species: SecretId }[];
+ }
+ 
+ export interface Site {
+@@ -61,15 +112,41 @@ export interface ResourceNode {
+   y: number;
+   left: number;
+   max: number;
++  /** Quanto sai por golpe. Dentro da caverna rende mais. */
++  yield: number;
+   regrowAt: number;
+ }
+ 
+-export type UnitKind = 'hero' | 'soldier' | 'wolf';
+-export type Mood = 'calm' | 'angry' | 'weak';
++export type UnitKind = 'hero' | 'soldier' | 'beast' | 'boss';
++/**
++ * Humor de quem não tem dono. Fera: calma, brava, rendida (`weak`, espera a escolha).
++ * Secreto: `trust` = deixou alguém chegar e espera ser domado; `flee` = está fugindo.
++ * Chefe: `angry` = lutando; `home` = voltando ao covil.
++ */
++export type Mood = 'calm' | 'angry' | 'weak' | 'trust' | 'flee' | 'home';
++
++/** Golpe de chefe a caminho. A área fica marcada do passo `from` ao passo `at`, quando acerta. */
++export interface BossCast {
++  attack: string;
++  shape: AttackShape;
++  /** Centro do círculo, ou começo da linha. */
++  x: number;
++  y: number;
++  /** Fim da linha. No círculo repete o centro. */
++  x2: number;
++  y2: number;
++  /** Raio do círculo ou meia largura da linha. */
++  radius: number;
++  from: number;
++  at: number;
++}
+ 
+ export interface Unit {
+   id: number;
+   kind: UnitKind;
++  /** Fera e chefe têm espécie; soldado tem tropa. */
++  species: SpeciesId | null;
++  troop: TroopId | null;
+   /** Índice do império, ou NEUTRAL para animal selvagem. */
+   owner: number;
+   x: number;
+@@ -93,7 +170,11 @@ export interface Unit {
+   path: number[] | null;
+   pathAt: number;
+   repathAt: number;
+-  // Só para animal selvagem.
++  /** Lento até este passo (mordida de crocodilo, ferroada). */
++  slowUntil: number;
++  /** Golpe avisado de um chefe, enquanto não acerta. */
++  cast: BossCast | null;
++  // Só para animal selvagem e chefe.
+   mood: Mood;
+   moodUntil: number;
+   foe: number;
+@@ -110,6 +191,28 @@ export interface Unit {
+   goY: number;
+ }
+ 
++export interface CaveState {
++  /** Quem já entrou, um bit por império. */
++  visited: number;
++  /** Império que abriu o baú, ou NEUTRAL. */
++  openedBy: number;
++  /** Progresso de abertura, de 0 a 1, e de quem é. */
++  opening: number;
++  opener: number;
++}
++
++export interface BossState {
++  unit: number;
++  species: BossId;
++  cave: number;
++  /** Relíquia que ele guarda. */
++  relic: RelicId;
++  /** Dano de cada império na luta atual. A relíquia vai para quem bateu mais. */
++  dealt: number[];
++  /** Império que derrubou, ou NEUTRAL enquanto está de pé. */
++  downBy: number;
++}
++
+ export interface Empire {
+   id: number;
+   civ: CivId;
+@@ -123,9 +226,16 @@ export interface Empire {
+   cells: number;
+   posts: number;
+   soldiers: number;
++  /** Feras domadas de qualquer espécie. O nome ficou do tempo em que só havia lobo. */
+   wolves: number;
+   tamed: number;
+   recruit: number;
++  /** Soma das vantagens de civilização, relíquias e secretos. */
++  perks: Perks;
++  relics: RelicId[];
++  secrets: SecretId[];
++  /** Fração guardada do que a coleta rende a mais. */
++  extra: number;
+   /** Desde quando o herói pisa no terreno atual. */
+   padSince: number;
+   padKey: number;
+@@ -145,6 +255,10 @@ export interface EmpireStats {
+   postsTaken: number;
+   thronesTaken: number;
+   heroDeaths: number;
++  bosses: number;
++  caves: number;
++  chests: number;
++  secrets: number;
+ }
+ 
+ export type EndCause = 'share' | 'time' | 'last' | 'throne';
+@@ -158,16 +272,85 @@ export type SimEvent =
+   | { type: 'release'; site: number; empire: number; by: number; cells: number[] }
+   | { type: 'income'; empire: number; site: number; kind: ResourceKind }
+   | { type: 'loot'; empire: number; x: number; y: number; wood: number }
+-  | { type: 'recruit'; empire: number; unit: number }
++  | { type: 'recruit'; empire: number; unit: number; troop: TroopId }
+   | { type: 'hit'; unit: number; by: number; x: number; y: number; damage: number }
+   | { type: 'hitSite'; site: number; by: number; damage: number }
+   | { type: 'shot'; site: number; x: number; y: number }
+-  | { type: 'down'; unit: number; kind: UnitKind; empire: number; by: number; x: number; y: number; returns: boolean }
++  /** Flecha de arqueiro: sai de (x, y) e acerta em (tx, ty) na hora. */
++  | { type: 'arrow'; unit: number; empire: number; x: number; y: number; tx: number; ty: number }
++  | {
++      type: 'down';
++      unit: number;
++      kind: UnitKind;
++      species: SpeciesId | null;
++      troop: TroopId | null;
++      empire: number;
++      by: number;
++      x: number;
++      y: number;
++      returns: boolean;
++    }
+   | { type: 'back'; unit: number; empire: number }
+-  | { type: 'weak'; unit: number; empire: number }
++  | { type: 'weak'; unit: number; species: BeastId; empire: number }
+   | { type: 'recovered'; unit: number }
+-  | { type: 'hunt'; unit: number; empire: number; x: number; y: number; food: number }
+-  | { type: 'tame'; unit: number; empire: number; x: number; y: number }
++  | { type: 'hunt'; unit: number; species: BeastId; empire: number; x: number; y: number; food: number }
++  | { type: 'tame'; unit: number; species: BeastId; empire: number; x: number; y: number }
++  /** O herói passou pela boca da caverna. `x, y` é onde apareceu. `followers` são os do bando que foram junto. */
++  | {
++      type: 'travel';
++      empire: number;
++      unit: number;
++      cave: number;
++      into: boolean;
++      /** Primeira vez deste império nesta caverna. */
++      first: boolean;
++      fromX: number;
++      fromY: number;
++      x: number;
++      y: number;
++      followers: number[];
++    }
++  | { type: 'chest'; empire: number; cave: number; x: number; y: number; wood: number; stone: number; food: number }
++  /** O herói viu um secreto de perto pela primeira vez na partida. */
++  | { type: 'secretSeen'; empire: number; unit: number; species: SecretId; x: number; y: number }
++  /** Deixou o herói chegar: o lugar de domar surgiu em `Unit.tameX, tameY`. */
++  | { type: 'secretTrust'; empire: number; unit: number; species: SecretId; x: number; y: number }
++  | { type: 'secretFled'; empire: number; unit: number; species: SecretId; x: number; y: number }
++  /** Sai junto com `tame`, para o álbum. */
++  | { type: 'secretTamed'; empire: number; unit: number; species: SecretId; x: number; y: number }
++  | { type: 'bossWake'; empire: number; unit: number; species: BossId; x: number; y: number }
++  /** Golpe avisado: pinte a área e deixe `sec` segundos para sair. */
++  | {
++      type: 'warn';
++      unit: number;
++      species: BossId;
++      attack: string;
++      shape: AttackShape;
++      x: number;
++      y: number;
++      x2: number;
++      y2: number;
++      radius: number;
++      sec: number;
++    }
++  /** O golpe acertou o chão. `hits` são as unidades pegas. */
++  | {
++      type: 'strike';
++      unit: number;
++      species: BossId;
++      attack: string;
++      shape: AttackShape;
++      x: number;
++      y: number;
++      x2: number;
++      y2: number;
++      radius: number;
++      hits: number[];
++    }
++  /** Desistiu da luta e voltou ao covil, já se curando. */
++  | { type: 'bossHome'; unit: number; species: BossId }
++  | { type: 'bossDown'; empire: number; unit: number; species: BossId; x: number; y: number; relic: RelicId }
++  | { type: 'relic'; empire: number; relic: RelicId; species: BossId; x: number; y: number }
+   | { type: 'eliminated'; empire: number; by: number; x: number; y: number }
+   | { type: 'end'; winner: number; cause: EndCause };
+ 
+@@ -194,10 +377,14 @@ export interface Match {
+   nodes: ResourceNode[];
+   units: Unit[];
+   byId: Map<number, Unit>;
++  /** Uma por caverna e uma por covil, na ordem de `map.caves` e `map.lairs`. */
++  caves: CaveState[];
++  bosses: BossState[];
+   empires: Empire[];
+   paths: PathFinder;
+   nextUnitId: number;
+-  wildRespawns: number[];
++  /** Feras que ainda vão nascer: quando, e em que zona. */
++  wildRespawns: { at: number; zone: number }[];
+   events: SimEvent[];
+   over: { winner: number; cause: EndCause } | null;
+ }
+diff --git a/domina70/src/sim/wild.ts b/domina70/src/sim/wild.ts
+new file mode 100644
+index 0000000..7de97a6
+--- /dev/null
++++ b/domina70/src/sim/wild.ts
+@@ -0,0 +1,162 @@
++import { BEASTS, isSecret, type SecretId } from '../config/species';
++import { attackUnit } from './combat';
++import { chase, heroOf, move, ticks, walkTo } from './units';
++import { NEUTRAL, type Match, type Unit } from './types';
++
++const gap2 = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
++
++/** Fera solta: passeia, revida e, enfraquecida, espera a decisão do herói. Na caverna avança em quem chega perto. */
++export function stepWild(m: Match, u: Unit): void {
++  if (isSecret(u.species)) {
++    stepSecret(m, u, u.species);
++    return;
++  }
++  const c = BEASTS[u.species as keyof typeof BEASTS];
++  if (u.mood === 'weak') {
++    move(m, u, 0, 0);
++    if (m.tick >= u.moodUntil) {
++      u.mood = 'calm';
++      u.hp = u.maxHp;
++      u.captor = NEUTRAL;
++      u.hunt = 0;
++      u.tame = 0;
++      m.events.push({ type: 'recovered', unit: u.id });
++    }
++    return;
++  }
++  if (u.mood === 'calm' && u.y >= m.map.landH && (m.tick + u.id) % 5 === 0) {
++    const sight = m.cfg.cave.beastSight;
++    for (const e of m.empires) {
++      const h = heroOf(m, e.id);
++      if (!h.alive || gap2(h, u) > sight * sight) continue;
++      u.mood = 'angry';
++      u.foe = h.id;
++      u.moodUntil = m.tick + ticks(m.cfg.beast.angrySec);
++      break;
++    }
++  }
++  if (u.mood === 'angry') {
++    const foe = m.byId.get(u.foe);
++    const away2 = (u.x - u.homeX) * (u.x - u.homeX) + (u.y - u.homeY) * (u.y - u.homeY);
++    if (!foe || !foe.alive || foe.owner === NEUTRAL || m.tick >= u.moodUntil || away2 > 100 || gap2(foe, u) > 144) {
++      u.mood = 'calm';
++      u.goX = u.homeX;
++      u.goY = u.homeY;
++    } else {
++      chase(m, u, foe.x, foe.y, c.reach, c.wild.speed, () => attackUnit(m, u, foe, c.wild.damage), c.wild.attackEverySec);
++      return;
++    }
++  }
++  if (u.hp < u.maxHp && m.tick - u.lastHurt > ticks(8)) u.hp = Math.min(u.maxHp, u.hp + 0.3);
++  wander(m, u, c.wild.calmSpeed, 2.4);
++}
++
++function wander(m: Match, u: Unit, speed: number, range: number): void {
++  if ((m.tick + u.id * 7) % 90 === 0) {
++    const x = u.homeX + m.rng.range(-range, range);
++    const y = u.homeY + m.rng.range(-range, range);
++    if (m.paths.clear(u.x, u.y, x, y)) {
++      u.goX = x;
++      u.goY = y;
++    }
++  }
++  const dx = u.goX - u.x;
++  const dy = u.goY - u.y;
++  const d = Math.sqrt(dx * dx + dy * dy);
++  if (d < 0.15) move(m, u, 0, 0);
++  else move(m, u, (dx / d) * speed, (dy / d) * speed);
++}
++
++/**
++ * Animal secreto: não briga nem se deixa caçar. Escuta passo rápido de herói e some para outro
++ * esconderijo. Quem chega devagar ganha a confiança dele e pode domar.
++ */
++function stepSecret(m: Match, u: Unit, species: SecretId): void {
++  const c = m.cfg.secret;
++  const loud = c.quietPace * m.cfg.hero.speed;
++  let scare: Unit | null = null;
++  let friend: Unit | null = null;
++  for (const e of m.empires) {
++    const h = heroOf(m, e.id);
++    if (!h.alive) continue;
++    const d2 = gap2(h, u);
++    if (d2 > c.seeRange * c.seeRange) continue;
++    const bit = 1 << e.id;
++    if ((u.seenBy & bit) === 0) {
++      u.seenBy |= bit;
++      m.events.push({ type: 'secretSeen', empire: e.id, unit: u.id, species, x: u.x, y: u.y });
++    }
++    if (d2 <= c.hearRange * c.hearRange && h.vx * h.vx + h.vy * h.vy > loud * loud) scare = h;
++    else if (d2 <= c.trustRange * c.trustRange && (!friend || h.owner === u.captor)) friend = h;
++  }
++
++  if (u.mood === 'flee') {
++    const gone = gap2(u, { x: u.homeX, y: u.homeY }) < 1;
++    if (gone || m.tick >= u.moodUntil) {
++      u.mood = 'calm';
++      u.homeX = u.goX = u.x;
++      u.homeY = u.goY = u.y;
++      u.path = null;
++    } else walkTo(m, u, u.homeX, u.homeY, BEASTS[species].wild.speed);
++    return;
++  }
++  if (scare) {
++    flee(m, u, species, scare);
++    return;
++  }
++  if (u.mood === 'trust') {
++    move(m, u, 0, 0);
++    const h = heroOf(m, u.captor);
++    if (h.alive && m.tick < u.moodUntil && gap2(h, u) <= c.hearRange * c.hearRange) return;
++    u.mood = 'calm';
++    u.captor = NEUTRAL;
++    u.tame = 0;
++    return;
++  }
++  if (friend) {
++    u.mood = 'trust';
++    u.captor = friend.owner;
++    u.moodUntil = m.tick + ticks(c.trustSec);
++    u.tame = 0;
++    // O lugar de domar fica entre os dois: é só dar mais um passo, sem correr.
++    const d = Math.sqrt(gap2(friend, u));
++    const k = d > 0.01 ? c.padOffset / d : 0;
++    u.tameX = u.x + (friend.x - u.x) * k;
++    u.tameY = u.y + (friend.y - u.y) * k;
++    u.huntX = u.tameX;
++    u.huntY = u.tameY;
++    u.face = friend.x >= u.x ? 1 : -1;
++    m.events.push({ type: 'secretTrust', empire: friend.owner, unit: u.id, species, x: u.tameX, y: u.tameY });
++    return;
++  }
++  wander(m, u, BEASTS[species].wild.calmSpeed, 1);
++}
++
++/** Corre para o esconderijo mais longe de quem assustou, entre os que dá para alcançar a pé. */
++function flee(m: Match, u: Unit, species: SecretId, from: Unit): void {
++  let best = -1;
++  let bestD = 0;
++  m.map.hides.forEach((h, i) => {
++    if (h.species !== species || gap2(h, u) < 9 || !m.paths.linked(u.x, u.y, h.x, h.y)) return;
++    const d = gap2(h, from);
++    if (d > bestD) {
++      bestD = d;
++      best = i;
++    }
++  });
++  if (best < 0) {
++    // Encurralado sem outro esconderijo: fica onde está e só aceita quando a pessoa se acalmar.
++    move(m, u, 0, 0);
++    u.mood = 'calm';
++    u.captor = NEUTRAL;
++    return;
++  }
++  u.mood = 'flee';
++  u.captor = NEUTRAL;
++  u.tame = 0;
++  u.homeX = m.map.hides[best].x;
++  u.homeY = m.map.hides[best].y;
++  u.moodUntil = m.tick + ticks(m.cfg.secret.fleeSec);
++  u.repathAt = 0;
++  m.events.push({ type: 'secretFled', empire: from.owner, unit: u.id, species, x: u.x, y: u.y });
++}
+diff --git a/domina70/tools/show-map.ts b/domina70/tools/show-map.ts
+index 0dd02db..c7a5738 100644
+--- a/domina70/tools/show-map.ts
++++ b/domina70/tools/show-map.ts
+@@ -1,18 +1,79 @@
+-/** Imprime um mapa no terminal: npx tsx tools/show-map.ts <semente> <impérios> */
++/**
++ * Desenha um mapa para conferência, com biomas, tronos, covis, cavernas, esconderijos e recursos.
++ *
++ *   npx tsx tools/show-map.ts <semente> <impérios> [arquivo.png | arquivo.svg]
++ *
++ * Sem arquivo, grava em out/mapas/<semente>-<impérios>.png. O PNG usa o Chromium do Playwright.
++ */
++import { mkdirSync, writeFileSync } from 'node:fs';
++import { dirname } from 'node:path';
+ import { BALANCE } from '../src/config/balance';
++import { BIOMES } from '../src/config/biomes';
+ import { coverage, generateMap } from '../src/sim/map';
++import { FROZEN, LAND, MOUNTAIN, WATER, type GameMap } from '../src/sim/types';
+ 
+-const map = generateMap(Number(process.argv[2] ?? 7), Number(process.argv[3] ?? 6), BALANCE);
+-const mark = new Map<number, string>();
+-for (const n of map.nodes) mark.set(n.cy * map.w + n.cx, { wood: 't', stone: 'o', food: 'f' }[n.kind]);
+-for (const d of map.dens) mark.set(Math.floor(d.y) * map.w + Math.floor(d.x), 'L');
+-map.sites.forEach((s, i) => mark.set(s.cy * map.w + s.cx, map.thrones.includes(i) ? '@' : '+'));
+-for (let y = 0; y < map.h; y++) {
+-  let line = '';
+-  for (let x = 0; x < map.w; x++) line += (mark.get(y * map.w + x) ?? ' ~^'[map.terrain[y * map.w + x]]) + ' ';
+-  console.log(line);
++const K = 12;
++const LAND_COLOR = ['#86a653', '#ecd597', '#dba05a', '#eef5fb', '#5b5168'];
++const NODE_COLOR = { wood: '#2f6b2f', stone: '#77777f', food: '#c0392b' };
++
++function cellColor(map: GameMap, i: number): string {
++  const t = map.terrain[i];
++  if (t === WATER) return '#2f8fa8';
++  if (t === FROZEN) return '#a9dcf0';
++  if (t === MOUNTAIN) return map.biome[i] === 4 ? '#221d2b' : '#7a5a44';
++  return LAND_COLOR[map.biome[i]];
++}
++
++export function mapSvg(map: GameMap): string {
++  const out: string[] = [];
++  for (let y = 0; y < map.h; y++) {
++    for (let x = 0; x < map.w; x++) {
++      out.push(`<rect x="${x * K}" y="${y * K}" width="${K + 0.5}" height="${K + 0.5}" fill="${cellColor(map, y * map.w + x)}"/>`);
++    }
++  }
++  const dot = (x: number, y: number, r: number, fill: string, stroke = '#0006') =>
++    `<circle cx="${x * K}" cy="${y * K}" r="${r * K}" fill="${fill}" stroke="${stroke}"/>`;
++  const text = (x: number, y: number, s: string, size = 11, fill = '#111') =>
++    `<text x="${x * K}" y="${y * K}" font-size="${size}" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="${fill}" stroke="#fff" stroke-width="2.5" paint-order="stroke">${s}</text>`;
++  for (const n of map.nodes) out.push(dot(n.cx + 0.5, n.cy + 0.5, n.rich ? 0.42 : 0.3, NODE_COLOR[n.kind], n.rich ? '#ffd84d' : '#0006'));
++  map.sites.forEach((s, i) => {
++    const throne = map.thrones.indexOf(i);
++    if (throne < 0) out.push(dot(s.cx + 0.5, s.cy + 0.5, 0.45, 'none', '#111'));
++    else out.push(dot(s.cx + 0.5, s.cy + 0.5, 1.1, '#fff', '#111'), text(s.cx + 0.5, s.cy + 0.9, `T${throne}`, 13));
++  });
++  for (const d of map.dens) out.push(text(d.x, d.y + 0.3, d.species.slice(0, 2), 9, '#5b2a86'));
++  for (const l of map.lairs) out.push(dot(l.x, l.y, 1, '#e02828', '#fff'), text(l.x, l.y - 1.2, l.boss, 11, '#a00'));
++  for (const h of map.hides) out.push(text(h.x, h.y + 0.4, '★', 15, '#c78a00'));
++  for (const c of map.caves) {
++    out.push(dot(c.door.x, c.door.y, 0.6, '#000', '#fff'), text(c.door.x, c.door.y - 0.9, `caverna ${c.id}`, 11));
++    out.push(dot(c.exit.x, c.exit.y, 0.6, '#fff', '#000'), text(c.chest.x, c.chest.y + 0.4, '▣', 18, '#b8860b'));
++    out.push(text((c.box.x0 + c.box.x1) / 2, c.box.y0 - 1, `caverna ${c.id} (entrada: ${BIOMES[c.biome].id})`, 14));
++  }
++  return `<svg xmlns="http://www.w3.org/2000/svg" width="${map.w * K}" height="${map.h * K}" viewBox="0 0 ${map.w * K} ${map.h * K}">${out.join('')}</svg>`;
+ }
+-const land = map.conquerable / (map.w * map.h);
++
++const seed = Number(process.argv[2] ?? 7);
++const empires = Number(process.argv[3] ?? 6);
++const file = process.argv[4] ?? `out/mapas/${seed}-${empires}.png`;
++const map = generateMap(seed, empires, BALANCE);
++const svg = mapSvg(map);
++mkdirSync(dirname(file), { recursive: true });
++if (file.endsWith('.svg')) writeFileSync(file, svg);
++else {
++  const { chromium } = await import('@playwright/test');
++  const browser = await chromium.launch();
++  const page = await browser.newPage({ viewport: { width: map.w * K, height: map.h * K } });
++  await page.setContent(`<style>body{margin:0}svg{display:block}</style>${svg}`);
++  await page.screenshot({ path: file });
++  await browser.close();
++}
++const count = [0, 0, 0, 0];
++for (let i = 0; i < map.w * map.landH; i++) if (map.terrain[i] === LAND) count[map.biome[i]]++;
++console.log(`${file}: superfície ${map.w} x ${map.landH}, grade até ${map.h}`);
++console.log(
++  `terra ${((map.conquerable / (map.w * map.landH)) * 100).toFixed(0)}% (${count.map((c, b) => `${BIOMES[b].id} ${((c / map.conquerable) * 100).toFixed(0)}%`).join(', ')})`,
++);
+ console.log(
+-  `${map.w} x ${map.h}, terra ${(land * 100).toFixed(0)}%, terrenos ${map.sites.length}, alcance ${(coverage(map.terrain, map.w, map.h, map.sites, BALANCE.post.claimRadius) * 100).toFixed(1)}%`,
++  `terrenos ${map.sites.length}, alcance ${(coverage(map.terrain, map.w, map.landH, map.sites, BALANCE.post.claimRadius) * 100).toFixed(1)}%, covis ${map.lairs.length}, cavernas ${map.caves.length}, esconderijos ${map.hides.length}`,
+ );
++console.log(`tronos: ${map.thrones.map((t) => BIOMES[map.biome[map.sites[t].cy * map.w + map.sites[t].cx]].id).join(', ')}`);

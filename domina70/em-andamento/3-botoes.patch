@@ -1,0 +1,1680 @@
+diff --git a/domina70/src/i18n/en.ts b/domina70/src/i18n/en.ts
+index a86f323..1cbb777 100644
+--- a/domina70/src/i18n/en.ts
++++ b/domina70/src/i18n/en.ts
+@@ -6,7 +6,6 @@ export const en: Record<TextId, string> = {
+   goalLine: 'Take {goal}% of the map in 8 minutes',
+   langName: 'English',
+   langSwitch: 'Change language',
+-  ofGoal: 'goal {goal}%',
+   pause: 'Pause',
+   paused: 'Paused',
+   resume: 'Resume',
+@@ -15,22 +14,59 @@ export const en: Record<TextId, string> = {
+   on: 'on',
+   off: 'off',
+ 
++  ofGoal: 'goal {goal}%',
++  rank: '#{place} of {total}',
++  wood: 'wood',
++  stone: 'stone',
++  food: 'food',
++  soldiers: 'soldiers',
++  wolves: 'wolves',
++  territory: 'territory',
++  missingOne: 'need 1',
++  missingMany: 'need {n}',
++  readyPost: 'outpost!',
++  readyTower: 'tower!',
++  readySoldier: 'soldier!',
++  readyTame: 'tame!',
++  stored: 'stored',
++
++  infoWood: 'Wood raises outposts. Touch the trees.',
++  infoStone: 'Stone makes a tower beside your outpost. Touch the rocks.',
++  infoFood: 'Food recruits soldiers and tames wolves. Pick the bushes.',
++  infoSoldier: 'Recruit soldiers in front of your throne. Each outpost adds a slot.',
++  infoWolf: 'Weaken a wild wolf, then tame it with food.',
++  infoTerritory: 'Your share of the map. Outposts claim land: reach {goal}%.',
++  guideWood: 'trees → outposts that claim land',
++  guideStone: 'rocks → towers that defend',
++  guideFood: 'bushes → soldiers and wolves',
++  guideWalk: 'half drag → soft step',
++
+   hintMoveTouch: 'Drag your finger to walk',
+   hintMoveMouse: 'Move the mouse where you want to go',
+-  hintWood: 'Touch the palm trees',
+-  hintPost: 'Stand on the marked ground',
++  hintWood: 'Touch the trees to gather wood',
++  hintPost: 'Stop on the marked ground to build',
+   hintFood: 'Pick food from the bushes',
+-  hintRecruit: 'Recruit in front of your throne',
++  hintRecruit: 'Stop in front of your throne to recruit',
+   hintWolf: 'Touch the wolf to weaken it',
+-  hintChoose: 'Hunt or tame?',
+-  hintTameFood: 'Gather food to tame it',
+-  hintGrow: 'Raise more outposts',
+-  hintAttack: 'Take down an enemy outpost',
+-  hintGoal: 'Reach {goal}% of the map',
++  hintTame: 'Weak wolf! Stop on the heart to tame it',
++  hintHunt: 'Not enough food to tame. Hunt: +{food}',
++  hintTameFood: 'Gather food to tame a wolf',
++  hintStone: 'Touch the rocks to gather stone',
++  hintTower: 'Stop beside your outpost to raise a tower',
++  hintAttack: 'Attack this outpost with your pack',
++  hintFull: 'Army is full. Raise more outposts',
++  hintDefend: 'Go back! Your throne is under attack',
++  hintRetreat: 'Low health! Fall back to your land',
++  lackOne: '1 more {res} for {use}',
++  lackMany: '{n} more {res} for {use}',
++  usePost: 'the next outpost',
++  useTower: 'a tower',
++  useSoldier: 'a soldier',
++  useTame: 'taming a wolf',
++  heroBack: 'You fell. Back in {sec}',
+ 
++  firstPost: 'The land around is yours! Goal: {goal}% of the map',
+   tamed: '{name} joined your pack!',
+-  hunted: 'Good hunt! +{food} food',
+-  heroDown: 'You fell. Back in {sec}',
+   postAttacked: 'Your outpost is under attack',
+   throneAttacked: 'Your throne is under attack!',
+   postLost: 'You lost an outpost',
+diff --git a/domina70/src/i18n/pt.ts b/domina70/src/i18n/pt.ts
+index 5a1c28d..e83c622 100644
+--- a/domina70/src/i18n/pt.ts
++++ b/domina70/src/i18n/pt.ts
+@@ -4,7 +4,6 @@ export const pt = {
+   goalLine: 'Tome {goal}% do mapa em 8 minutos',
+   langName: 'Português',
+   langSwitch: 'Mudar idioma',
+-  ofGoal: 'meta {goal}%',
+   pause: 'Pausar',
+   paused: 'Pausado',
+   resume: 'Continuar',
+@@ -13,22 +12,64 @@ export const pt = {
+   on: 'ligado',
+   off: 'desligado',
+ 
++  // Placar
++  ofGoal: 'meta {goal}%',
++  rank: '{place}º de {total}',
++  wood: 'madeira',
++  stone: 'pedra',
++  food: 'comida',
++  soldiers: 'soldados',
++  wolves: 'lobos',
++  territory: 'território',
++  missingOne: 'falta 1',
++  missingMany: 'faltam {n}',
++  readyPost: 'posto!',
++  readyTower: 'torre!',
++  readySoldier: 'soldado!',
++  readyTame: 'domar!',
++  stored: 'guardada',
++
++  // Toque num mostrador: para que serve e onde achar
++  infoWood: 'Madeira ergue postos. Encoste nas árvores.',
++  infoStone: 'Pedra vira torre ao lado de um posto seu. Encoste nas rochas.',
++  infoFood: 'Comida recruta soldados e doma lobos. Colha nas moitas.',
++  infoSoldier: 'Soldados se recrutam em frente ao trono. Cada posto abre mais uma vaga.',
++  infoWolf: 'Enfraqueça um lobo selvagem e dome com comida.',
++  infoTerritory: 'Sua parte do mapa. Cada posto toma mais terra: chegue a {goal}%.',
++  // Legenda da pausa
++  guideWood: 'árvores → postos, que tomam terra',
++  guideStone: 'rochas → torres, que defendem',
++  guideFood: 'moitas → soldados e lobos',
++  guideWalk: 'dedo a meio curso → passo leve',
++
++  // Dicas
+   hintMoveTouch: 'Arraste o dedo para andar',
+   hintMoveMouse: 'Leve o mouse para onde quer ir',
+-  hintWood: 'Encoste nas palmeiras',
+-  hintPost: 'Fique sobre o terreno',
+-  hintFood: 'Pegue comida nas moitas',
+-  hintRecruit: 'Recrute na frente do trono',
++  hintWood: 'Encoste nas árvores e junte madeira',
++  hintPost: 'Pare no terreno marcado e erga o posto',
++  hintFood: 'Colha comida nas moitas',
++  hintRecruit: 'Pare em frente ao trono e recrute',
+   hintWolf: 'Encoste no lobo para enfraquecer',
+-  hintChoose: 'Caçar ou domar?',
+-  hintTameFood: 'Junte comida para domar',
+-  hintGrow: 'Erga mais postos',
+-  hintAttack: 'Derrube um posto inimigo',
+-  hintGoal: 'Chegue a {goal}% do mapa',
++  hintTame: 'Lobo fraco! Pare no coração e dome',
++  hintHunt: 'Sem comida para domar. Cace: +{food}',
++  hintTameFood: 'Junte comida para domar um lobo',
++  hintStone: 'Encoste nas rochas e junte pedra',
++  hintTower: 'Pare ao lado do posto e erga a torre',
++  hintAttack: 'Ataque este posto com o seu bando',
++  hintFull: 'Exército cheio. Erga mais postos',
++  hintDefend: 'Volte! Seu trono está sob ataque',
++  hintRetreat: 'Vida baixa! Recue para a sua terra',
++  lackOne: 'Falta 1 de {res} para {use}',
++  lackMany: 'Faltam {n} de {res} para {use}',
++  usePost: 'o próximo posto',
++  useTower: 'uma torre',
++  useSoldier: 'um soldado',
++  useTame: 'domar um lobo',
++  heroBack: 'Você caiu. De volta em {sec}',
+ 
++  // Avisos
++  firstPost: 'A terra em volta é sua! Meta: {goal}% do mapa',
+   tamed: '{name} entrou para o bando!',
+-  hunted: 'Caça! +{food} de comida',
+-  heroDown: 'Você caiu. De volta em {sec}',
+   postAttacked: 'Seu posto está sob ataque',
+   throneAttacked: 'Seu trono está sob ataque!',
+   postLost: 'Você perdeu um posto',
+diff --git a/domina70/src/ui/app.ts b/domina70/src/ui/app.ts
+index 08d717c..398a02a 100644
+--- a/domina70/src/ui/app.ts
++++ b/domina70/src/ui/app.ts
+@@ -4,16 +4,17 @@ import { EMPIRE_LOOKS } from '../config/empires';
+ import { Session } from '../game/session';
+ import { detectLang, getLang, setLang, t } from '../i18n';
+ import { wolfName } from '../i18n/names';
+-import { SYMBOLS } from '../render/art/icons';
+ import type { Stage } from '../render/scene';
+ import type { Storage } from '../services/storage';
+ import { share } from '../sim/territory';
+ import type { SimEvent } from '../sim/types';
+-import { heroOf } from '../sim/units';
+-import { nextHint, type Hint } from './guide';
+-import { el, empireName, empireTag, Hud } from './hud';
++import { heroOf, padOf } from '../sim/units';
++import { Guide, type Hint, type Spot } from './guide';
++import { el, empireName, empireTag, Hud, type Gauge } from './hud';
++import { icon } from './icons';
+ import { Controls } from './input';
+ import { ResultScreen, type Outcome } from './result';
++import { onTap } from './tap';
+ 
+ const ME = 0;
+ 
+@@ -32,6 +33,9 @@ export class App {
+   private startY = 0;
+   private hintIn = 0;
+   private hint: Hint | null = null;
++  private coach = new Guide(false);
++  /** Mostrador que a pessoa tocou: a seta aponta onde achar enquanto a frase está na tela. */
++  private asked: Gauge | null = null;
+   private endIn = -1;
+   private outcome: Outcome | null = null;
+   private warned = 0;
+@@ -47,10 +51,11 @@ export class App {
+     stage.effectsOn = this.save.shake;
+     this.controls = new Controls(root, () => stage.heroOnScreen());
+     root.append(this.hud.root, this.title, this.pauseBox, this.result.root);
+-    this.hud.pauseButton.onclick = () => this.pause();
++    onTap(this.hud.pauseButton, () => this.pause());
++    this.hud.onInfo = (g) => (this.asked = g);
+     this.result.onAgain = () => this.start();
+     for (const box of [this.hud.pauseButton, this.title, this.pauseBox, this.result.root]) {
+-      // Toque em botão não vira joystick.
++      // Toque em botão não vira joystick. Os mostradores ficam de fora: arrastar em cima deles também anda.
+       box.addEventListener('pointerdown', (e) => e.stopPropagation());
+     }
+     stage.onEvents = (ev) => this.listen(ev);
+@@ -86,16 +91,16 @@ export class App {
+     this.session.advance(0, () => {});
+     for (let i = 0; i < 70 * TICK_RATE; i += 7) this.session.advance(7 / TICK_RATE, () => {});
+     this.stage.open(this.session, -1);
+-    const logo = `<h1 class="logo"><span>Domina</span><strong>70<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
++    const logo = '<h1 class="logo"><span>Domina</span><strong>70</strong></h1>';
+     this.title.innerHTML = `${logo}<div class="bottom"><p>${t('goalLine', { goal: 70 })}</p><button class="cta play">${t('play')}</button><button class="lang" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div>`;
+     this.title.classList.add('on');
+-    (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => this.start();
+-    (this.title.querySelector('.lang') as HTMLButtonElement).onclick = () => {
++    onTap(this.title.querySelector('.play')!, () => this.start());
++    onTap(this.title.querySelector('.lang')!, () => {
+       setLang(getLang() === 'pt' ? 'en' : 'pt');
+       this.save.lang = getLang();
+       this.storage.save(this.save);
+       this.showTitle();
+-    };
++    });
+   }
+ 
+   start(seed = seedNow()): void {
+@@ -110,6 +115,8 @@ export class App {
+     this.startY = h.y;
+     this.moved = false;
+     this.hint = null;
++    this.asked = null;
++    this.coach = new Guide(this.save.matches >= EASY_MATCHES);
+     this.hintIn = 0;
+     this.endIn = -1;
+     this.outcome = null;
+@@ -127,21 +134,29 @@ export class App {
+     this.controls.enabled = false;
+     this.controls.release();
+     const shake = () => `${t('effects')}: ${this.save.shake ? t('on') : t('off')}`;
+-    this.pauseBox.innerHTML = `<div class="card"><h2>${t('paused')}</h2><button class="cta resume">${t('resume')}</button><button class="plain shake">${shake()}</button><button class="plain quit">${t('quit')}</button></div>`;
++    const legend = [
++      ['wood', 'guideWood'],
++      ['stone', 'guideStone'],
++      ['food', 'guideFood'],
++      ['finger', 'guideWalk'],
++    ] as const;
++    this.pauseBox.innerHTML = `<div class="card"><h2>${t('paused')}</h2><ul class="legend">${legend
++      .map(([i, text]) => `<li>${icon(i)}${t(text)}</li>`)
++      .join('')}</ul><button class="cta resume">${t('resume')}</button><button class="plain shake">${shake()}</button><button class="plain quit">${t('quit')}</button></div>`;
+     this.pauseBox.classList.add('on');
+-    (this.pauseBox.querySelector('.resume') as HTMLButtonElement).onclick = () => {
++    onTap(this.pauseBox.querySelector('.resume')!, () => {
+       this.pauseBox.classList.remove('on');
+       this.stage.running = true;
+       this.controls.enabled = true;
+-    };
++    });
+     const b = this.pauseBox.querySelector('.shake') as HTMLButtonElement;
+-    b.onclick = () => {
++    onTap(b, () => {
+       this.save.shake = !this.save.shake;
+       this.stage.effectsOn = this.save.shake;
+       this.storage.save(this.save);
+       b.textContent = shake();
+-    };
+-    (this.pauseBox.querySelector('.quit') as HTMLButtonElement).onclick = () => this.showTitle();
++    });
++    onTap(this.pauseBox.querySelector('.quit')!, () => this.showTitle());
+   }
+ 
+   // ------------------------------------------------------------ durante a partida
+@@ -150,7 +165,8 @@ export class App {
+     if (!this.playing) return;
+     const m = this.session.match;
+     this.session.input = this.controls.read();
+-    this.hud.update(m, ME, dt);
++    const hero = this.stage.heroOnScreen();
++    if (this.stage.running) this.hud.update(m, ME, dt, heroOf(m, ME).alive ? hero : null);
+ 
+     if (this.endIn >= 0) {
+       this.endIn -= dt;
+@@ -164,10 +180,10 @@ export class App {
+     this.hintIn -= dt;
+     if (this.hintIn <= 0) {
+       this.hintIn = 0.3;
+-      this.hint = nextHint(m, ME, this.moved, this.controls.mode === 'touch');
+-      this.hud.setHint(this.hint);
++      this.hint = this.coach.next(m, ME, this.moved, this.controls.mode === 'touch');
+     }
+-    this.stage.guide = this.hint?.at ?? null;
++    this.hud.setHint(this.hint, this.controls.held);
++    this.stage.guide = this.asked ? this.where(this.asked) : (this.hint?.at ?? null);
+ 
+     if (!this.lastMinute && m.tick > (m.cfg.match.durationSec - 60) * TICK_RATE) {
+       this.lastMinute = true;
+@@ -183,6 +199,16 @@ export class App {
+     }
+   }
+ 
++  /** Onde achar o que a pessoa perguntou no placar. */
++  private where(g: Gauge): Spot | null {
++    const m = this.session.match;
++    const hero = heroOf(m, ME);
++    if (!hero.alive || g === 'territory') return null;
++    if (g === 'soldier') return padOf(m, m.sites[m.empires[ME].throneSite]);
++    if (g === 'wolf') return this.coach.wolfSpot(m, ME, hero);
++    return this.coach.nearNode(m, hero, g);
++  }
++
+   private listen(events: readonly SimEvent[]): void {
+     if (!this.playing || this.endIn >= 0) return;
+     const m = this.session.match;
+@@ -191,8 +217,13 @@ export class App {
+         case 'tame':
+           if (e.empire === ME) this.hud.toast(t('tamed', { name: `<b>${wolfName(e.unit)}</b>` }), 'good');
+           break;
+-        case 'down':
+-          if (e.empire === ME && e.kind === 'hero') this.hud.toast(t('heroDown', { sec: m.cfg.hero.respawnSec }), 'bad');
++        case 'gather':
++          if (e.empire === ME) this.hud.fly(e.kind, this.stage.heroOnScreen());
++          break;
++        case 'built':
++          if (e.empire === ME && e.level === 1 && m.empires[ME].stats.postsBuilt === 1) {
++            this.hud.toast(t('firstPost', { goal: Math.round(m.cfg.match.winShare * 100) }), 'good');
++          }
+           break;
+         case 'hitSite': {
+           const s = m.sites[e.site];
+@@ -224,6 +255,8 @@ export class App {
+     this.endIn = 1.6;
+     this.controls.enabled = false;
+     this.controls.release();
++    this.hint = null;
++    this.asked = null;
+     this.hud.setHint(null);
+     this.stage.guide = null;
+   }
+diff --git a/domina70/src/ui/guide.ts b/domina70/src/ui/guide.ts
+index 897aed0..8297fbc 100644
+--- a/domina70/src/ui/guide.ts
++++ b/domina70/src/ui/guide.ts
+@@ -1,67 +1,285 @@
++import { TICK_RATE } from '../config/balance';
+ import type { TextId } from '../i18n';
+-import type { IconId } from '../render/art/icons';
+-import { postCost, tameCost } from '../sim/pads';
+-import { NEUTRAL, type Match, type ResourceKind } from '../sim/types';
++import { soldierCap, tameCost } from '../sim/pads';
++import { NEUTRAL, type Match, type ResourceKind, type Unit } from '../sim/types';
+ import { heroOf, padOf } from '../sim/units';
++import type { UiIcon } from './icons';
++import { nextUse, padUnderfoot, standing, weakWolf, type Need, type Use } from './needs';
+ 
++export interface Spot {
++  x: number;
++  y: number;
++}
+ export interface Hint {
+   text: TextId;
+-  icon: IconId;
+-  /** Quanto já tem e quanto falta, quando é coleta. */
++  /** Números e palavras da frase. Um valor que é id de texto entra traduzido. */
++  values?: Record<string, number | TextId>;
++  icon: UiIcon;
++  /** Quanto já tem e quanto precisa, quando é coleta. */
+   have?: number;
+   need?: number;
+-  at: { x: number; y: number } | null;
++  /** Urgente: algo da pessoa está em risco. */
++  alarm?: boolean;
++  at: Spot | null;
++}
++
++export const RESOURCE_NAME: Record<ResourceKind, TextId> = { wood: 'wood', stone: 'stone', food: 'food' };
++const USE_NAME: Record<Use, TextId> = { post: 'usePost', tower: 'useTower', soldier: 'useSoldier', tame: 'useTame' };
++
++/** "Faltam 4 de madeira para o próximo posto". */
++export function lackHint(n: Need, at: Spot | null): Hint {
++  return {
++    text: n.missing === 1 ? 'lackOne' : 'lackMany',
++    values: { n: n.missing, res: RESOURCE_NAME[n.kind], use: USE_NAME[n.use] },
++    icon: n.kind,
++    at,
++  };
+ }
+ 
++/** Quantas vezes a pessoa precisa fazer cada coisa para a dica considerar aprendido. */
++const LEARNED = { posts: 3, soldiers: 6 };
++/** Uma lição que fica tempo demais na tela descansa um pouco: a pessoa já leu e escolheu outra coisa. */
++const LESSON_SEC = 24;
++const REST_SEC = 30;
++/** Quem já aprendeu só recebe ajuda depois deste tempo sem fazer nada de útil. */
++const STUCK_SEC = { novice: 4, veteran: 8 };
++/** Tempo parado num terreno antes de dizer o que falta: passar por cima não é pedido. */
++const STAND_SEC = 0.5;
++
++type Lesson = 'post' | 'soldier' | 'wolf' | 'tower' | 'attack';
++
+ /**
+- * O próximo passo que ensina o jogo: uma dica curta e uma seta, uma coisa por vez.
+- * Olha o que a pessoa já fez, então quem descobre sozinho nunca vê a dica.
++ * O próximo passo certo, uma coisa por vez. A ordem é: perigo, escolha com hora para acabar,
++ * o que falta no terreno em que a pessoa parou, lição ainda não aprendida e, por fim, uma ideia
++ * para quem ficou sem fazer nada.
+  */
+-export function nextHint(m: Match, empire: number, moved: boolean, touch: boolean): Hint | null {
+-  const e = m.empires[empire];
+-  const hero = heroOf(m, empire);
+-  if (!e.alive || !hero.alive) return null;
+-  const near = <T extends { x: number; y: number }>(list: T[]): T | null => {
+-    let best: T | null = null;
+-    let bestD = Infinity;
+-    for (const p of list) {
+-      const d = (p.x - hero.x) * (p.x - hero.x) + (p.y - hero.y) * (p.y - hero.y);
+-      if (d < bestD) {
+-        bestD = d;
+-        best = p;
+-      }
++export class Guide {
++  private progress = -1;
++  private progressAt = 0;
++  private lesson: Lesson | null = null;
++  private lessonAt = 0;
++  private readonly restUntil = new Map<Lesson, number>();
++  private spotKey = '';
++  private spot: Spot | null = null;
++
++  /** `veteran` já jogou algumas partidas: pula as lições. */
++  constructor(private readonly veteran: boolean) {}
++
++  next(m: Match, me: number, moved: boolean, touch: boolean): Hint | null {
++    const e = m.empires[me];
++    const hero = heroOf(m, me);
++    if (!e.alive) return null;
++    if (!hero.alive) {
++      const sec = Math.max(1, Math.ceil((hero.reviveAt - m.tick) / TICK_RATE));
++      return { text: 'heroBack', values: { sec }, icon: 'heart', alarm: true, at: null };
+     }
+-    return best;
+-  };
+-  const node = (kind: ResourceKind) => near(m.nodes.filter((n) => n.kind === kind && n.left > 0));
++    if (!moved) return { text: touch ? 'hintMoveTouch' : 'hintMoveMouse', icon: touch ? 'finger' : 'mouse', at: null };
++
++    const done = e.stats.gathered.wood + e.stats.gathered.stone + e.stats.gathered.food;
++    const work = done + e.stats.postsBuilt + e.stats.towersBuilt + e.stats.recruited + e.stats.hunted + e.stats.tamed + e.stats.postsTaken;
++    if (work !== this.progress || this.fighting(m, me, hero)) {
++      this.progress = work;
++      this.progressAt = m.tick;
++    }
++
++    // Perigo primeiro. Sem trono a partida acaba.
++    const throne = m.sites[e.throneSite];
++    const home = padOf(m, throne);
++    if (m.tick - throne.lastHit < 3 * TICK_RATE && dist(hero, throne) > 5) {
++      return { text: 'hintDefend', icon: 'throne', alarm: true, at: throne };
++    }
++    if (hero.hp < hero.maxHp * 0.35 && m.tick - hero.lastHurt < 4 * TICK_RATE) {
++      return { text: 'hintRetreat', icon: 'heart', alarm: true, at: this.pick(m, hero, 'home', [home, ...m.sites.filter((s) => s.owner === me)]) };
++    }
++
++    // A escolha do lobo tem hora para acabar.
++    const weak = weakWolf(m, me);
++    if (weak) {
++      const can = e.food >= nextUse(m, me, 'food').cost;
++      return can
++        ? { text: 'hintTame', icon: 'heart', at: { x: weak.tameX, y: weak.tameY } }
++        : { text: 'hintHunt', values: { food: m.cfg.wolf.huntFood }, icon: 'food', at: { x: weak.huntX, y: weak.huntY } };
++    }
++
++    const pad = padUnderfoot(m, me);
++    const idle = (m.tick - this.progressAt) / TICK_RATE;
++    if (pad && idle > STAND_SEC && standing(m, me, STAND_SEC)) {
++      if (pad.state === 'full') return { text: 'hintFull', icon: 'soldier', at: null };
++      if (pad.need.missing > 0) return lackHint(pad.need, this.nearNode(m, hero, pad.need.kind));
++    }
++
++    if (!this.veteran) {
++      const lesson = this.teach(m, me, hero);
++      if (lesson) return lesson;
++    }
++    return idle > (this.veteran ? STUCK_SEC.veteran : STUCK_SEC.novice) ? this.idea(m, me, hero) : null;
++  }
++
++  /** Onde achar um recurso: usado também pelo toque no placar. */
++  nearNode(m: Match, hero: Spot, kind: ResourceKind): Spot | null {
++    return this.pick(m, hero, kind, m.nodes.filter((n) => n.kind === kind && n.left > 0));
++  }
++
++  recruitSpot(m: Match, me: number, hero: Spot): Spot | null {
++    return this.pick(m, hero, 'recruit', m.sites.filter((s) => s.owner === me && s.level === 2).map((s) => padOf(m, s)));
++  }
++
++  wolfSpot(m: Match, me: number, hero: Spot): Unit | null {
++    const wild = m.units.filter((u) => u.alive && u.owner === NEUTRAL && u.mood !== 'weak' && dist(u, hero) < 18);
++    return nearest(hero, wild.filter((u) => !this.guarded(m, u, me)));
++  }
++
++  // ------------------------------------------------------------ lições
+ 
+-  if (!moved) return { text: touch ? 'hintMoveTouch' : 'hintMoveMouse', icon: 'hammer', at: null };
++  private teach(m: Match, me: number, hero: Unit): Hint | null {
++    const s = m.empires[me].stats;
++    const e = m.empires[me];
++    // Um posto dá terra, um soldado dá braço. Alternar os dois é o que mantém o trono de pé.
++    if (s.postsBuilt === 0) return this.post(m, me, hero);
++    if (s.recruited < Math.min(LEARNED.soldiers, s.postsBuilt * 2)) {
++      const h = this.offer(m, 'soldier', () => this.soldier(m, me, hero));
++      if (h) return h;
++    }
++    if (s.postsBuilt < LEARNED.posts) {
++      const h = this.offer(m, 'post', () => this.post(m, me, hero));
++      if (h) return h;
++    }
++    if (s.tamed + s.hunted === 0) {
++      const h = this.offer(m, 'wolf', () => this.wolf(m, me, hero));
++      if (h) return h;
++    }
++    if (s.towersBuilt === 0 && e.posts >= 2) {
++      const h = this.offer(m, 'tower', () => this.tower(m, me, hero));
++      if (h) return h;
++    }
++    if (s.postsTaken + s.thronesTaken === 0 && e.soldiers + e.wolves >= 7) return this.offer(m, 'attack', () => this.attack(m, me, hero));
++    return null;
++  }
++
++  private offer(m: Match, id: Lesson, make: () => Hint | null): Hint | null {
++    if ((this.restUntil.get(id) ?? 0) > m.tick) return null;
++    const h = make();
++    if (!h) return null;
++    if (this.lesson !== id) {
++      this.lesson = id;
++      this.lessonAt = m.tick;
++    } else if (m.tick - this.lessonAt > LESSON_SEC * TICK_RATE) {
++      this.restUntil.set(id, m.tick + REST_SEC * TICK_RATE);
++      this.lesson = null;
++      return null;
++    }
++    return h;
++  }
++
++  /** Ideia para quem parou: gastar o que já tem, crescer enquanto há terreno livre por perto, depois atacar. */
++  private idea(m: Match, me: number, hero: Unit): Hint | null {
++    const e = m.empires[me];
++    const army = e.soldiers + e.wolves;
++    const wood = nextUse(m, me, 'wood');
++    const food = nextUse(m, me, 'food');
++    const thin = e.soldiers < Math.min(soldierCap(m, me), 2 + e.posts);
++    const room = m.sites.some((s) => s.owner === NEUTRAL && dist(s, hero) < 16 && !this.guarded(m, s, me));
++    if (thin && food.missing === 0) return this.soldier(m, me, hero);
++    if (room && wood.missing === 0) return this.post(m, me, hero);
++    if (thin && army < 5) return this.soldier(m, me, hero);
++    if (room && army < 14) return this.post(m, me, hero);
++    return (army >= 6 ? this.attack(m, me, hero) : null) ?? this.soldier(m, me, hero) ?? this.post(m, me, hero);
++  }
+ 
+-  // A escolha do lobo vem na frente de tudo: ela tem hora para acabar.
+-  const weak = m.units.find((u) => u.alive && u.owner === NEUTRAL && u.mood === 'weak' && u.captor === empire);
+-  if (weak) return { text: 'hintChoose', icon: 'wolf', at: null };
++  private post(m: Match, me: number, hero: Unit): Hint | null {
++    const n = nextUse(m, me, 'wood');
++    if (!n.open) return null;
++    if (n.missing > 0) {
++      const at = this.nearNode(m, hero, 'wood');
++      return m.empires[me].stats.postsBuilt === 0 ? { text: 'hintWood', icon: 'wood', have: n.have, need: n.cost, at } : lackHint(n, at);
++    }
++    const free = m.sites.filter((s) => s.owner === NEUTRAL);
++    const safe = free.filter((s) => !this.guarded(m, s, me));
++    return { text: 'hintPost', icon: 'post', at: this.pick(m, hero, 'site', safe.length ? safe : free) };
++  }
+ 
+-  const s = e.stats;
+-  const cost = postCost(m, empire);
+-  const wood = (text: TextId): Hint => ({ text, icon: 'wood', have: Math.min(e.wood, cost), need: cost, at: node('wood') });
+-  const site = (text: TextId): Hint => ({ text, icon: 'hammer', at: near(m.sites.filter((x) => x.owner === NEUTRAL)) });
++  private soldier(m: Match, me: number, hero: Unit): Hint | null {
++    const e = m.empires[me];
++    if (e.soldiers >= soldierCap(m, me)) return null;
++    const n = nextUse(m, me, 'food');
++    if (n.missing > 0) {
++      const at = this.nearNode(m, hero, 'food');
++      return e.stats.recruited === 0 ? { text: 'hintFood', icon: 'food', have: n.have, need: n.cost, at } : lackHint(n, at);
++    }
++    return { text: 'hintRecruit', icon: 'soldier', at: this.recruitSpot(m, me, hero) };
++  }
+ 
+-  if (s.postsBuilt === 0) return e.wood < cost ? wood('hintWood') : site('hintPost');
+-  if (s.recruited === 0) {
+-    const c = m.cfg.soldier.costFood - Math.floor(e.recruit * m.cfg.soldier.costFood + 1e-6);
+-    if (e.food < c) return { text: 'hintFood', icon: 'food', have: e.food, need: c, at: node('food') };
+-    return { text: 'hintRecruit', icon: 'soldier', at: padOf(m, m.sites[e.throneSite]) };
++  private wolf(m: Match, me: number, hero: Unit): Hint | null {
++    const cost = tameCost(m, me);
++    const e = m.empires[me];
++    const w = this.wolfSpot(m, me, hero);
++    if (!w) return null;
++    if (e.food < cost) return { text: 'hintTameFood', icon: 'food', have: e.food, need: cost, at: this.nearNode(m, hero, 'food') };
++    return { text: 'hintWolf', icon: 'wolf', at: w };
+   }
+-  if (s.postsBuilt < 3) return e.wood < cost ? wood('hintGrow') : site('hintGrow');
+-  if (s.tamed + s.hunted === 0) {
+-    const c = tameCost(m, empire);
+-    if (e.food < c) return { text: 'hintTameFood', icon: 'food', have: e.food, need: c, at: node('food') };
+-    const w = near(m.units.filter((u) => u.alive && u.owner === NEUTRAL));
+-    if (w) return { text: 'hintWolf', icon: 'wolf', at: w };
++
++  private tower(m: Match, me: number, hero: Unit): Hint | null {
++    const n = nextUse(m, me, 'stone');
++    if (!n.open) return null;
++    if (n.missing > 0) {
++      const at = this.nearNode(m, hero, 'stone');
++      return at && dist(at, hero) < 16 ? { text: 'hintStone', icon: 'stone', have: n.have, need: n.cost, at } : null;
++    }
++    const at = this.pick(m, hero, 'tower', m.sites.filter((s) => s.owner === me && s.level === 1).map((s) => padOf(m, s)));
++    return { text: 'hintTower', icon: 'tower', at };
+   }
+-  if (s.postsTaken + s.thronesTaken === 0 && e.soldiers + e.wolves >= 3) {
+-    return { text: 'hintAttack', icon: 'soldier', at: near(m.sites.filter((x) => x.owner !== NEUTRAL && x.owner !== empire && x.level === 1)) };
++
++  private attack(m: Match, me: number, hero: Unit): Hint | null {
++    const weak = m.sites.filter((s) => s.owner !== NEUTRAL && s.owner !== me && s.level === 1 && !this.guarded(m, s, me));
++    const at = this.pick(m, hero, 'attack', weak);
++    return at ? { text: 'hintAttack', icon: 'attack', at } : null;
+   }
+-  if (s.postsBuilt < 5) return e.wood < cost ? wood('hintGrow') : site('hintGrow');
+-  return null;
++
++  // ------------------------------------------------------------ apoio
++
++  private fighting(m: Match, me: number, hero: Unit): boolean {
++    if (m.tick - hero.lastHurt < TICK_RATE) return true;
++    return m.sites.some((s) => s.lastHitBy === me && s.owner !== me && m.tick - s.lastHit < TICK_RATE);
++  }
++
++  /** Ao alcance de torre ou trono de outro império. */
++  private guarded(m: Match, p: Spot, me: number): boolean {
++    return m.sites.some((s) => s.level === 2 && s.owner !== NEUTRAL && s.owner !== me && dist(s, p) < 6.4);
++  }
++
++  /**
++   * O alvo mais perto andando, não em linha reta: a árvore do outro lado do rio não serve.
++   * Fica com o alvo anterior até aparecer outro bem melhor, para a seta não pular.
++   */
++  private pick(m: Match, hero: Spot, key: string, list: readonly Spot[]): Spot | null {
++    let best: Spot | null = null;
++    let bestD = Infinity;
++    const cost = (p: Spot) => (m.paths.clear(hero.x, hero.y, p.x, p.y) ? dist(hero, p) : (m.paths.find(hero.x, hero.y, p.x, p.y)?.length ?? 999) * 1.15);
++    const near = list.slice().sort((a, b) => dist(hero, a) - dist(hero, b)).slice(0, 4);
++    const old = this.spotKey === key && this.spot ? list.find((p) => p.x === this.spot!.x && p.y === this.spot!.y) : undefined;
++    if (old) {
++      best = old;
++      bestD = cost(old) * 0.7;
++    }
++    for (const p of near) {
++      if (p === old || dist(hero, p) >= bestD) continue;
++      const d = cost(p);
++      if (d < bestD) {
++        bestD = d;
++        best = p;
++      }
++    }
++    this.spotKey = key;
++    this.spot = best;
++    return best;
++  }
++}
++
++function dist(a: Spot, b: Spot): number {
++  return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
++}
++function nearest<T extends Spot>(from: Spot, list: readonly T[]): T | null {
++  let best: T | null = null;
++  for (const p of list) if (!best || dist(from, p) < dist(from, best)) best = p;
++  return best;
+ }
+diff --git a/domina70/src/ui/hud.ts b/domina70/src/ui/hud.ts
+index 5a93651..b618b0c 100644
+--- a/domina70/src/ui/hud.ts
++++ b/domina70/src/ui/hud.ts
+@@ -1,13 +1,16 @@
+ import { EMPIRE_LOOKS, type EmpireLook } from '../config/empires';
+-import { t } from '../i18n';
+-import { iconSvg, symbolSvg } from '../render/art/icons';
++import { t, type TextId } from '../i18n';
++import { symbolSvg } from '../render/art/icons';
+ import { Miniature } from '../render/miniature';
++import { secondsLeft } from '../sim/match';
+ import { soldierCap } from '../sim/pads';
+ import { share } from '../sim/territory';
+-import { secondsLeft } from '../sim/match';
+-import type { Match } from '../sim/types';
++import { RESOURCES, type Match, type ResourceKind } from '../sim/types';
+ import { heroOf } from '../sim/units';
+-import type { Hint } from './guide';
++import type { Hint, Spot } from './guide';
++import { icon, type UiIcon } from './icons';
++import { nextUse, padUnderfoot, standing, type Need, type Use } from './needs';
++import { onTap } from './tap';
+ 
+ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = ''): HTMLElementTagNameMap[K] {
+   const e = document.createElement(tag);
+@@ -25,36 +28,94 @@ export function empireTag(id: number, bot: boolean): string {
+   return `<b class="tag" style="--c:${l.color};--d:${l.dark}">${symbolSvg(l.symbol)}${empireName(id)}${bot ? `<em>${t('bot')}</em>` : ''}</b>`;
+ }
+ 
+-/** Placar da partida: porcentagem grande, corrida até 70%, recursos, tempo, minimapa, dica e avisos. */
++/** Cada mostrador que responde ao toque com uma frase. */
++export type Gauge = 'territory' | 'soldier' | 'wolf' | ResourceKind;
++const INFO: Record<Gauge, { text: TextId; icon: UiIcon }> = {
++  territory: { text: 'infoTerritory', icon: 'crown' },
++  soldier: { text: 'infoSoldier', icon: 'soldier' },
++  wolf: { text: 'infoWolf', icon: 'wolf' },
++  wood: { text: 'infoWood', icon: 'wood' },
++  stone: { text: 'infoStone', icon: 'stone' },
++  food: { text: 'infoFood', icon: 'food' },
++};
++const READY: Record<Use, TextId> = { post: 'readyPost', tower: 'readyTower', soldier: 'readySoldier', tame: 'readyTame' };
++
++type ToastKind = 'good' | 'bad' | 'info';
++interface Toast {
++  html: string;
++  kind: ToastKind;
++  /** Idade e tempo na tela, em segundos. */
++  age: number;
++  shown: number;
++}
++const TOAST_SEC = 2.4;
++/** Aviso que esperou demais já não é novidade. */
++const STALE_SEC = 5;
++const INFO_SEC = 4.5;
++const DELTA_SEC = 0.9;
++/** Metade do tamanho do herói na tela, com folga, para saber quando um mostrador passa por cima dele. */
++const HERO = { w: 30, up: 46, down: 34 };
++
++interface Cell {
++  box: HTMLButtonElement;
++  num: HTMLElement;
++  note: HTMLElement;
++  fill: HTMLElement;
++  delta: HTMLElement;
++  value: number;
++  sum: number;
++  sumLeft: number;
++  lack: boolean;
++}
++
++/**
++ * Placar da partida. De cima para baixo: corrida até 70%, território e tempo, exército, recursos e uma única
++ * linha de mensagem. Tudo mora no topo, na faixa que a câmera deixa livre: o polegar fica com o resto da tela.
++ */
+ export class Hud {
+   readonly root = el('div', 'hud');
+-  readonly pauseButton = el('button', 'pause', '<i></i><i></i>');
++  readonly pauseButton = el('button', 'pause plate', `${icon('pause')}<span class="clock"></span>`);
++  /** Avisa qual mostrador está sendo explicado, ou null quando a explicação sai da tela. */
++  onInfo: (gauge: Gauge | null) => void = () => {};
++
+   private readonly race = el('div', 'race');
+   private readonly bars: HTMLElement[] = [];
+-  private readonly pct = el('div', 'pct', '<strong>0</strong><span>%</span>');
+-  private readonly goal = el('div', 'goal-text');
+-  private readonly clock = el('div', 'clock');
+-  private readonly res: Record<'wood' | 'stone' | 'food' | 'soldier' | 'wolf', HTMLElement>;
+-  private readonly hint = el('div', 'hint');
+-  private readonly toasts = el('div', 'toasts');
++  private readonly territory = el('button', 'territory plate', '<strong>0</strong><span>%</span><small><i></i><i></i></small>');
++  private readonly clock: HTMLElement;
++  private readonly troops: Record<'soldier' | 'wolf', HTMLButtonElement>;
++  private readonly cells: Record<ResourceKind, Cell>;
++  private readonly line = el('div', 'line plate');
+   private readonly map = el('canvas', 'minimap');
++  private readonly coach = el('div', 'coach');
++  private readonly solids: HTMLElement[];
+   private mini: Miniature | null = null;
+-  private hintKey = '';
+   private last: Record<string, string> = {};
+   private slow = 0;
+-  private toastKeys = new Map<string, number>();
++  private hint: Hint | null = null;
++  private info: { gauge: Gauge; left: number } | null = null;
++  private toasts: Toast[] = [];
++  private readonly quiet = new Map<string, number>();
++  private clockSec = 0;
++  private flyAt = 0;
++  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+ 
+   constructor(looks: readonly EmpireLook[]) {
+-    const box = (id: 'wood' | 'stone' | 'food' | 'soldier' | 'wolf') => el('div', `res ${id}`, `${iconSvg(id)}<b>0</b>`);
+-    this.res = { wood: box('wood'), stone: box('stone'), food: box('food'), soldier: box('soldier'), wolf: box('wolf') };
+-    const left = el('div', 'left');
+-    left.append(this.res.wood, this.res.stone, this.res.food, this.res.soldier, this.res.wolf);
+-    const right = el('div', 'right');
+-    right.append(this.clock, this.map);
+-    const middle = el('div', 'middle');
+-    middle.append(this.pct, this.goal, this.hint);
+-    const row = el('div', 'row');
+-    row.append(left, middle, right);
++    this.clock = this.pauseButton.querySelector('.clock')!;
++    const troop = (id: 'soldier' | 'wolf') => el('button', `troop ${id} plate`, `${icon(id)}<b>0</b>`);
++    this.troops = { soldier: troop('soldier'), wolf: troop('wolf') };
++    this.cells = { wood: cell('wood'), stone: cell('stone'), food: cell('food') };
++
++    const top = el('div', 'top');
++    top.append(this.territory, this.troops.soldier, this.troops.wolf);
++    const bag = el('div', 'bag');
++    bag.append(...RESOURCES.map((k) => this.cells[k].box));
++    const main = el('div', 'main');
++    main.append(top, bag, this.line);
++    const side = el('div', 'side');
++    side.append(this.pauseButton, this.map);
++    const board = el('div', 'board');
++    board.append(main, side);
++
+     for (const l of looks) {
+       const b = el('i', 'lane', symbolSvg(l.symbol));
+       b.style.setProperty('--c', l.color);
+@@ -62,101 +123,262 @@ export class Hud {
+       this.bars.push(b);
+       this.race.append(b);
+     }
+-    this.race.append(el('u', 'finish', iconSvg('crown')));
+-    this.root.append(this.race, row, this.toasts, this.pauseButton);
++    this.race.append(el('u', 'finish', icon('crown')));
++    this.line.setAttribute('role', 'status');
++    this.root.append(this.race, board, this.coach);
++
++    onTap(this.territory, () => this.explain('territory'));
++    for (const id of ['soldier', 'wolf'] as const) onTap(this.troops[id], () => this.explain(id));
++    for (const k of RESOURCES) onTap(this.cells[k].box, () => this.explain(k));
++    this.solids = [this.race, this.territory, ...Object.values(this.troops), ...RESOURCES.map((k) => this.cells[k].box), this.line, this.pauseButton, this.map];
+   }
+ 
+   open(m: Match): void {
+     this.mini = new Miniature(this.map, m.map.terrain, m.map.w, m.map.h, 3, EMPIRE_LOOKS);
+-    this.race.style.setProperty('--goal', `${m.cfg.match.winShare * 100}%`);
+-    this.goal.textContent = t('ofGoal', { goal: Math.round(m.cfg.match.winShare * 100) });
++    const goal = Math.round(m.cfg.match.winShare * 100);
++    this.race.style.setProperty('--goal', `${goal}%`);
++    this.territory.querySelector('i')!.textContent = t('ofGoal', { goal });
+     this.pauseButton.setAttribute('aria-label', t('pause'));
+-    this.toasts.replaceChildren();
+-    this.toastKeys.clear();
+-    this.hint.className = 'hint';
+-    this.hintKey = '';
++    this.coach.innerHTML = `<div><i></i><span>${icon('finger')}</span></div><p>${t('hintMoveTouch')}</p>`;
++    this.toasts = [];
++    this.quiet.clear();
++    this.hint = null;
++    this.info = null;
+     this.last = {};
+     this.slow = 0;
+-    this.update(m, 0, 1);
++    for (const c of Object.values(this.cells)) Object.assign(c, { value: -1, sum: 0, sumLeft: 0, lack: false });
++    this.line.className = 'line plate';
++    this.coach.classList.remove('on');
++    this.update(m, 0, 1, null);
+   }
+ 
+-  /** Números mudam só quando o valor muda. Minimapa e corrida, quatro vezes por segundo. */
+-  update(m: Match, me: number, dt: number): void {
++  /** Números mudam só quando o valor muda. Minimapa, corrida e folga do herói, quatro vezes por segundo. */
++  update(m: Match, me: number, dt: number, hero: Spot | null): void {
+     const e = m.empires[me];
+-    this.text('wood', this.res.wood, String(e.wood));
+-    this.text('stone', this.res.stone, String(e.stone));
+-    this.text('food', this.res.food, String(e.food));
+-    this.text('soldier', this.res.soldier, `${e.soldiers}/${soldierCap(m, me)}`);
+-    this.text('wolf', this.res.wolf, String(e.wolves));
+-    this.res.wolf.hidden = e.wolves === 0;
+-    const pct = String(Math.floor(share(m, me) * 100));
+-    if (this.last.pct !== pct) {
+-      const up = Number(pct) > Number(this.last.pct ?? 0);
+-      this.last.pct = pct;
+-      this.pct.firstElementChild!.textContent = pct;
+-      if (up) replay(this.pct, 'bump');
++    this.clockSec += dt;
++    const pad = padUnderfoot(m, me);
++    const asked = pad?.state === 'pay' ? pad.need : null;
++    const waits = asked !== null && asked.missing > 0 && standing(m, me, 0.3);
++    for (const kind of RESOURCES) {
++      this.paintCell(kind, asked?.kind === kind ? asked : nextUse(m, me, kind), waits && asked.kind === kind, dt);
++    }
++    const cap = soldierCap(m, me);
++    this.troop('soldier', e.soldiers, `${e.soldiers}<s>/${cap}</s>`, t('soldiers'));
++    this.troops.soldier.classList.toggle('full', e.soldiers >= cap);
++    this.troop('wolf', e.wolves, String(e.wolves), t('wolves'));
++    this.troops.wolf.classList.toggle('none', e.wolves === 0);
++
++    const pct = Math.floor(share(m, me) * 100);
++    if (this.changed('pct', String(pct))) {
++      this.territory.firstElementChild!.textContent = String(pct);
++      this.territory.setAttribute('aria-label', `${t('territory')} ${pct}%`);
++      if (this.clockSec > 1) this.kick(this.territory, 1.12);
+     }
+     const s = Math.ceil(secondsLeft(m));
+     const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+-    if (this.last.clock !== clock) {
+-      this.last.clock = clock;
++    if (this.changed('clock', clock)) {
+       this.clock.textContent = clock;
+-      this.clock.classList.toggle('late', s <= 60);
++      this.pauseButton.classList.toggle('late', s <= 60);
+     }
++    this.speak(dt);
+ 
+     this.slow -= dt;
+     if (this.slow > 0) return;
+     this.slow = 0.25;
++    this.standings(m, me);
++    this.mini!.paint(m.owner);
++    const h = heroOf(m, me);
++    if (e.alive) {
++      const home = m.sites[e.throneSite];
++      this.mini!.mark(me, home.x, home.y, 6);
++    }
++    if (h.alive) this.mini!.dot(h.x, h.y);
++    this.makeWay(hero);
++  }
++
++  setHint(h: Hint | null, fingerDown = false): void {
++    this.hint = h;
++    this.coach.classList.toggle('on', h?.text === 'hintMoveTouch' && !fingerDown);
++  }
++
++  /** Aviso curto na linha de mensagem. A mesma chave não repete antes de alguns segundos. */
++  toast(html: string, kind: ToastKind, key = html, quietSec = 0): void {
++    if ((this.quiet.get(key) ?? -1) > this.clockSec) return;
++    this.quiet.set(key, this.clockSec + quietSec);
++    const item: Toast = { html, kind, age: 0, shown: 0 };
++    // Ameaça passa na frente de elogio.
++    if (kind === 'bad') this.toasts = [item, ...this.toasts.filter((x) => x.kind === 'bad' && x.shown === 0)];
++    else this.toasts.push(item);
++    this.toasts.length = Math.min(this.toasts.length, 3);
++  }
++
++  /** O que foi colhido voa do herói até o mostrador: liga a árvore ao número. */
++  fly(kind: ResourceKind, from: Spot | null): void {
++    if (!from || this.calm.matches || this.clockSec < this.flyAt) return;
++    this.flyAt = this.clockSec + 0.11;
++    const to = this.cells[kind].box.getBoundingClientRect();
++    const n = el('span', 'flying', icon(kind));
++    this.root.append(n);
++    const x = to.left + 20;
++    const y = to.top + to.height / 2;
++    const fly = n.animate(
++      [
++        { transform: `translate(${from.x}px, ${from.y - 26}px) scale(1.05)`, opacity: 1 },
++        { transform: `translate(${from.x + (x - from.x) * 0.45}px, ${from.y - 26 + (y - from.y + 26) * 0.7}px) scale(1)`, opacity: 1, offset: 0.6 },
++        { transform: `translate(${x}px, ${y}px) scale(.8)`, opacity: 0.2 },
++      ],
++      { duration: 460, easing: 'cubic-bezier(.4, 0, .7, 1)' },
++    );
++    fly.onfinish = fly.oncancel = () => n.remove();
++  }
++
++  // ------------------------------------------------------------ recursos e exército
++
++  private paintCell(kind: ResourceKind, n: Need, lack: boolean, dt: number): void {
++    const c = this.cells[kind];
++    if (c.value !== n.have) {
++      const diff = c.value < 0 ? 0 : n.have - c.value;
++      c.value = n.have;
++      c.num.textContent = String(n.have);
++      if (diff) {
++        // Vários ganhos seguidos somam num número só.
++        c.sum = Math.sign(c.sum) === Math.sign(diff) && c.sumLeft > 0 ? c.sum + diff : diff;
++        c.sumLeft = DELTA_SEC;
++        c.delta.textContent = c.sum > 0 ? `+${c.sum}` : `−${-c.sum}`;
++        c.delta.className = `delta on ${c.sum > 0 ? 'up' : 'down'}`;
++        this.kick(c.box.firstElementChild as HTMLElement, diff > 0 ? 1.28 : 0.8);
++      }
++    }
++    if (c.sumLeft > 0) {
++      c.sumLeft -= dt;
++      if (c.sumLeft <= 0) c.delta.className = 'delta';
++    }
++    if (lack !== c.lack) {
++      c.lack = lack;
++      c.box.classList.toggle('lack', lack);
++      if (lack && !this.calm.matches) {
++        c.box.animate([0, -5, 5, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 320 });
++      }
++    }
++    const ready = n.open && n.missing === 0;
++    const note = !n.open ? t('stored') : ready ? t(READY[n.use]) : n.missing === 1 ? t('missingOne') : t('missingMany', { n: n.missing });
++    if (this.changed(kind, `${note}|${n.have}|${n.cost}`)) {
++      c.note.textContent = note;
++      c.fill.style.transform = `scaleX(${n.open ? Math.min(1, n.have / Math.max(1, n.cost)) : 0})`;
++      c.box.classList.toggle('ready', ready);
++      c.box.setAttribute('aria-label', `${t(kind)} ${n.have}, ${note}`);
++    }
++  }
++
++  private troop(id: 'soldier' | 'wolf', count: number, html: string, label: string): void {
++    const before = parseInt(this.last[id] ?? '0', 10);
++    if (!this.changed(id, html)) return;
++    const box = this.troops[id];
++    box.lastElementChild!.innerHTML = html;
++    box.setAttribute('aria-label', `${label} ${box.textContent}`);
++    if (count !== before) this.kick(box.firstElementChild as HTMLElement, count > before ? 1.3 : 0.75);
++  }
++
++  private standings(m: Match, me: number): void {
+     // A faixa da pessoa começa à esquerda, os outros vêm do maior para o menor.
+     const order = m.empires.filter((o) => o.id !== me).sort((a, b) => b.cells - a.cells);
+     this.bars[me].style.order = '0';
++    this.bars.forEach((b, i) => b.classList.toggle('me', i === me));
+     order.forEach((o, i) => (this.bars[o.id].style.order = String(i + 1)));
+     for (const o of m.empires) {
+       const part = share(m, o.id) * 100;
+       this.bars[o.id].style.width = `${part}%`;
+-      this.bars[o.id].classList.toggle('thin', part < 6);
++      this.bars[o.id].classList.toggle('thin', part < 5);
+     }
+-    this.mini!.paint(m.owner);
+-    const h = heroOf(m, me);
+-    if (h.alive) this.mini!.dot(h.x, h.y);
++    const alive = m.empires.filter((o) => o.alive);
++    const place = 1 + alive.filter((o) => o.cells > m.empires[me].cells).length;
++    const rank = t('rank', { place, total: alive.length });
++    if (this.changed('rank', rank)) this.territory.querySelector('i:last-child')!.textContent = rank;
+   }
+ 
+-  setHint(h: Hint | null): void {
+-    const key = h ? h.text : '';
+-    if (key !== this.hintKey) {
+-      this.hintKey = key;
+-      if (h) {
+-        this.hint.innerHTML = `${iconSvg(h.icon)}<span>${t(h.text)}</span>${h.need ? '<b></b>' : ''}`;
+-        this.hint.classList.add('on');
+-        replay(this.hint, 'pop');
+-      } else this.hint.classList.remove('on');
+-      this.last.hint = '';
+-    }
+-    if (h?.need) this.text('hint', this.hint, `${h.have}/${h.need}`);
++  // ------------------------------------------------------------ linha de mensagem
++
++  private explain(gauge: Gauge): void {
++    const same = this.info?.gauge === gauge;
++    this.info = same ? null : { gauge, left: INFO_SEC };
++    this.onInfo(this.info?.gauge ?? null);
+   }
+ 
+-  /** Aviso curto. A mesma chave não repete antes de alguns segundos. */
+-  toast(html: string, kind: 'good' | 'bad' | 'info', key = html, quietSec = 0): void {
+-    const now = performance.now();
+-    if ((this.toastKeys.get(key) ?? 0) > now) return;
+-    this.toastKeys.set(key, now + quietSec * 1000);
+-    const n = el('div', `toast ${kind}`, html);
+-    this.toasts.append(n);
+-    while (this.toasts.children.length > 2) this.toasts.firstElementChild!.remove();
+-    setTimeout(() => n.remove(), 2600);
++  /** Uma mensagem por vez: o que a pessoa perguntou, perigo, aviso e, por fim, a dica. */
++  private speak(dt: number): void {
++    if (this.info && (this.info.left -= dt) <= 0) {
++      this.info = null;
++      this.onInfo(null);
++    }
++    this.toasts = this.toasts.filter((x) => (x.age += dt) < STALE_SEC + x.shown && x.shown < TOAST_SEC);
++    if (this.info) {
++      const i = INFO[this.info.gauge];
++      const goal = this.race.style.getPropertyValue('--goal').replace('%', '');
++      this.say(`info:${i.text}`, 'ask', `${icon(i.icon)}<span>${t(i.text, { goal })}</span>`);
++      return;
++    }
++    const h = this.hint;
++    const toast = this.toasts[0];
++    if (toast && !h?.alarm) {
++      toast.shown += dt;
++      this.say(`toast:${toast.html}`, toast.kind, `<span>${toast.html}</span>`);
++      return;
++    }
++    if (!h || h.text === 'hintMoveTouch') {
++      this.say('', '', '');
++      return;
++    }
++    const values = Object.fromEntries(Object.entries(h.values ?? {}).map(([k, v]) => [k, typeof v === 'string' ? t(v) : v]));
++    const count = h.need ? `<b>${Math.min(h.have ?? 0, h.need)}/${h.need}</b>` : '';
++    this.say(`hint:${h.text}:${values.res ?? ''}`, h.alarm ? 'bad' : 'hint', `${icon(h.icon)}<span>${t(h.text, values)}</span>${count}`);
++  }
++
++  private say(key: string, kind: string, html: string): void {
++    if (this.changed('line', key + html)) {
++      this.line.innerHTML = html;
++      this.line.className = `line plate ${kind} ${key ? 'on' : ''}`;
++    }
++    // Só o número mudou: troca sem pular de novo na cara da pessoa.
++    if (this.changed('lineKey', key) && key) this.kick(this.line, 1.05);
+   }
+ 
+-  private text(key: string, box: HTMLElement, value: string): void {
+-    if (this.last[key] === value) return;
+-    const up = parseInt(value, 10) > parseInt(this.last[key] ?? '0', 10);
++  // ------------------------------------------------------------ apoio
++
++  /** O mostrador que passa por cima do herói fica quase transparente. */
++  private makeWay(hero: Spot | null): void {
++    for (const box of this.solids) {
++      let over = false;
++      if (hero) {
++        const r = box.getBoundingClientRect();
++        over = r.width > 0 && hero.x + HERO.w > r.left && hero.x - HERO.w < r.right && hero.y + HERO.down > r.top && hero.y - HERO.up < r.bottom;
++      }
++      box.classList.toggle('ghost', over);
++    }
++  }
++
++  private changed(key: string, value: string): boolean {
++    if (this.last[key] === value) return false;
+     this.last[key] = value;
+-    box.querySelector('b')!.textContent = value;
+-    if (up && key !== 'hint') replay(box, 'bump');
++    return true;
++  }
++
++  private kick(e: HTMLElement, scale: number): void {
++    if (this.calm.matches) return;
++    e.animate([{ transform: 'none' }, { transform: `scale(${scale})`, offset: 0.4 }, { transform: 'none' }], { duration: 240, easing: 'ease-out' });
+   }
+ }
+ 
+-function replay(e: HTMLElement, cls: string): void {
+-  e.classList.remove(cls);
+-  void e.offsetWidth;
+-  e.classList.add(cls);
++function cell(kind: ResourceKind): Cell {
++  const box = el('button', `res ${kind} plate`, `<span class="pic">${icon(kind)}</span><b>0</b><small></small><u><i></i></u><em class="delta"></em>`);
++  return {
++    box,
++    num: box.querySelector('b')!,
++    note: box.querySelector('small')!,
++    fill: box.querySelector('u i')!,
++    delta: box.querySelector('em')!,
++    value: -1,
++    sum: 0,
++    sumLeft: 0,
++    lack: false,
++  };
+ }
+diff --git a/domina70/src/ui/icons.ts b/domina70/src/ui/icons.ts
+new file mode 100644
+index 0000000..c56da40
+--- /dev/null
++++ b/domina70/src/ui/icons.ts
+@@ -0,0 +1,146 @@
++/**
++ * Ícones do placar. Para trocar o desenho por uma imagem basta pôr o arquivo em `src/assets/icons/<id>.webp`
++ * (ou .png), quadrado e com fundo transparente: o nome do arquivo é o id. Sem arquivo, vale o SVG daqui.
++ */
++export type UiIcon =
++  | 'wood'
++  | 'stone'
++  | 'food'
++  | 'soldier'
++  | 'wolf'
++  | 'post'
++  | 'tower'
++  | 'throne'
++  | 'heart'
++  | 'attack'
++  | 'crown'
++  | 'finger'
++  | 'mouse'
++  | 'pause';
++
++const files = import.meta.glob<string>('../assets/icons/*.{webp,png}', { eager: true, query: '?url', import: 'default' });
++/** Imagem de cada ícone, quando existe. */
++export const ICON_IMAGES: Partial<Record<UiIcon, string>> = Object.fromEntries(
++  Object.entries(files).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ''), url]),
++);
++
++/** Degradês de cada material, com a luz vindo de cima à esquerda como no mapa. */
++const SHADES: Record<string, [string, string, string]> = {
++  bark: ['#b98350', '#855427', '#4e2d12'],
++  ring: ['#f6ddae', '#dfb677', '#b07f42'],
++  rock: ['#eef0f0', '#a9adb1', '#5e6368'],
++  rockDark: ['#a5a9ad', '#787d82', '#4a4e53'],
++  fruit: ['#ff9d6b', '#d9432b', '#83170f'],
++  leaf: ['#b6d873', '#6f9c3a', '#36551a'],
++  bronze: ['#ffe3a3', '#d29a4a', '#7b4a1b'],
++  steel: ['#ffffff', '#c3c8cc', '#6f767c'],
++  fur: ['#c9ccd2', '#868c97', '#454a55'],
++  furLight: ['#ffffff', '#dcdfe5', '#a4a9b3'],
++  linen: ['#fffaf0', '#ecdcb9', '#b89e6d'],
++  mud: ['#f0c690', '#c58d52', '#7d5027'],
++  cloth: ['#7fa0ff', '#2f5bea', '#1b2f96'],
++  rose: ['#ffb0be', '#e4476b', '#8c1739'],
++};
++const DARK = '#1c110a';
++
++/** [material, caminho] ou [material, caminho, transformação]. Caixa de 32 x 32. */
++type Part = [fill: string, path: string];
++const DRAWINGS: Record<UiIcon, Part[]> = {
++  wood: [
++    ['bark', 'M9 6.2 25.5 3.4C28.6 3.2 30.2 6 30 9 29.8 11.6 28.6 13.2 26.6 13.7L10.4 17Z'],
++    ['bark', 'M7.5 15.6 26 13.4C29 13.4 30.8 16 30.6 19 30.4 22 28.8 24 26.4 24.4L8.6 28.2Z'],
++    ['ring', 'M9.4 6.1C12.2 6.1 14 8.6 14 11.6 14 14.6 12.2 17 9.4 17 6.6 17 4.8 14.6 4.8 11.6 4.8 8.6 6.6 6.1 9.4 6.1Z'],
++    ['ring', 'M7.8 15.6C11 15.6 13.4 18.4 13.4 21.9 13.4 25.4 11 28.3 7.8 28.3 4.6 28.3 2.2 25.4 2.2 21.9 2.2 18.4 4.6 15.6 7.8 15.6Z'],
++    ['bark', 'M7.8 18.6a2.7 3.3 0 1 0 .01 0Zm0 1.7a1.3 1.6 0 1 1 -.01 0Z'],
++    ['bark', 'M9.4 8.8a2.2 2.7 0 1 0 .01 0Zm0 1.5a1 1.2 0 1 1 -.01 0Z'],
++  ],
++  stone: [
++    ['rockDark', 'M17 12.4 23.4 10 29.4 14.6 30.6 23 27 27.4 17.4 27Z'],
++    ['rock', 'M1.8 22.4 4.4 12.6 11.6 5.4 18.4 7.6 21.6 14 22.4 24.4 18.6 28 5.4 27.8Z'],
++    ['steel', 'M4.4 12.6 11.6 5.4 18.4 7.6 13.4 13.4Z'],
++    ['rockDark', 'M13.4 13.4 18.4 7.6 21.6 14 22.4 24.4 18.6 28 14.6 22Z'],
++  ],
++  food: [
++    ['leaf', 'M15.6 9.6C15 4.4 19.6 1.6 25.8 2.4 25.6 7.6 21.4 10.8 15.6 9.6Z'],
++    ['fruit', 'M10.4 11.4a7.2 7.6 0 1 0 .01 0Z'],
++    ['fruit', 'M22 12.4a6.8 7.2 0 1 0 .01 0Z'],
++    ['fruit', 'M16 16.4a7 7 0 1 0 .01 0Z'],
++    ['linen', 'M13 19.8C14 18.6 15.4 18.2 16.6 18.4 15.4 19.2 14.4 20.4 13.8 21.8Z'],
++  ],
++  soldier: [
++    ['bronze', 'M16 1.8C20.4 4 24.6 5 28.2 5.2 28.8 16.6 25.4 25.4 16 30.4 6.6 25.4 3.2 16.6 3.8 5.2 7.4 5 11.6 4 16 1.8Z'],
++    ['cloth', 'M16 5C19.6 6.6 22.8 7.4 25.6 7.8 25.6 16.4 22.8 23.2 16 27.2 9.2 23.2 6.4 16.4 6.4 7.8 9.2 7.4 12.4 6.6 16 5Z'],
++    ['bronze', 'M16 9.4 18 14 23 14.4 19.2 17.6 20.4 22.4 16 19.8 11.6 22.4 12.8 17.6 9 14.4 14 14Z'],
++  ],
++  wolf: [
++    ['fur', 'M4.4 2.4 12 8.4 20 8.4 27.6 2.4 28.8 14.4 24.6 18.4 20.6 26 16 30 11.4 26 7.4 18.4 3.2 14.4Z'],
++    ['furLight', 'M16 13.4 18.6 18.6 24 18.8 20.4 25.6 16 29 11.6 25.6 8 18.8 13.4 18.6Z'],
++    ['rockDark', 'M13.6 24.4 18.4 24.4 16 27.4Z'],
++    ['bronze', 'M8.8 14.4 13 16.4 10.4 17.4Z'],
++    ['bronze', 'M23.2 14.4 19 16.4 21.6 17.4Z'],
++  ],
++  post: [
++    ['bark', 'M20.8 2 22.8 2 22.8 14 20.8 14Z'],
++    ['cloth', 'M22.4 2.6 30.6 5.2 22.4 8.4Z'],
++    ['mud', 'M10 13 22 13 25.6 28.6 6.4 28.6Z'],
++    ['linen', 'M8.4 10.2 23.6 10.2 23.2 14 8.8 14Z'],
++    ['bark', 'M13.6 20.2C13.6 18.4 18.4 18.4 18.4 20.2L18.8 28.6 13.2 28.6Z'],
++  ],
++  tower: [
++    ['mud', 'M9.4 11.6 22.6 11.6 24.8 30 7.2 30Z'],
++    ['linen', 'M6 2.4 10.6 2.4 10.6 5.6 13.6 5.6 13.6 2.4 18.4 2.4 18.4 5.6 21.4 5.6 21.4 2.4 26 2.4 26 10 23.4 13.2 8.6 13.2 6 10Z'],
++    ['bark', 'M14.6 16.4 17.4 16.4 17.4 22.4 14.6 22.4Z'],
++  ],
++  throne: [
++    ['mud', 'M3 14 9.4 12 9.4 30 1.6 30Z'],
++    ['mud', 'M29 14 22.6 12 22.6 30 30.4 30Z'],
++    ['linen', 'M7.4 8.4 24.6 8.4 25.4 30 6.6 30Z'],
++    ['bronze', 'M6 4.6 26 4.6 25.4 9 6.6 9Z'],
++    ['bark', 'M12.6 17.4C12.6 13.8 19.4 13.8 19.4 17.4L19.8 30 12.2 30Z'],
++  ],
++  heart: [['rose', 'M16 28.4C5.4 21 2.6 15.4 3.4 10.6 4.4 5 11.6 3 16 9 20.4 3 27.6 5 28.6 10.6 29.4 15.4 26.6 21 16 28.4Z']],
++  attack: [
++    ['bark', 'M4.2 26 23.4 6.8 25.2 8.6 6 27.8Z'],
++    ['steel', 'M21 5.4 30 2 26.6 11Z'],
++    ['bark', 'M27.8 26 8.6 6.8 6.8 8.6 26 27.8Z'],
++    ['steel', 'M11 5.4 2 2 5.4 11Z'],
++  ],
++  crown: [['bronze', 'M3 8.6 10 15 16 4 22 15 29 8.6 26.4 26 5.6 26Z']],
++  finger: [
++    [
++      'linen',
++      'M12.4 17.6 12.4 5.6C12.4 2.4 17 2.4 17 5.6L17 13.4 25 15C27.4 15.6 28.4 17.2 28 19.6L26.6 27C26.2 29 25 30 23 30L16.4 30C14.8 30 13.6 29.4 12.6 28.2L5.4 19.8C4.6 17.6 7 16 8.8 17.2L12.4 20Z',
++    ],
++  ],
++  mouse: [
++    ['linen', 'M16 2.4C22 2.4 25.4 6.4 25.4 12L25.4 20C25.4 25.8 22 29.6 16 29.6 10 29.6 6.6 25.8 6.6 20L6.6 12C6.6 6.4 10 2.4 16 2.4Z'],
++    ['bark', 'M14.6 7 17.4 7 17.4 13.4 14.6 13.4Z'],
++  ],
++  pause: [
++    ['bronze', 'M8 5.4 13.6 5.4 13.6 26.6 8 26.6Z'],
++    ['bronze', 'M18.4 5.4 24 5.4 24 26.6 18.4 26.6Z'],
++  ],
++};
++
++/** Os degradês moram uma vez só na página; cada ícone aponta para eles. */
++function shades(): void {
++  if (document.getElementById('sombras')) return;
++  const box = document.createElement('div');
++  box.id = 'sombras';
++  const defs = Object.entries(SHADES)
++    .map(
++      ([id, [a, b, c]]) =>
++        `<linearGradient id="m-${id}" x1="0.15" y1="0" x2="0.75" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`,
++    )
++    .join('');
++  box.innerHTML = `<svg width="0" height="0" aria-hidden="true"><defs>${defs}</defs></svg>`;
++  document.body.prepend(box);
++}
++
++export function icon(id: UiIcon): string {
++  const image = ICON_IMAGES[id];
++  if (image) return `<img class="ico" src="${image}" alt="" draggable="false">`;
++  shades();
++  const parts = DRAWINGS[id].map(([m, d]) => `<path d="${d}" fill="url(#m-${m})" fill-rule="evenodd"/>`).join('');
++  return `<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><g stroke="${DARK}" stroke-width=".9" stroke-linejoin="round" stroke-opacity=".75">${parts}</g></svg>`;
++}
+diff --git a/domina70/src/ui/input.ts b/domina70/src/ui/input.ts
+index 347ae5e..1aae3ff 100644
+--- a/domina70/src/ui/input.ts
++++ b/domina70/src/ui/input.ts
+@@ -1,7 +1,37 @@
+ import type { Command } from '../sim/types';
+ 
+-const REACH = 56;
+-const DEAD = 7;
++/** Curso do direcional em pixels, conforme a largura da tela. O CSS lê o mesmo número em `--reach`. */
++const REACH = { min: 44, max: 56, part: 0.13 };
++/** Tremor do dedo parado que não vale como movimento. */
++const DEAD = 6;
++/**
++ * Do centro até a borda: arranca, passo leve (meia velocidade), corre.
++ * O passo leve é uma faixa larga, para dar para segurar sem olhar o dedo.
++ */
++const CURVE = { start: 0.28, walkFrom: 0.28, walkTo: 0.64, runFrom: 0.86 };
++export const WALK_SPEED = 0.5;
++/** Um segundo dedo assume se arrastar isto enquanto o primeiro está parado há algum tempo. */
++const TAKEOVER = { drag: 18, stillMs: 140 };
++
++/** Velocidade, de 0 a 1, para cada fração do curso. */
++export function speedAt(travel: number): number {
++  if (travel < CURVE.walkFrom) return CURVE.start + (WALK_SPEED - CURVE.start) * (travel / CURVE.walkFrom);
++  if (travel <= CURVE.walkTo) return WALK_SPEED;
++  if (travel >= CURVE.runFrom) return 1;
++  return WALK_SPEED + (1 - WALK_SPEED) * ((travel - CURVE.walkTo) / (CURVE.runFrom - CURVE.walkTo));
++}
++
++interface Finger {
++  id: number;
++  /** Onde encostou, e onde está agora. */
++  x0: number;
++  y0: number;
++  x: number;
++  y: number;
++  movedAt: number;
++  /** Encostou num mostrador: o direcional só aparece se arrastar. */
++  quiet: boolean;
++}
+ 
+ /** Um dedo em qualquer lugar vira joystick. No computador o herói segue o mouse, e WASD ou setas também andam. */
+ export class Controls {
+@@ -9,11 +39,15 @@ export class Controls {
+   /** Muda conforme o aparelho em uso, para a dica certa aparecer. */
+   mode: 'touch' | 'mouse' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
+   enabled = false;
+-  private finger = -1;
++  private readonly fingers: Finger[] = [];
++  private lead: Finger | null = null;
++  private reach = REACH.max;
+   private baseX = 0;
+   private baseY = 0;
+   private mouse: { x: number; y: number } | null = null;
+   private readonly keys = new Set<string>();
++  /** Shift no teclado: passo leve. */
++  private sneak = false;
+   private readonly ring: HTMLElement;
+   private readonly knob: HTMLElement;
+ 
+@@ -35,24 +69,45 @@ export class Controls {
+       }
+       this.mode = 'touch';
+       this.mouse = null;
+-      if (this.finger >= 0 || !this.enabled) return;
++      if (!this.enabled) return;
+       e.preventDefault();
+-      this.finger = e.pointerId;
+-      this.baseX = e.clientX;
+-      this.baseY = e.clientY;
+-      this.push(e.clientX, e.clientY);
+-      this.ring.classList.add('on');
++      const quiet = e.target instanceof Element && e.target.closest('button') !== null;
++      const f = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, movedAt: e.timeStamp, quiet };
++      this.fingers.push(f);
++      if (!this.lead) this.follow(f);
+     });
+     window.addEventListener('pointermove', (e) => {
+-      if (e.pointerType === 'mouse') this.aim(e);
+-      else if (e.pointerId === this.finger) this.push(e.clientX, e.clientY);
++      if (e.pointerType === 'mouse') {
++        this.aim(e);
++        return;
++      }
++      const f = this.fingers.find((k) => k.id === e.pointerId);
++      if (!f) return;
++      f.x = e.clientX;
++      f.y = e.clientY;
++      const idle = this.lead ? e.timeStamp - this.lead.movedAt : Infinity;
++      f.movedAt = e.timeStamp;
++      if (f !== this.lead) {
++        const dx = f.x - f.x0;
++        const dy = f.y - f.y0;
++        if (idle < TAKEOVER.stillMs || dx * dx + dy * dy < TAKEOVER.drag * TAKEOVER.drag) return;
++        this.follow(f);
++      }
++      this.push();
+     });
+     const lift = (e: PointerEvent) => {
+-      if (e.pointerId === this.finger) this.release();
++      const i = this.fingers.findIndex((k) => k.id === e.pointerId);
++      if (i < 0) return;
++      const [gone] = this.fingers.splice(i, 1);
++      if (gone !== this.lead) return;
++      // Outro dedo já está na tela: ele assume sem o herói parar no meio.
++      const next = this.fingers.at(-1);
++      if (next) this.follow(next);
++      else this.release();
+     };
+     window.addEventListener('pointerup', lift);
+     window.addEventListener('pointercancel', lift);
+-    document.addEventListener('pointerleave', () => (this.mouse = null));
++    document.documentElement.addEventListener('pointerleave', () => (this.mouse = null));
+     window.addEventListener('blur', () => {
+       this.release();
+       this.keys.clear();
+@@ -63,13 +118,22 @@ export class Controls {
+         this.keys.add(e.code);
+         if (this.enabled) e.preventDefault();
+       }
++      this.sneak = e.shiftKey;
++    });
++    window.addEventListener('keyup', (e) => {
++      this.keys.delete(e.code);
++      this.sneak = e.shiftKey;
+     });
+-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+     // Segurar o dedo não pode abrir menu nem rolar a página.
+     area.addEventListener('contextmenu', (e) => e.preventDefault());
+     area.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+   }
+ 
++  /** Um dedo está guiando agora. */
++  get held(): boolean {
++    return this.lead !== null;
++  }
++
+   /** Atualiza o comando uma vez por quadro. */
+   read(): Command {
+     if (!this.enabled) {
+@@ -83,20 +147,20 @@ export class Controls {
+       ky += KEYS[k][1];
+     }
+     if (kx || ky) {
+-      const d = Math.sqrt(kx * kx + ky * ky);
++      const d = Math.sqrt(kx * kx + ky * ky) / (this.sneak ? WALK_SPEED : 1);
+       this.command.dx = kx / d;
+       this.command.dy = ky / d;
+-    } else if (this.finger < 0) {
++    } else if (!this.lead) {
+       this.command.dx = this.command.dy = 0;
+       const h = this.mouse ? this.hero() : null;
+       if (h && this.mouse) {
+         const dx = this.mouse.x - h.x;
+         const dy = this.mouse.y - h.y;
+         const d = Math.sqrt(dx * dx + dy * dy);
+-        if (d > 26) {
+-          const k = Math.min(1, (d - 26) / 40 + 0.35);
+-          this.command.dx = (dx / d) * k;
+-          this.command.dy = (dy / d) * k;
++        if (d > MOUSE.dead) {
++          const k = (d < MOUSE.walk ? WALK_SPEED : 1) / d;
++          this.command.dx = dx * k;
++          this.command.dy = dy * k;
+         }
+       }
+     }
+@@ -104,9 +168,10 @@ export class Controls {
+   }
+ 
+   release(): void {
+-    this.finger = -1;
++    this.lead = null;
++    this.fingers.length = 0;
+     this.command.dx = this.command.dy = 0;
+-    this.ring.classList.remove('on');
++    this.ring.className = 'stick';
+   }
+ 
+   private aim(e: PointerEvent): void {
+@@ -114,29 +179,57 @@ export class Controls {
+     this.mouse = { x: e.clientX, y: e.clientY };
+   }
+ 
+-  private push(x: number, y: number): void {
+-    let dx = x - this.baseX;
+-    let dy = y - this.baseY;
++  private follow(f: Finger): void {
++    this.lead = f;
++    this.reach = Math.min(REACH.max, Math.max(REACH.min, window.innerWidth * REACH.part));
++    this.ring.style.setProperty('--reach', `${this.reach}px`);
++    this.ring.style.setProperty('--walk', String(CURVE.walkTo));
++    this.baseX = f.x0;
++    this.baseY = f.y0;
++    this.push();
++  }
++
++  private push(): void {
++    const f = this.lead!;
++    let dx = f.x - this.baseX;
++    let dy = f.y - this.baseY;
+     const d = Math.sqrt(dx * dx + dy * dy);
+     // A base acompanha o dedo que passou do limite, e virar fica imediato.
+-    if (d > REACH) {
+-      this.baseX = x - (dx / d) * REACH;
+-      this.baseY = y - (dy / d) * REACH;
+-      dx = (dx / d) * REACH;
+-      dy = (dy / d) * REACH;
++    if (d > this.reach) {
++      this.baseX = f.x - (dx / d) * this.reach;
++      this.baseY = f.y - (dy / d) * this.reach;
++      dx = (dx / d) * this.reach;
++      dy = (dy / d) * this.reach;
+     }
+-    const len = Math.min(REACH, d);
+-    if (len < DEAD) this.command.dx = this.command.dy = 0;
++    let pace = f.quiet ? '' : 'on';
++    if (d < DEAD) this.command.dx = this.command.dy = 0;
+     else {
+-      const k = Math.min(1, 0.35 + (len / REACH) * 0.75) / len;
+-      this.command.dx = dx * k;
+-      this.command.dy = dy * k;
++      // Perto da borda da tela sobra pouco curso: encostar na borda já vale o curso inteiro.
++      const w = window.innerWidth;
++      const h = window.innerHeight;
++      const nx = dx / this.room(dx > 0 ? w - this.baseX : this.baseX);
++      const ny = dy / this.room(dy > 0 ? h - this.baseY : this.baseY);
++      const travel = Math.min(1, Math.sqrt(nx * nx + ny * ny));
++      const speed = speedAt(travel);
++      const len = Math.sqrt(dx * dx + dy * dy);
++      this.command.dx = (dx / len) * speed;
++      this.command.dy = (dy / len) * speed;
++      pace = speed <= WALK_SPEED ? 'on walk' : 'on run';
+     }
++    this.ring.className = `stick ${pace}`;
+     this.ring.style.transform = `translate(${this.baseX}px, ${this.baseY}px)`;
+     this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
+   }
++
++  /** Curso que cabe entre a base e a borda. */
++  private room(space: number): number {
++    return Math.min(this.reach, Math.max(DEAD * 2, space - 3));
++  }
+ }
+ 
++/** Distância do mouse ao herói: parado, passo leve, corrida. */
++const MOUSE = { dead: 26, walk: 84 };
++
+ const KEYS: Record<string, [number, number]> = {
+   KeyW: [0, -1],
+   ArrowUp: [0, -1],
+diff --git a/domina70/src/ui/needs.ts b/domina70/src/ui/needs.ts
+new file mode 100644
+index 0000000..1644141
+--- /dev/null
++++ b/domina70/src/ui/needs.ts
+@@ -0,0 +1,77 @@
++import { TICK_RATE } from '../config/balance';
++import { postCost, sitePad, soldierCap, tameCost } from '../sim/pads';
++import { NEUTRAL, type Match, type ResourceKind, type Unit } from '../sim/types';
++import { heroOf } from '../sim/units';
++
++/** Para que serve cada recurso agora. */
++export type Use = 'post' | 'tower' | 'soldier' | 'tame';
++
++export interface Need {
++  kind: ResourceKind;
++  use: Use;
++  have: number;
++  cost: number;
++  missing: number;
++  /** Falso quando não existe onde gastar: sem terreno livre, sem posto para virar torre. */
++  open: boolean;
++}
++
++/** O lobo rendido que espera a escolha da pessoa. */
++export function weakWolf(m: Match, me: number): Unit | null {
++  return m.units.find((u) => u.alive && u.owner === NEUTRAL && u.mood === 'weak' && u.captor === me) ?? null;
++}
++
++function need(kind: ResourceKind, use: Use, have: number, cost: number, open: boolean): Need {
++  return { kind, use, have, cost, missing: Math.max(0, cost - have), open };
++}
++
++/** O próximo gasto de um recurso. É a conta que o placar mostra o tempo todo. */
++export function nextUse(m: Match, me: number, kind: ResourceKind): Need {
++  const e = m.empires[me];
++  if (kind === 'wood') return need(kind, 'post', e.wood, postCost(m, me), m.sites.some((s) => s.owner === NEUTRAL));
++  if (kind === 'stone') {
++    return need(kind, 'tower', e.stone, m.cfg.tower.costStone, m.sites.some((s) => s.owner === me && s.level === 1));
++  }
++  const weak = weakWolf(m, me);
++  if (weak) {
++    const cost = tameCost(m, me);
++    return need(kind, 'tame', e.food, cost - Math.floor(weak.tame * cost + 1e-6), true);
++  }
++  if (e.soldiers >= soldierCap(m, me)) return need(kind, 'tame', e.food, tameCost(m, me), true);
++  const cost = m.cfg.soldier.costFood;
++  return need(kind, 'soldier', e.food, cost - Math.floor(e.recruit * cost + 1e-6), true);
++}
++
++export type Pad = { state: 'pay'; need: Need } | { state: 'full' };
++
++/** O terreno debaixo do herói parado: o que ele cobra e quanto falta. */
++export function padUnderfoot(m: Match, me: number): Pad | null {
++  const e = m.empires[me];
++  const hero = heroOf(m, me);
++  if (!hero.alive) return null;
++  const c = m.cfg.wolf;
++  const w = weakWolf(m, me);
++  if (w && near(hero, w.tameX, w.tameY, c.choiceRadius)) return { state: 'pay', need: nextUse(m, me, 'food') };
++
++  const id = m.siteNear[Math.floor(hero.y) * m.map.w + Math.floor(hero.x)];
++  const pad = id >= 0 ? sitePad(m, m.sites[id], me) : null;
++  if (!pad || !near(hero, pad.x, pad.y, m.cfg.pad.radius)) return null;
++  if (pad.kind === 'recruit') {
++    if (e.soldiers >= soldierCap(m, me)) return { state: 'full' };
++    return { state: 'pay', need: nextUse(m, me, 'food') };
++  }
++  const kind = pad.kind === 'post' ? 'wood' : 'stone';
++  const cost = kind === 'wood' ? postCost(m, me) : m.cfg.tower.costStone;
++  const paid = pad.site.payer === me ? Math.floor(pad.site.progress * cost + 1e-6) : 0;
++  return { state: 'pay', need: need(kind, pad.kind, e[kind], cost - paid, true) };
++}
++
++/** Parado no terreno há algum tempo: quem só passa por cima não está pedindo nada. */
++export function standing(m: Match, me: number, sec: number): boolean {
++  const h = heroOf(m, me);
++  return h.vx * h.vx + h.vy * h.vy < 0.6 && m.tick - m.empires[me].padSince > sec * TICK_RATE;
++}
++
++function near(u: Unit, x: number, y: number, r: number): boolean {
++  return (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) <= r * r;
++}
+diff --git a/domina70/src/ui/tap.ts b/domina70/src/ui/tap.ts
+new file mode 100644
+index 0000000..f1fcccd
+--- /dev/null
++++ b/domina70/src/ui/tap.ts
+@@ -0,0 +1,34 @@
++const SLIP = 16;
++
++/**
++ * Toque que vale também para o segundo dedo. O `click` do navegador só nasce do primeiro dedo na tela,
++ * então quem anda com um polegar e toca num botão com o outro ficaria sem resposta.
++ */
++export function onTap(target: HTMLElement, action: () => void): void {
++  target.addEventListener('pointerdown', (e) => {
++    if (e.button !== 0) return;
++    const { pointerId, clientX, clientY } = e;
++    target.classList.add('held');
++    const stop = () => {
++      target.classList.remove('held');
++      window.removeEventListener('pointerup', up);
++      window.removeEventListener('pointercancel', cancel);
++    };
++    const up = (u: PointerEvent) => {
++      if (u.pointerId !== pointerId) return;
++      stop();
++      const dx = u.clientX - clientX;
++      const dy = u.clientY - clientY;
++      if (dx * dx + dy * dy <= SLIP * SLIP) action();
++    };
++    const cancel = (u: PointerEvent) => {
++      if (u.pointerId === pointerId) stop();
++    };
++    window.addEventListener('pointerup', up);
++    window.addEventListener('pointercancel', cancel);
++  });
++  // Teclado e leitor de tela chegam como clique sem ponteiro (detail 0).
++  target.addEventListener('click', (e) => {
++    if (e.detail === 0) action();
++  });
++}

@@ -111,9 +111,84 @@ svg, .ico { display: block; }
 .stick::before { content: ''; position: absolute; left: -58px; top: -58px; width: 116px; height: 116px; border-radius: 50%; background: rgba(255, 248, 231, .28); border: 4px solid rgba(42, 22, 54, .55); }
 .stick i { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; background: var(--paper); border: 4px solid var(--ink); }
 
+/* Com as três cartas na mesa, o placar não disputa a leitura. */
+:has(> .relics.on:not(.hurry)) .hud :is(.row, .toasts, .combo-banner) { visibility: hidden; }
+:has(> .relics.on:not(.hurry)) .hud .row * { visibility: hidden; }
+/* Onda final: some tudo, fica o número. */
+.hud.finale :is(.left, .right, .arsenal, .toasts, .hint, .banner) { opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; }
+.hud.finale .middle { transform: scale(1.22); transform-origin: 50% 0; transition: transform .6s; }
+
+/* ---------------------------------------------------------------- relíquias */
+.my-relics { display: grid; grid-template-columns: repeat(2, 32px); gap: 4px; margin-top: 5px; }
+.my-relics span { position: relative; width: 32px; height: 32px; border-radius: 10px; background: var(--paper); border: 2.5px solid var(--ink); display: grid; place-items: center; overflow: hidden; animation: pop .45s cubic-bezier(.2, 1.7, .4, 1); }
+.my-relics .ico { width: 25px; height: 25px; }
+.my-relics .chance::after { content: ''; position: absolute; inset: 0; background: conic-gradient(rgba(42, 22, 54, .62) var(--wait, 0deg), transparent 0); }
+/* Combinação: nome grande no meio da tela, sem tampar o herói. */
+.combo-banner { position: absolute; left: 0; right: 0; top: 27%; display: grid; justify-items: center; visibility: hidden; text-align: center; }
+.combo-banner.on { animation: combo 3s both; }
+.combo-banner .ico { width: 84px; height: 84px; }
+.combo-banner b { font: 400 42px/.95 var(--big); color: var(--gold); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; padding: 0 10px; }
+.combo-banner span { margin-top: 3px; padding: 4px 14px; border-radius: 13px; background: var(--ink); color: var(--paper); font-size: 16px; font-weight: 800; }
+
+.relics.on { display: grid; justify-items: center; align-content: center; gap: 12px; padding: var(--top) 14px var(--bottom); background: rgba(42, 22, 54, .72); }
+.relics > * { width: 100%; max-width: 400px; }
+.relics header { text-align: center; color: var(--paper); }
+.relics h2 { font: 400 37px/1 var(--big); padding-top: 6px; }
+.relics header p { font-size: 15px; font-weight: 800; }
+.relic-list { display: grid; gap: 14px; }
+.relic { position: relative; display: grid; grid-template-columns: 122px minmax(0, 1fr); align-items: center; min-height: 138px; border-radius: 24px; border: 5px solid var(--ink); background: var(--paper); box-shadow: 0 7px 0 var(--ink); text-align: left; animation: deal .34s cubic-bezier(.2, 1.4, .4, 1) both; transition: transform .08s, box-shadow .08s; }
+.relic:active { transform: translateY(6px); box-shadow: 0 1px 0 var(--ink); }
+.plate { position: relative; align-self: stretch; display: grid; place-items: center; border-radius: 18px 0 0 18px; background: var(--c); border-right: 4px solid var(--ink); overflow: hidden; }
+.plate .ico { position: relative; width: 98px; height: 98px; }
+/* A forma atrás do desenho diz a família: estrela é luta, escudo é defesa, círculo é bando, quadrado é riqueza. */
+.plate i { position: absolute; width: 116px; height: 116px; background: #fff; opacity: .6; }
+.luta .plate i { width: 134px; height: 134px; clip-path: polygon(50% 0, 60% 20%, 79% 10%, 79% 31%, 100% 36%, 86% 52%, 98% 70%, 77% 72%, 72% 93%, 55% 80%, 39% 97%, 33% 77%, 12% 80%, 18% 60%, 0 48%, 19% 37%, 12% 17%, 33% 21%); }
+.defesa .plate i { clip-path: polygon(50% 0, 100% 14%, 96% 58%, 76% 84%, 50% 100%, 24% 84%, 4% 58%, 0 14%); }
+.bando .plate i { border-radius: 50%; }
+.riqueza .plate i { width: 100px; height: 100px; transform: rotate(45deg); }
+.relic .say { padding: 10px 14px 10px 14px; }
+.relic .say b { display: block; font: 400 31px/.95 var(--big); padding-top: 6px; }
+.relic .say span { display: block; font-size: 17px; line-height: 1.22; font-weight: 700; margin-top: 3px; text-wrap: balance; }
+.relic em { position: absolute; right: 10px; top: -15px; display: flex; align-items: center; gap: 4px; padding: 2px 11px 2px 5px; border-radius: 13px; border: 3px solid var(--ink); background: var(--gold); font-style: normal; font-size: 14px; font-weight: 800; }
+.relic em .ico { width: 22px; height: 22px; }
+.relics kbd { display: none; font: 800 12px/1 var(--small); padding: 4px 6px; border-radius: 6px; background: rgba(42, 22, 54, .12); }
+.relic kbd { position: absolute; right: 10px; bottom: 9px; }
+.relic-swap { width: auto; min-height: 50px; display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 0 16px 0 10px; border-radius: 16px; border: 4px solid var(--ink); background: var(--paper); font-size: 16px; font-weight: 800; }
+.relic-swap .ico { width: 28px; height: 28px; }
+.relic-swap em { display: inline-flex; align-items: center; gap: 2px; font: 400 21px/1 var(--big); padding-top: 3px; }
+.relic-swap em .ico { width: 24px; height: 24px; margin-top: -4px; }
+.relic-swap:disabled { opacity: .55; cursor: default; }
+.relic-mine { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--paper); }
+.relic-mine small { font-size: 14px; font-weight: 800; }
+.relic-mine span { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; background: var(--paper); }
+.relic-mine .ico { width: 29px; height: 29px; }
+.relic-time { display: none; }
+@media (hover: hover) and (pointer: fine) { .relics kbd { display: inline-block; } .relic:hover, .relic:focus-visible { background: #fff; } }
+/* Sem pausa: três cartas estreitas entre o herói e os botões, sem tampar nenhum dos dois. */
+.relics.hurry { inset: auto 0 calc(var(--bottom) + 186px) 0; background: none; padding: 0 8px; pointer-events: none; gap: 7px; }
+.relics.hurry header, .relics.hurry .relic-mine { display: none; }
+.relics.hurry .relic-time { display: block; justify-self: start; width: calc(100% - 122px); height: 16px; border-radius: 8px; border: 3px solid var(--ink); background: var(--paper); overflow: hidden; }
+.relic-time i { display: block; height: 100%; background: var(--gold); transform-origin: left; }
+.relics.hurry .relic-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.relics.hurry .relic { pointer-events: auto; grid-template: 46px 1fr / 1fr; min-height: 0; border-width: 3.5px; border-radius: 17px; box-shadow: 0 4px 0 var(--ink); text-align: center; }
+.relics.hurry .plate { border: 0; border-bottom: 3px solid var(--ink); border-radius: 13px 13px 0 0; }
+.relics.hurry .plate .ico { width: 42px; height: 42px; }
+.relics.hurry .plate i { width: 52px; height: 52px; }
+.relics.hurry .say { padding: 4px 4px 6px; }
+.relics.hurry .say b { font-size: 17px; }
+.relics.hurry .say span { font-size: 12px; line-height: 1.1; margin-top: 1px; }
+.relics.hurry .relic em { right: -5px; top: -9px; padding: 1px; font-size: 0; gap: 0; }
+.relics.hurry .relic em .ico { width: 24px; height: 24px; }
+.relics.hurry .relic-swap { pointer-events: auto; position: absolute; right: 8px; bottom: calc(100% - 20px); min-height: 38px; margin: 0; padding: 0 8px 0 5px; border-width: 3px; border-radius: 13px; }
+.relics.hurry .relic-swap span { display: none; }
+.relic-notes { width: 100%; list-style: none; display: grid; gap: 5px; font-size: 13.5px; line-height: 1.2; font-weight: 600; }
+.relic-notes li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 8px; align-items: center; }
+.relic-notes .ico { width: 32px; height: 32px; }
+.relic-notes b { font-weight: 800; }
+
 /* ---------------------------------------------------------------- tela inicial */
-.title, .pausebox, .result, .shop { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
-.title.on, .pausebox.on, .result.on, .shop.on { opacity: 1; visibility: visible; }
+.title, .pausebox, .result, .shop, .relics { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+.title.on, .pausebox.on, .result.on, .shop.on, .relics.on { opacity: 1; visibility: visible; }
 .title.on { display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: calc(var(--top) + 5vh) 20px calc(var(--bottom) + 3vh); }
 .logo { font: 400 82px/.74 var(--big); color: var(--paper); text-align: center; -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 7px 0 var(--ink)); transform: rotate(-3deg); }
 .logo span { display: block; }
@@ -128,6 +203,7 @@ svg, .ico { display: block; }
 .ask div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .ask button { min-height: 44px; font: 800 17px/1 inherit; font-weight: 800; background: #fff; border: 3px solid var(--ink); border-radius: 12px; }
 .bottom { display: grid; justify-items: center; gap: 14px; }
+.bottom p.notice { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); font-size: 15px; max-width: 350px; }
 .bottom p { text-wrap: balance; padding: 6px 16px; border-radius: 14px; background: var(--ink); color: var(--paper); font-size: 17px; font-weight: 800; text-align: center; }
 .play { font-size: 48px; padding: 22px 74px 15px; animation: beat 2.8s ease-in-out infinite; }
 .play.go-on { font-size: 34px; padding: 20px 30px 13px; }
@@ -233,6 +309,8 @@ svg, .ico { display: block; }
 .ad-bar { height: 14px; border-radius: 7px; background: rgba(255, 248, 231, .25); overflow: hidden; }
 .ad-bar i { display: block; height: 100%; width: 0; background: var(--gold); }
 
+@keyframes deal { from { transform: translateY(26px) scale(.9); opacity: 0; } }
+@keyframes combo { 0% { visibility: visible; opacity: 0; transform: scale(.5); } 9% { transform: scale(1.12); opacity: 1; } 15%, 86% { transform: none; opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 @keyframes want { 50% { transform: scale(1.07); } }
 @keyframes bump { 40% { transform: scale(1.08); } }
 @keyframes beat { 50% { transform: scale(1.02); } }
@@ -278,6 +356,30 @@ svg, .ico { display: block; }
   .toasts, .manual .toasts { left: 25%; right: 25%; padding-right: 0; bottom: var(--bottom); }
   .manual .toasts { left: 12px; right: 420px; }
   .toast { font-size: 14px; padding: 5px 12px; }
+  .my-relics { grid-template-columns: repeat(5, 26px); gap: 2px; margin-top: 3px; }
+  .my-relics span { width: 26px; height: 26px; border-radius: 8px; border-width: 2px; }
+  .my-relics .ico { width: 21px; height: 21px; }
+  .combo-banner { top: 24%; }
+  .combo-banner .ico { width: 62px; height: 62px; }
+  .combo-banner b { font-size: 34px; }
+  .relics.on:not(.hurry) { gap: 9px; padding-left: var(--side); padding-right: var(--side); }
+  .relics:not(.hurry) > * { max-width: 760px; }
+  .relics:not(.hurry) h2 { font-size: 29px; }
+  .relics:not(.hurry) header { display: flex; align-items: baseline; justify-content: center; gap: 12px; }
+  .relics:not(.hurry) .relic-swap { width: auto; min-height: 44px; margin-top: 2px; }
+  .relics:not(.hurry) .relic-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .relics:not(.hurry) .relic { grid-template: 92px 1fr / 1fr; min-height: 204px; text-align: center; align-items: start; }
+  .relics:not(.hurry) .plate { border-right: 0; border-bottom: 4px solid var(--ink); border-radius: 18px 18px 0 0; }
+  .relics:not(.hurry) .plate .ico { width: 80px; height: 80px; }
+  .relics:not(.hurry) .plate i { width: 88px; height: 88px; }
+  .relics:not(.hurry) .luta .plate i { width: 98px; height: 98px; }
+  .relics:not(.hurry) .riqueza .plate i { width: 72px; height: 72px; }
+  .relics:not(.hurry) .say { padding: 5px 10px 8px; }
+  .relics:not(.hurry) .say b { font-size: 25px; }
+  .relics:not(.hurry) .say span { font-size: 15px; }
+  .relic-mine { position: absolute; left: var(--side); bottom: calc(var(--bottom) + 6px); width: auto; }
+  .relic-mine small { display: none; }
+  .relics.hurry { left: 140px; right: 200px; bottom: var(--bottom); }
   .title.on { flex-direction: row; justify-content: center; gap: 7vw; padding: 12px var(--side); }
   .logo { font-size: 60px; }
   .logo strong { font-size: 138px; }

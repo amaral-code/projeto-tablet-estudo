@@ -1,6 +1,7 @@
 import type { SymbolId } from '../../config/empires';
 import type { HeroId } from '../../config/heroes';
 import { gleam, relief, type C } from './brush';
+import { RELIC_ICONS, type RelicIconId } from './relicIcons';
 
 /**
  * Ícones numa caixa de 24 x 24, com o mesmo pincel das peças. O mesmo desenho serve ao placar (imagem) e ao mapa.
@@ -10,13 +11,15 @@ export type IconId =
   | 'wood' | 'stone' | 'food' | 'coin' | 'soldier' | 'wolf' | 'hammer' | 'heart' | 'crown' | 'tower' | 'skull' | 'clock'
   | 'axe' | 'sword' | 'bow' | 'house' | 'wall' | 'door'
   | 'dash' | 'saddle' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve'
-  | `p-${HeroId}`;
+  | `p-${HeroId}`
+  | RelicIconId;
 
 export const INK = '#2A1636';
 
-type Part = [fill: string, path: string, line?: number];
+export type Part = [fill: string, path: string, line?: number];
 
 export const ICONS: Record<IconId, Part[]> = {
+  ...RELIC_ICONS,
   // Bota correndo, com riscos de vento.
   dash: [
     ['#2A1636', 'M1.6 8.2 6 8.2M1 12.4 5 12.4M2.2 16.6 6 16.6', 1.7],
@@ -246,19 +249,20 @@ export function paintIcon(c: C, id: IconId): void {
   if (s) gleam(c, s[0], s[1], s[2], s[3], 0.5);
 }
 
-const cache = new Map<IconId, string>();
-/** O ícone como imagem, para o placar e as telas em HTML. */
-export function iconSvg(id: IconId): string {
-  let src = cache.get(id);
+const cache = new Map<string, string>();
+/** O ícone como imagem, para o placar e as telas em HTML. `size` maior para desenho de carta. */
+export function iconSvg(id: IconId, size = 4): string {
+  const key = `${id}@${size}`;
+  let src = cache.get(key);
   if (!src) {
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 112;
+    canvas.width = canvas.height = 28 * size;
     const c = canvas.getContext('2d')!;
-    c.scale(4, 4);
+    c.scale(size, size);
     c.translate(2, 2);
     paintIcon(c, id);
     src = canvas.toDataURL();
-    cache.set(id, src);
+    cache.set(key, src);
   }
   return `<img class="ico" src="${src}" alt="" draggable="false">`;
 }

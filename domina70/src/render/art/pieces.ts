@@ -359,6 +359,22 @@ export function spark(c: C): void {
 export function heart(c: C): void {
   icon(c, 'heart', 0, 0, 0.56);
 }
+/** Labareda no chão: três línguas, contorno grosso. `cool` é o fogo do Cometa. */
+export function fire(c: C, cool: boolean): void {
+  const [out, mid, core] = cool ? ['#8A46D8', '#FF7A2B', '#FFE38A'] : ['#F2502B', '#FF9A2B', '#FFE38A'];
+  curve(c, 'M0 -1C.06 -.76 .3 -.7 .36 -.5 .44 -.56 .44 -.64 .44 -.72 .62 -.5 .62 -.18 .46 -.04 .24 .1 -.26 .1 -.46 -.04 -.62 -.2 -.6 -.46 -.42 -.66 -.42 -.56 -.38 -.5 -.3 -.46 -.26 -.66 -.04 -.74 0 -1Z', out, 0.075);
+  curve(c, 'M.02 -.68C.08 -.5 .3 -.44 .3 -.22 .3 -.06 .16 .02 0 .02 -.18 .02 -.32 -.06 -.32 -.22 -.3 -.38 -.04 -.44 .02 -.68Z', mid, 0);
+  curve(c, 'M.01 -.4C.06 -.3 .17 -.26 .16 -.14 .16 -.04 .08 0 0 0 -.1 0 -.17 -.05 -.17 -.14 -.16 -.25 -.02 -.28 .01 -.4Z', core, 0);
+}
+export function thorn(c: C): void {
+  poly(c, [[-0.09, 0.14], [0, -0.22], [0.09, 0.14]], '#8FD65A', 0.055);
+}
+export function drop(c: C): void {
+  curve(c, 'M0 -.24C.08 -.08 .16 0 .16 .09 .16 .18 .09 .24 0 .24 -.09 .24 -.16 .18 -.16 .09 -.16 0 -.08 -.08 0 -.24Z', '#E23D4B', 0.055);
+}
+export function leaf(c: C): void {
+  curve(c, 'M-.2 .1C-.2 -.12 0 -.22 .22 -.18 .24 .04 .08 .2 -.2 .1Z', '#6FCB5A', 0.05);
+}
 /** Floco da neve e fagulha do vulcão. */
 export function flake(c: C): void {
   oval(c, 0, 0, 0.09, 0.09, '#FFFFFF', 0);

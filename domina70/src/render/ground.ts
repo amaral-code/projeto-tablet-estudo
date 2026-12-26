@@ -6,8 +6,8 @@ import { waterKinds } from '../sim/water';
 
 /** Unidades do mundo do Phaser por célula. */
 export const CELL = 64;
-/** Água em volta do mapa, para a câmera nunca mostrar o vazio. */
-const MARGIN = 14;
+/** Água em volta do mapa, para a câmera nunca mostrar o vazio, nem deitada e afastada na onda final. */
+const MARGIN = 110;
 /** Segundos que a tinta leva para nascer numa célula, e células por segundo da frente de onda. */
 const GROW_SEC = 0.26;
 const WAVE_SPEED = 9;
@@ -28,6 +28,8 @@ export class Ground {
   private readonly waves = new Map<number, { owner: number; at: number; phase: 0 | 1 }>();
   private dirty = false;
   private time = 0;
+  /** De 0 a 1: na onda final a tinta fica forte, para a cor ganhar do chão mesmo vista de longe. */
+  flood = 0;
   private readonly keys: string[];
 
   constructor(
@@ -74,6 +76,7 @@ export class Ground {
           setupUniforms: (set: (name: string, value: unknown) => void) => {
             set('uTime', this.time);
             set('uPixel', 1 / (scene.cameras.main.zoom * CELL));
+            set('uFlood', this.flood);
           },
         },
         (w * CELL) / 2,
@@ -97,12 +100,12 @@ export class Ground {
   }
 
   /** A tinta sai do ponto (x, y) e alcança cada célula na sua vez. */
-  spread(cells: readonly number[], owner: number, x: number, y: number): void {
+  spread(cells: readonly number[], owner: number, x: number, y: number, now = false): void {
     for (const c of cells) {
       const cx = (c % this.w) + 0.5;
       const cy = Math.floor(c / this.w) + 0.5;
       const d = Math.sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y));
-      this.waves.set(c, { owner, at: this.time + d / WAVE_SPEED, phase: 0 });
+      this.waves.set(c, { owner, at: this.time + (now ? 0 : d / WAVE_SPEED), phase: 0 });
     }
   }
 
@@ -226,6 +229,7 @@ uniform vec2 uFull;
 uniform float uMargin;
 uniform float uTime;
 uniform float uPixel;
+uniform float uFlood;
 varying vec2 outTexCoord;
 
 // 1 perto da divisa de duas regiões.
@@ -334,7 +338,7 @@ void main() {
     // A terra continua aparecendo por baixo: a cor do império é uma tinta, nunca uma chapa que parece água.
     float lum = dot(color, vec3(0.3, 0.59, 0.11));
     vec3 tint = mix(main, light, clamp(lum * 1.3 - 0.35, 0.0, 0.8));
-    vec3 fill = mix(color, tint, 0.27);
+    vec3 fill = mix(color, mix(tint, main, uFlood * 0.7), 0.27 + uFlood * 0.55);
     // Símbolo do império repetido como estampa.
     vec2 g = p / 2.6;
     g.x += 0.5 * mod(floor(g.y), 2.0);

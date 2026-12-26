@@ -1,5 +1,4 @@
 import { TICK_RATE } from '../config/balance';
-import { RELIC_RULES } from '../config/relics';
 import { inYard } from './base';
 import { canGrow, grant } from './relics';
 import { RESOURCES, WARES, type Empire, type Match, type Merchant, type ResourceKind, type Ware } from './types';
@@ -146,6 +145,8 @@ function findStop(m: Match, from: Merchant | null): number {
   const { w, h } = m.map;
   const [near, far] = m.cfg.merchant.hop;
   const spots: number[] = [];
+  /** Lugares sem árvore nem pedra tampando a barraca: têm preferência. */
+  const clean: number[] = [];
   let best = -1;
   let bestD = Infinity;
   for (let y = 3; y < h - 4; y++) {
@@ -155,14 +156,24 @@ function findStop(m: Match, from: Merchant | null): number {
       const dy = y - (from ? from.y : h / 2);
       const d = Math.sqrt(dx * dx + dy * dy);
       if (from && d < near) continue;
-      if (from && d <= far) spots.push(y * w + x);
+      const c = y * w + x;
+      if (from && d <= far) {
+        spots.push(c);
+        if (airy(m, x, y)) clean.push(c);
+      }
       if (d < bestD) {
         bestD = d;
-        best = y * w + x;
+        best = c;
       }
     }
   }
-  return spots.length > 0 ? spots[m.rng.int(spots.length)] : best;
+  const list = clean.length > 0 ? clean : spots;
+  return list.length > 0 ? list[m.rng.int(list.length)] : best;
+}
+
+function airy(m: Match, x: number, y: number): boolean {
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (m.nodeAt[(y + dy) * m.map.w + x + dx] >= 0) return false;
+  return true;
 }
 
 /** Cabem ele e os três terrenos, sem encostar em posto, base ou obra. */
@@ -186,6 +197,3 @@ function open(m: Match, x: number, y: number): boolean {
   }
   return true;
 }
-
-/** Usado pelos avisos da tela: ainda dá para comprar relíquia? */
-export const relicsLeft = (e: Empire): number => RELIC_RULES.max - e.relics.length;

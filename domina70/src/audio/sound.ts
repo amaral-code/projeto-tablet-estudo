@@ -1,13 +1,14 @@
 import { AUDIO } from '../config/audio';
 import { FIELD, JUNGLE, LAVA } from '../config/biomes';
 import { TICK_RATE } from '../config/balance';
+import { has } from '../sim/relics';
 import type { Match, SimEvent } from '../sim/types';
 import { heroOf, onRoad } from '../sim/units';
 import { BEAT, LAYERS, playStep, STEPS, type Layer } from './music';
 import { beastVoice, heroVoice, hiss, noiseBuffer, SOUNDS, tone, type Out, type SoundId } from './synth';
 
 /** O mesmo som não repete antes disto, em segundos. */
-const GAP: Partial<Record<SoundId, number>> = { thud: 0.06, hurt: 0.12, wall: 0.09, chop: 0.05, pick: 0.05, rustle: 0.05, gain: 0.05, bow: 0.06, claim: 0.3, coin: 0.12, recruit: 0.12, crash: 0.15, alarm: 5, swing: 0.1 };
+const GAP: Partial<Record<SoundId, number>> = { thud: 0.06, hurt: 0.12, wall: 0.09, chop: 0.05, pick: 0.05, rustle: 0.05, gain: 0.05, bow: 0.06, claim: 0.3, coin: 0.12, recruit: 0.12, crash: 0.15, alarm: 5, swing: 0.1, zap: 0.12, pop: 0.09, fire: 0.3, bell: 3 };
 /** Escala de cinco notas que a coleta em sequência vai subindo. */
 const LADDER = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 /** Chiado de fundo de cada região: tipo de filtro, frequência, estreiteza e volume. */
@@ -265,7 +266,7 @@ export class Sound {
           else far('built', site(e.site).x, site(e.site).y, 0.35);
           break;
         case 'claim':
-          if (e.empire === me && m.tick > 1) this.play('claim');
+          if (e.empire === me && m.tick > 1 && !e.wave) this.play('claim');
           break;
         case 'recruit':
           if (e.empire === me) this.play('recruit');
@@ -280,6 +281,31 @@ export class Sound {
         case 'dash':
           if (e.empire === me) this.play('dash', { key: true });
           else far('dash', e.x, e.y, 0.4);
+          if (has(m.empires[e.empire], 'rastro')) far('fire', e.x, e.y, e.empire === me ? 1 : 0.5);
+          break;
+        case 'offer':
+          if (e.empire === me) this.play('offer', { key: true });
+          break;
+        case 'relic':
+          if (e.empire === me) this.play(e.combo ? 'combo' : 'relic', { key: true });
+          break;
+        case 'bolt':
+          far('zap', e.x, e.y, e.empire === me ? 1 : 0.5);
+          break;
+        case 'blast':
+          far('pop', e.x, e.y, e.empire === me ? 0.9 : 0.5, e.fireworks ? 1.25 : 1);
+          break;
+        case 'chance':
+          far('revive', e.x, e.y, e.empire === me ? 1 : 0.5);
+          break;
+        case 'merchant':
+          if (e.open) far('bell', e.x, e.y);
+          break;
+        case 'trade':
+          if (e.empire === me) this.play(e.ware === 'heal' ? 'upgrade' : 'coin', { key: true });
+          break;
+        case 'wave':
+          this.play('wave', { key: true });
           break;
         case 'noTarget':
           if (e.empire === me) this.play('denied', { key: true });

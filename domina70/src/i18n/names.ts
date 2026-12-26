@@ -1,4 +1,6 @@
+import { BALANCE } from '../config/balance';
 import type { HeroId } from '../config/heroes';
+import { COMBOS, RELICS, type ComboId, type RelicId } from '../config/relics';
 import type { SpeciesId } from '../config/species';
 import { getLang } from './index';
 
@@ -64,3 +66,62 @@ export const heroName = (id: HeroId): string => HERO_TEXT[getLang()][id].name;
 export const powerName = (id: HeroId): string => HERO_TEXT[getLang()][id].power;
 export const powerText = (id: HeroId): string => HERO_TEXT[getLang()][id].text;
 export const outfitName = (id: HeroId, outfit: number): string => HERO_TEXT[getLang()][id].looks[outfit];
+
+/** Uma frase por carta. Os números saem da configuração, para o texto nunca mentir. */
+const pc = (v: number) => Math.round(Math.abs(v) * 100);
+const food = BALANCE.soldier.costFood;
+const RELIC_TEXT: Record<'pt' | 'en', Record<RelicId, [name: string, text: () => string]>> = {
+  pt: {
+    corrente: ['Corrente', () => `A cada ${RELICS.corrente.every} golpes seus, um raio acerta ${RELICS.corrente.jumps} inimigos por perto.`],
+    rastro: ['Rastro de fogo', () => 'Sua arrancada deixa fogo no chão.'],
+    estouro: ['Estouro', () => 'Seus soldados explodem quando caem.'],
+    espinhos: ['Espinhos', () => 'Quem bate de perto no seu time também se machuca.'],
+    chance: ['Segunda chance', () => `Em vez de cair, você levanta, uma vez a cada ${RELICS.chance.everySec} s.`],
+    vampiro: ['Vampiro', () => 'Você recupera vida quando bate.'],
+    furia: ['Fúria', () => `Com pouca vida, você bate ${pc(RELICS.furia.mods[0].add)}% mais forte.`],
+    pressa: ['Pressa', () => `Seu poder volta ${pc(RELICS.pressa.mods[0].add)}% mais rápido.`],
+    alcateia: ['Alcateia', () => `Seus animais batem ${pc(RELICS.alcateia.mods[0].add)}% mais forte.`],
+    enxame: ['Enxame', () => `Cada soldado custa ${Math.round(food * (1 + RELICS.enxame.mods[0].add))} comidas, em vez de ${food}.`],
+    torre: ['Torre dobrada', () => `Suas torres causam ${pc(RELICS.torre.mods[0].add)}% mais dano.`],
+    marreta: ['Marreta', () => `Você e o bando quebram construções ${pc(RELICS.marreta.mods[0].add)}% mais rápido.`],
+    colheita: ['Colheita', () => `Você ganha ${RELICS.colheita.extra} recurso extra a cada ${RELICS.colheita.every} golpes de coleta.`],
+    terra: ['Terra viva', () => 'Na sua terra, o time anda mais rápido e se cura muito mais.'],
+  },
+  en: {
+    corrente: ['Chain', () => `Every ${RELICS.corrente.every} hits, lightning strikes ${RELICS.corrente.jumps} nearby enemies.`],
+    rastro: ['Fire Trail', () => 'Your dash leaves fire on the ground.'],
+    estouro: ['Pop', () => 'Your soldiers explode when they fall.'],
+    espinhos: ['Thorns', () => 'Whoever hits your team up close gets hurt too.'],
+    chance: ['Second Chance', () => `Instead of falling, you get back up, once every ${RELICS.chance.everySec}s.`],
+    vampiro: ['Vampire', () => 'You heal when you hit.'],
+    furia: ['Fury', () => `When you are low on health, you hit ${pc(RELICS.furia.mods[0].add)}% harder.`],
+    pressa: ['Haste', () => `Your power comes back ${pc(RELICS.pressa.mods[0].add)}% faster.`],
+    alcateia: ['Wolfpack', () => `Your animals hit ${pc(RELICS.alcateia.mods[0].add)}% harder.`],
+    enxame: ['Swarm', () => `Each soldier costs ${Math.round(food * (1 + RELICS.enxame.mods[0].add))} food instead of ${food}.`],
+    torre: ['Twin Towers', () => `Your towers deal ${pc(RELICS.torre.mods[0].add)}% more damage.`],
+    marreta: ['Sledgehammer', () => `You and your pack break buildings ${pc(RELICS.marreta.mods[0].add)}% faster.`],
+    colheita: ['Harvest', () => `You get ${RELICS.colheita.extra} extra resource every ${RELICS.colheita.every} gathering hits.`],
+    terra: ['Living Land', () => 'On your land, your team moves faster and heals much more.'],
+  },
+};
+export const relicName = (id: RelicId): string => RELIC_TEXT[getLang()][id][0];
+export const relicText = (id: RelicId): string => RELIC_TEXT[getLang()][id][1]();
+
+const COMBO_TEXT: Record<'pt' | 'en', Record<ComboId, [name: string, text: string]>> = {
+  pt: {
+    fogos: ['Fogos de artifício', 'Uma explosão acende outra.'],
+    cometa: ['Cometa', 'Acertar com o fogo adianta a sua arrancada.'],
+    tempestade: ['Tempestade', `O raio agora salta em ${COMBOS.tempestade.jumps}.`],
+    fortaleza: ['Fortaleza viva', 'Suas torres devolvem parte do dano.'],
+    matilha: ['Matilha faminta', 'Seus animais também se curam batendo.'],
+  },
+  en: {
+    fogos: ['Fireworks', 'One explosion sets off another.'],
+    cometa: ['Comet', 'Hitting with fire speeds up your dash.'],
+    tempestade: ['Thunderstorm', `Lightning now jumps to ${COMBOS.tempestade.jumps}.`],
+    fortaleza: ['Living Fortress', 'Your towers send back part of the damage.'],
+    matilha: ['Hungry Pack', 'Your animals also heal when they hit.'],
+  },
+};
+export const comboName = (id: ComboId): string => COMBO_TEXT[getLang()][id][0];
+export const comboText = (id: ComboId): string => COMBO_TEXT[getLang()][id][1];

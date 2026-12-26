@@ -28,6 +28,8 @@ async function boot(): Promise<void> {
   document.body.classList.add('ready');
   // Porta de teste: só existe com ?teste na URL. Não muda regra, só lê o estado e acelera o relógio.
   if (new URLSearchParams(location.search).has('teste')) {
+    // `?teste&escolha=8` experimenta a escolha sem pausa, que é para partidas entre pessoas.
+    app.choiceSec = Number(new URLSearchParams(location.search).get('escolha')) || 0;
     const { Bot } = await import('./ai/bot');
     const { BOT_PROFILES } = await import('./config/bots');
     const synth = await import('./audio/synth');

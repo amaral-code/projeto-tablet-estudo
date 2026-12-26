@@ -83,6 +83,13 @@ export class Wardrobe {
     return gold;
   }
 
+  /** Partida guardada que uma versão nova do jogo não abre mais: paga como quem saiu naquele ponto. */
+  refund(old: { tick: number; best: number; houses: number }): number {
+    const gold = Math.round((SHOP.goldBase + old.best * 100 * SHOP.goldPerPercent + old.houses * SHOP.goldPerHouse) * Math.min(1, old.tick / TICK_RATE / SHOP.goldFullSec));
+    this.save.gold += gold;
+    return gold;
+  }
+
   /** Ouro da partida: joga-se bem, ganha-se mais; perder também rende. */
   reward(m: Match, me: number, won: boolean): number {
     const gold = this.worth(m, me, won);

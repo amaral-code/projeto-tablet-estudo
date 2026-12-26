@@ -1,12 +1,13 @@
 import { EMPIRE_LOOKS, type EmpireLook } from '../config/empires';
 import { t } from '../i18n';
-import { powerName } from '../i18n/names';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { Miniature } from '../render/miniature';
 import { soldierCap } from '../sim/pads';
 import { share } from '../sim/territory';
 import { secondsLeft } from '../sim/match';
 import { TICK_RATE, TOOLS } from '../config/balance';
+import { RELICS, type ComboId, type RelicId } from '../config/relics';
+import { comboName, comboText, powerName, relicName } from '../i18n/names';
 import type { Match, Tool } from '../sim/types';
 import { cooldownOf } from '../sim/mods';
 import { heroOf } from '../sim/units';
@@ -53,6 +54,9 @@ export class Hud {
   private readonly picks = el('div', 'picks');
   private readonly hint = el('div', 'hint');
   private readonly toasts = el('div', 'toasts');
+  /** Relíquias da partida, na ordem em que chegaram. */
+  private readonly relics = el('div', 'my-relics');
+  private readonly banner = el('div', 'combo-banner');
   private readonly map = el('canvas', 'minimap');
   private mini: Miniature | null = null;
   private hintKey = '';
@@ -64,7 +68,7 @@ export class Hud {
     const box = (id: ResId) => el('div', `res ${id}`, `${iconSvg(id)}<b>0</b>`);
     this.res = { wood: box('wood'), stone: box('stone'), food: box('food'), coin: box('coin'), soldier: box('soldier'), wolf: box('wolf') };
     const left = el('div', 'left');
-    left.append(this.res.wood, this.res.stone, this.res.food, this.res.coin, this.res.soldier, this.res.wolf);
+    left.append(this.res.wood, this.res.stone, this.res.food, this.res.coin, this.res.soldier, this.res.wolf, this.relics);
     const right = el('div', 'right');
     right.append(this.clock, this.map);
     const middle = el('div', 'middle');
@@ -100,7 +104,7 @@ export class Hud {
       this.picks.append(b);
     });
     this.arsenal.append(this.picks, this.power, this.dash);
-    this.root.append(this.race, row, this.toasts, this.arsenal);
+    this.root.append(this.race, row, this.banner, this.toasts, this.arsenal);
   }
 
   open(m: Match): void {
@@ -116,6 +120,8 @@ export class Hud {
     this.toastKeys.clear();
     this.hint.className = 'hint';
     this.hintKey = '';
+    this.banner.className = 'combo-banner';
+    this.relics.replaceChildren();
     this.last = {};
     this.slow = 0;
     this.setDash('dash');
@@ -162,6 +168,7 @@ export class Hud {
     this.dash.style.setProperty('--wait', `${Math.min(1, cool / m.cfg.move.dash.coolSec) * 360}deg`);
     this.dash.classList.toggle('ready', cool === 0 && !h0.raft);
     this.res.soldier.classList.toggle('fed', m.tick < e.feastUntil);
+    this.showRelics(m, e.relics, e.charge.chanceAt);
 
     this.slow -= dt;
     if (this.slow > 0) return;
@@ -181,8 +188,29 @@ export class Hud {
       const s = m.sites[o.throneSite];
       if (o.alive) this.mini!.mark(o.id, s.x, s.y, o.id === me ? 9 : 7.5);
     }
+    if (m.merchant) this.mini!.icon('merchant', m.merchant.x, m.merchant.y, 8);
     const h = heroOf(m, me);
     if (h.alive) this.mini!.dot(h.x, h.y);
+  }
+
+  /** Ícones pequenos; a segunda chance escurece enquanto não volta. */
+  private showRelics(m: Match, list: readonly RelicId[], chanceAt: number): void {
+    while (this.relics.children.length < list.length) {
+      const id = list[this.relics.children.length];
+      const b = el('span', id, iconSvg(`r-${id}`));
+      b.title = relicName(id);
+      this.relics.append(b);
+    }
+    const at = list.indexOf('chance');
+    if (at < 0) return;
+    const wait = Math.max(0, chanceAt - m.tick) / TICK_RATE;
+    (this.relics.children[at] as HTMLElement).style.setProperty('--wait', `${(wait / RELICS.chance.everySec) * 360}deg`);
+  }
+
+  /** Duas relíquias que se completam: nome grande e o que mudou, por alguns segundos. */
+  combo(id: ComboId): void {
+    this.banner.innerHTML = `${iconSvg(`c-${id}`, 6)}<b>${comboName(id)}!</b><span>${comboText(id)}</span>`;
+    replay(this.banner, 'on');
   }
 
   /** Mostra os três botões de ferramenta só no modo manual. */

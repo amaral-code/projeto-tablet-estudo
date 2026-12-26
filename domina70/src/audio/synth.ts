@@ -197,6 +197,43 @@ export const SOUNDS = {
     hiss(o, { f: 500, to: 2800, dur: 0.2, vol: 0.32, q: 1.1, attack: 0.03 });
     tone(o, { f: 180, to: 360, dur: 0.12, vol: 0.12, type: 'sine' });
   },
+  // Três cartas na mesa: harpa curta que sobe e para no ar.
+  offer: (o: Out) => [392, 587, 784, 1175].forEach((f, i) => tone(o, { f, dur: 0.7, vol: 0.17, type: 'sine', delay: i * 0.075 })),
+  relic: (o: Out) => {
+    tone(o, { f: 294, to: 588, dur: 0.16, vol: 0.26 });
+    [784, 988, 1175, 1568].forEach((f, i) => tone(o, { f, dur: 0.35, vol: 0.14, type: 'sine', delay: 0.12 + i * 0.05 }));
+  },
+  combo: (o: Out) => {
+    hiss(o, { f: 600, to: 4200, dur: 0.4, vol: 0.2, attack: 0.2 });
+    [523, 659, 784, 1046, 1318].forEach((f, i) => tone(o, { f, dur: 0.6 - i * 0.05, vol: 0.2, type: 'square', dull: 2600, delay: 0.1 + i * 0.09 }));
+    [523, 784, 1046].forEach((f) => tone(o, { f, dur: 0.7, vol: 0.12, delay: 0.62 }));
+  },
+  zap: (o: Out) => {
+    tone(o, { f: 1900, to: 180, dur: 0.14, vol: 0.22, type: 'sawtooth', dull: 3800 });
+    hiss(o, { type: 'highpass', f: 2600, dur: 0.12, vol: 0.17 });
+    tone(o, { f: 1400, to: 240, dur: 0.1, vol: 0.13, type: 'square', dull: 3000, delay: 0.06 });
+  },
+  pop: (o: Out) => {
+    tone(o, { f: 220, to: 55, dur: 0.2, vol: 0.42 });
+    hiss(o, { type: 'lowpass', f: 2600, to: 300, dur: 0.24, vol: 0.34 });
+  },
+  fire: (o: Out) => hiss(o, { f: 480, to: 1500, dur: 0.42, vol: 0.24, q: 0.7, attack: 0.05 }),
+  revive: (o: Out) => {
+    tone(o, { f: 196, to: 784, dur: 0.45, vol: 0.22, attack: 0.03 });
+    [784, 988, 1318].forEach((f, i) => tone(o, { f, dur: 0.6, vol: 0.15, type: 'sine', delay: 0.3 + i * 0.07 }));
+  },
+  // Sininho do mercador.
+  bell: (o: Out) => {
+    for (const delay of [0, 0.19, 0.38]) {
+      tone(o, { f: 2093, dur: 0.4, vol: 0.09, type: 'sine', delay });
+      tone(o, { f: 3520, dur: 0.22, vol: 0.05, type: 'sine', delay });
+    }
+  },
+  // Onda final: quatro segundos subindo junto com a cor.
+  wave: (o: Out) => {
+    hiss(o, { f: 300, to: 3400, dur: 3.9, vol: 0.2, q: 0.7, attack: 2.4 });
+    [196, 294, 392, 494, 587, 784, 988, 1175].forEach((f, i) => tone(o, { f, dur: 1.1, vol: 0.13 + i * 0.008, delay: i * 0.44, attack: 0.05 }));
+  },
   mount: (o: Out) => [0, 0.09, 0.2].forEach((delay) => tone(o, { f: 260, to: 140, dur: 0.06, vol: 0.3, delay })),
   splash: (o: Out) => {
     hiss(o, { f: 1400, to: 500, dur: 0.35, vol: 0.34, q: 0.8, attack: 0.01 });

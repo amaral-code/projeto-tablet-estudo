@@ -82,6 +82,19 @@ export function unpack(text: string): Session | null {
   }
 }
 
+/** O pouco que ainda se lê de uma partida guardada em formato antigo: o bastante para pagar o ouro dela. */
+export function salvage(text: string, me: number): Pick<Match, 'tick'> & { best: number; houses: number } | null {
+  try {
+    const { plain } = JSON.parse(text) as { plain: { tick: number; empires: { bestShare: number; stats: { thronesTaken: number } }[] } };
+    const e = plain.empires[me];
+    const out = { tick: plain.tick, best: e.bestShare, houses: e.stats.thronesTaken };
+    const sane = out.tick >= 0 && out.best >= 0 && out.best <= 1 && out.houses >= 0 && out.houses < 6;
+    return sane ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 function mapPrint(m: Match): number {
   let h = 7;
   const mix = (v: number) => (h = (Math.imul(h, 31) + v) | 0);

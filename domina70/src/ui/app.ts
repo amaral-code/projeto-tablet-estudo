@@ -2,11 +2,11 @@ import { TICK_RATE } from '../config/balance';
 import { EASY_MATCHES } from '../config/bots';
 import { EMPIRE_LOOKS } from '../config/empires';
 import { planMatch, Session, type Plan } from '../game/session';
-import { pack, peek, unpack } from '../game/snapshot';
+import { pack, peek, salvage, unpack } from '../game/snapshot';
 import { buzz, Sound } from '../audio/sound';
 import { SHOP } from '../config/shop';
 import { detectLang, getLang, setLang, t } from '../i18n';
-import { heroName, petName, speciesName } from '../i18n/names';
+import { heroName, petName, relicName, relicText, speciesName } from '../i18n/names';
 import { Wardrobe } from '../game/wardrobe';
 import { heroPortrait } from '../render/art/atlas';
 import { DemoAds } from './demo-ad';
@@ -28,6 +28,7 @@ import { nextHint, type Hint } from './guide';
 import { el, empireName, empireTag, Hud } from './hud';
 import { Controls } from './input';
 import { ResultScreen, type Outcome } from './result';
+import { RelicScreen } from './relics';
 import { settingsList } from './settings';
 
 const ME = 0;
@@ -36,6 +37,8 @@ const KEEP_EVERY = 15;
 /** Passos entre uma escolha e outra da ferramenta automática. */
 const PICK_EVERY = 4;
 const LESSON_SEC = 20;
+/** A que distância o mercador parado vira aviso, em células. */
+const MERCHANT_NEAR = 16;
 const WORK_TEXT: Record<WorkKind, TextId> = { road: 'workRoad', bridge: 'workBridge', ram: 'workRam', feast: 'workFeast', evolve: 'workEvolve' };
 /** Vibração de cada momento, em milissegundos. */
 const BUZZ = { hurt: 18, built: 25, lost: [40, 50, 40], down: [90, 60, 90], power: 30, win: [60, 50, 60, 50, 160], lose: 220, dash: 12 };
@@ -46,6 +49,7 @@ export class App {
   private readonly result = new ResultScreen();
   private readonly title = el('div', 'title');
   private readonly pauseBox = el('div', 'pausebox');
+  private readonly relics = new RelicScreen();
   private readonly controls: Controls;
   private readonly save;
   private readonly wardrobe: Wardrobe;
@@ -70,6 +74,10 @@ export class App {
   /** Partida guardada, já aberta e conferida. */
   private saved: Session | null = null;
   readonly sound = new Sound();
+  /** Escolha de relíquia sem pausa, em segundos. 0 para a partida: é assim contra bots. */
+  choiceSec = 0;
+  /** Ouro pago por uma partida guardada que esta versão não abre. */
+  private oldGold: number | null = null;
   /** Dicas já vistas na primeira partida: é o tutorial do jogo. */
   private readonly taught = new Set<string>();
 
@@ -88,7 +96,7 @@ export class App {
     this.sound.music = this.save.music;
     this.sound.sound = this.save.sound;
     this.controls = new Controls(root, () => stage.heroOnScreen());
-    root.append(this.hud.root, this.title, this.pauseBox, this.result.root, this.shop.root);
+    root.append(this.hud.root, this.title, this.relics.root, this.pauseBox, this.result.root, this.shop.root);
     this.hud.pauseButton.onclick = () => this.pause();
     // Com um dedo no direcional, o navegador não gera clique para o segundo: a pausa escuta o toque.
     this.hud.pauseButton.addEventListener('pointerdown', (e) => {
@@ -102,6 +110,12 @@ export class App {
     };
     this.hud.onDash = this.controls.onDash = () => {
       if (this.controls.enabled) this.controls.command.dash = true;
+    };
+    this.relics.onPick = (card, ms) => this.choose(card, ms);
+    this.relics.onSwap = () => {
+      // Um passo da partida basta para as cartas novas chegarem.
+      this.controls.command.swap = true;
+      this.stage.running = true;
     };
     // O navegador só libera o som depois de um toque ou de uma tecla.
     const wake = () => this.sound.unlock();
@@ -123,7 +137,7 @@ export class App {
       this.shop.onClose = () => this.showTitle();
       this.shop.open();
     };
-    for (const box of [this.hud.pauseButton, this.title, this.pauseBox, this.result.root, this.shop.root]) {
+    for (const box of [this.hud.pauseButton, this.title, this.relics.root, this.pauseBox, this.result.root, this.shop.root]) {
       // Toque em botão não vira joystick.
       box.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
@@ -184,6 +198,12 @@ export class App {
     const text = this.storage.loadMatch();
     if (!text) return null;
     const s = unpack(text);
+    if (!s) {
+      // Versão nova do jogo com partida antiga: avisa e paga o que ela valia, em vez de sumir com ela.
+      const old = salvage(text, ME);
+      this.oldGold = old ? this.wardrobe.refund(old) : 0;
+      this.storage.save(this.save);
+    }
     if (!s || s.match.over || !s.match.empires[ME].alive) {
       this.storage.saveMatch(null);
       return null;
@@ -199,6 +219,7 @@ export class App {
     this.controls.enabled = false;
     this.hud.root.classList.remove('on');
     this.pauseBox.classList.remove('on');
+    this.relics.close();
     this.stage.guide = null;
     this.stage.running = true;
     this.session = new Session(planMatch(seedNow(), 'normal', null));
@@ -217,7 +238,8 @@ export class App {
     const back = this.saved ? peek(this.saved.match, ME) : null;
     const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : t('goalLine', { goal: BALANCE.match.winShare * 100 });
     const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><button class="lang fresh">${t('newMatch')}</button>` : `<button class="cta play">${t('play')}</button>`;
-    this.title.innerHTML = `${logo}<div class="bottom"><p>${line}</p>${cta}<button class="open-shop">${heroPortrait(EMPIRE_LOOKS[ME], me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><div class="pair"><button class="lang options">${t('options')}</button><button class="lang flip" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div></div>`;
+    const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t('savedOld')}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
+    this.title.innerHTML = `${logo}<div class="bottom">${notice}<p>${line}</p>${cta}<button class="open-shop">${heroPortrait(EMPIRE_LOOKS[ME], me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><div class="pair"><button class="lang options">${t('options')}</button><button class="lang flip" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div></div>`;
     if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
     this.title.classList.add('on');
     (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => (this.saved ? this.goOn(this.saved) : this.start());
@@ -264,7 +286,8 @@ export class App {
       this.report(false, 'left', old.match);
       this.storage.save(this.save);
     }
-    this.enter(new Session(plan ?? planMatch(seed, this.level, this.wardrobe.loadout)), false);
+    const next = plan ?? planMatch(seed, this.level, this.wardrobe.loadout);
+    this.enter(new Session(this.choiceSec ? { ...next, choiceSec: this.choiceSec } : next), false);
     if (gold > 0) this.hud.toast(t('leftGold', { gold }), 'good');
     this.metrics.send('match_start', { nth: this.save.matches + 1, level: this.level, hero: this.wardrobe.loadout.hero });
   }
@@ -279,6 +302,8 @@ export class App {
 
   private enter(session: Session, going: boolean): void {
     this.saved = null;
+    this.oldGold = null;
+    this.relics.close();
     this.title.classList.remove('on');
     this.result.hide();
     this.pauseBox.classList.remove('on');
@@ -305,15 +330,50 @@ export class App {
     this.pickTool('axe');
     this.controls.command.power = false;
     this.controls.command.dash = false;
+    this.controls.command.pick = undefined;
+    this.controls.command.swap = false;
+    this.hud.root.classList.toggle('finale', m.wave !== null);
     this.hud.root.classList.add('on');
     this.controls.enabled = true;
     this.playing = true;
+    if (m.empires[ME].offer) this.offer();
   }
 
   private pickTool(tool: Tool): void {
     this.controls.command.tool = tool;
     this.hud.setTool(tool);
     this.hud.want(null);
+  }
+
+  // ------------------------------------------------------------ relíquias
+
+  /** Três cartas na mesa. Contra bots a partida espera; no modo sem pausa ela segue e o tempo corre. */
+  private offer(): void {
+    const m = this.session.match;
+    const e = m.empires[ME];
+    if (!e.offer) return;
+    const hurry = e.offer.until > 0;
+    if (!hurry) {
+      this.stage.running = false;
+      this.controls.enabled = false;
+      this.controls.release();
+    }
+    this.relics.open(e, hurry);
+    const [first, second, third] = e.offer.cards;
+    this.metrics.send('relic_offer', { first, second, third, n: e.relics.length });
+  }
+  private choose(card: number, ms: number): void {
+    const e = this.session.match.empires[ME];
+    const relic = e.offer?.cards[card];
+    if (!relic) return;
+    this.controls.command.pick = card;
+    this.metrics.send('relic_pick', { relic, n: e.relics.length + 1, swapped: e.swapped, ms: Math.min(ms, 600000) });
+    this.stage.running = true;
+    this.controls.enabled = true;
+  }
+  /** Com cartas na mesa e a partida parada, não há o que pausar. */
+  private get choosing(): boolean {
+    return this.relics.isOpen && !this.session.match.empires[ME].offer?.until;
   }
 
   private resume(): void {
@@ -325,7 +385,7 @@ export class App {
 
   private pause(): void {
     // Partida decidida: a tela final já está a caminho.
-    if (!this.playing || this.endIn >= 0 || this.pauseBox.classList.contains('on')) return;
+    if (!this.playing || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
     this.stage.running = false;
     this.controls.enabled = false;
     this.controls.release();
@@ -335,6 +395,8 @@ export class App {
   private showPause(): void {
     const card = el('div', 'card', `<h2>${t('paused')}</h2><button class="cta resume">${t('resume')}</button>`);
     const quit = el('button', 'plain quit', t('quit'));
+    const mine = this.session.match.empires[ME].relics;
+    if (mine.length > 0) card.append(el('ul', 'relic-notes', mine.map((r) => `<li>${iconSvg(`r-${r}`)}<span><b>${relicName(r)}</b> ${relicText(r)}</span></li>`).join('')));
     card.append(this.settings(), quit);
     this.pauseBox.replaceChildren(card);
     this.pauseBox.classList.add('on');
@@ -387,7 +449,16 @@ export class App {
     if (!this.playing) return;
     this.session.input = this.controls.read();
     this.hud.update(m, ME, dt);
+    if (this.relics.isOpen) {
+      const o = m.empires[ME].offer;
+      if (!o) this.relics.close();
+      else if (o.until > 0) this.relics.setTime((o.until - m.tick) / (o.until - o.at));
+    }
 
+    if (m.wave) {
+      this.stage.guide = null;
+      if (this.endIn < 0) return;
+    }
     if (this.endIn >= 0) {
       this.endIn -= dt;
       if (this.endIn < 0) this.finish();
@@ -480,6 +551,43 @@ export class App {
     const shiver = (p: number | number[]) => buzz(this.save.vibrate, p);
     for (const e of events) {
       switch (e.type) {
+        case 'offer':
+          if (e.empire === ME) this.offer();
+          break;
+        case 'relic':
+          if (e.empire !== ME || !e.combo) break;
+          this.hud.combo(e.combo);
+          this.metrics.send('combo_on', { combo: e.combo });
+          break;
+        case 'chance':
+          if (e.empire !== ME) break;
+          shiver(BUZZ.down);
+          this.hud.toast(t('chanceUsed'), 'good');
+          break;
+        case 'merchant': {
+          const h = heroOf(m, ME);
+          const near = (e.x - h.x) * (e.x - h.x) + (e.y - h.y) * (e.y - h.y) < MERCHANT_NEAR * MERCHANT_NEAR;
+          if (!e.open || !near || m.empires[ME].stats.postsBuilt === 0) break;
+          if (this.save.seen.includes('merchant')) this.hud.toast(t('merchantNear'), 'info', 'mercador', 60, 3.4);
+          else {
+            this.save.seen.push('merchant');
+            this.storage.save(this.save);
+            this.hud.toast(t('merchantFirst'), 'info', 'mercador', 60, 6);
+          }
+          break;
+        }
+        case 'trade':
+          if (e.empire === ME) shiver(BUZZ.built);
+          if (e.empire === ME && e.ware === 'heal') this.hud.toast(t('tradeHeal'), 'good');
+          break;
+        case 'wave':
+          // Daqui para a frente é só ver o mapa mudar de cor.
+          this.relics.close();
+          this.controls.enabled = false;
+          this.controls.release();
+          this.hud.setHint(null);
+          this.hud.root.classList.add('finale');
+          break;
         case 'hunt':
           if (e.empire === ME) this.chose(e.unit, 'hunt');
           if (e.empire === ME) this.hud.toast(t('hunted', { food: e.food, coin: e.coin }), 'good');
@@ -595,12 +703,14 @@ export class App {
       tamed: e.stats.tamed,
       left: cause === 'left',
     });
+    for (const relic of e.relics) this.metrics.send('relic_result', { relic, won, left: cause === 'left' });
   }
 
   /** Deixa a última cena respirar antes da tela final. */
   private close(out: Outcome): void {
     this.outcome = out;
     this.endIn = 1.6;
+    this.relics.close();
     this.storage.saveMatch(null);
     this.sound.play(out.won ? 'win' : 'lose', { key: true });
     buzz(this.save.vibrate, out.won ? BUZZ.win : BUZZ.lose);

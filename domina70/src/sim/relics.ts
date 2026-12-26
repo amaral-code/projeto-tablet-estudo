@@ -138,6 +138,9 @@ function drain(m: Match, by: Unit, damage: number, x: number, y: number): void {
   m.events.push({ type: 'drain', empire: e.id, unit: by.id, x, y });
 }
 
+/** Fúria valendo agora: ferido o bastante. */
+export const furious = (e: Empire, u: Unit): boolean => has(e, 'furia') && u.hp < u.maxHp * RELICS.furia.below;
+
 /** O herói ia cair: com a relíquia pronta, levanta no lugar. */
 export function secondChance(m: Match, u: Unit): boolean {
   if (u.kind !== 'hero') return false;

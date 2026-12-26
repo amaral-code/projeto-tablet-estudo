@@ -39,6 +39,13 @@ export const EVENTS = {
     left: flag,
   },
   animal_choice: { species: slug, giant: flag, choice: one('hunt', 'tame') },
+  /** Três cartas na mesa. `n`: quantas relíquias a pessoa já tinha. */
+  relic_offer: { first: slug, second: slug, third: slug, n: int(10) },
+  /** `ms`: quanto tempo olhou as cartas, sempre com a partida parada. */
+  relic_pick: { relic: slug, n: int(10), swapped: flag, ms: int(600000) },
+  combo_on: { combo: slug },
+  /** Um por relíquia, no fim da partida. */
+  relic_result: { relic: slug, won: flag, left: flag },
   store_open: {},
   item_view: { item: slug },
   /** Só dinheiro de verdade. Troca de ouro do jogo não entra aqui. */

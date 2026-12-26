@@ -4,8 +4,9 @@ import type { HeroId } from '../../config/heroes';
 import { SPECIES_IDS } from '../../config/species';
 import { beast } from './beasts';
 import { INK, type IconId } from './icons';
+import { RELIC_ICONS, type RelicIconId } from './relicIcons';
 import * as N from './nature';
-import { hero, soldier } from './people';
+import { hero, merchant, soldier } from './people';
 import * as P from './pieces';
 
 /** Pixels por célula dentro do atlas. A tela mostra entre 34 e 110, então 80 fica nítido sem gastar memória. */
@@ -48,6 +49,12 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
     { name: 'twig', box: [-0.45, -0.35, 0.45, 0.2], paint: N.twig },
     { name: 'flake', box: [-0.12, -0.12, 0.12, 0.12], paint: P.flake },
     { name: 'ember', box: [-0.12, -0.12, 0.12, 0.12], paint: P.ember },
+    { name: 'fire', box: [-0.66, -1.1, 0.66, 0.16], paint: (c) => P.fire(c, false) },
+    { name: 'fireCool', box: [-0.66, -1.1, 0.66, 0.16], paint: (c) => P.fire(c, true) },
+    { name: 'thorn', box: [-0.16, -0.28, 0.16, 0.2], paint: P.thorn },
+    { name: 'drop', box: [-0.22, -0.3, 0.22, 0.3], paint: P.drop },
+    { name: 'leaf', box: [-0.26, -0.26, 0.28, 0.18], paint: P.leaf },
+    { name: 'merchant', box: [-0.98, -1.85, 0.75, 0.12], paint: merchant },
     { name: 'pad', box: [-1.05, -1.05, 1.05, 1.05], paint: (c) => P.pad(c, 'rgba(255,248,231,.55)', 'rgba(42,22,54,.55)') },
     { name: 'padReady', box: [-1.05, -1.05, 1.05, 1.05], paint: (c) => P.pad(c, 'rgba(255,214,74,.8)', INK) },
     { name: 'padTame', box: [-1.05, -1.05, 1.05, 1.05], paint: (c) => P.pad(c, '#FF9BBB', INK) },
@@ -85,6 +92,9 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
     },
   ];
   for (const id of ['wood', 'stone', 'food', 'coin', 'soldier', 'wolf', 'heart', 'tower', 'skull', 'hammer', 'axe', 'house', 'wall', 'door', 'road', 'bridge', 'ram', 'feast', 'evolve'] satisfies IconId[]) {
+    pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
+  }
+  for (const id of Object.keys(RELIC_ICONS) as RelicIconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
   for (const level of [1, 2, 3]) {

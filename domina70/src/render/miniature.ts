@@ -1,6 +1,6 @@
 import type { EmpireLook } from '../config/empires';
 import type { GameMap } from '../sim/types';
-import { SYMBOLS, INK } from './art/icons';
+import { paintIcon, SYMBOLS, INK, type IconId } from './art/icons';
 import { waterKinds } from '../sim/water';
 
 /** Pinta o mapa inteiro pequeno, com a mesma borda lisa do jogo. Serve ao minimapa e ao replay final. */
@@ -97,6 +97,17 @@ export class Miniature {
     c.stroke(p);
     c.fillStyle = '#fff';
     c.fill(p, 'evenodd');
+    c.restore();
+  }
+
+  /** Um ícone do jogo num ponto do mapa. */
+  icon(id: IconId, x: number, y: number, size: number): void {
+    const c = this.ctx;
+    const s = (size * this.k) / 24;
+    c.save();
+    c.translate(x * this.k - 12 * s, y * this.k - 12 * s);
+    c.scale(s, s);
+    paintIcon(c, id);
     c.restore();
   }
 

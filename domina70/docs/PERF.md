@@ -45,6 +45,25 @@ Mesma medida, com ilhas, cristais, cinco poderes e mapa inteiro.
 - Os valores variam até uns 30% de uma rodada para outra: o certo é ler "igual", não "mais rápido".
 - A memória jogada fora por quadro subiu no minuto 4 (177 para 215 KB). Cabe na folga, mas é o primeiro lugar para olhar se um celular real engasgar.
 
+## Versão 0.8.0: desastres, personagens com textura, água e cama
+
+| Medida | v0.6.0, alta | v0.8.0, alta | v0.8.0, baixa |
+|---|---|---|---|
+| Abrir até o menu | 1,7 s | 1,8 s | 1,9 s |
+| Tocar em jogar até andar | 1,3 s | 1,3 s | 1,6 s |
+| Quadro no minuto 4, em média | 10,8 ms | 13,0 ms | 13,5 ms |
+| Quadro, o pior de cada 20 | 23,0 ms | 31,6 ms | 26,4 ms |
+| Quadro no minuto 8, com meteoros caindo | | 14,5 ms (pior: 32,2) | 14,4 ms (pior: 30,5) |
+| Imagens na placa de vídeo | 12,7 MB | 20,8 MB | 16,8 MB |
+| Memória jogada fora por quadro | 215 KB | 238 KB | 223 KB |
+| Memória do código | | 11,6 MB | 11,5 MB |
+| Arquivos do jogo | 2,01 MB | 2,09 MB | 2,09 MB |
+
+- **Ficou um pouco mais pesada que a 0.6.0** e continua dentro da meta de 33 ms no processador 6 vezes mais lento. No minuto 4 há mais unidades na conta (123, contra cerca de 100).
+- **200 unidades na baixa:** 16,0 ms em média, 33,5 ms no pior de cada 20. Está no limite: é o primeiro lugar para olhar em celular real.
+- **Três partidas seguidas:** 12,9 → 13,1 → 12,8 MB.
+- **O que segurou o peso:** peça nova vai sozinha para a placa de vídeo. Antes ia a folha inteira de 4 MB, e o minuto 4 dava de 14 a 21 ms, com picos de 34 a 62 ms.
+
 ## Uma mudança de cada vez
 
 Todas com o processador 6 vezes mais lento. As linhas têm mapas e bases diferentes da primeira, porque as bases cresceram no meio do caminho.

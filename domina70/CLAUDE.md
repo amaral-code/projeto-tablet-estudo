@@ -56,6 +56,8 @@ npm run check && npm run game && npm run test:e2e
 - Bônus de dano, velocidade, recarga, cura e preço só se somam em `src/sim/mods.ts`. Efeito novo é um `Mod` na configuração, nunca uma condição solta.
 - Poder é dado em `src/config/powers.ts` (cinco por herói, o primeiro é o de nascença) e quem age é `src/sim/powers.ts`, pelo tipo. Poder novo pede desenho em `powerIcons.ts`, nome e uma frase curta em PT e EN; `tests/unit/rules.test.ts` cobra que ele tenha efeito. Alcance de empurrão fica até 2 células.
 - Cristal e ponto de arma nascem por sorteio em `src/sim/orbs.ts`, em qualquer célula livre. Nunca use lista fixa de lugares. Arma de herói é só da pessoa contra o computador e nunca entra em partida entre pessoas.
+- Anel na água é sempre de `src/render/wake.ts` (lista fixa). Remada: desenho e som leem `move.raft.rowSec`; mudou um, mudou o outro.
+- Cama (`src/sim/bed.ts`): vale igual para pessoa e rival e fica fora de todo terreno. Terreno novo na base passa por `tests/unit/bed.test.ts`.
 - Desastre (`src/config/disasters.ts`, `src/sim/disasters.ts`) sempre avisa 12 segundos antes, igual para pessoa e rival, nunca derruba casa e devolve o mapa como era. O desenho fica em `src/render/storm.ts` e no fim do sombreador de `ground.ts`. Desastre novo entra nos testes de `tests/unit/disasters.test.ts`.
 - Roda da sorte (`src/sim/wheel.ts`, `src/ui/wheel.ts`): quem sorteia é a regra, toda volta ganha, a chance aparece antes do botão, anúncio nunca abre sozinho e não há dinheiro. Não acrescente quase ganhar fingido, contagem falsa nem volta automática.
 - O mapa tem o continente e seis ilhas (`src/sim/isles.ts`). O continente dos mapas oficiais não muda de lugar quando as ilhas mudam. Quem anda em grupo atravessa de jangada junto com o herói.

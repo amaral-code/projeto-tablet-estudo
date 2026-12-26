@@ -1,5 +1,39 @@
 # Medições de base
 
+## Versões 0.7.0 e 0.8.0, com desastres, partida mais longa e cama
+
+1.200 partidas só de bots dos dois lados, sementes 1 a 1200, 150 por mapa. A cama (0.8.0) foi medida à parte, nas 320 primeiras das mesmas sementes.
+
+| Medida | 0.6.0 | 0.7.0, com desastres | 0.8.0, com cama (320) |
+|---|---|---|---|
+| Duração média (pedido: 10 a 20 min) | 10:37 | **11:51** | 11:47 |
+| A mais curta e a mais longa | 6:42 e 15:03 | 7:38 e 16:01 | 8:11 e 16:00 |
+| Partidas com 10 minutos ou mais | 59% | **86%** | 83% |
+| Partidas abaixo de 9 min | 16% | **3%** | 2% |
+| Acabam pelo relógio (meta: até 15%) | 3% | 4% | 3% |
+| Primeira casa cai | 6:11 | 6:41 | |
+| Trocas de líder | 16,0 | 16,9 | |
+| Fatia do líder no minuto 10 | 47% | 38% | |
+| Desastres por partida | 0 | 6,1 | |
+| Postos que o desastre levou, somando todos | 0 | 25 | |
+| Cálculo de cada passo | 0,12 ms | 0,12 ms | |
+
+| Herói | Vitórias na 0.6.0 | Vitórias na 0.7.0 | Margem | Com cama (margem 4,7) |
+|---|---|---|---|---|
+| Demolidor | 17,1% | 18,9% | 2,4 | 19,2% |
+| Arqueira | 17,4% | 18,7% | 2,4 | 19,2% |
+| Lenhadora | 17,9% | 17,1% | 2,4 | 14,2% |
+| Gladiador | 17,0% | 17,0% | 2,4 | 16,7% |
+| Ventania | 14,8% | 16,5% | 2,4 | 15,4% |
+| Novato | 17,0% | 15,9% | 2,4 | 15,8% |
+| Maga | 15,6% | 15,2% | 2,4 | 17,9% |
+| Domador | 16,6% | 14,0% | 2,4 | 15,0% |
+
+Todos dentro da meta de 12% a 22%.
+
+- **Mais empate no meio do jogo:** o líder do minuto 10 tem 38% do mapa, contra 47% antes. O desastre abre espaço para quem está atrás.
+- **A roda não entra nesta conta:** é só da pessoa, e os bots não giram. O efeito dela em quem joga só partida de verdade mostra.
+
 ## Versão 0.6.0, com ilhas, cinco poderes por herói e casa 15% mais resistente
 
 1.200 partidas só de bots dos dois lados, sementes 1 a 1200, 150 por mapa. O continente é o mesmo; as ilhas são novas.

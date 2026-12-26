@@ -11,6 +11,17 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Versão 0.8.0: personagens, segurança, água e cama (26/12/2026)
+
+- **Personagens: mesma silhueta, mais acabamento.** Pelo, escama, casco, costura, brilho e olho com cor saem de `art/textures.ts`. O formato que o dono aprovou não mudou.
+- **Segurança:** o que foi conferido e o que falta está em `SEGURANCA.md`.
+- **Na jangada o herói senta e larga a arma.** O remo entra na água, faz espuma e anéis, e volta por cima. Desenho e som leem o mesmo número (`move.raft.rowSec`), por isso nunca saem do compasso. É só desenho: velocidade e regras da jangada continuam iguais.
+- **Anéis na água em lista de tamanho fixo** (`render/wake.ts`): 64 ao mesmo tempo, sem objeto novo por quadro.
+- **Cama dentro de toda base,** no mesmo lugar em relação à casa, num canto que não encosta em terreno nenhum nos 8 mapas. Parar em cima por 0,6 segundo dorme; dormindo a cura vale 3 vezes. Andar, usar botão, apanhar ou ter inimigo perto acorda.
+- **A cama é igual para os rivais.** Eles dormem quando estão machucados, em casa e sem perigo. Em 320 partidas iguais, com e sem cama, a duração ficou em 11:47 contra 11:51 e todo herói continuou entre 12% e 22% de vitórias.
+- **Dormir é escolha, não obrigação.** Não há cansaço nem castigo para quem não dorme.
+- **Peça nova vai sozinha para a placa de vídeo.** Antes, cada desenho que aparecia pela primeira vez mandava a folha inteira, 4 MB, e o quadro engasgava. Agora vai só o canto pintado.
+
 ## Versão 0.7.0: desastres naturais e roda da sorte (26/12/2026)
 
 Pedido de quem é dono do jogo: desastres em regiões sorteadas, do tipo "tenho que fugir daqui", e uma roleta que chame a atenção sem gastar o dinheiro de ninguém.

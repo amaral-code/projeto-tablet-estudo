@@ -17,7 +17,9 @@ describe('texto das cartas', () => {
       for (const id of RELIC_IDS) {
         expect(relicName(id).length, id).toBeLessThanOrEqual(15);
         const text = relicText(id);
-        expect(text.length, `${id}: ${text}`).toBeLessThanOrEqual(62);
+        // Curta para ler as três cartas em poucos segundos.
+        expect(text.length, `${id}: ${text}`).toBeLessThanOrEqual(50);
+        expect(text.split(' ').length, `${id}: ${text}`).toBeLessThanOrEqual(10);
         expect(text.match(/[.!?](\s|$)/g), `${id}: ${text}`).toHaveLength(1);
       }
       for (const id of COMBO_IDS) {

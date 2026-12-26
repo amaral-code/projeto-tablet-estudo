@@ -11,6 +11,21 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Versão 3, etapa 1 (26/12/2026)
+
+- **Bônus se somam num lugar só** (`sim/mods.ts`), com teto de 35% de velocidade e 60% de dano. Duas consequências: a força da evolução agora soma com a do banquete em vez de multiplicar, e o vento da Ventania continua por fora do teto, porque é poder de herói.
+- **A escolha é um comando, não uma tela.** Pessoa e bot escolhem pelo mesmo caminho, e a partida guardada volta com as cartas na mesa.
+- **Quem dá relíquia:** 60 segundos, cada nível da casa, cada casa derrubada e o mercador. Teto de 5. A primeira chega para todos ao mesmo tempo, então ninguém sai atrás.
+- **Carta que fecha combinação tem o dobro de chance** de aparecer, e a carta avisa. Sem isso, uma pessoa podia jogar dez partidas sem ver um Cometa.
+- **A forma diz a família:** estrela é luta, escudo é defesa, círculo é bando, losango é riqueza. A cor só reforça.
+- **Fogo no chão mostra o dono pela borda:** lisa e amarela é seu, com pontas e vermelha é de rival.
+- **Dano de relíquia não acende outra relíquia**, menos nas cinco combinações. É o que impede uma corrente sem fim.
+- **Mercador** passa aos 95 segundos e para em lugares sem dono certo, em volta do meio. Vende por moeda, que sobrava. Cada compra encarece 60% só para quem comprou.
+- **Onda final:** a câmera sobe até o mapa caber na tela, o placar some e fica só o número. A tinta fica mais forte nesse momento. O ouro da partida conta a fatia pintada.
+- **O fim por relógio não tem onda.** Pintar o mapa ali seria mentir sobre quem dominou.
+- **Partida guardada da versão antiga não abre.** O jogo avisa na tela inicial e paga em ouro o que ela já valia. Ouro, heróis e roupas não são tocados.
+- **Equilíbrio só se decide com 1.200 partidas ou mais.** Em 330, a mesma Fúria deu 25% e a mesma Colheita deu 9%; em 1.200, 15% e 15%.
+
 ## Versão 2, fase A (26/12/2026)
 
 - **Posto cai e a terra fica livre.** Todo posto pode ser derrubado. A terra não muda de dono na hora: fica livre, e quem derrubou tem 12 segundos para erguer o seu pela metade do preço. Trocar direto faria a fronteira piscar; ficar livre dá uma escolha.

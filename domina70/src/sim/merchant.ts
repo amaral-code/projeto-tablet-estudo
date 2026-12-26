@@ -141,7 +141,7 @@ function busy(m: Match, t: Merchant): boolean {
 }
 
 /** Um lugar livre do mapa: o primeiro é perto do meio, justo para todos; os outros, a uma distância razoável de onde ele está. */
-function findStop(m: Match, from: Merchant | null): number {
+function findStop(m: Match, from: Merchant | null, clear = m.cfg.merchant.clear): number {
   const { w, h } = m.map;
   const [near, far] = m.cfg.merchant.hop;
   const spots: number[] = [];
@@ -151,7 +151,7 @@ function findStop(m: Match, from: Merchant | null): number {
   let bestD = Infinity;
   for (let y = 3; y < h - 4; y++) {
     for (let x = 3; x < w - 4; x++) {
-      if (!open(m, x, y)) continue;
+      if (!open(m, x, y, clear)) continue;
       const dx = x - (from ? from.x : w / 2);
       const dy = y - (from ? from.y : h / 2);
       const d = Math.sqrt(dx * dx + dy * dy);
@@ -167,6 +167,8 @@ function findStop(m: Match, from: Merchant | null): number {
       }
     }
   }
+  // Mapa apertado, sem nenhum lugar folgado: melhor um canto justo do que uma partida sem mercador.
+  if (best < 0 && clear > m.cfg.merchant.clearTight) return findStop(m, from, m.cfg.merchant.clearTight);
   const list = clean.length > 0 ? clean : spots;
   return list.length > 0 ? list[m.rng.int(list.length)] : best;
 }
@@ -177,13 +179,12 @@ function airy(m: Match, x: number, y: number): boolean {
 }
 
 /** Cabem ele e os três terrenos, sem encostar em posto, base ou obra. */
-function open(m: Match, x: number, y: number): boolean {
+function open(m: Match, x: number, y: number, c: number): boolean {
   const { w } = m.map;
   for (let dy = -1; dy <= 3; dy++) {
     for (let dx = -3; dx <= 3; dx++) if (m.paths.blocked[(y + dy) * w + x + dx]) return false;
   }
   if (m.map.thrones.some((t) => inYard(m.cfg.wall, m.sites[t], x, y, 2))) return false;
-  const c = m.cfg.merchant.clear;
   for (const [ox, oy] of [[0, 0], ...m.cfg.merchant.pads]) {
     const px = x + 0.5 + ox;
     const py = y + 0.5 + oy;

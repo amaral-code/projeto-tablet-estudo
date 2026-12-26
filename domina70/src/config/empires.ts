@@ -19,5 +19,8 @@ export const EMPIRE_LOOKS: EmpireLook[] = [
 
 export const PHASE1 = { empires: 6, mapSeed: 7 };
 
-/** Mapas conferidos: os cinco gigantes nascem, sobra pouco canto sem dono e abrem rápido. Cada partida sorteia um. */
-export const MAPS = [4, 10, 20, 23, 30, 33, 37, 51];
+/**
+ * Mapas conferidos: os cinco gigantes nascem, 95% da terra tem posto que alcança, 8 árvores ou mais perto de cada casa,
+ * e saem na primeira tentativa do gerador, para a partida abrir rápido. Cada partida sorteia um.
+ */
+export const MAPS = [23761, 10, 15858, 47537, 444, 7952, 95065, 39646];

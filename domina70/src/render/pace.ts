@@ -1,55 +1,57 @@
-/** Um quadro acima disto, em média, já se nota: menos de 42 por segundo. */
-const SLOW_MS = 24;
-/** Degraus de nitidez, da melhor para a mais leve. */
-const STEPS = [1, 0.8, 0.65];
+import { DRAWING, QUALITY, QUALITY_IDS, type QualityId } from '../config/quality';
+
 /** Quadros de cada medida, e quantos se jogam fora logo depois de trocar. */
 const WINDOW = 90;
 const SETTLE = 12;
 /** Pausa do navegador ou troca de aba não é lentidão do jogo. */
 const GAP_MS = 250;
+/** Aparelho economizando bateria entrega 30 quadros redondos, e baixar a qualidade não muda isso. */
+const CAPPED_MS = 34.5;
 
 /**
- * Nitidez que se ajusta ao aparelho. Se o jogo está lento, desce um degrau e mede de novo:
- * ganhou pelo menos um décimo, fica; não ganhou, volta e não tenta mais. Nunca sobe sozinha,
- * para a imagem não ficar indo e vindo.
+ * Qualidade que se ajusta ao aparelho. Se o jogo está lento, desce um degrau e mede de novo. Nunca sobe
+ * sozinha, para a imagem não ficar indo e vindo; quem quiser outra escolhe nas opções.
  */
 export class Pace {
-  private step = 0;
   private sum = 0;
   private count = -SETTLE;
   private before = 0;
   private done = false;
 
-  /** `lowest` é a menor fração permitida da nitidez cheia. */
-  constructor(private readonly lowest: number) {}
+  constructor(public level: QualityId) {}
 
   get scale(): number {
-    return STEPS[this.step];
+    return QUALITY[this.level].sharp;
   }
 
-  /** Recebe a duração de cada quadro. Devolve verdadeiro quando a nitidez mudou. */
+  /** Recebe a duração de cada quadro de partida. Devolve verdadeiro quando a qualidade mudou. */
   frame(ms: number): boolean {
-    if (this.done || ms > GAP_MS) return false;
+    if (this.done || this.level === 'low' || ms > GAP_MS) return false;
     if (++this.count <= 0) return false;
     this.sum += ms;
     if (this.count < WINDOW) return false;
     const mean = this.sum / this.count;
     this.sum = 0;
     this.count = 0;
-    if (this.before > 0 && mean > this.before * 0.9) {
-      this.step--;
+    const { before } = this;
+    this.before = 0;
+    if (before > 0 && mean > before * 0.9 && mean <= CAPPED_MS) {
+      // Não adiantou nada, e o que resta não é peso do jogo: volta e não insiste.
+      this.level = 'high';
       this.done = true;
       return true;
     }
-    this.before = 0;
-    if (mean <= SLOW_MS) return false;
-    if (this.step + 1 >= STEPS.length || STEPS[this.step + 1] < this.lowest) {
-      this.done = true;
-      return false;
-    }
-    this.before = mean;
-    this.step++;
+    if (mean <= DRAWING.slowMs[this.level]) return false;
+    if (this.level === 'high') this.before = mean;
+    this.level = QUALITY_IDS[QUALITY_IDS.indexOf(this.level) - 1];
     this.count = -SETTLE;
     return true;
   }
+}
+
+/** Por onde começar, pelo que o navegador conta do aparelho. Quem não conta nada começa na alta e o ajuste decide. */
+export function firstGuess(memoryGb: number | undefined, cores: number | undefined): QualityId {
+  if (memoryGb !== undefined && memoryGb <= DRAWING.weak.memory) return 'low';
+  if (cores !== undefined && cores <= DRAWING.weak.cores) return 'mid';
+  return 'high';
 }

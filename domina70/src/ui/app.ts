@@ -8,12 +8,14 @@ import { SHOP } from '../config/shop';
 import { detectLang, getLang, setLang, t } from '../i18n';
 import { heroName, petName, relicName, relicText, speciesName } from '../i18n/names';
 import { Wardrobe } from '../game/wardrobe';
-import { heroPortrait } from '../render/art/atlas';
+import { Gallery, portraitTag } from '../render/art/atlas';
 import { DemoAds } from './demo-ad';
 import { ShopScreen } from './shop';
 import { GAME_NAME } from '../config/game';
+import { DRAWING } from '../config/quality';
 import { BALANCE } from '../config/balance';
 import { iconSvg, SYMBOLS } from '../render/art/icons';
+import type { Engine } from '../render/engine';
 import type { Stage } from '../render/scene';
 import type { Metrics } from '../services/metrics';
 import type { Storage } from '../services/storage';
@@ -75,6 +77,11 @@ export class App {
   /** Partida guardada, já aberta e conferida. */
   private saved: Session | null = null;
   readonly sound = new Sound();
+  private readonly stage: Stage;
+  private readonly gallery = new Gallery(EMPIRE_LOOKS[ME]);
+  /** Conta as trocas de cena: o fundo que ainda se montava quando a pessoa tocou em jogar é jogado fora. */
+  private scenes = 0;
+  private shown = false;
   /** Escolha de relíquia sem pausa, em segundos. 0 para a partida: é assim contra bots. */
   choiceSec = 0;
   /** Ouro pago por uma partida guardada que esta versão não abre. */
@@ -84,10 +91,13 @@ export class App {
 
   constructor(
     root: HTMLElement,
-    private readonly stage: Stage,
+    private readonly engine: Engine,
     private readonly storage: Storage,
     private readonly metrics: Metrics,
   ) {
+    const stage = (this.stage = engine.stage);
+    engine.cap = () => this.fps;
+    engine.idle = () => this.sound.frame(null, ME);
     this.save = storage.load();
     setLang(this.save.lang ?? detectLang());
     this.wardrobe = new Wardrobe(this.save);
@@ -169,6 +179,7 @@ export class App {
   private useSettings(): void {
     this.stage.shakeOn = this.save.shake;
     this.stage.joltOn = this.save.jolt;
+    this.engine.setQuality(this.save.quality);
     this.sound.music = this.save.music;
     this.sound.sound = this.save.sound;
     this.sound.apply();
@@ -223,14 +234,43 @@ export class App {
     this.pauseBox.classList.remove('on');
     this.relics.close();
     this.stage.guide = null;
-    this.stage.running = true;
-    this.session = new Session(planMatch(seedNow(), 'normal', null));
-    // Começa com os impérios já de pé, para a primeira imagem ser o mapa tomado de cor.
-    this.session.advance(0, () => {});
-    for (let i = 0; i < 70 * TICK_RATE; i += 7) this.session.advance(7 / TICK_RATE, () => {});
-    this.stage.open(this.session, -1);
+    this.stage.running = false;
+    this.reveal(false);
     this.saved = this.recall();
     this.writeTitle();
+    void this.backdrop(++this.scenes);
+  }
+
+  /** Mostra ou esconde o mapa por trás das telas. Escondido, ele nem é desenhado. */
+  private reveal(on: boolean): void {
+    this.shown = on;
+    document.body.classList.toggle('ready', on);
+  }
+  /** Quadros por segundo que a tela de agora pede. */
+  private get fps(): number {
+    if (!this.shown || this.shop.isOpen) return 0;
+    return this.playing && this.stage.running ? 60 : DRAWING.menuFps;
+  }
+
+  /**
+   * O mapa do fundo nasce depois do menu, em fatias curtas, com os botões já respondendo. Só aparece com os
+   * impérios de pé, para a primeira imagem ser o mapa tomado de cor.
+   */
+  private async backdrop(turn: number): Promise<void> {
+    const breath = () => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)));
+    await breath();
+    if (turn !== this.scenes) return;
+    const s = new Session(planMatch(seedNow(), 'normal', null));
+    while (s.match.tick < 70 * TICK_RATE) {
+      await breath();
+      if (turn !== this.scenes) return;
+      const from = performance.now();
+      while (s.match.tick < 70 * TICK_RATE && performance.now() - from < 10) s.advance(2 / TICK_RATE, () => {});
+    }
+    this.session = s;
+    this.stage.running = true;
+    this.stage.open(s, -1);
+    this.reveal(true);
   }
 
   /** Só o que está escrito por cima. Trocar de idioma ou fechar a loja não refaz o mapa do fundo. */
@@ -241,9 +281,10 @@ export class App {
     const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : t('goalLine', { goal: BALANCE.match.winShare * 100 });
     const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><button class="lang fresh">${t('newMatch')}</button>` : `<button class="cta play">${t('play')}</button>`;
     const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t('savedOld')}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
-    this.title.innerHTML = `${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small></p>${cta}<button class="open-shop">${heroPortrait(EMPIRE_LOOKS[ME], me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><div class="pair"><button class="lang options">${t('options')}</button><button class="lang flip" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div></div>`;
+    this.title.innerHTML = `${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small></p>${cta}<button class="open-shop">${portraitTag(me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><div class="pair"><button class="lang options">${t('options')}</button><button class="lang flip" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div></div>`;
     if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
     this.title.classList.add('on');
+    this.gallery.hang(this.title);
     (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => (this.saved ? this.goOn(this.saved) : this.start());
     const fresh = this.title.querySelector<HTMLButtonElement>('.fresh');
     if (fresh) fresh.onclick = () => this.start();
@@ -309,9 +350,12 @@ export class App {
     this.title.classList.remove('on');
     this.result.hide();
     this.pauseBox.classList.remove('on');
+    this.gallery.clear();
+    this.scenes++;
     this.session = session;
     this.stage.running = true;
     this.stage.open(session, ME);
+    this.reveal(true);
     const m = session.match;
     const h = heroOf(m, ME);
     this.startX = h.x;

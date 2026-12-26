@@ -30,6 +30,8 @@ export class Ground {
   private time = 0;
   /** De 0 a 1: na onda final a tinta fica forte, para a cor ganhar do chão mesmo vista de longe. */
   flood = 0;
+  /** Quanto capricho o chão tem: 0 só as cores, 1 com o desenho de cada região, 2 com manchas finas e água viva. */
+  detail = 2;
   private readonly keys: string[];
 
   constructor(
@@ -60,7 +62,7 @@ export class Ground {
     this.keys = [map, pal, sym, spots];
     this.texture = scene.textures.addUint8Array(map, this.data, w, h)!;
     scene.textures.addUint8Array(pal, palette(looks), 32, 4);
-    scene.textures.addCanvas(sym, buildSymbolStrip(looks));
+    canvasTexture(scene, sym, buildSymbolStrip(looks));
     const dots = scene.textures.addUint8Array(spots, speckle(), SPECKLE, SPECKLE)!;
     dots.setFilter(Phaser.Textures.FilterMode.LINEAR);
     dots.setWrap(Phaser.Textures.WrapMode.REPEAT);
@@ -77,6 +79,7 @@ export class Ground {
             set('uTime', this.time);
             set('uPixel', 1 / (scene.cameras.main.zoom * CELL));
             set('uFlood', this.flood);
+            set('uDetail', this.detail);
           },
         },
         (w * CELL) / 2,
@@ -111,8 +114,8 @@ export class Ground {
 
   update(dt: number): void {
     this.time += dt;
-    for (const [c, wave] of this.waves) {
-      if (this.time < wave.at) continue;
+    this.waves.forEach((wave, c) => {
+      if (this.time < wave.at) return;
       const k = (this.time - wave.at) / GROW_SEC;
       const from = this.shown[c];
       // Primeiro a cor antiga encolhe, depois a nova cresce.
@@ -129,7 +132,7 @@ export class Ground {
         this.waves.delete(c);
         this.repaintAround(c);
       }
-    }
+    });
     if (!this.dirty) return;
     this.dirty = false;
     const gl = this.texture.source[0].glTexture!;
@@ -163,7 +166,7 @@ export class Ground {
     if (this.m.map.terrain[i] !== LAND) {
       const x = i % this.w;
       const y = Math.floor(i / this.w);
-      const votes = new Map<number, number>();
+      VOTES.fill(0);
       let best = 0;
       owner = NEUTRAL;
       for (let dy = -1; dy <= 1; dy++) {
@@ -173,8 +176,7 @@ export class Ground {
           if (nx < 0 || ny < 0 || nx >= this.w || ny >= this.h) continue;
           const n = ny * this.w + nx;
           if (this.m.map.terrain[n] !== LAND) continue;
-          const v = (votes.get(this.shown[n]) ?? 0) + 1;
-          votes.set(this.shown[n], v);
+          const v = ++VOTES[this.shown[n] + 1];
           if (v > best) {
             best = v;
             owner = this.shown[n];
@@ -186,6 +188,14 @@ export class Ground {
     this.data[i * 4] = owner + 1;
     if (strength !== null) this.data[i * 4 + 1] = strength;
   }
+}
+
+/** Contagem de vizinhos, reaproveitada: uma por dono, com o "ninguém" na frente. */
+const VOTES = new Uint8Array(32);
+
+/** Leva um desenho para a placa. O caminho comum do Phaser, `addCanvas`, guardaria uma segunda cópia dele na memória. */
+export function canvasTexture(scene: Phaser.Scene, key: string, canvas: HTMLCanvasElement): void {
+  scene.textures.create(key, canvas as unknown as HTMLImageElement, canvas.width, canvas.height)!.add('__BASE', 0, 0, 0, canvas.width, canvas.height);
 }
 
 /** Lado da textura de sorteios. Potência de dois, para poder se repetir. */
@@ -230,6 +240,7 @@ uniform float uMargin;
 uniform float uTime;
 uniform float uPixel;
 uniform float uFlood;
+uniform float uDetail;
 varying vec2 outTexCoord;
 
 // 1 perto da divisa de duas regiões.
@@ -258,7 +269,14 @@ float noise(vec2 p) { return noise2(p).r; }
 // O chão de cada região: duas cores em manchas e um desenho próprio.
 vec3 soil(float b, vec2 p) {
   float spots = smoothstep(0.46, 0.54, noise(p * 0.42 + b * 7.0));
-  float fine = noise(p * 1.9 + b * 3.0);
+  if (uDetail < 0.5) {
+    if (b < 0.5) return mix(vec3(0.596, 0.800, 0.400), vec3(0.541, 0.757, 0.357), spots);
+    if (b < 1.5) return mix(vec3(0.949, 0.831, 0.573), vec3(0.918, 0.784, 0.498), spots);
+    if (b < 2.5) return mix(vec3(0.941, 0.965, 0.988), vec3(0.863, 0.918, 0.961), spots);
+    if (b < 3.5) return mix(vec3(0.357, 0.600, 0.318), vec3(0.302, 0.533, 0.278), spots);
+    return mix(vec3(0.396, 0.329, 0.396), vec3(0.341, 0.278, 0.345), spots);
+  }
+  float fine = uDetail > 1.5 ? noise(p * 1.9 + b * 3.0) : 0.0;
   if (b < 0.5) {
     vec3 c = mix(vec3(0.596, 0.800, 0.400), vec3(0.541, 0.757, 0.357), spots);
     return mix(c, vec3(0.675, 0.855, 0.467), smoothstep(0.76, 0.80, fine));
@@ -366,10 +384,12 @@ void main() {
     vec3 rim = lava ? vec3(1.0, 0.86, 0.40) : vec3(0.93, 0.985, 0.98);
     float slow = uTime * (lava ? 0.16 : 0.4);
     vec3 sea = mix(deep, deep * 0.90, smoothstep(0.45, 0.55, noise(p * 0.5 + slow * 0.3)));
-    float ripple = sin(p.y * 3.2 + sin(p.x * 1.1 + slow) * 1.2 + slow * 1.4);
-    float patchy = smoothstep(0.52, 0.60, noise(p * 0.75 + vec2(slow * 0.4, 0.0)));
-    sea = mix(sea, crest, smoothstep(0.86, 0.94, ripple) * patchy);
-    if (lava) sea = mix(sea, vec3(0.42, 0.14, 0.16), smoothstep(0.66, 0.70, noise(p * 1.1 + vec2(0.0, slow * 0.5))));
+    if (uDetail > 0.5) {
+      float ripple = sin(p.y * 3.2 + sin(p.x * 1.1 + slow) * 1.2 + slow * 1.4);
+      float patchy = uDetail > 1.5 ? smoothstep(0.52, 0.60, noise(p * 0.75 + vec2(slow * 0.4, 0.0))) : 0.6;
+      sea = mix(sea, crest, smoothstep(0.86, 0.94, ripple) * patchy);
+    }
+    if (lava && uDetail > 0.5) sea = mix(sea, vec3(0.42, 0.14, 0.16), smoothstep(0.66, 0.70, noise(p * 1.1 + vec2(0.0, slow * 0.5))));
     if (ice) {
       float slab = noise(floor(p * 0.55) * 3.1 + 5.0);
       vec2 r = fract(p * 0.55) - 0.5;
@@ -377,7 +397,7 @@ void main() {
     }
     // Duas linhas de espuma acompanham a margem.
     float foam = smoothstep(0.66 + lap + aw, 0.66 + lap - aw, water);
-    foam = max(foam, smoothstep(0.05, 0.03, abs(water - 0.86 - lap)) * step(0.5, noise(p * 2.2 + 3.0)) * 0.7);
+    if (uDetail > 1.5) foam = max(foam, smoothstep(0.05, 0.03, abs(water - 0.86 - lap)) * step(0.5, noise(p * 2.2 + 3.0)) * 0.7);
     sea = mix(sea, rim, foam);
     color = mix(color, sea, smoothstep(0.5 - aw, 0.5 + aw, water));
     color = mix(vec3(0.165, 0.086, 0.212), color, smoothstep(0.0, 0.035, abs(water - 0.5)));

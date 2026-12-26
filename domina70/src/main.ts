@@ -23,9 +23,9 @@ async function boot(): Promise<void> {
   }
   // Os números do mapa usam a mesma letra do placar: espera a fonte antes de desenhar as peças.
   await Promise.race([document.fonts.load('72px Lalezar', '0123456789'), new Promise((ok) => setTimeout(ok, 2500))]);
-  const stage = await startEngine(stageBox, EMPIRE_LOOKS);
-  const app = new App(root, stage, localSave, metrics);
-  document.body.classList.add('ready');
+  const engine = await startEngine(stageBox, EMPIRE_LOOKS);
+  const { stage } = engine;
+  const app = new App(root, engine, localSave, metrics);
   // Porta de teste: só existe com ?teste na URL. Não muda regra, só lê o estado e acelera o relógio.
   if (new URLSearchParams(location.search).has('teste')) {
     // `?teste&escolha=8` experimenta a escolha sem pausa, que é para partidas entre pessoas.
@@ -36,7 +36,7 @@ async function boot(): Promise<void> {
     const music = await import('./audio/music');
     // Sem placa de vídeo tudo é lento: as capturas saem sempre na nitidez cheia.
     stage.adapt = false;
-    Object.assign(window, { domina: { app, stage, Bot, BOT_PROFILES, synth, music } });
+    Object.assign(window, { domina: { app, stage, engine, Bot, BOT_PROFILES, synth, music } });
   }
 }
 

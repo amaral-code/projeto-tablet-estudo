@@ -10,6 +10,11 @@ export class Miniature {
   private readonly rgb: Uint32Array;
   private readonly dark: Uint32Array;
   private readonly water: Uint8Array;
+  private readonly px: Uint32Array;
+  private readonly soil: Uint32Array;
+  /** 1 onde nenhum dono pinta: água e montanha. */
+  private readonly still: Uint8Array;
+  private readonly land: Float32Array;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -25,12 +30,17 @@ export class Miniature {
     this.image = this.ctx.createImageData(w * k, h * k);
     this.rgb = Uint32Array.from(looks, (l) => pack(l.color));
     this.dark = Uint32Array.from(looks, (l) => pack(l.dark));
+    this.px = new Uint32Array(this.image.data.buffer);
+    this.soil = new Uint32Array(this.px.length);
+    this.still = new Uint8Array(this.px.length);
+    this.land = new Float32Array(this.px.length);
+    this.lay();
   }
 
-  paint(owner: Int8Array): void {
-    const { k } = this;
+  /** O que nunca muda, feito uma vez: água, montanha e a cor do chão de cada ponto. */
+  private lay(): void {
+    const { k, still, soil } = this;
     const { w, h, terrain, biome } = this.map;
-    const px = new Uint32Array(this.image.data.buffer);
     let at = 0;
     for (let y = 0; y < h * k; y++) {
       const qy = (y + 0.5) / k - 0.5;
@@ -38,7 +48,7 @@ export class Miniature {
       const fy = qy - y0;
       const ya = Math.max(0, y0) * w;
       const yb = Math.min(h - 1, y0 + 1) * w;
-      for (let x = 0; x < w * k; x++) {
+      for (let x = 0; x < w * k; x++, at++) {
         const qx = (x + 0.5) / k - 0.5;
         const x0 = Math.floor(qx);
         const fx = qx - x0;
@@ -48,36 +58,60 @@ export class Miniature {
         const c1 = ya + xb;
         const c2 = yb + xa;
         const c3 = yb + xb;
+        const part = (kind: number) =>
+          (terrain[c0] === kind ? (1 - fx) * (1 - fy) : 0) + (terrain[c1] === kind ? fx * (1 - fy) : 0) + (terrain[c2] === kind ? (1 - fx) * fy : 0) + (terrain[c3] === kind ? fx * fy : 0);
+        const kind = biome[fx < 0.5 ? (fy < 0.5 ? c0 : c2) : fy < 0.5 ? c1 : c3];
+        const water = part(1);
+        const rock = part(2);
+        still[at] = water > 0.5 || rock > 0.5 ? 1 : 0;
+        soil[at] = water > 0.5 ? WET[Math.max(this.water[c0], this.water[c1], this.water[c2], this.water[c3])] : rock > 0.5 ? ROCK[kind] : SOIL[kind];
+        // Junto da água a tinta vai até a margem.
+        this.land[at] = 1 - water - rock;
+      }
+    }
+  }
+
+  paint(owner: Int8Array): void {
+    const { k, px, still, soil, land } = this;
+    const { w, h } = this.map;
+    let at = 0;
+    for (let y = 0; y < h * k; y++) {
+      const qy = (y + 0.5) / k - 0.5;
+      const y0 = Math.floor(qy);
+      const fy = qy - y0;
+      const ya = Math.max(0, y0) * w;
+      const yb = Math.min(h - 1, y0 + 1) * w;
+      for (let x = 0; x < w * k; x++, at++) {
+        if (still[at]) {
+          px[at] = soil[at];
+          continue;
+        }
+        const qx = (x + 0.5) / k - 0.5;
+        const x0 = Math.floor(qx);
+        const xa = Math.max(0, x0);
+        const xb = Math.min(w - 1, x0 + 1);
+        const o0 = owner[ya + xa];
+        const o1 = owner[ya + xb];
+        const o2 = owner[yb + xa];
+        const o3 = owner[yb + xb];
+        if (o0 === o1 && o0 === o2 && o0 === o3) {
+          px[at] = o0 < 0 ? soil[at] : land[at] < 1 / 0.78 ? this.rgb[o0] : this.dark[o0];
+          continue;
+        }
+        const fx = qx - x0;
         const w0 = (1 - fx) * (1 - fy);
         const w1 = fx * (1 - fy);
         const w2 = (1 - fx) * fy;
         const w3 = fx * fy;
-        const near = fx < 0.5 ? (fy < 0.5 ? c0 : c2) : fy < 0.5 ? c1 : c3;
-        const kind = biome[near];
-        const water = (terrain[c0] === 1 ? w0 : 0) + (terrain[c1] === 1 ? w1 : 0) + (terrain[c2] === 1 ? w2 : 0) + (terrain[c3] === 1 ? w3 : 0);
-        if (water > 0.5) {
-          px[at++] = WET[Math.max(this.water[c0], this.water[c1], this.water[c2], this.water[c3])];
-          continue;
-        }
-        const rock = (terrain[c0] === 2 ? w0 : 0) + (terrain[c1] === 2 ? w1 : 0) + (terrain[c2] === 2 ? w2 : 0) + (terrain[c3] === 2 ? w3 : 0);
-        if (rock > 0.5) {
-          px[at++] = ROCK[kind];
-          continue;
-        }
-        let best = -1;
-        let bestW = 0;
-        for (const o of [owner[c0], owner[c1], owner[c2], owner[c3]]) {
-          if (o < 0 || o === best) continue;
-          const s = (owner[c0] === o ? w0 : 0) + (owner[c1] === o ? w1 : 0) + (owner[c2] === o ? w2 : 0) + (owner[c3] === o ? w3 : 0);
-          if (s > bestW) {
-            bestW = s;
-            best = o;
-          }
-        }
-        // Junto da água a tinta vai até a margem.
-        const land = 1 - water - rock;
-        if (best >= 0 && bestW > land * 0.5) px[at++] = bestW < land * 0.78 ? this.dark[best] : this.rgb[best];
-        else px[at++] = SOIL[kind];
+        // Quanto cada dono pesa neste ponto; o que se repete já foi contado no primeiro.
+        const s0 = o0 < 0 ? 0 : w0 + (o1 === o0 ? w1 : 0) + (o2 === o0 ? w2 : 0) + (o3 === o0 ? w3 : 0);
+        const s1 = o1 < 0 ? 0 : w1 + (o0 === o1 ? w0 : 0) + (o2 === o1 ? w2 : 0) + (o3 === o1 ? w3 : 0);
+        const s2 = o2 < 0 ? 0 : w2 + (o0 === o2 ? w0 : 0) + (o1 === o2 ? w1 : 0) + (o3 === o2 ? w3 : 0);
+        const s3 = o3 < 0 ? 0 : w3 + (o0 === o3 ? w0 : 0) + (o1 === o3 ? w1 : 0) + (o2 === o3 ? w2 : 0);
+        const top = Math.max(s0, s1, s2, s3);
+        const best = s0 === top ? o0 : s1 === top ? o1 : s2 === top ? o2 : o3;
+        if (top > land[at] * 0.5) px[at] = top < land[at] * 0.78 ? this.dark[best] : this.rgb[best];
+        else px[at] = soil[at];
       }
     }
     this.ctx.putImageData(this.image, 0, 0);

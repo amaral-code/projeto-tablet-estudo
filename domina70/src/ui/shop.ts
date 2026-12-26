@@ -4,13 +4,12 @@ import { SHOP } from '../config/shop';
 import type { Wardrobe } from '../game/wardrobe';
 import { t } from '../i18n';
 import { heroName, outfitName, powerName, powerText } from '../i18n/names';
-import { heroPortrait } from '../render/art/atlas';
+import { Gallery, portraitTag } from '../render/art/atlas';
 import { iconSvg } from '../render/art/icons';
 import type { RewardedAds } from '../services/ads';
 import type { Metrics } from '../services/metrics';
 import { el } from './hud';
 
-const ME = EMPIRE_LOOKS[0];
 
 /** Loja fora da partida: heróis, roupas e anúncios opcionais. */
 export class ShopScreen {
@@ -18,6 +17,7 @@ export class ShopScreen {
   onClose: () => void = () => {};
   /** Chamado a cada compra, troca ou anúncio, para salvar. */
   onChange: () => void = () => {};
+  private readonly gallery = new Gallery(EMPIRE_LOOKS[0]);
   private hero: HeroId = 'novato';
   private outfit = 0;
   private note = '';
@@ -37,9 +37,13 @@ export class ShopScreen {
     this.root.classList.add('on');
     this.metrics.send('store_open');
   }
+  get isOpen(): boolean {
+    return this.root.classList.contains('on');
+  }
   close(): void {
     this.root.classList.remove('on');
     this.root.replaceChildren();
+    this.gallery.clear();
     this.onClose();
   }
 
@@ -51,10 +55,10 @@ export class ShopScreen {
     const stage = el('section', 'shop-stage');
     const looks = Array.from({ length: OUTFITS }, (_, i) => {
       const owned = w.has(hero, i);
-      return `<button class="look ${i === outfit ? 'on' : ''}" data-i="${i}" aria-pressed="${i === outfit}" aria-label="${outfitName(hero, i)}">${heroPortrait(ME, hero, i)}${owned ? '' : '<i class="lock"></i>'}</button>`;
+      return `<button class="look ${i === outfit ? 'on' : ''}" data-i="${i}" aria-pressed="${i === outfit}" aria-label="${outfitName(hero, i)}">${portraitTag(hero, i)}${owned ? '' : '<i class="lock"></i>'}</button>`;
     }).join('');
     stage.innerHTML = `
-      <div class="figure">${heroPortrait(ME, hero, outfit)}</div>
+      <div class="figure">${portraitTag(hero, outfit)}</div>
       <div class="about">
         <h3>${heroName(hero)}</h3>
         <small>${outfitName(hero, outfit)}</small>
@@ -78,7 +82,7 @@ export class ShopScreen {
       const b = el(
         'button',
         `card-hero ${id === hero ? 'on' : ''}`,
-        `${heroPortrait(ME, id, using ? w.loadout.outfit : 0)}<span>${using ? t('using') : owned ? heroName(id) : `${iconSvg('coin')}${HEROES[id].price}`}</span>`,
+        `${portraitTag(id, using ? w.loadout.outfit : 0)}<span>${using ? t('using') : owned ? heroName(id) : `${iconSvg('coin')}${HEROES[id].price}`}</span>`,
       );
       b.setAttribute('aria-label', heroName(id));
       b.dataset.hero = id;
@@ -94,6 +98,7 @@ export class ShopScreen {
     const kept = this.root.scrollTop;
     this.root.replaceChildren(top, stage, act, grid, this.adCard());
     this.root.scrollTop = kept;
+    this.gallery.hang(this.root);
   }
 
   /** Um botão só, que diz o que dá para fazer com o que está na vitrine. */

@@ -52,8 +52,13 @@ let t = Date.now();
 await page.goto(url);
 await page.waitForSelector('.title.on');
 const openMs = Date.now() - t;
+// O mapa por trás do menu, que nas versões novas nasce depois dos botões.
+await page.waitForSelector('body.ready');
+const backMs = Date.now() - t;
 await page.waitForTimeout(400);
 t = Date.now();
+const quality = arg('qualidade', '');
+if (quality) await page.evaluate((q) => window.domina.engine.setQuality(q), quality);
 await page.evaluate(() => window.domina.app.start(1));
 await page.waitForFunction(() => window.domina.app.state === 'playing' && document.querySelector('.hud.on'));
 await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
@@ -65,9 +70,14 @@ const skipTo = (sec) =>
   page.evaluate((sec) => {
     const d = window.domina;
     const { app, stage } = d;
+    stage.game.loop.stop();
+    // Recomeça com o relógio parado: a mesma partida, passo por passo, em toda versão com as mesmas regras.
+    if (!d.pilot && !d.fixed) {
+      d.fixed = true;
+      app.start(1);
+    }
     const s = app.current;
     const m = s.match;
-    stage.game.loop.stop();
     const heard = stage.onEvents;
     stage.onEvents = () => {};
     d.pilot ??= new d.Bot(0, d.BOT_PROFILES.equilibrado, 'normal', 5);
@@ -84,6 +94,7 @@ const skipTo = (sec) =>
 /** Tempo de cada quadro, quantas ordens de desenho e o que está marcado como visível. */
 const frames = async (n) => {
   await slow(SLOW);
+  await cdp.send('HeapProfiler.startSampling', { samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
   const r = await page.evaluate((n) => {
     const d = window.domina;
     const { app, stage } = d;
@@ -135,15 +146,66 @@ const frames = async (n) => {
     const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
     return { frame: mean(ms), p95: ms[Math.floor(ms.length * 0.95)], update: mean(upd), calls: calls / n, objects: list.length, shown: shown.length, near: shown.filter(near).length };
   }, n);
+  const { profile } = await cdp.send('HeapProfiler.stopSampling');
+  // Quadro inteiro até a imagem ficar pronta. A placa aqui é simulada: serve só para comparar uma versão com a outra.
   await slow(1);
-  return r;
+  const paint = await page.evaluate(() => {
+    const { game } = window.domina.stage;
+    const { gl } = game.renderer;
+    const px = new Uint8Array(4);
+    let clock = performance.now();
+    const t0 = clock;
+    for (let i = 0; i < 12; i++) {
+      game.step((clock += 33.3), 33.3);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    }
+    return (performance.now() - t0) / 12;
+  });
+  const weigh = (k) => k.selfSize + k.children.reduce((a, c) => a + weigh(c), 0);
+  // Memória pedida por quadro e jogada fora logo depois: é ela que faz o celular engasgar para limpar.
+  return { ...r, paint, garbageKb: weigh(profile.head) / 1024 / (n + 20) };
 };
 
-const out = { rotulo: arg('rotulo', 'medida'), lento: SLOW, arquivos: size, openMs, playMs, momentos: [] };
+const out = { rotulo: arg('rotulo', 'medida'), lento: SLOW, arquivos: size, openMs, backMs, playMs, momentos: [] };
 for (const sec of [2, 240, 480]) {
   const at = await skipTo(sec);
   out.momentos.push({ ...at, ...(await frames(90)), heap: await heap() });
 }
+// Lotação pedida: 200 unidades, seis impérios, e um terço delas em volta da pessoa. Cópias de soldados que já existem.
+if (arg('lotado', '')) {
+  const units = await page.evaluate((many) => {
+    const m = window.domina.app.current.match;
+    const alive = () => m.units.filter((u) => u.alive).length;
+    const models = m.empires.filter((e) => e.alive).map((e) => m.units.find((u) => u.alive && u.kind === 'soldier' && u.owner === e.id)).filter(Boolean);
+    const me = m.units.find((u) => u.kind === 'hero' && u.owner === 0);
+    for (let i = 0; alive() < many; i++) {
+      const k = models[i % models.length];
+      const at = i % 3 === 0 ? me : k;
+      const u = { ...k, id: m.nextUnitId++, target: -1, targetSite: -1, x: at.x + ((i * 7) % 11) * 0.5 - 2.5, y: at.y + ((i * 5) % 13) * 0.5 - 3 };
+      u.px = u.x;
+      u.py = u.y;
+      u.hp = u.maxHp = 9999;
+      m.units.push(u);
+      m.byId.set(u.id, u);
+      m.empires[u.owner].soldiers++;
+    }
+    return alive();
+  }, Number(arg('lotado', '')));
+  out.momentos.push({ sec: 480, units, ...(await frames(90)), heap: await heap() });
+}
+// O que o processo da página ocupa de verdade neste computador, com o navegador junto.
+out.processoMb = (() => {
+  let best = 0;
+  for (const pid of readdirSync('/proc').filter((p) => /^\d+$/.test(p))) {
+    try {
+      if (!readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('--type=renderer')) continue;
+      best = Math.max(best, Number(/^Pss:\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8'))?.[1] ?? 0) / 1024);
+    } catch {
+      // O processo acabou no meio da leitura.
+    }
+  }
+  return best;
+})();
 out.texturas = await page.evaluate(() => {
   const t = window.domina.stage.textures;
   let px = 0;
@@ -175,10 +237,10 @@ server.close();
 
 const n = (v, d = 1) => v.toFixed(d).replace('.', ',');
 console.log(`${out.rotulo} (processador ${SLOW} vezes mais lento)`);
-console.log(`arquivos ${n(size.raw / 1048576, 2)} MB, comprimidos ${n(size.zip / 1048576, 2)} MB | abrir ${n(openMs / 1000)} s | jogar ${n(playMs / 1000)} s | texturas ${n(out.texturas.mb)} MB (${out.texturas.big.join(', ')})`);
+console.log(`arquivos ${n(size.raw / 1048576, 2)} MB, comprimidos ${n(size.zip / 1048576, 2)} MB | abrir ${n(openMs / 1000)} s (mapa do fundo aos ${n(backMs / 1000)} s) | jogar ${n(playMs / 1000)} s | texturas ${n(out.texturas.mb)} MB (${out.texturas.big.join(', ')}) | processo da página ${n(out.processoMb, 0)} MB`);
 for (const k of out.momentos) {
-  console.log(`  ${String(Math.round(k.sec)).padStart(3)} s, ${k.units} unidades: quadro ${n(k.frame)} ms (pior de 20: ${n(k.p95)}), regras e cena ${n(k.update)} ms, ${n(k.calls, 0)} ordens de desenho, visíveis ${k.shown}, perto da tela ${k.near}, objetos ${k.objects}, memória do código ${n(k.heap)} MB`);
+  console.log(`  ${String(Math.round(k.sec)).padStart(3)} s, ${k.units} unidades: quadro ${n(k.frame)} ms (pior de 20: ${n(k.p95)}), regras e cena ${n(k.update)} ms, ${n(k.calls, 0)} ordens de desenho, visíveis ${k.shown}, perto da tela ${k.near}, objetos ${k.objects}, memória do código ${n(k.heap)} MB, lixo ${n(k.garbageKb, 0)} KB por quadro, pintura ${n(k.paint, 0)} ms`);
 }
-console.log(`  ${MATCHES} partidas seguidas: ${mem.map((k) => `${n(k.heap)} MB/${k.objects}/${k.textures}`).join('  ')}`);
+if (MATCHES > 0) console.log(`  ${MATCHES} partidas seguidas: ${mem.map((k) => `${n(k.heap)} MB/${k.objects}/${k.textures}`).join('  ')}`);
 if (errors.length) console.log('ERROS', errors);
 if (arg('json', '')) writeFileSync(arg('json', ''), JSON.stringify(out, null, 1));

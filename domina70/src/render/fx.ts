@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { ART, type Atlas } from './art/atlas';
+import { ART, type Atlas, type Frame } from './art/atlas';
 import { CELL } from './ground';
 
 export const SCALE = CELL / ART;
+export const pageKey = (i: number): string => `folha${i}`;
 const TOP = 1e6;
 /** Imagens livres que continuam na lista de desenho, para as que vão e voltam o tempo todo. O resto sai dela. */
 const SPARE = 40;
@@ -12,22 +13,31 @@ export class Pool {
   private readonly free: Phaser.GameObjects.Image[] = [];
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly key: string,
     private readonly atlas: Atlas,
   ) {}
 
   take(frame: string): Phaser.GameObjects.Image {
-    const img = this.free.pop() ?? this.scene.add.image(0, 0, this.key, frame);
+    const img = this.free.pop() ?? this.scene.add.image(0, 0, pageKey(this.atlas.need(frame).page), frame);
     if (!img.displayList) img.addToDisplayList();
     img.setActive(true).setVisible(true).setAlpha(1).setAngle(0).setFlipX(false).clearTint();
     img.setTintMode(Phaser.TintModes.MULTIPLY);
-    return this.dress(img, frame).setScale(SCALE);
+    // O ponto de apoio pode ter ficado virado da última vez: aqui ele sempre volta ao normal.
+    const f = this.wear(img, frame);
+    return img.setOrigin(f.ox, f.oy).setScale(SCALE);
   }
-  /** Troca o desenho e acerta o ponto de apoio. */
+  /** Troca o desenho e acerta o ponto de apoio. Pedir o mesmo de novo não custa nada. */
   dress(img: Phaser.GameObjects.Image, frame: string): Phaser.GameObjects.Image {
-    const f = this.atlas.frames.get(frame);
-    if (!f) throw new Error(`peça inexistente: ${frame}`);
-    return img.setFrame(frame).setOrigin(f.ox, f.oy);
+    if (img.frame.name === frame) return img;
+    const f = this.wear(img, frame);
+    return img.setOrigin(f.ox, f.oy);
+  }
+  private wear(img: Phaser.GameObjects.Image, frame: string): Frame {
+    const f = this.atlas.need(frame);
+    const key = pageKey(f.page);
+    if (img.texture.key !== key) img.setTexture(key, frame);
+    // Mesmo com o nome igual: a peça pode ter sido devolvida e pintada em outro canto da folha.
+    else img.setFrame(frame);
+    return f;
   }
   give(img: Phaser.GameObjects.Image): void {
     img.setActive(false).setVisible(false);
@@ -65,126 +75,167 @@ export class Label {
   }
 }
 
-interface Bit {
-  img: Phaser.GameObjects.Image;
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  spin: number;
-  age: number;
-  life: number;
-  from: number;
-  to: number;
-  gravity: number;
+/** Uma partícula. As que acabam voltam para a fila e são usadas de novo, com a mesma memória. */
+class Bit {
+  img: Phaser.GameObjects.Image | null = null;
+  x = 0;
+  y = 0;
+  z = 0;
+  vx = 0;
+  vy = 0;
+  vz = 0;
+  spin = 0;
+  age = 0;
+  life = 0;
+  from = 0;
+  to = 0;
+  gravity = 0;
 }
-interface Float {
-  label: Label;
-  icon: Phaser.GameObjects.Image | null;
-  text: string;
-  x: number;
-  y: number;
-  age: number;
-  life: number;
-  size: number;
-  tint: number;
+class Float {
+  icon: Phaser.GameObjects.Image | null = null;
+  text = '';
+  x = 0;
+  y = 0;
+  age = 0;
+  life = 0.85;
+  size = 0;
+  tint = 0;
+  constructor(readonly label: Label) {}
 }
-interface Flight {
-  img: Phaser.GameObjects.Image;
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-  age: number;
-  life: number;
-  arc: number;
-  turn: boolean;
+class Flight {
+  img: Phaser.GameObjects.Image | null = null;
+  x0 = 0;
+  y0 = 0;
+  x1 = 0;
+  y1 = 0;
+  age = 0;
+  life = 0;
+  arc = 0;
+  turn = false;
+}
+
+/** Lista que se reaproveita: os `live` primeiros estão em uso, o resto espera a vez. */
+class Bunch<T> {
+  live = 0;
+  readonly all: T[] = [];
+  constructor(private readonly make: () => T) {}
+
+  add(): T {
+    if (this.live === this.all.length) this.all.push(this.make());
+    return this.all[this.live++];
+  }
+  /** Tira o item da posição `i`: o último em uso toma o lugar dele. */
+  drop(i: number): void {
+    const last = --this.live;
+    const gone = this.all[i];
+    this.all[i] = this.all[last];
+    this.all[last] = gone;
+  }
+}
+
+export interface Burst {
+  speed: number;
+  up?: number;
+  life?: number;
+  from?: number;
+  to?: number;
+  gravity?: number;
+  height?: number;
+  tint?: number;
 }
 
 /** Poeira, lascas, corações, números e coisas voando. Só enfeite: usa sorteio próprio, fora das regras. */
 export class Effects {
-  private bits: Bit[] = [];
-  private floats: Float[] = [];
-  private flights: Flight[] = [];
+  /** Fração das partículas que nascem. Número e moeda voando sempre aparecem: informam. */
+  amount = 1;
+  private readonly bits = new Bunch(() => new Bit());
+  private readonly floats: Bunch<Float>;
+  private readonly flights = new Bunch(() => new Flight());
 
-  constructor(private readonly pool: Pool) {}
+  constructor(private readonly pool: Pool) {
+    this.floats = new Bunch(() => new Float(new Label(pool)));
+  }
 
-  burst(frame: string, x: number, y: number, n: number, o: { speed: number; up?: number; life?: number; from?: number; to?: number; gravity?: number; height?: number; tint?: number }): void {
-    if (this.bits.length > 260) return;
-    for (let i = 0; i < n; i++) {
+  burst(frame: string, x: number, y: number, n: number, o: Burst): void {
+    // A parte quebrada vira sorteio: com 30%, uma faísca sozinha aparece três vezes em dez.
+    const many = this.amount < 1 ? Math.floor(n * this.amount + Math.random()) : n;
+    for (let i = 0; i < many && this.bits.live <= 260; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = o.speed * (0.5 + Math.random() * 0.7) * CELL;
-      const img = this.pool.take(frame);
-      if (o.tint !== undefined) img.setTint(o.tint);
-      this.bits.push({
-        img,
-        x: x * CELL,
-        y: y * CELL,
-        z: (o.height ?? 0) * CELL,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v * 0.6,
-        vz: (o.up ?? 0) * CELL * (0.7 + Math.random() * 0.6),
-        spin: (Math.random() - 0.5) * 500,
-        age: 0,
-        life: (o.life ?? 0.5) * (0.7 + Math.random() * 0.6),
-        from: o.from ?? 1,
-        to: o.to ?? 0.2,
-        gravity: (o.gravity ?? 0) * CELL,
-      });
+      const b = this.bits.add();
+      b.img = this.pool.take(frame).setDepth(TOP);
+      if (o.tint !== undefined) b.img.setTint(o.tint);
+      b.x = x * CELL;
+      b.y = y * CELL;
+      b.z = (o.height ?? 0) * CELL;
+      b.vx = Math.cos(a) * v;
+      b.vy = Math.sin(a) * v * 0.6;
+      b.vz = (o.up ?? 0) * CELL * (0.7 + Math.random() * 0.6);
+      b.spin = (Math.random() - 0.5) * 500;
+      b.age = 0;
+      b.life = (o.life ?? 0.5) * (0.7 + Math.random() * 0.6);
+      b.from = o.from ?? 1;
+      b.to = o.to ?? 0.2;
+      b.gravity = (o.gravity ?? 0) * CELL;
     }
   }
   dust(x: number, y: number, big = false): void {
-    this.burst('puff', x, y, big ? 14 : 6, { speed: big ? 3.2 : 1.6, up: 0.8, life: big ? 0.75 : 0.45, from: big ? 1.7 : 1, to: 0.1 });
+    this.burst('puff', x, y, big ? 14 : 6, big ? DUST_BIG : DUST);
   }
   number(text: string, x: number, y: number, icon: string | null, size = 0.62, tint = 0xffffff): void {
-    if (this.floats.length > 26) return;
-    this.floats.push({
-      label: new Label(this.pool),
-      icon: icon ? this.pool.take(icon) : null,
-      text,
-      x: (x + (Math.random() - 0.5) * 0.5) * CELL,
-      y: y * CELL,
-      age: 0,
-      life: 0.85,
-      size,
-      tint,
-    });
+    if (this.floats.live > 26) return;
+    const f = this.floats.add();
+    f.icon = icon ? this.pool.take(icon) : null;
+    f.text = text;
+    f.x = (x + (Math.random() - 0.5) * 0.5) * CELL;
+    f.y = y * CELL;
+    f.age = 0;
+    f.size = size;
+    f.tint = tint;
   }
   fly(frame: string, x0: number, y0: number, x1: number, y1: number, life: number, arc: number, turn = false): void {
-    if (this.flights.length > 80) return;
-    this.flights.push({ img: this.pool.take(frame), x0, y0, x1, y1, age: 0, life, arc, turn });
+    if (this.flights.live > 80) return;
+    const f = this.flights.add();
+    f.img = this.pool.take(frame);
+    f.x0 = x0;
+    f.y0 = y0;
+    f.x1 = x1;
+    f.y1 = y1;
+    f.age = 0;
+    f.life = life;
+    f.arc = arc;
+    f.turn = turn;
   }
 
   update(dt: number): void {
-    this.bits = this.bits.filter((b) => {
+    const drag = 1 - 2.5 * dt;
+    for (let i = this.bits.live - 1; i >= 0; i--) {
+      const b = this.bits.all[i];
       b.age += dt;
       if (b.age >= b.life) {
-        this.pool.give(b.img);
-        return false;
+        this.endBit(i);
+        continue;
       }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      b.vx *= 1 - 2.5 * dt;
-      b.vy *= 1 - 2.5 * dt;
+      b.vx *= drag;
+      b.vy *= drag;
       b.z = Math.max(0, b.z + b.vz * dt);
       b.vz -= b.gravity * dt;
       const k = b.age / b.life;
-      b.img
+      const img = b.img!;
+      img
         .setPosition(b.x, b.y - b.z)
         .setScale(SCALE * (b.from + (b.to - b.from) * k))
-        .setAngle(b.img.angle + b.spin * dt)
-        .setAlpha(k > 0.7 ? (1 - k) / 0.3 : 1)
-        .setDepth(TOP);
-      return true;
-    });
-    this.floats = this.floats.filter((f) => {
+        .setAngle(img.angle + b.spin * dt)
+        .setAlpha(k > 0.7 ? (1 - k) / 0.3 : 1);
+    }
+    for (let i = this.floats.live - 1; i >= 0; i--) {
+      const f = this.floats.all[i];
       f.age += dt;
       if (f.age >= f.life) {
-        f.label.clear();
-        if (f.icon) this.pool.give(f.icon);
-        return false;
+        this.endFloat(i);
+        continue;
       }
       const k = f.age / f.life;
       const pop = k < 0.15 ? 0.6 + (k / 0.15) * 0.6 : Math.max(1, 1.2 - (k - 0.15) * 1.4);
@@ -193,34 +244,51 @@ export class Effects {
       const dx = f.icon ? -0.26 * CELL * f.size : 0;
       f.label.set(f.text, f.x + dx, y, f.size * pop, TOP + 10, alpha, f.tint);
       f.icon?.setPosition(f.x + dx + CELL * f.size * (0.32 + 0.23 * f.text.length), y).setScale(SCALE * f.size * pop).setDepth(TOP + 10).setAlpha(alpha);
-      return true;
-    });
-    this.flights = this.flights.filter((f) => {
+    }
+    for (let i = this.flights.live - 1; i >= 0; i--) {
+      const f = this.flights.all[i];
       f.age += dt;
       if (f.age >= f.life) {
-        this.pool.give(f.img);
-        return false;
+        this.endFlight(i);
+        continue;
       }
       const k = f.age / f.life;
       const lift = 4 * k * (1 - k) * f.arc;
-      f.img
+      const img = f.img!;
+      img
         .setPosition((f.x0 + (f.x1 - f.x0) * k) * CELL, (f.y0 + (f.y1 - f.y0) * k - lift) * CELL)
         .setDepth(TOP + 5)
         .setScale(SCALE * (f.turn ? 1 : 0.62));
-      if (f.turn) f.img.setRotation(Math.atan2(f.y1 - f.y0, f.x1 - f.x0));
-      return true;
-    });
+      if (f.turn) img.setRotation(Math.atan2(f.y1 - f.y0, f.x1 - f.x0));
+    }
+  }
+
+  private endBit(i: number): void {
+    const b = this.bits.all[i];
+    this.pool.give(b.img!);
+    b.img = null;
+    this.bits.drop(i);
+  }
+  private endFloat(i: number): void {
+    const f = this.floats.all[i];
+    f.label.clear();
+    if (f.icon) this.pool.give(f.icon);
+    f.icon = null;
+    this.floats.drop(i);
+  }
+  private endFlight(i: number): void {
+    const f = this.flights.all[i];
+    this.pool.give(f.img!);
+    f.img = null;
+    this.flights.drop(i);
   }
 
   clear(): void {
-    for (const b of this.bits) this.pool.give(b.img);
-    for (const f of this.flights) this.pool.give(f.img);
-    for (const f of this.floats) {
-      f.label.clear();
-      if (f.icon) this.pool.give(f.icon);
-    }
-    this.bits = [];
-    this.flights = [];
-    this.floats = [];
+    while (this.bits.live) this.endBit(this.bits.live - 1);
+    while (this.floats.live) this.endFloat(this.floats.live - 1);
+    while (this.flights.live) this.endFlight(this.flights.live - 1);
   }
 }
+
+const DUST: Burst = { speed: 1.6, up: 0.8, life: 0.45, from: 1, to: 0.1 };
+const DUST_BIG: Burst = { speed: 3.2, up: 0.8, life: 0.75, from: 1.7, to: 0.1 };

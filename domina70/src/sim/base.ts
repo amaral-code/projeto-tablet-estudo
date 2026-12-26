@@ -80,7 +80,8 @@ function missing(m: Match, empire: number): number {
   const c = m.cfg.wall;
   let have = 0;
   for (const w of m.walls) if (w.empire === empire) have++;
-  return ring(c, 0, 0).length - (c.doorHalf * 2 + 1) - have;
+  // Volta inteira, menos o vão da porta e o que ainda está de pé.
+  return (c.side * 2 + 1) * 2 + (c.up + c.down - 1) * 2 - (c.doorHalf * 2 + 1) - have;
 }
 
 /** Ergue, reforça ou conserta a muralha inteira. */

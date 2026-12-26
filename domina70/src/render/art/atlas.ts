@@ -12,7 +12,14 @@ import * as P from './pieces';
 /** Pixels por célula dentro do atlas. A tela mostra entre 34 e 110, então 80 fica nítido sem gastar memória. */
 export const ART = 80;
 
+/** Lado das folhas. A altura foge da potência de dois de propósito: assim a placa não guarda cópias menores de cada uma. */
+const PAGE = { w: 1024, h: 1020 };
+/** Respiro entre as peças, para uma não aparecer na beira da outra. */
+const GAP = 4;
+
 export interface Frame {
+  /** Folha onde está pintada. */
+  page: number;
   x: number;
   y: number;
   w: number;
@@ -20,10 +27,28 @@ export interface Frame {
   /** Ponto que encosta no chão, de 0 a 1. */
   ox: number;
   oy: number;
+  /** O lugar inteiro que ocupa, que pode ser maior que ela. */
+  room: Room;
 }
-export interface Atlas {
+interface Room {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+interface Page {
   canvas: HTMLCanvasElement;
-  frames: Map<string, Frame>;
+  c: CanvasRenderingContext2D;
+  shelves: { y: number; h: number; x: number }[];
+  end: number;
+}
+/** Quem leva as folhas para a placa de vídeo. */
+export interface AtlasSink {
+  page(i: number, canvas: HTMLCanvasElement): void;
+  frame(name: string, f: Frame): void;
+  drop(name: string, f: Frame): void;
+  upload(i: number): void;
 }
 
 interface Piece {
@@ -41,8 +66,8 @@ const BEAST_BOX: Box = [-1.35, -1.75, 1.35, 0.12];
 
 export const GLYPHS = '0123456789+-/x!';
 
-/** Desenha todas as peças numa única textura: tudo que se move sai num só lote. */
-export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
+/** Tudo que o jogo sabe desenhar. Aqui é só a lista: cada peça só é pintada quando alguém precisa dela. */
+function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): Map<string, Piece> {
   const pieces: Piece[] = [
     { name: 'stump', box: [-0.35, -0.4, 0.35, 0.2], paint: N.stump },
     { name: 'rubble', box: [-0.4, -0.2, 0.4, 0.2], paint: N.rubble },
@@ -76,8 +101,8 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
     { name: 'ram', box: [-1, -1.5, 1.2, 0.35], paint: (c) => P.ram(c, false) },
     { name: 'ramDown', box: [-0.75, -1, 0.75, 1.1], paint: (c) => P.ram(c, true) },
     { name: 'star', box: [-0.26, -0.26, 0.26, 0.26], paint: P.star },
-    // Silhueta clara atrás do herói da pessoa. É repintada com ele, a cada partida.
-    { name: 'halo', box: HALO_BOX, paint: () => {} },
+    // Silhueta clara atrás do herói da pessoa.
+    { name: 'halo', box: HALO_BOX, paint: (c) => halo(c, looks[0], cast()[0]) },
     { name: 'arrowShot', box: [-0.6, -0.25, 0.6, 0.25], paint: P.arrowShot },
     { name: 'chipWood', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#D98F52') },
     { name: 'chipStone', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#EDE8F5') },
@@ -120,7 +145,7 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
   looks.forEach((look, i) => {
     for (const id of SPECIES_IDS) pieces.push({ name: `beast${i}-${id}`, box: BEAST_BOX, paint: (c) => beast(c, id, look) });
     pieces.push(
-      { name: `hero${i}`, box: HERO_BOX, paint: (c) => hero(c, look, 'novato', 0) },
+      { name: `hero${i}`, box: HERO_BOX, paint: (c) => hero(c, look, cast()[i].hero, cast()[i].outfit) },
       { name: `soldier${i}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look) },
       { name: `post${i}`, box: [-1, -1.75, 1.4, 0.45], paint: (c) => P.post(c, look) },
       { name: `tower${i}`, box: [-1.05, -2.7, 1.1, 0.5], paint: (c) => P.tower(c, look) },
@@ -136,75 +161,140 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
     pieces.push({ name: `g${ch}`, box: [-0.36, -0.5, 0.36, 0.5], paint: (c) => glyph(c, ch) });
   }
 
-  // Prateleiras simples: do mais alto para o mais baixo.
-  const size = 2048;
-  const frames = new Map<string, Frame>();
-  const sized = pieces.map((p) => ({
-    p,
-    w: Math.ceil((p.box[2] - p.box[0]) * ART),
-    h: Math.ceil((p.box[3] - p.box[1]) * ART),
-  }));
-  sized.sort((a, b) => b.h - a.h);
-  let x = 2;
-  let y = 2;
-  let shelf = 0;
-  const at: { x: number; y: number }[] = [];
-  for (const { w, h } of sized) {
-    if (x + w + 2 > size) {
-      x = 2;
-      y += shelf + 4;
-      shelf = 0;
-    }
-    shelf = Math.max(shelf, h);
-    at.push({ x, y });
-    x += w + 4;
-  }
-  // Largura fixa e altura do tamanho que precisar. 4096 cabe em qualquer celular com WebGL dos últimos anos.
-  const tall = Math.ceil((y + shelf + 2) / 256) * 256;
-  if (tall > 4096) throw new Error(`atlas alto demais: ${tall}`);
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = tall;
-  const c = canvas.getContext('2d')!;
-  sized.forEach(({ p, w, h }, i) => {
-    const { x, y } = at[i];
-    c.save();
-    c.beginPath();
-    c.rect(x, y, w, h);
-    c.clip();
-    c.translate(x - p.box[0] * ART, y - p.box[1] * ART);
-    c.scale(ART, ART);
-    p.paint(c);
-    c.restore();
-    frames.set(p.name, { x, y, w, h, ox: -p.box[0] / (p.box[2] - p.box[0]), oy: -p.box[1] / (p.box[3] - p.box[1]) });
-  });
-  return { canvas, frames };
+  return new Map(pieces.map((p) => [p.name, p]));
 }
 
-/** Veste os heróis da partida no lugar já reservado para cada império. */
-export function paintHeroes(atlas: Atlas, looks: readonly EmpireLook[], cast: readonly { hero: HeroId; outfit: number }[]): void {
-  const c = atlas.canvas.getContext('2d')!;
-  cast.forEach((e, i) => {
-    const f = atlas.frames.get(`hero${i}`)!;
+type Dressed = { hero: HeroId; outfit: number };
+
+/**
+ * As peças moram em folhas de 1024 pontos, pintadas na hora em que aparecem pela primeira vez. Uma partida usa
+ * duas ou três folhas; o que ninguém viu não ocupa memória. Casa que sobe de nível devolve o lugar da antiga.
+ */
+export class Atlas {
+  readonly frames = new Map<string, Frame>();
+  private readonly pieces: Map<string, Piece>;
+  private readonly pages: Page[] = [];
+  private readonly free: Room[] = [];
+  private readonly dirty = new Set<number>();
+  private cast: readonly Dressed[] = [];
+
+  constructor(
+    looks: readonly EmpireLook[],
+    private readonly sink: AtlasSink,
+  ) {
+    this.cast = looks.map(() => ({ hero: 'novato', outfit: 0 }));
+    this.pieces = catalog(looks, () => this.cast);
+  }
+
+  get size(): number {
+    return this.pages.length;
+  }
+
+  /** A peça, pintada agora se for a primeira vez. */
+  need(name: string): Frame {
+    const old = this.frames.get(name);
+    if (old) return old;
+    const p = this.pieces.get(name);
+    if (!p) throw new Error(`peça inexistente: ${name}`);
+    const [left, top, right, bottom] = p.box;
+    const f = this.place(name, Math.ceil((right - left) * ART), Math.ceil((bottom - top) * ART), -left / (right - left), -top / (bottom - top));
+    this.paint(f, p);
+    return f;
+  }
+  /** Guarda um desenho que não está na lista, como a plaquinha de um apelido. */
+  put(name: string, canvas: HTMLCanvasElement): Frame {
+    this.release(name);
+    const f = this.place(name, canvas.width, canvas.height, 0.5, 0.5);
+    this.pages[f.page].c.drawImage(canvas, f.x, f.y);
+    return f;
+  }
+  /** Devolve o lugar de uma peça que não vai mais aparecer. */
+  release(name: string): void {
+    const f = this.frames.get(name);
+    if (!f) return;
+    this.frames.delete(name);
+    this.sink.drop(name, f);
+    this.free.push(f.room);
+  }
+  /** Veste os heróis da partida: quem já estava pintado é repintado no mesmo lugar. */
+  dress(cast: readonly Dressed[]): void {
+    this.cast = cast.map((e) => ({ hero: e.hero, outfit: e.outfit }));
+    for (const name of ['halo', ...cast.map((_, i) => `hero${i}`)]) {
+      const f = this.frames.get(name);
+      if (f) this.paint(f, this.pieces.get(name)!);
+    }
+  }
+  /** Manda para a placa as folhas que ganharam desenho. Uma vez por quadro, antes de desenhar. */
+  flush(): void {
+    if (this.dirty.size === 0) return;
+    for (const i of this.dirty) this.sink.upload(i);
+    this.dirty.clear();
+  }
+
+  private paint(f: Frame, p: Piece): void {
+    const { c } = this.pages[f.page];
     c.save();
     c.beginPath();
     c.rect(f.x, f.y, f.w, f.h);
     c.clip();
     c.clearRect(f.x, f.y, f.w, f.h);
-    c.translate(f.x - HERO_BOX[0] * ART, f.y - HERO_BOX[1] * ART);
+    c.translate(f.x - p.box[0] * ART, f.y - p.box[1] * ART);
     c.scale(ART, ART);
-    hero(c, looks[i], e.hero, e.outfit);
+    p.paint(c);
     c.restore();
-  });
-  paintHalo(atlas, looks[0], cast[0]);
+    this.dirty.add(f.page);
+  }
+
+  private place(name: string, w: number, h: number, ox: number, oy: number): Frame {
+    const r = this.reuse(w, h) ?? this.fit(w, h);
+    const f: Frame = { page: r.page, x: r.x, y: r.y, w, h, ox, oy, room: r };
+    this.frames.set(name, f);
+    this.dirty.add(f.page);
+    this.pages[f.page].c.clearRect(r.x, r.y, r.w, r.h);
+    this.sink.frame(name, f);
+    return f;
+  }
+  /** O lugar vago que sobra menos, desde que não desperdice muito. */
+  private reuse(w: number, h: number): Room | null {
+    let best = -1;
+    let waste = w * h * 0.7;
+    this.free.forEach((r, i) => {
+      if (r.w < w || r.h < h || r.w * r.h - w * h >= waste) return;
+      waste = r.w * r.h - w * h;
+      best = i;
+    });
+    return best < 0 ? null : this.free.splice(best, 1)[0];
+  }
+  /** Prateleiras: cada peça vai para a que tem a altura mais parecida; sem lugar, abre outra, ou outra folha. */
+  private fit(w: number, h: number): Room {
+    for (let page = 0; page < this.pages.length; page++) {
+      const p = this.pages[page];
+      let best: Page['shelves'][number] | null = null;
+      for (const s of p.shelves) if (s.h >= h && s.h <= h * 1.35 + 8 && s.x + w + GAP <= PAGE.w && (!best || s.h < best.h)) best = s;
+      if (!best && p.end + h + GAP <= PAGE.h) {
+        best = { y: p.end, h: Math.min(PAGE.h - p.end - GAP, Math.ceil(h / 16) * 16), x: GAP };
+        p.shelves.push(best);
+        p.end += best.h + GAP;
+      }
+      if (!best) continue;
+      const r = { page, x: best.x, y: best.y, w, h };
+      best.x += w + GAP;
+      return r;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = PAGE.w;
+    canvas.height = PAGE.h;
+    this.pages.push({ canvas, c: canvas.getContext('2d')!, shelves: [], end: GAP });
+    this.sink.page(this.pages.length - 1, canvas);
+    return this.fit(w, h);
+  }
 }
 
 /** Contorno claro: a silhueta do herói carimbada em volta dela mesma. */
-function paintHalo(atlas: Atlas, look: EmpireLook, who: { hero: HeroId; outfit: number }): void {
-  const f = atlas.frames.get('halo')!;
+function halo(c: CanvasRenderingContext2D, look: EmpireLook, who: Dressed): void {
   const shape = document.createElement('canvas');
-  shape.width = f.w;
-  shape.height = f.h;
+  shape.width = Math.ceil((HALO_BOX[2] - HALO_BOX[0]) * ART);
+  shape.height = Math.ceil((HALO_BOX[3] - HALO_BOX[1]) * ART);
   const s = shape.getContext('2d')!;
   s.translate(-HALO_BOX[0] * ART, -HALO_BOX[1] * ART);
   s.scale(ART, ART);
@@ -212,36 +302,62 @@ function paintHalo(atlas: Atlas, look: EmpireLook, who: { hero: HeroId; outfit: 
   s.setTransform(1, 0, 0, 1, 0, 0);
   s.globalCompositeOperation = 'source-in';
   s.fillStyle = '#FFFFFF';
-  s.fillRect(0, 0, f.w, f.h);
-  const c = atlas.canvas.getContext('2d')!;
-  c.save();
-  c.beginPath();
-  c.rect(f.x, f.y, f.w, f.h);
-  c.clip();
-  c.clearRect(f.x, f.y, f.w, f.h);
-  for (let k = 0; k < 16; k++) c.drawImage(shape, f.x + Math.cos((k / 8) * Math.PI) * 7, f.y + Math.sin((k / 8) * Math.PI) * 7);
-  c.restore();
+  s.fillRect(0, 0, shape.width, shape.height);
+  c.scale(1 / ART, 1 / ART);
+  const x = HALO_BOX[0] * ART;
+  const y = HALO_BOX[1] * ART;
+  for (let k = 0; k < 16; k++) c.drawImage(shape, x + Math.cos((k / 8) * Math.PI) * 7, y + Math.sin((k / 8) * Math.PI) * 7);
 }
 
-const portraits = new Map<string, string>();
-/** Retrato do herói para a loja e as telas em HTML. */
-export function heroPortrait(look: EmpireLook, id: HeroId, outfit: number): string {
-  const key = `${look.symbol}-${id}-${outfit}`;
-  let src = portraits.get(key);
-  if (!src) {
-    const k = 110;
-    const canvas = document.createElement('canvas');
-    canvas.width = (HERO_BOX[2] - HERO_BOX[0]) * k;
-    canvas.height = (HERO_BOX[3] - HERO_BOX[1]) * k;
-    const c = canvas.getContext('2d')!;
-    c.scale(k, k);
-    c.translate(-HERO_BOX[0], -HERO_BOX[1]);
-    hero(c, look, id, outfit);
-    src = canvas.toDataURL();
-    portraits.set(key, src);
-  }
-  return `<img class="portrait" src="${src}" alt="" draggable="false">`;
+const PORTRAIT = { k: 110, w: Math.ceil((HERO_BOX[2] - HERO_BOX[0]) * 110), h: Math.ceil((HERO_BOX[3] - HERO_BOX[1]) * 110) };
+/** Moldura vazia de um retrato, para o HTML das telas. Quem pinta é a `Gallery`. */
+export function portraitTag(id: HeroId, outfit: number): string {
+  return `<canvas class="portrait" data-face="${id}" data-outfit="${outfit}" width="${PORTRAIT.w}" height="${PORTRAIT.h}"></canvas>`;
 }
+
+/** Pinta cada retrato só quando a moldura aparece na tela, e solta todos quando a tela fecha. */
+export class Gallery {
+  private readonly done = new Map<string, HTMLCanvasElement>();
+  private readonly eye = new IntersectionObserver((seen) => {
+    for (const s of seen) {
+      if (!s.isIntersecting) continue;
+      this.eye.unobserve(s.target);
+      this.paint(s.target as HTMLCanvasElement);
+    }
+  });
+  constructor(private readonly look: EmpireLook) {}
+
+  hang(root: HTMLElement): void {
+    this.eye.disconnect();
+    for (const c of root.querySelectorAll<HTMLCanvasElement>('canvas.portrait')) {
+      // Já pintado nesta visita: entra na hora, sem piscar.
+      if (this.done.has(key(c))) this.paint(c);
+      else this.eye.observe(c);
+    }
+  }
+  clear(): void {
+    this.eye.disconnect();
+    // Largura zero devolve a memória na hora, sem esperar a limpeza do navegador.
+    for (const c of this.done.values()) c.width = 0;
+    this.done.clear();
+  }
+
+  private paint(frame: HTMLCanvasElement): void {
+    let art = this.done.get(key(frame));
+    if (!art) {
+      art = document.createElement('canvas');
+      art.width = PORTRAIT.w;
+      art.height = PORTRAIT.h;
+      const c = art.getContext('2d')!;
+      c.scale(PORTRAIT.k, PORTRAIT.k);
+      c.translate(-HERO_BOX[0], -HERO_BOX[1]);
+      hero(c, this.look, frame.dataset.face as HeroId, Number(frame.dataset.outfit));
+      this.done.set(key(frame), art);
+    }
+    frame.getContext('2d')!.drawImage(art, 0, 0);
+  }
+}
+const key = (c: HTMLCanvasElement): string => `${c.dataset.face}-${c.dataset.outfit}`;
 
 function glyph(c: CanvasRenderingContext2D, ch: string): void {
   c.save();

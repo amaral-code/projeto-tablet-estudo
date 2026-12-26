@@ -50,15 +50,14 @@ function fits(who: Who, kind: Who): boolean {
 
 /** Soma dos bônus de um assunto, já no teto. `u` nulo é construção ou conta do império. */
 export function bonus(m: Match, stat: Stat, e: Empire, kind: Who, u: Unit | null, site = false): number {
+  // Sem funções dentro: isto roda para cada unidade em cada passo, e o que se cria aqui vira lixo.
   let sum = 0;
-  const count = (list: readonly Mod[]) => {
-    for (const k of list) {
+  for (let i = -1; i < e.relics.length; i++) {
+    for (const k of i < 0 ? base(m) : relicMods(e.relics[i])) {
       if (k.stat !== stat || !fits(k.who, kind) || (k.site && !site)) continue;
       sum += k.when ? k.add * amount(m, e, u, k.when) : k.add;
     }
-  };
-  count(base(m));
-  for (const id of e.relics) count(relicMods(id));
+  }
   const cap = MOD_CAP[stat];
   return cap === undefined ? sum : Math.min(cap, sum);
 }

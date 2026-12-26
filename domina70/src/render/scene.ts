@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { FIELD, LAVA, SNOW } from '../config/biomes';
 import type { EmpireLook } from '../config/empires';
 import type { HeroId } from '../config/heroes';
+import type { Quality } from '../config/quality';
 import { GIANT } from '../config/species';
 import type { Session } from '../game/session';
 import { basePads, inYard, leftOf, payable } from '../sim/base';
@@ -14,10 +15,10 @@ import { LAND, MOUNTAIN, NEUTRAL, WATER, type Match, type ResourceKind, type Res
 import { heroOf, ownerAt, ticks } from '../sim/units';
 import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
 import { worksNear, type WorkKind } from '../sim/works';
-import { ART, buildAtlas, paintHeroes, type Atlas } from './art/atlas';
+import { ART, Atlas } from './art/atlas';
 import { nickPlate } from './art/pieces';
-import { Effects, Label, Pool, SCALE } from './fx';
-import { CELL, Ground } from './ground';
+import { Effects, Label, pageKey, Pool, SCALE } from './fx';
+import { canvasTexture, CELL, Ground } from './ground';
 import { Scenery, type Prop } from './scenery';
 import { ICE, MAGMA, waterKinds } from '../sim/water';
 
@@ -28,9 +29,11 @@ const DOOR = { side: 0.2, near: 3.6, perSec: 3.4 };
 const TOP = 1e6;
 
 interface UnitView {
-  body: Phaser.GameObjects.Image;
-  shadow: Phaser.GameObjects.Image;
+  /** Vazios quando está longe da câmera. */
+  body: Phaser.GameObjects.Image | null;
+  shadow: Phaser.GameObjects.Image | null;
   frame: string;
+  owner: number;
   walk: number;
   born: number;
   flash: number;
@@ -47,7 +50,6 @@ interface UnitView {
   y: number;
   /** Só o herói: o que leva na mão. A estrela de quem evoluiu usa `tag`. */
   tool: Phaser.GameObjects.Image | null;
-  toolFrame: string;
   tag: Phaser.GameObjects.Image | null;
   /** Relíquias do rival, em cima do apelido. */
   badges: Phaser.GameObjects.Image[];
@@ -58,6 +60,8 @@ interface SiteView {
   crack: Phaser.GameObjects.Image | null;
   alpha: number;
   frame: string;
+  /** Dono, nível e casa num número só: enquanto não muda, o nome da peça é o mesmo. */
+  look: number;
   pop: number;
   shake: number;
 }
@@ -92,7 +96,6 @@ export type StageEvent = SimEvent;
 
 export class Stage extends Phaser.Scene {
   private atlas!: Atlas;
-  private sheet!: Phaser.Textures.CanvasTexture;
   private pool!: Pool;
   private fx!: Effects;
   private lines!: Phaser.GameObjects.Graphics;
@@ -117,7 +120,7 @@ export class Stage extends Phaser.Scene {
   private nodeShake: number[] = [];
   private sites: SiteView[] = [];
   private pads = new Map<string, PadView>();
-  private walls = new Map<number, { img: Phaser.GameObjects.Image | null; shake: number; born: number; seen: number }>();
+  private walls = new Map<number, { img: Phaser.GameObjects.Image | null; shake: number; born: number; seen: number; look: number }>();
   private gates: Phaser.GameObjects.Image[] = [];
   /** As duas folhas da porta de cada base, e quanto estão abertas. */
   private doors: { leaves: Phaser.GameObjects.Image[]; open: number }[] = [];
@@ -157,6 +160,8 @@ export class Stage extends Phaser.Scene {
   guide: { x: number; y: number } | null = null;
   /** Poeira, neve e fagulhas. */
   effectsOn = true;
+  private shadows: 0 | 1 | 2 = 2;
+  private groundDetail: 0 | 1 | 2 = 2;
   /** Tremor da câmera nos golpes fortes. Desligado de fábrica: incomoda quem joga. */
   shakeOn = false;
   /** Balanço curto da construção que apanha. A câmera não se mexe. */
@@ -172,10 +177,13 @@ export class Stage extends Phaser.Scene {
   }
 
   create(): void {
-    this.atlas = buildAtlas(this.looks);
-    const tex = (this.sheet = this.textures.addCanvas('atlas', this.atlas.canvas)!);
-    for (const [name, f] of this.atlas.frames) tex.add(name, 0, f.x, f.y, f.w, f.h);
-    this.pool = new Pool(this, 'atlas', this.atlas);
+    this.atlas = new Atlas(this.looks, {
+      page: (i, canvas) => canvasTexture(this, pageKey(i), canvas),
+      frame: (name, f) => this.textures.get(pageKey(f.page)).add(name, 0, f.x, f.y, f.w, f.h),
+      drop: (name, f) => this.textures.get(pageKey(f.page)).remove(name),
+      upload: (i) => this.textures.get(pageKey(i)).source[0].update(),
+    });
+    this.pool = new Pool(this, this.atlas);
     this.fx = new Effects(this.pool);
     this.scenery = new Scenery(this.pool);
     this.lines = this.add.graphics().setDepth(-5);
@@ -184,28 +192,35 @@ export class Stage extends Phaser.Scene {
     this.ready();
   }
 
+  /** Só capricho: nada que avise de perigo muda com a qualidade. */
+  setQuality(q: Quality): void {
+    this.shadows = q.shadows;
+    this.groundDetail = q.ground;
+    this.fx.amount = q.bits;
+    if (this.ground) this.ground.detail = q.ground;
+  }
+
   /** Troca de partida. `human` é o império da pessoa, ou -1 na vitrine da tela inicial. */
   open(session: Session, human: number): void {
     this.close();
     this.session = session;
     this.human = human;
     const m = session.match;
-    paintHeroes(this.atlas, this.looks, m.empires);
-    this.sheet.refresh();
+    this.atlas.dress(m.empires);
     this.ground = new Ground(this, m, this.looks, ++this.groundId);
+    this.ground.detail = this.groundDetail;
     this.scenery.open(m.map.w, m.map.h);
     this.plantDecor(m);
     this.nicks = session.names.map((name, i) => {
-      const key = `apelido-${this.groundId}-${i}`;
-      this.textures.addCanvas(key, nickPlate(name, this.looks[i], ART));
-      return this.add.image(0, 0, key).setScale(SCALE * 1.18).setDepth(TOP - 3).setVisible(false);
+      this.atlas.put(`apelido${i}`, nickPlate(name, this.looks[i], ART));
+      return this.pool.take(`apelido${i}`).setScale(SCALE * 1.18).setDepth(TOP - 3).setVisible(false);
     });
     for (const n of m.nodes) {
       this.nodes.push(this.scenery.add(nodeFrame(m, n, n.left > 0), n.x, n.y + 0.25, SCALE, depthAt(n.y + 0.25)));
       this.nodeShake.push(0);
     }
     for (let i = 0; i < m.sites.length; i++) {
-      this.sites.push({ building: null, crack: null, alpha: 1, frame: '', pop: 9, shake: 9 });
+      this.sites.push({ building: null, crack: null, alpha: 1, frame: '', look: -1, pop: 9, shake: 9 });
     }
     // Partida retomada já vem com estrada e ponte.
     for (let c = 0; c < m.road.length; c++) if (m.road[c]) this.layRoad(c);
@@ -221,12 +236,10 @@ export class Stage extends Phaser.Scene {
   private close(): void {
     this.ground?.destroy();
     this.ground = null;
-    for (const n of this.nicks) {
-      const { key } = n.texture;
-      n.destroy();
-      this.textures.remove(key);
-    }
+    for (const n of this.nicks) this.pool.give(n);
     this.nicks = [];
+    // As casas da partida que acabou devolvem o lugar delas nas folhas.
+    for (let i = 0; i < this.looks.length; i++) for (let level = 2; level <= 5; level++) this.atlas.release(`house${i}-${level}`);
     this.fx.clear();
     for (const v of this.units.values()) this.dropUnit(v);
     this.units.clear();
@@ -355,11 +368,12 @@ export class Stage extends Phaser.Scene {
     this.moveCamera(m, alpha, dt);
     this.ground.flood = this.finale;
     this.ground.update(dt);
+    this.atlas.flush();
   }
 
   /** Neve caindo e fagulhas subindo, só onde a câmera está vendo a região. */
   private weather(m: Match, dt: number): void {
-    if (!this.effectsOn || !this.running) return;
+    if (!this.effectsOn || !this.running || this.groundDetail === 0) return;
     const v = this.cameras.main.worldView;
     for (let k = 0; k < 2; k++) {
       if (Math.random() > dt * 26) continue;
@@ -424,7 +438,7 @@ export class Stage extends Phaser.Scene {
         .setPosition((r.x + r.dx * (0.5 + go)) * CELL, (r.y + r.dy * (0.4 + go)) * CELL)
         .setFlipX(r.dx < 0)
         .setDepth(depthAt(r.y + 0.1));
-      const f = this.atlas.frames.get('ram')!;
+      const f = this.atlas.need('ram');
       if (!r.dy) v.img.setOrigin(r.dx < 0 ? 1 - f.ox : f.ox, f.oy);
       this.bar(r.x, r.y + 0.75, 1, r.hits / m.cfg.works.ram.hits, 0xffc21a, true);
     }
@@ -472,7 +486,7 @@ export class Stage extends Phaser.Scene {
 
   /** O raio nasce com o seu desenho e só perde força: nada pisca. */
   private drawBolts(dt: number): void {
-    this.bolts = this.bolts.filter((b) => (b.age += dt) < BOLT_SEC);
+    keep(this.bolts, (b) => (b.age += dt) < BOLT_SEC);
     for (const b of this.bolts) {
       const k = 1 - b.age / BOLT_SEC;
       for (const [w, color] of [[0.3, 0x2a1636], [0.18, b.storm ? 0xb78bff : 0xffd84f], [0.07, 0xffffff]] as const) {
@@ -506,7 +520,7 @@ export class Stage extends Phaser.Scene {
     s.walk += dt * (moving ? 8 : 1.8);
     const bob = moving ? (1 - Math.cos(s.walk * 2)) * 0.024 : 0;
     const breathe = moving ? 0 : Math.sin(s.walk) * 0.018;
-    const f = this.atlas.frames.get('merchant')!;
+    const f = this.atlas.need('merchant');
     s.body
       .setVisible(show)
       .setPosition(x * CELL, (y + 0.12 - bob) * CELL)
@@ -532,7 +546,7 @@ export class Stage extends Phaser.Scene {
   }
 
   private drawPulses(dt: number): void {
-    this.pulses = this.pulses.filter((p) => (p.age += dt) < 0.55);
+    keep(this.pulses, (p) => (p.age += dt) < 0.55);
     for (const p of this.pulses) {
       const k = p.age / 0.55;
       const r = p.r * CELL * (1 - (1 - k) * (1 - k) * (1 - k));
@@ -626,19 +640,20 @@ export class Stage extends Phaser.Scene {
     for (const n of this.nicks) n.setVisible(false);
     const me = this.human >= 0 ? heroOf(m, this.human) : null;
     if (this.halo) this.halo.setVisible(false);
+    let alive = 0;
     for (const u of m.units) {
       let v = this.units.get(u.id);
       if (!u.alive) continue;
       const beast = u.kind === 'beast';
-      const frame = !beast ? `${u.kind}${u.owner}` : u.owner === NEUTRAL ? `wild-${u.species}` : `beast${u.owner}-${u.species}`;
       // O gigante solto é enorme; domado encolhe um pouco para não cobrir o herói.
       const big = u.giant ? (u.owner === NEUTRAL ? GIANT.size : GIANT.size * 0.86) : 1;
       const frozen = m.tick < u.frozenUntil;
       if (!v) {
         v = {
-          body: this.pool.take(frame),
-          shadow: this.pool.take('shadow'),
-          frame,
+          body: null,
+          shadow: null,
+          frame: '',
+          owner: -9,
           walk: (u.id * 0.7) % 6,
           born: 0,
           flash: 0,
@@ -652,16 +667,18 @@ export class Stage extends Phaser.Scene {
           x: u.x,
           y: u.y,
           tool: null,
-          toolFrame: '',
           tag: null,
           badges: [],
         };
         this.units.set(u.id, v);
       }
-      if (v.frame !== frame) {
-        v.frame = frame;
-        this.pool.dress(v.body, frame);
+      // O nome da peça só muda quando a unidade troca de dono: montar o texto a cada quadro era lixo.
+      if (v.owner !== u.owner) {
+        v.owner = u.owner;
+        v.frame = !beast ? `${u.kind}${u.owner}` : u.owner === NEUTRAL ? `wild-${u.species}` : `beast${u.owner}-${u.species}`;
       }
+      const { frame } = v;
+      alive++;
       v.seen = this.frameNo;
       v.born += dt;
       v.flash = Math.max(0, v.flash - dt);
@@ -682,6 +699,13 @@ export class Stage extends Phaser.Scene {
       }
       v.x = x;
       v.y = y;
+      // Longe da câmera a regra continua valendo, mas não há boneco para mexer.
+      if (!this.onScreen(x, y, 3.2)) {
+        if (v.body) this.dropUnit(v);
+        v.born = 9;
+        continue;
+      }
+      const body = (v.body = v.body ? this.pool.dress(v.body, frame) : this.pool.take(frame));
       const speed = Math.sqrt(u.vx * u.vx + u.vy * u.vy);
       const moving = speed > 0.35;
       v.walk += dt * (moving ? 6 + speed * 0.4 : 1.8);
@@ -699,7 +723,7 @@ export class Stage extends Phaser.Scene {
       const wide = u.kind !== 'beast' ? 0.8 : u.giant ? 1.7 : 1.15;
       const covers = me !== null && me.alive && u !== me && u.rider < 0 && (u.owner === this.human || u.kind === 'beast') && y > me.y - 0.1 && y - me.y < wide + 0.7 && Math.abs(x - me.x) < wide;
       v.alpha += ((covers ? 0.55 : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
-      v.body
+      body
         .setPosition((x + v.lungeX * push) * CELL, (y + 0.12 - bob - hop - seat) * CELL)
         .setDepth(depthAt(y + 0.12 + (u === me ? ABOVE : 0)) + (seat ? 0.2 : 0))
         .setAlpha(v.alpha)
@@ -707,32 +731,39 @@ export class Stage extends Phaser.Scene {
         .setScale(size * (1 - breathe * 0.6) * long, (size * (1 + breathe) * (weak ? 0.84 : 1)) / long)
         .setAngle(weak ? Math.sin(this.clock * 2.6) * 3 : moving ? Math.sin(v.walk) * 1.5 : v.lunge * 5 * v.lungeX);
       // O apoio também espelha, para o pé não escorregar ao virar.
-      const f = this.atlas.frames.get(frame)!;
-      v.body.setOrigin(u.face < 0 ? 1 - f.ox : f.ox, f.oy);
-      if (v.flash > 0) v.body.setTint(0xff9d8f).setTintMode(Phaser.TintModes.MULTIPLY);
-      else if (frozen) v.body.setTint(0x8fd3ff).setTintMode(Phaser.TintModes.MULTIPLY);
-      else v.body.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+      const f = this.atlas.need(frame);
+      body.setOrigin(u.face < 0 ? 1 - f.ox : f.ox, f.oy);
+      if (v.flash > 0) body.setTint(0xff9d8f);
+      else if (frozen) body.setTint(0x8fd3ff);
+      else body.clearTint();
       const afloat = u.raft > 0;
-      this.pool.dress(v.shadow, afloat ? 'raft' : 'shadow');
-      if (afloat) v.shadow.setPosition(x * CELL, (y + 0.12) * CELL).setScale(SCALE * 1.05).setDepth(depthAt(y + 0.12) - 0.3);
+      // Jangada não é enfeite: aparece em toda qualidade.
+      if (afloat || this.shadows === 2 || (this.shadows === 1 && u.kind !== 'soldier')) {
+        const under = afloat ? 'raft' : 'shadow';
+        v.shadow = v.shadow ? this.pool.dress(v.shadow, under) : this.pool.take(under);
+      } else if (v.shadow) {
+        this.pool.give(v.shadow);
+        v.shadow = null;
+      }
+      if (v.shadow && afloat) v.shadow.setVisible(true).setPosition(x * CELL, (y + 0.12) * CELL).setScale(SCALE * 1.05).setDepth(depthAt(y + 0.12) - 0.3);
       else v.shadow
-        .setVisible(!seat)
+        ?.setVisible(!seat)
         .setPosition(x * CELL, (y + 0.12) * CELL)
         .setScale(SCALE * pop * (u.kind === 'hero' ? 1.15 : beast ? 1.35 * big : 0.8) * (1 - hop * 0.4))
         .setDepth(-4);
 
-      if (u.kind === 'hero') this.dressHero(m, u, v, x, y - bob - hop - seat, size);
+      if (u.kind === 'hero') this.dressHero(m, u, v, x, y - bob - hop - seat, size, body.depth);
       if (u === me) {
         this.halo ??= this.pool.take('halo');
-        const h = this.atlas.frames.get('halo')!;
+        const h = this.atlas.need('halo');
         this.halo
           .setVisible(true)
-          .setPosition(v.body.x, v.body.y)
+          .setPosition(body.x, body.y)
           .setOrigin(u.face < 0 ? 1 - h.ox : h.ox, h.oy)
           .setFlipX(u.face < 0)
-          .setAngle(v.body.angle)
-          .setScale(v.body.scaleX, v.body.scaleY)
-          .setDepth(v.body.depth - 0.02);
+          .setAngle(body.angle)
+          .setScale(body.scaleX, body.scaleY)
+          .setDepth(body.depth - 0.02);
         this.bar(x, y - 2.12 - seat, 1.7, u.hp / u.maxHp, u.hp < u.maxHp * 0.35 ? 0xff5a4e : 0x57e07a, true, 1.5);
       } else if (u.kind === 'hero') this.bar(x, y - 2 - seat, 1.1, u.hp / u.maxHp, 0xff6a5e, u.hp < u.maxHp);
       if (u.evolved > 0 && this.onScreen(x, y)) {
@@ -752,11 +783,12 @@ export class Stage extends Phaser.Scene {
         this.fx.burst('puff', x, y + 0.1, 1, { speed: 0.3, up: 0.2, life: 0.35, from: 0.4, to: 0.05 });
       }
     }
-    for (const [id, v] of this.units) {
-      if (v.seen === this.frameNo) continue;
+    if (this.units.size === alive) return;
+    this.units.forEach((v, id) => {
+      if (v.seen === this.frameNo) return;
       this.dropUnit(v);
       this.units.delete(id);
-    }
+    });
   }
 
   /** Relíquia que dá para ver no corpo: brasas da Fúria e folhas da Terra viva. */
@@ -773,36 +805,38 @@ export class Stage extends Phaser.Scene {
   }
 
   private dropUnit(v: UnitView): void {
-    for (const img of [v.body, v.shadow, v.tool, v.tag, ...v.badges]) if (img) this.pool.give(img);
+    if (v.body) this.pool.give(v.body);
+    if (v.shadow) this.pool.give(v.shadow);
+    if (v.tool) this.pool.give(v.tool);
+    if (v.tag) this.pool.give(v.tag);
+    for (const b of v.badges) this.pool.give(b);
+    v.body = v.shadow = v.tool = v.tag = null;
+    v.badges.length = 0;
   }
 
   /** A ferramenta fica na mão e gira no golpe. Rival leva o apelido em cima da cabeça. */
-  private dressHero(m: Match, u: Unit, v: UnitView, x: number, y: number, size: number): void {
+  private dressHero(m: Match, u: Unit, v: UnitView, x: number, y: number, size: number, depth: number): void {
     const frame = `tool-${u.tool}`;
-    v.tool ??= this.pool.take(frame);
-    if (v.toolFrame !== frame) {
-      v.toolFrame = frame;
-      this.pool.dress(v.tool, frame);
-    }
+    v.tool = v.tool ? this.pool.dress(v.tool, frame) : this.pool.take(frame);
     const swing = Math.sin(v.lunge * Math.PI);
     const side = u.face < 0 ? -1 : 1;
     const rest = u.tool === 'bow' ? 0 : u.tool === 'sword' ? 28 : 18;
     const turn = u.tool === 'bow' ? -12 * swing : rest + swing * 88 - (v.lunge > 0.7 ? 40 : 0);
-    const f = this.atlas.frames.get(frame)!;
+    const f = this.atlas.need(frame);
     v.tool
       .setPosition((x + side * (0.42 + swing * 0.2) + v.lungeX * swing * 0.2) * CELL, (y - 0.42 + swing * 0.06) * CELL)
       .setFlipX(side < 0)
       .setOrigin(side < 0 ? 1 - f.ox : f.ox, f.oy)
       .setAngle(turn * side)
       .setScale(size * 1.08)
-      .setDepth(v.body.depth + 0.05)
+      .setDepth(depth + 0.05)
       .setVisible(this.onScreen(x, y, 2));
     if (!m.empires[u.owner].bot) return;
     const show = this.onScreen(x, y, 2);
     this.nicks[u.owner].setPosition(x * CELL, (y - 2.52) * CELL).setVisible(show);
     const { relics } = m.empires[u.owner];
     while (v.badges.length < relics.length) v.badges.push(this.pool.take(`i-r-${relics[v.badges.length]}`));
-    v.badges.forEach((b, i) => b.setPosition((x + (i - (relics.length - 1) / 2) * 0.5) * CELL, (y - 3.12) * CELL).setDepth(TOP - 3).setScale(SCALE * 0.6).setVisible(show));
+    for (let i = 0; i < v.badges.length; i++) v.badges[i].setPosition((x + (i - (relics.length - 1) / 2) * 0.5) * CELL, (y - 3.12) * CELL).setDepth(TOP - 3).setScale(SCALE * 0.6).setVisible(show);
   }
 
   private bar(x: number, y: number, width: number, part: number, color: number, show: boolean, thick = 1): void {
@@ -863,11 +897,16 @@ export class Stage extends Phaser.Scene {
       const v = this.sites[s.id];
       // Longe da tela não há imagem, e quem mudou por lá não refaz o pulo de nascer quando a câmera chega.
       const far = !this.onScreen(s.x, s.y, 4);
-      const frame = this.buildingFrame(m, s);
+      const look = s.owner === NEUTRAL ? -1 : s.owner * 16 + (s.throne ? 8 + m.empires[s.owner].house : s.level);
+      const frame = look === v.look ? v.frame : this.buildingFrame(m, s);
+      v.look = look;
       if (frame !== v.frame || far === (v.building !== null)) {
-        if (frame !== v.frame) v.pop = far ? 9 : 0;
+        const old = v.frame;
+        if (frame !== old) v.pop = far ? 9 : 0;
         v.frame = frame;
         for (const img of [v.building, v.crack]) if (img) this.pool.give(img);
+        // A casa subiu de nível: o desenho antigo não volta mais.
+        if (frame !== old && s.throne && old !== '' && frame !== '') this.atlas.release(old);
         v.crack = null;
         v.building = frame && !far ? this.pool.take(frame).setPosition(s.x * CELL, (s.y + 0.35) * CELL).setDepth(depthAt(s.y + 0.35)) : null;
       }
@@ -969,7 +1008,7 @@ export class Stage extends Phaser.Scene {
       let v = this.walls.get(w.id);
       const level = Math.max(1, m.empires[w.empire].wall);
       if (!v) {
-        v = { img: null, shake: 0, born: 0, seen: 0 };
+        v = { img: null, shake: 0, born: 0, seen: 0, look: -1 };
         this.walls.set(w.id, v);
       }
       v.seen = this.frameNo;
@@ -981,18 +1020,24 @@ export class Stage extends Phaser.Scene {
         continue;
       }
       const pop = v.born < 0.3 ? popScale(v.born / 0.3) : 1;
-      const frame = `wall${level}-${wear(w.hp, w.maxHp)}`;
-      v.img = v.img ? this.pool.dress(v.img, frame) : this.pool.take(frame);
+      const look = level * 4 + wear(w.hp, w.maxHp);
+      if (!v.img || v.look !== look) {
+        const frame = `wall${level}-${look % 4}`;
+        v.look = look;
+        v.img = v.img ? this.pool.dress(v.img, frame) : this.pool.take(frame);
+      }
       v.img
         .setPosition((w.x + this.jolt(v.shake)) * CELL, w.y * CELL)
         .setScale(SCALE * 0.985, SCALE * pop)
         .setDepth(depthAt(w.y + 0.3));
       if (w.hp < w.maxHp && m.tick - w.lastHit < 90) this.bar(w.x, w.y - 1.1, 0.8, w.hp / w.maxHp, w.empire === this.human ? 0x57e07a : 0xff6a5e, true);
     }
-    for (const [id, v] of this.walls) {
-      if (v.seen === this.frameNo) continue;
-      if (v.img) this.pool.give(v.img);
-      this.walls.delete(id);
+    if (this.walls.size > m.walls.length) {
+      this.walls.forEach((v, id) => {
+        if (v.seen === this.frameNo) return;
+        if (v.img) this.pool.give(v.img);
+        this.walls.delete(id);
+      });
     }
     let n = 0;
     const c = m.cfg.wall;
@@ -1023,7 +1068,7 @@ export class Stage extends Phaser.Scene {
     d.open = clamp(d.open + (near ? dt : -dt) * DOOR.perSec, 0, 1);
     const k = d.open * d.open * (3 - 2 * d.open);
     const frame = `leaf${m.empires[empire].wall}`;
-    const f = this.atlas.frames.get(frame)!;
+    const f = this.atlas.need(frame);
     d.leaves.forEach((l, i) => {
       const side = i === 0 ? -1 : 1;
       this.pool.dress(l, frame);
@@ -1596,6 +1641,12 @@ const POWER: Record<HeroId, { color: number; piece: string; count: number }> = {
   demolidor: { color: 0xff8a2b, piece: 'ember', count: 34 },
   ventania: { color: 0xffffff, piece: 'puff', count: 12 },
 };
+/** Filtra a lista nela mesma, sem criar outra a cada quadro. */
+function keep<T>(list: T[], stays: (item: T) => boolean): void {
+  let n = 0;
+  for (const item of list) if (stays(item)) list[n++] = item;
+  list.length = n;
+}
 function clamp(v: number, min: number, max: number): number {
   return max < min ? (min + max) / 2 : Math.min(max, Math.max(min, v));
 }

@@ -493,7 +493,8 @@ function pickTarget(
   const reach = sight + 0.8;
   let bestD = reach * reach;
   for (const s of m.sites) {
-    if (!attackable(s, u.owner)) continue;
+    // Quase todos estão longe: descarta com uma conta só.
+    if (Math.abs(s.x - u.x) >= reach || Math.abs(s.y - u.y) >= reach || !attackable(s, u.owner)) continue;
     const d2 = (s.x - u.x) * (s.x - u.x) + (s.y - u.y) * (s.y - u.y);
     const h2 = (s.x - rally.x) * (s.x - rally.x) + (s.y - rally.y) * (s.y - rally.y);
     if (d2 < bestD && h2 < 25) {
@@ -618,23 +619,28 @@ export function stepWild(m: Match, u: Unit): void {
 
 /** Afasta quem está encostado, para o bando não virar um ponto só. */
 export function separate(m: Match, grid: SpatialGrid): void {
-  for (const u of m.units) {
+  let u = m.units[0];
+  let px = 0;
+  let py = 0;
+  // Uma função só para todas as unidades do passo.
+  const push = (o: Unit, d2: number) => {
+    if (o === u) return;
+    const r = u.radius + o.radius + 0.08;
+    if (d2 >= r * r) return;
+    if (d2 < 1e-6) {
+      px += u.id > o.id ? 0.05 : -0.05;
+      return;
+    }
+    const d = Math.sqrt(d2);
+    const k = ((r - d) / d) * 0.45;
+    px += (u.x - o.x) * k;
+    py += (u.y - o.y) * k;
+  };
+  for (u of m.units) {
     if (!u.alive || u.kind === 'hero' || u.rider >= 0 || (u.owner === NEUTRAL && u.mood === 'weak')) continue;
-    let px = 0;
-    let py = 0;
-    grid.forNear(u.x, u.y, 0.75, (o, d2) => {
-      if (o === u) return;
-      const r = u.radius + o.radius + 0.08;
-      if (d2 >= r * r) return;
-      if (d2 < 1e-6) {
-        px += u.id > o.id ? 0.05 : -0.05;
-        return;
-      }
-      const d = Math.sqrt(d2);
-      const k = ((r - d) / d) * 0.45;
-      px += (u.x - o.x) * k;
-      py += (u.y - o.y) * k;
-    });
+    px = 0;
+    py = 0;
+    grid.forNear(u.x, u.y, 0.75, push);
     if (px === 0 && py === 0) continue;
     u.x += Math.min(0.12, Math.max(-0.12, px));
     u.y += Math.min(0.12, Math.max(-0.12, py));

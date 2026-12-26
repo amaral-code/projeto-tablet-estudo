@@ -1,17 +1,32 @@
 import Phaser from 'phaser';
 import type { EmpireLook } from '../config/empires';
-import { Pace } from './pace';
+import { DRAWING, QUALITY, type QualityId } from '../config/quality';
+import { firstGuess, Pace } from './pace';
 import { Stage } from './scene';
 
-/** Limite de nitidez: acima de 2 o celular trabalha mais e o olho não percebe. */
-const MAX_DPR = 2;
+/** O jogo na tela, com a qualidade que o aparelho aguenta ou a que a pessoa escolheu. */
+export interface Engine {
+  stage: Stage;
+  /** `auto` mede e ajusta; qualquer outra fica como está. */
+  setQuality(id: QualityId | 'auto'): void;
+  /** Quantos quadros por segundo a tela de agora pede. Zero quando algo cobre o jogo inteiro. */
+  cap: () => number;
+  /** Chamado no lugar do desenho enquanto ele está parado: a música das telas continua. */
+  idle: () => void;
+}
 
 /** Liga o Phaser num elemento da página, com nitidez de tela retina e tamanho sempre igual ao da janela. */
-export async function startEngine(parent: HTMLElement, looks: readonly EmpireLook[]): Promise<Stage> {
+export async function startEngine(parent: HTMLElement, looks: readonly EmpireLook[]): Promise<Engine> {
   const stage = new Stage(looks);
-  const full = () => Math.min(MAX_DPR, window.devicePixelRatio || 1);
-  const pace = new Pace(1 / full());
-  const dpr = () => full() * pace.scale;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  let auto = true;
+  let pace = new Pace(firstGuess(nav.deviceMemory, nav.hardwareConcurrency));
+  let level = pace.level;
+  const dpr = () => {
+    const full = Math.min(DRAWING.maxDpr, window.devicePixelRatio || 1);
+    // Nunca menos que um ponto por ponto da página: abaixo disso até o que é grande fica borrado.
+    return Math.max(Math.min(1, full), full * QUALITY[level].sharp);
+  };
   const size = () => ({
     w: Math.max(1, Math.round(parent.clientWidth * dpr())),
     h: Math.max(1, Math.round(parent.clientHeight * dpr())),
@@ -28,7 +43,8 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
     audio: { noAudio: true },
     input: { keyboard: false, mouse: false, touch: false, gamepad: false },
     scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr() },
-    render: { antialias: true, powerPreference: 'high-performance', mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
+    // As peças moram em três ou quatro folhas: sem ler várias de uma vez, cada troca de folha seria uma ordem de desenho a mais.
+    render: { antialias: true, powerPreference: 'high-performance', autoMobileTextures: false, maxTextures: 8 },
     scene: stage,
   });
   const fit = () => {
@@ -39,15 +55,44 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
     game.canvas.style.width = `${s.w / dpr()}px`;
     game.canvas.style.height = `${s.h / dpr()}px`;
   };
+  const use = (id: QualityId) => {
+    level = id;
+    stage.setQuality(QUALITY[id]);
+    fit();
+  };
   new ResizeObserver(fit).observe(parent);
   // Levar a janela para outro monitor muda a nitidez sem mudar o tamanho.
   window.addEventListener('resize', fit);
-  let last = 0;
-  game.events.on(Phaser.Core.Events.POST_RENDER, () => {
-    const now = performance.now();
-    if (last > 0 && stage.adapt && pace.frame(now - last)) fit();
-    last = now;
-  });
   await stage.whenReady;
-  return stage;
+
+  const engine: Engine = {
+    stage,
+    setQuality(id) {
+      const was = auto;
+      auto = id === 'auto';
+      if (auto && !was) pace = new Pace(firstGuess(nav.deviceMemory, nav.hardwareConcurrency));
+      const next = id === 'auto' ? pace.level : id;
+      if (next !== level) use(next);
+    },
+    cap: () => 60,
+    idle: () => {},
+  };
+
+  // O limite de quadros do Phaser alterna intervalos curtos e longos, e o jogo parece tremer. Este só conta quadros inteiros da tela.
+  const { loop } = game;
+  const step = Phaser.Core.TimeStep.prototype.step;
+  let last = 0;
+  loop.sleep();
+  loop.step = (time: number) => {
+    const fps = Math.min(engine.cap(), QUALITY[level].fps);
+    if (fps <= 0) return engine.idle();
+    if (time - last < 1000 / fps - DRAWING.slackMs) return;
+    // Só quadro de partida andando conta para o ajuste: menu e pausa são lentos de propósito.
+    if (auto && stage.adapt && stage.running && fps > DRAWING.menuFps && pace.frame(time - last)) use(pace.level);
+    last = time;
+    step.call(loop, time);
+  };
+  loop.wake();
+  use(level);
+  return engine;
 }

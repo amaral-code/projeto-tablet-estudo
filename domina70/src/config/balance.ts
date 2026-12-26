@@ -219,6 +219,8 @@ export const BALANCE = {
     hop: [9, 26],
     /** Folga entre os terrenos dele e postos, bases e obras. */
     clear: 1.7,
+    /** Folga aceita quando o mapa não tem nenhum lugar com a de cima. */
+    clearTight: 1.3,
     rise: 0.6,
     relic: { coin: 90, sec: 1.4 },
     heal: { coin: 25, sec: 0.8, radius: 9 },

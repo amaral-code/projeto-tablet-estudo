@@ -1,3 +1,5 @@
+import { QUALITY_IDS, type QualityId } from '../config/quality';
+
 /** Salvamento no aparelho. Se o navegador bloquear, o jogo segue sem lembrar. */
 export interface SaveData {
   /** Versão do formato. A 2 não tinha som, vibração nem ferramenta automática. */
@@ -10,6 +12,8 @@ export interface SaveData {
   shake: boolean;
   /** Balanço da construção que apanha. */
   jolt: boolean;
+  /** Qualidade do desenho. No automático o jogo mede e ajusta. */
+  quality: QualityId | 'auto';
   gold: number;
   /** Heróis e roupas que a pessoa tem, no formato `heroi-roupa`. */
   owned: string[];
@@ -37,7 +41,7 @@ export interface Storage {
 const KEY = 'domina70';
 const MATCH = 'domina70-partida';
 const EMPTY: SaveData = {
-  v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0,
+  v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0,
   music: true, sound: true, vibrate: true, auto: true, seen: [],
 };
 
@@ -53,6 +57,7 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     lang: raw.lang === 'pt' || raw.lang === 'en' ? raw.lang : null,
     shake: raw.shake === true && Number(raw.v) >= 2,
     jolt: raw.jolt !== false,
+    quality: QUALITY_IDS.find((q) => q === raw.quality) ?? 'auto',
     gold: count(raw.gold),
     owned: words(raw.owned, EMPTY.owned),
     hero: typeof raw.hero === 'string' ? raw.hero : EMPTY.hero,

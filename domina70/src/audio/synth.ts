@@ -170,7 +170,7 @@ export const SOUNDS = {
     tone(o, { f: 523, dur: 0.13, vol: 0.2, type: 'sine' });
     tone(o, { f: 1046, dur: 0.08, vol: 0.07, type: 'sine' });
   },
-  swing: (o: Out) => hiss(o, { f: 2600, to: 900, dur: 0.11, vol: 0.2, q: 1.4, attack: 0.02 }),
+  swing: (o: Out) => hiss(o, { f: 2600, to: 900, dur: 0.11, vol: 0.24, q: 1.4, attack: 0.02 }),
   // Alto-falante de celular quase não toca abaixo de 400 Hz: todo som importante leva um pedaço acima disso.
   thud: (o: Out) => {
     tone(o, { f: 190, to: 80, dur: 0.11, vol: 0.36 });

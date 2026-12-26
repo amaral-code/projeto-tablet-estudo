@@ -1,9 +1,15 @@
 import type { Balance } from '../config/balance';
 import { BIOMES, FIELD, JUNGLE, LAVA } from '../config/biomes';
-import { SPECIES, SPECIES_IDS, type SpeciesId } from '../config/species';
+import { giantOf, SPECIES, SPECIES_IDS, type SpeciesId } from '../config/species';
+import { surround } from './isles';
 import { Rng, valueNoise } from './rng';
 import { LAND, MOUNTAIN, WATER, type GameMap, type ResourceKind } from './types';
 import { MAGMA, waterKinds } from './water';
+
+/** O continente sozinho, antes de ganhar o mar em volta. */
+export type Mainland = Omit<GameMap, 'main' | 'land' | 'isles'>;
+/** Regiões do continente. A pré-histórica fica de fora: só existe na ilha dela. */
+const MAINLAND_BIOMES = 5;
 
 /**
  * Gera o mapa do rio: borda de água, rio de cima a baixo com passagens, mesas de pedra,
@@ -14,12 +20,12 @@ export function generateMap(seed: number, empires: number, cfg: Balance): GameMa
     // Costa muito recortada deixa cantos que nenhum posto alcança. Depois de insistir, aceita um pouco mais deles.
     const cover = attempt < 16 ? cfg.map.cover : cfg.map.coverSpare;
     const map = tryGenerate(seed + attempt * 7919, empires, cfg, cover);
-    if (map) return { ...map, seed };
+    if (map) return surround({ ...map, seed }, cfg);
   }
   throw new Error(`mapa impossível para a semente ${seed} com ${empires} impérios`);
 }
 
-function tryGenerate(seed: number, empires: number, cfg: Balance, cover: number): GameMap | null {
+function tryGenerate(seed: number, empires: number, cfg: Balance, cover: number): Mainland | null {
   const m = cfg.map;
   const area = m.cellsPerEmpire * empires;
   const w = Math.round(Math.sqrt(area * m.aspect));
@@ -243,7 +249,7 @@ function clearAround(terrain: Uint8Array, w: number, h: number, cx: number, cy: 
   return true;
 }
 
-function placeSites(terrain: Uint8Array, w: number, h: number, cfg: Balance, rng: Rng, homes: GameMap['sites']): GameMap['sites'] {
+export function placeSites(terrain: Uint8Array, w: number, h: number, cfg: Balance, rng: Rng, homes: GameMap['sites']): GameMap['sites'] {
   const spacing = cfg.map.siteSpacing;
   const sites: GameMap['sites'] = homes.slice();
   const farFrom = (cx: number, cy: number, min: number) =>
@@ -396,7 +402,7 @@ function d2(a: { cx: number; cy: number }, b: { cx: number; cy: number }): numbe
   return (a.cx - b.cx) * (a.cx - b.cx) + (a.cy - b.cy) * (a.cy - b.cy);
 }
 
-function placeNodes(
+export function placeNodes(
   terrain: Uint8Array,
   w: number,
   h: number,
@@ -404,6 +410,7 @@ function placeNodes(
   thrones: number[],
   cfg: Balance,
   rng: Rng,
+  perSite: readonly [number, number] = [cfg.map.nodesPerSiteMin, cfg.map.nodesPerSiteMax],
 ): GameMap['nodes'] {
   const nodes: GameMap['nodes'] = [];
   const free = (cx: number, cy: number) => {
@@ -460,7 +467,7 @@ function placeNodes(
   const bag: ResourceKind[] = ['wood', 'wood', 'food', 'stone'];
   for (let i = 0; i < sites.length; i++) {
     if (thrones.includes(i)) continue;
-    const n = cfg.map.nodesPerSiteMin + rng.int(cfg.map.nodesPerSiteMax - cfg.map.nodesPerSiteMin + 1);
+    const n = perSite[0] + rng.int(perSite[1] - perSite[0] + 1);
     const main = bag[rng.int(bag.length)];
     for (let k = 0; k < n; k++) scatter(k === n - 1 ? bag[rng.int(bag.length)] : main, sites[i], 1, 2.4, 4.6);
   }
@@ -471,6 +478,12 @@ function placeNodes(
 export function treesNear(nodes: GameMap['nodes'], home: { cx: number; cy: number }, cfg: Balance): number {
   const r = cfg.map.start.wood.to;
   return nodes.filter((n) => n.kind === 'wood' && (n.cx - home.cx) * (n.cx - home.cx) + (n.cy - home.cy) * (n.cy - home.cy) <= r * r).length;
+}
+
+/** O animal de cada região. A pré-histórica tem um gigante só dela. */
+export function speciesOf(biome: number, giant: boolean): SpeciesId {
+  const id = BIOMES[biome];
+  return giant ? giantOf(id) : SPECIES_IDS.find((k) => SPECIES[k].biome === id && !SPECIES[k].onlyGiant)!;
 }
 
 function placeDens(
@@ -484,8 +497,7 @@ function placeDens(
   rng: Rng,
 ): GameMap['dens'] {
   const dens: GameMap['dens'] = [];
-  const speciesAt = (x: number, y: number): SpeciesId => SPECIES_IDS.find((id) => SPECIES[id].biome === BIOMES[biome[y * w + x]])!;
-  const add = (x: number, y: number, giant: boolean) => dens.push({ x: x + 0.5, y: y + 0.5, species: speciesAt(x, y), giant });
+  const add = (x: number, y: number, giant: boolean) => dens.push({ x: x + 0.5, y: y + 0.5, species: speciesOf(biome[y * w + x], giant), giant });
   const open = (x: number, y: number, minThrone: number) => {
     for (let yy = y - 1; yy <= y + 1; yy++) {
       for (let xx = x - 1; xx <= x + 1; xx++) {
@@ -508,7 +520,7 @@ function placeDens(
     }
   }
   // Um gigante por região, o mais longe das casas que der.
-  for (let b = 0; b < BIOMES.length; b++) {
+  for (let b = 0; b < MAINLAND_BIOMES; b++) {
     let best: { x: number; y: number } | null = null;
     let bestD = 0;
     for (let k = 0; k < 1200; k++) {

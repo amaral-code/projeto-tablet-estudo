@@ -44,6 +44,27 @@ export const BALANCE = {
     nodesPerSiteMin: 2,
     nodesPerSiteMax: 4,
   },
+  /** Ilhas em volta do continente. Chega-se de jangada, e o bando vai junto. */
+  isles: {
+    /** Faixa de mar que envolve o continente: dos lados, em cima e embaixo. */
+    side: 17,
+    top: 16,
+    /** Água entre a caixa do continente e a ilha. A costa ainda soma de uma a três células. */
+    gap: 1.6,
+    /** Meia largura e meia altura: ilha dos lados, das pontas e a pré-histórica. */
+    flank: { rx: 6.3, ry: 9.6 },
+    end: { rx: 11, ry: 5.9 },
+    ancient: { rx: 15, ry: 6.3 },
+    /** Parte da elipse que a ilha tem de cobrir. */
+    fill: 0.8,
+    /** Uma ilha de cada lado a cada tantas células de costa. */
+    every: 46,
+    nodesMin: 3,
+    nodesMax: 5,
+    /** Animais por ilha comum e na pré-histórica, fora o gigante. */
+    dens: 2,
+    densAncient: 4,
+  },
   hero: {
     hp: 100,
     speed: 5.2,

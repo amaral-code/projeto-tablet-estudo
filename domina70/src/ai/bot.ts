@@ -45,6 +45,9 @@ export interface BotMemory {
 
 /** Passos que o bot olha as cartas antes de escolher. */
 const PICK_AFTER = 40;
+/** Quanto pesa trocar de terra, em células de caminhada, e quanto vale um posto onde é difícil alguém chegar. */
+const SAIL_COST = 3;
+const ISLE_WORTH = 1.5;
 const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
 
 /**
@@ -238,7 +241,9 @@ export class Bot {
       if (this.goal.kind === kind && this.goal.id === id) v += 1.4;
       if (v > best.value) best = { kind, id, value: v };
     };
-    const far = (x: number, y: number) => Math.sqrt((x - hero.x) * (x - hero.x) + (y - hero.y) * (y - hero.y));
+    // Outra terra fica mais longe do que parece: a jangada é lenta.
+    const here = m.paths.landAt(hero.x, hero.y);
+    const far = (x: number, y: number) => Math.sqrt((x - hero.x) * (x - hero.x) + (y - hero.y) * (y - hero.y)) + (m.paths.landAt(x, y) === here ? 0 : SAIL_COST);
 
     const danger = this.strength(m, hero.x, hero.y, 6, false);
     const power = this.strength(m, hero.x, hero.y, 9, true);
@@ -261,7 +266,7 @@ export class Bot {
       nearFree = Math.min(nearFree, d);
       // Terreno que acabou de limpar sai pela metade: corre para erguer antes que outro chegue.
       const mine = spoils(m, s, this.empire);
-      if (e.wood >= postCost(m, this.empire, s)) consider('build', s.id, p.expand * (10 - d * 0.28 - this.risk(m, s) * (mine ? 0.5 : 2.5) + (mine ? 2 : 0) + close));
+      if (e.wood >= postCost(m, this.empire, s)) consider('build', s.id, p.expand * (10 - d * 0.28 - this.risk(m, s) * (mine ? 0.5 : 2.5) + (mine ? 2 : 0) + close + (m.paths.landAt(s.x, s.y) > 1 ? ISLE_WORTH : 0)));
     }
 
     const cap = soldierCap(m, this.empire);
@@ -571,7 +576,8 @@ export class Bot {
       this.pathTo = cell;
       this.repathAt = m.tick + 24 + this.rng.int(12);
       // Com o bando na briga vai pela passagem; sozinho, a jangada pode ser mais curta.
-      const raft = hero.raft > 0 || (this.goal.kind !== 'attack' && this.goal.kind !== 'defend' && m.tick - hero.lastHurt > 3 * TICK_RATE);
+      const abroad = m.paths.landAt(to.x, to.y) !== m.paths.landAt(hero.x, hero.y);
+      const raft = hero.raft > 0 || abroad || (this.goal.kind !== 'attack' && this.goal.kind !== 'defend' && m.tick - hero.lastHurt > 3 * TICK_RATE);
       this.path = m.paths.clear(hero.x, hero.y, to.x, to.y) ? null : m.paths.find(hero.x, hero.y, to.x, to.y, raft);
       this.pathAt = 0;
     }

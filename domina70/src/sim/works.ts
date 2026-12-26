@@ -33,7 +33,7 @@ export function roadTarget(m: Match, site: Site): Site | null {
   let best: Site | null = null;
   let bestD = r * r;
   for (const s of m.sites) {
-    if (s === site || s.owner !== site.owner || s.kind === 'corner') continue;
+    if (s === site || s.owner !== site.owner || s.kind === 'corner' || m.paths.landAt(s.x, s.y) !== m.paths.landAt(site.x, site.y)) continue;
     const d = (s.x - site.x) * (s.x - site.x) + (s.y - site.y) * (s.y - site.y);
     if (d < bestD) {
       best = s;

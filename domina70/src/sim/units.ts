@@ -7,6 +7,7 @@ import { guardSpots, onGuard } from './guard';
 import { attackable, attackSite, attackUnit, gatherHit } from './combat';
 import { bonus, hasteOf, hitPower, pace } from './mods';
 import { carry, countRun, stepRaft, useDash } from './move';
+import { openSea } from './isles';
 import { usePower } from './powers';
 import { dropFire, heroStruck } from './relics';
 import { NEUTRAL, type Command, type Match, type Site, type Unit, type UnitKind } from './types';
@@ -77,6 +78,7 @@ export function spawnUnit(m: Match, kind: UnitKind, owner: number, x: number, y:
     ky: 0,
     pushAt: 0,
     raft: 0,
+    sail: false,
     shove: 0,
     mount: -1,
     rider: -1,
@@ -143,6 +145,11 @@ function move(m: Match, u: Unit, vx: number, vy: number): void {
 }
 
 export function settle(m: Match, u: Unit): void {
+  collide(m, u);
+  if (u.sail) u.raft = m.paths.float[Math.floor(u.y) * m.map.w + Math.floor(u.x)] ? 2 : 0;
+}
+
+function collide(m: Match, u: Unit): void {
   const { w, h } = m.map;
   const { blocked, float } = m.paths;
   u.x = Math.min(w - 0.5, Math.max(0.5, u.x));
@@ -166,7 +173,7 @@ export function settle(m: Match, u: Unit): void {
   if (!m.nearBlocked[cell]) return;
   for (let y = Math.max(0, cy - 1); y <= Math.min(h - 1, cy + 1); y++) {
     for (let x = Math.max(0, cx - 1); x <= Math.min(w - 1, cx + 1); x++) {
-      if (!blocked[y * w + x] || (u.raft && float[y * w + x])) continue;
+      if (!blocked[y * w + x] || ((u.raft || u.sail) && float[y * w + x])) continue;
       const qx = Math.min(x + 1, Math.max(x, u.x));
       const qy = Math.min(y + 1, Math.max(y, u.y));
       const dx = u.x - qx;
@@ -348,13 +355,17 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
   const hero = heroOf(m, u.owner);
   const c = fighterOf(m, u);
   const zone = m.cfg[u.kind as 'soldier' | 'beast'];
-  const speed = pace(m, u, c.speed);
   const guard = onGuard(m, e);
   // De guarda, quem manda é a casa: a tropa cobre a base inteira, e não só a volta do herói.
   const rally = guard ? m.sites[e.throneSite] : hero.alive ? hero : padOf(m, m.sites[e.throneSite]);
   const fromHero2 = (u.x - rally.x) * (u.x - rally.x) + (u.y - rally.y) * (u.y - rally.y);
 
-  if ((m.tick + u.id) % 6 === 0) pickTarget(m, grid, u, zone.sight, zone.leash, fromHero2, rally);
+  setSail(m, u, hero, rally);
+  // Na água anda no passo da jangada do herói, com um pouco mais para alcançar.
+  const speed = u.raft ? m.cfg.hero.speed * hasteOf(m, u.owner) * m.cfg.move.raft.speed * 1.08 : pace(m, u, c.speed);
+
+  if (u.raft) u.target = u.targetSite = -1;
+  else if ((m.tick + u.id) % 6 === 0) pickTarget(m, grid, u, zone.sight, zone.leash, fromHero2, rally);
 
   const foe = u.target >= 0 ? m.byId.get(u.target) : undefined;
   if (foe && foe.alive && foe.owner !== u.owner) {
@@ -380,7 +391,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
     }
   }
 
-  if (u.kind === 'soldier' && hero.alive && m.tick >= u.readyAt && fromHero2 < 16) {
+  if (u.kind === 'soldier' && !u.raft && hero.alive && m.tick >= u.readyAt && fromHero2 < 16) {
     const n = nodeInReach(m, u, m.cfg.soldier.gatherRange);
     const handy = n >= 0 && (m.nodes[n].kind === 'food' || hero.tool === 'axe');
     // Só ajuda no que o herói está perto de fazer, para o bando não se espalhar.
@@ -412,13 +423,29 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
   }
   const crowd = 1.1 + 0.28 * Math.sqrt(e.soldiers + e.pets);
   const stop = crowd + (u.kind === 'beast' ? 0.5 : 0);
-  if (fromHero2 <= stop * stop) {
+  // Com o herói já em terra, ninguém fica boiando na beirada.
+  if (fromHero2 <= stop * stop && (!u.raft || hero.raft)) {
     u.path = null;
     move(m, u, 0, 0);
     return;
   }
   const hurry = fromHero2 > 36 ? 1.3 : 1;
   walkTo(m, u, rally.x, rally.y, speed * hurry);
+}
+
+/**
+ * O bando atravessa o mar junto com o herói: cada ajudante tem a sua jangada quando o herói está em mar aberto ou
+ * em outra terra. No rio do continente nada muda, ele dá a volta: é para isso que serve a ponte.
+ */
+function setSail(m: Match, u: Unit, hero: Unit, rally: { x: number; y: number }): void {
+  const wet = m.paths.float[Math.floor(u.y) * m.map.w + Math.floor(u.x)] === 1;
+  const away = m.paths.landAt(rally.x, rally.y);
+  const sail = wet || (away === 0 ? hero.raft === 2 && openSea(m.map, hero.x, hero.y) : away !== m.paths.landAt(u.x, u.y));
+  if (sail !== u.sail) {
+    u.sail = sail;
+    u.path = null;
+    u.repathAt = 0;
+  }
 }
 
 /** Vai até o seu lugar na guarda e fica olhando para fora. */
@@ -467,7 +494,7 @@ function placeInBand(m: Match, hero: Unit, u: Unit): void {
   const side = (2 * t) / (1 + t * t);
   u.goX = (bx * back - by * side) * r;
   u.goY = (by * back + bx * side) * r;
-  if (!m.paths.clear(hero.x, hero.y, hero.x + u.goX, hero.y + u.goY)) u.goX = u.goY = 0;
+  if (!m.paths.clear(hero.x, hero.y, hero.x + u.goX, hero.y + u.goY, u.sail && hero.raft === 2)) u.goX = u.goY = 0;
 }
 
 function pickTarget(
@@ -483,7 +510,9 @@ function pickTarget(
   u.targetSite = -1;
   if (fromHero2 > leash * leash) return;
   const foe = nearestFoe(grid, u, sight, false);
-  if (foe) {
+  const land = m.paths.landAt(u.x, u.y);
+  // Quem está na água ou em outra terra não se alcança a pé.
+  if (foe && m.paths.landAt(foe.x, foe.y) === land) {
     const d2 = (foe.x - rally.x) * (foe.x - rally.x) + (foe.y - rally.y) * (foe.y - rally.y);
     if (d2 <= leash * leash) {
       u.target = foe.id;
@@ -494,7 +523,7 @@ function pickTarget(
   let bestD = reach * reach;
   for (const s of m.sites) {
     // Quase todos estão longe: descarta com uma conta só.
-    if (Math.abs(s.x - u.x) >= reach || Math.abs(s.y - u.y) >= reach || !attackable(s, u.owner)) continue;
+    if (Math.abs(s.x - u.x) >= reach || Math.abs(s.y - u.y) >= reach || !attackable(s, u.owner) || m.paths.landAt(s.x, s.y) !== land) continue;
     const d2 = (s.x - u.x) * (s.x - u.x) + (s.y - u.y) * (s.y - u.y);
     const h2 = (s.x - rally.x) * (s.x - rally.x) + (s.y - rally.y) * (s.y - rally.y);
     if (d2 < bestD && h2 < 25) {
@@ -529,11 +558,11 @@ function chase(
 /** Vai em linha reta quando dá; quando há água ou montanha no meio, procura caminho uma vez por segundo. */
 export function walkTo(m: Match, u: Unit, x: number, y: number, speed: number): void {
   if ((m.tick + u.id) % 5 === 0 || u.repathAt === 0) {
-    if (m.paths.clear(u.x, u.y, x, y)) {
+    if (m.paths.clear(u.x, u.y, x, y, u.sail)) {
       u.path = null;
       u.repathAt = m.tick + 5;
     } else if (!u.path || m.tick >= u.repathAt) {
-      u.path = m.paths.find(u.x, u.y, x, y);
+      u.path = m.paths.find(u.x, u.y, x, y, u.sail);
       u.pathAt = 0;
       u.repathAt = m.tick + 30 + (u.id % 11);
     }

@@ -27,19 +27,25 @@ describe('mapa', () => {
     for (const s of map.sites) expect(map.terrain[s.cy * map.w + s.cx]).toBe(LAND);
     for (const n of map.nodes) expect(map.terrain[n.cy * map.w + n.cx]).toBe(LAND);
 
-    // Toda terra é uma ilha só: dá para chegar a qualquer célula.
-    const seen = new Set<number>([map.sites[0].cy * map.w + map.sites[0].cx]);
-    const queue = [...seen];
-    while (queue.length) {
-      const c = queue.pop()!;
-      for (const n of [c - 1, c + 1, c - map.w, c + map.w]) {
-        if (map.terrain[n] === LAND && !seen.has(n)) {
-          seen.add(n);
-          queue.push(n);
+    // O continente e cada ilha são um pedaço só: dá para ir a pé a qualquer célula da mesma terra.
+    let total = 0;
+    for (let land = 1; land <= map.isles.length + 1; land++) {
+      const first = map.sites.find((s) => map.land[s.cy * map.w + s.cx] === land)!;
+      const seen = new Set<number>([first.cy * map.w + first.cx]);
+      const queue = [...seen];
+      while (queue.length) {
+        const c = queue.pop()!;
+        expect(map.land[c]).toBe(land);
+        for (const n of [c - 1, c + 1, c - map.w, c + map.w]) {
+          if (map.terrain[n] === LAND && !seen.has(n)) {
+            seen.add(n);
+            queue.push(n);
+          }
         }
       }
+      total += seen.size;
     }
-    expect(seen.size).toBe(map.conquerable);
+    expect(total).toBe(map.conquerable);
   });
 
   it('a mesma semente gera o mesmo mapa', () => {

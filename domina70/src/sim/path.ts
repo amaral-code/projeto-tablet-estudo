@@ -28,6 +28,8 @@ export class PathFinder {
     terrain: Uint8Array,
     water: Uint8Array,
     private readonly nodeAt: Int16Array,
+    /** Número da terra firme de cada célula: de uma para outra só se vai de jangada. */
+    private readonly land: Uint8Array,
   ) {
     const n = w * h;
     this.blocked = new Uint8Array(n);
@@ -43,14 +45,21 @@ export class PathFinder {
     this.heap = new Int32Array(n * 8);
   }
 
-  walkable(x: number, y: number): boolean {
+  walkable(x: number, y: number, raft = false): boolean {
     const cx = Math.floor(x);
     const cy = Math.floor(y);
-    return cx >= 0 && cy >= 0 && cx < this.w && cy < this.h && this.blocked[cy * this.w + cx] === 0;
+    if (cx < 0 || cy < 0 || cx >= this.w || cy >= this.h) return false;
+    const c = cy * this.w + cx;
+    return this.blocked[c] === 0 || (raft && this.float[c] === 1);
+  }
+
+  /** A terra firme de um ponto; 0 na água. */
+  landAt(x: number, y: number): number {
+    return this.land[Math.floor(y) * this.w + Math.floor(x)];
   }
 
   /** Linha reta livre de água, montanha, muralha e construção, com folga para o corpo. */
-  clear(x0: number, y0: number, x1: number, y1: number): boolean {
+  clear(x0: number, y0: number, x1: number, y1: number, raft = false): boolean {
     const dx = x1 - x0;
     const dy = y1 - y0;
     const len = Math.sqrt(dx * dx + dy * dy);
@@ -61,7 +70,7 @@ export class PathFinder {
     for (let i = 1; i <= steps; i++) {
       const x = x0 + (dx * i) / steps;
       const y = y0 + (dy * i) / steps;
-      if (!this.walkable(x + ox, y + oy) || !this.walkable(x - ox, y - oy)) return false;
+      if (!this.walkable(x + ox, y + oy, raft) || !this.walkable(x - ox, y - oy, raft)) return false;
       // Construção no meio obriga a contornar; a do próprio destino, não.
       if (this.building[Math.floor(y) * this.w + Math.floor(x)] && (x - x1) * (x - x1) + (y - y1) * (y - y1) > 5.3) return false;
     }
@@ -76,6 +85,8 @@ export class PathFinder {
     const goal = this.nearestLand(tx, ty);
     if (start < 0 || goal < 0) return null;
     if (start === goal) return [goal];
+    // A pé não se passa de uma terra para outra: responde na hora, sem procurar no mapa inteiro.
+    if (!raft && this.land[start] !== this.land[goal]) return null;
     const run = ++this.run;
     this.heapSize = 0;
     const gx = goal % w;

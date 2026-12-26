@@ -25,7 +25,9 @@ function setCell(m: Match, cell: number, owner: number, site: number): void {
 /** O posto toma toda célula neutra de terra dentro do raio. */
 export function claimAround(m: Match, site: Site): void {
   const r = claimRadius(m, site);
-  const { w, h, terrain } = m.map;
+  const { w, h, terrain, land } = m.map;
+  // O posto não toma terra do outro lado do mar.
+  const home = land[site.cy * w + site.cx];
   const cells: number[] = [];
   const x0 = Math.max(0, Math.floor(site.cx - r));
   const x1 = Math.min(w - 1, Math.ceil(site.cx + r));
@@ -34,7 +36,7 @@ export function claimAround(m: Match, site: Site): void {
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       const i = y * w + x;
-      if (terrain[i] !== LAND || m.owner[i] !== NEUTRAL) continue;
+      if (terrain[i] !== LAND || m.owner[i] !== NEUTRAL || land[i] !== home) continue;
       const dx = x - site.cx;
       const dy = y - site.cy;
       if (dx * dx + dy * dy > r * r) continue;

@@ -96,7 +96,7 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     units: [],
     byId: new Map(),
     empires: [],
-    paths: new PathFinder(map.w, map.h, map.terrain, map.water, nodeAt),
+    paths: new PathFinder(map.w, map.h, map.terrain, map.water, nodeAt, map.land),
     nextUnitId: 1,
     wildRespawns: [],
     fires: [],
@@ -131,8 +131,8 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     e.heroId = spawnUnit(m, 'hero', e.id, p.x, p.y + 0.9).id;
   }
   recountPosts(m);
-  const small = map.dens.filter((d) => !d.giant).slice(0, Math.round(n * cfg.beast.perEmpire));
-  for (const d of [...small, ...map.dens.filter((k) => k.giant)]) spawnUnit(m, 'beast', NEUTRAL, d.x, d.y, d.species, d.giant);
+  const small = map.dens.filter((d) => !d.giant && !d.isle).slice(0, Math.round(n * cfg.beast.perEmpire));
+  for (const d of [...small, ...map.dens.filter((k) => k.giant || k.isle)]) spawnUnit(m, 'beast', NEUTRAL, d.x, d.y, d.species, d.giant);
   grids.set(m, new SpatialGrid(map.w, map.h));
   return m;
 }
@@ -291,6 +291,7 @@ function revive(m: Match): void {
     u.py = u.y;
     u.lastHurt = -10000;
     u.raft = 0;
+    u.sail = false;
     u.kx = u.ky = 0;
     u.dashUntil = 0;
     u.straight = 0;

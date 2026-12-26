@@ -105,6 +105,9 @@ interface Result {
   leadAt: number[];
   neutralAt: number[];
   armyAt: number[];
+  /** Fatia das ilhas com dono em cada minuto, e quantos impérios ergueram posto em alguma. */
+  isleAt?: number[];
+  sailors?: number;
   leadChanges: number;
   firstFight: number;
   firstPost: number;
@@ -140,6 +143,9 @@ function play(seed: number, job: Job): Result {
     postsLost: 0, playerOut: 0, playerPlace: 0, house: 0, wall: 0, stats: {}, maxUnits: 0, msPerTick: 0,
   };
   let walls = 0;
+  const abroad = new Set<number>();
+  r.isleAt = [];
+  const isle = [...m.map.land].flatMap((l, i) => (l > 1 ? [i] : []));
   let lead = -1;
   const last = m.owner.slice();
   const touched = new Set<number>();
@@ -159,6 +165,7 @@ function play(seed: number, job: Job): Result {
         if (!r.firstFall) r.firstFall = sec;
         if (ev.empire === 0) r.playerOut = sec;
       }
+      if (ev.type === 'built' && m.paths.landAt(m.sites[ev.site].x, m.sites[ev.site].y) > 1) abroad.add(ev.empire);
       if (ev.type === 'postDown') r.postsLost++;
       else if (ev.type === 'trade') r.tradesByWare[ev.ware] = (r.tradesByWare[ev.ware] ?? 0) + 1;
     }
@@ -184,10 +191,12 @@ function play(seed: number, job: Job): Result {
       r.neutralAt.push(1 - cells.reduce((a, b) => a + b, 0) / m.map.conquerable);
       const live = m.empires.filter((e) => e.alive);
       r.heroMinutes += live.length;
+      r.isleAt.push(isle.filter((i) => m.owner[i] >= 0).length / Math.max(1, isle.length));
       r.armyAt.push(live.reduce((a, e) => a + e.soldiers + e.pets, 0) / live.length);
     }
   }
   r.msPerTick = (performance.now() - t0) / m.tick;
+  r.sailors = abroad.size;
   const win = m.empires[m.over.winner];
   r.sec = m.tick / TICK_RATE;
   r.cause = m.over.cause;
@@ -255,6 +264,8 @@ function table(rs: Result[]): [string, string][] {
     ['Postos derrubados por partida', avg(rs.map((r) => r.postsLost)).toFixed(0)],
     ['Exército nos minutos 3, 6 e 9', [3, 6, 9].map((k) => at((r) => r.armyAt, k).toFixed(0)).join(', ')],
     ['Terra livre nos minutos 3, 6 e 9', [3, 6, 9].map((k) => pct(at((r) => r.neutralAt, k))).join(', ')],
+    ['Ilhas com dono nos minutos 3, 6 e 9', [3, 6, 9].map((k) => pct(at((r) => r.isleAt ?? [], k))).join(', ')],
+    ['Impérios que ergueram posto em ilha', avg(rs.map((r) => r.sailors ?? 0)).toFixed(1)],
     ['Milissegundos por passo', avg(rs.map((r) => r.msPerTick)).toFixed(2)],
   ];
 }

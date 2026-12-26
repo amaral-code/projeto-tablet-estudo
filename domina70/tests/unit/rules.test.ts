@@ -9,7 +9,7 @@ import { createMatch, fingerprint, step } from '../../src/sim/match';
 import { soldierCost } from '../../src/sim/mods';
 import { postCost, tameCost } from '../../src/sim/pads';
 import { share } from '../../src/sim/territory';
-import { LAND, NEUTRAL, type Match } from '../../src/sim/types';
+import { LAND, NEUTRAL, WATER, type Match } from '../../src/sim/types';
 import { heroOf, padOf, spawnUnit } from '../../src/sim/units';
 import { botsFor, newMatch, run, teleport } from './helpers';
 
@@ -268,13 +268,13 @@ describe('herói', () => {
     expect(Math.abs(h.x - t.x) + Math.abs(h.y - t.y)).toBeLessThan(4);
   });
 
-  it('não atravessa água nem montanha', () => {
+  it('não atravessa montanha, e água só de jangada', () => {
     const m = newMatch(9);
     const bots = botsFor(m, 9);
     for (let i = 0; i < 90 * TICK_RATE && !m.over; i++) {
       step(m, bots.map((b) => b.command(m)));
       if (i % 30) continue;
-      for (const u of m.units) if (u.alive) expect(m.map.terrain[Math.floor(u.y) * m.map.w + Math.floor(u.x)]).toBe(LAND);
+      for (const u of m.units) if (u.alive) expect(m.map.terrain[Math.floor(u.y) * m.map.w + Math.floor(u.x)]).toBe(u.raft ? WATER : LAND);
     }
   });
 });
@@ -497,7 +497,7 @@ describe('animais e gigantes', () => {
   it('cada animal nasce na sua região e toda região tem um gigante', () => {
     const m = newMatch();
     for (const d of m.map.dens) expect(BIOMES[m.map.biome[Math.floor(d.y) * m.map.w + Math.floor(d.x)]]).toBe(SPECIES[d.species].biome);
-    expect(new Set(m.map.dens.filter((d) => d.giant).map((d) => d.species)).size).toBe(5);
+    expect(new Set(m.map.dens.filter((d) => d.giant).map((d) => d.species)).size).toBe(6);
   });
 });
 

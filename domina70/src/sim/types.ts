@@ -49,7 +49,13 @@ export interface GameMap {
   sites: { cx: number; cy: number }[];
   thrones: number[];
   nodes: { kind: ResourceKind; cx: number; cy: number }[];
-  dens: { x: number; y: number; species: SpeciesId; giant: boolean }[];
+  /** `isle`: mora numa ilha; esses nascem sempre. */
+  dens: { x: number; y: number; species: SpeciesId; giant: boolean; isle?: boolean }[];
+  /** Onde o continente fica dentro do mapa. Fora daqui é mar aberto. */
+  main: { x: number; y: number; w: number; h: number };
+  /** Número da terra firme de cada célula: 0 água e montanha, 1 continente, 2 em diante cada ilha. */
+  land: Uint8Array;
+  isles: { land: number; biome: number; x: number; y: number }[];
 }
 
 export interface Site {
@@ -163,6 +169,8 @@ export interface Unit {
   pushAt: number;
   /** 0 em terra, 1 embarcando, 2 na água. */
   raft: 0 | 1 | 2;
+  /** Ajudante que pode entrar na água atrás do herói. */
+  sail: boolean;
   shove: number;
   /** Herói: animal montado, ou -1. Animal: herói em cima dele, ou -1. */
   mount: number;

@@ -151,7 +151,8 @@ function findStop(m: Match, from: Merchant | null, clear = m.cfg.merchant.clear)
   let bestD = Infinity;
   for (let y = 3; y < h - 4; y++) {
     for (let x = 3; x < w - 4; x++) {
-      if (!open(m, x, y, clear)) continue;
+      // Ele anda a pé: fica no continente.
+      if (m.map.land[y * w + x] !== 1 || !open(m, x, y, clear)) continue;
       const dx = x - (from ? from.x : w / 2);
       const dy = y - (from ? from.y : h / 2);
       const d = Math.sqrt(dx * dx + dy * dy);

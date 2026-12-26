@@ -21,6 +21,8 @@ const SPECIES_NAMES: Record<'pt' | 'en', Record<SpeciesId, [small: string, giant
     urso: ['urso-polar', 'urso-polar gigante'],
     aranha: ['aranha', 'aranha gigante'],
     dragao: ['dragãozinho', 'dragão gigante'],
+    tricera: ['tricerátopo', 'tricerátopo gigante'],
+    rex: ['tiranossauro', 'tiranossauro'],
   },
   en: {
     lobo: ['wolf', 'giant wolf'],
@@ -28,6 +30,8 @@ const SPECIES_NAMES: Record<'pt' | 'en', Record<SpeciesId, [small: string, giant
     urso: ['polar bear', 'giant polar bear'],
     aranha: ['spider', 'giant spider'],
     dragao: ['baby dragon', 'giant dragon'],
+    tricera: ['triceratops', 'giant triceratops'],
+    rex: ['tyrannosaurus', 'tyrannosaurus'],
   },
 };
 export function speciesName(id: SpeciesId, giant: boolean): string {

@@ -11,6 +11,13 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Conta do jogador (26/12/2026)
+
+- **Google, e-mail com código ou sem conta**, a pedido da pessoa dona do jogo. Sem conta é um toque, com botão do mesmo tamanho. Detalhes e motivos em `CONTA.md`.
+- **Código de 6 números no lugar de senha.** O pedido citava senha e, em seguida, confirmar o e-mail; o código faz as duas coisas sem guardar senha.
+- **E-mail só embaralhado no servidor.** Vale a regra de colher o mínimo, que continua de pé.
+- **Desligada enquanto não houver servidor.** Só a versão de teste mostra a tela, com o aviso "ainda não ligado". Botão que finge funcionar é proibido aqui.
+
 ## Heróis, etapa 1: som, bases e desempenho (26/12/2026)
 
 - **O que treme é a construção que apanha, nunca a tela.** O pedido pede "tremor leve"; a pessoa já tinha reclamado de tela tremendo. O balanço dura um instante, é só do prédio e desliga em Opções.

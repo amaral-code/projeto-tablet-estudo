@@ -20,6 +20,9 @@ cd admin             # painel: leia docs/ADMIN_PLAN.md antes
 npm run check        # tipos + testes do servidor + build
 npm run game && npm run test:e2e   # jogo, coletor e painel juntos no navegador
 npm run local        # tudo na máquina, com a entrada simulada
+
+cd conta             # conta do jogador: leia docs/CONTA.md antes
+npm run check && npm run game && npm run test:e2e
 ```
 
 ## Pastas
@@ -35,6 +38,7 @@ npm run local        # tudo na máquina, com a entrada simulada
 | `src/ui/` | placar, dicas e telas em HTML | `sim`, `config`, `i18n` |
 | `src/services/` | salvamento, contagem anônima e o contrato dos eventos; anúncios e compras entram na fase 3 | nada |
 | `admin/` | painel privado, coletor e avisos; pacote separado, fora do jogo | só `src/services/events.ts` |
+| `conta/` | servidor da conta do jogador; pacote e banco separados do painel | só `src/services/progress.ts` |
 | `android/` | casca do APK de teste (Capacitor); o jogo entra pronto, de `dist/` | nada |
 | `tools/` | simulador, medidor e scripts | `sim`, `ai`, `config` |
 
@@ -57,6 +61,7 @@ npm run local        # tudo na máquina, com a entrada simulada
 - Texto visível só em `src/i18n/`, sempre em português do Brasil e inglês.
 - Rival tem apelido (`src/config/nicks.ts`), sorteado pela semente da partida, sem etiqueta BOT: pedido da pessoa dona do jogo em 26/12/2026. A tela inicial continua dizendo que os rivais são do computador; não tire essa linha enquanto não houver partida entre pessoas. Quando houver, quem é pessoa e quem é computador tem de ser distinguível.
 - Arquivo de arte, fonte ou som só entra com origem e licença em `docs/ASSETS.md`.
+- Jogar sem conta é sempre um toque. O e-mail nunca fica legível no servidor, no aparelho nem na contagem. O painel não acessa o banco das contas. Mudou a regra de juntar progresso? Rode `conta/tests/aparelhos.test.ts`.
 - Nenhuma chave no código. O jogo nunca tem tela, link ou código do painel.
 - Evento novo ou campo novo entra primeiro em `src/services/events.ts`; nenhum campo pode apontar para uma pessoa ou um aparelho.
 - Número sem dado aparece como "sem dados", nunca como zero. Dado inventado leva a etiqueta "Exemplo" e não passa pelo servidor.

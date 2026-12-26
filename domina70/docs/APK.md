@@ -32,6 +32,7 @@ Anote o modelo do celular e quanta memória ele tem (Configurações, Sobre o te
 | Calor | morno | queimar a mão |
 | Botão voltar | pausa a partida | fechar o jogo |
 | Sair no meio e voltar | "Continuar" do mesmo ponto | a partida sumir |
+| Tela de entrar | "Jogar sem conta" entra direto; as outras duas dizem "ainda não ligado" | ela voltar toda vez |
 | Terceira partida | igual à primeira | ficar mais lenta |
 
 ## Gerar de novo

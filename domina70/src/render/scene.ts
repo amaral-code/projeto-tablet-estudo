@@ -125,6 +125,8 @@ export class Stage extends Phaser.Scene {
   /** Tremor da câmera nos golpes fortes. Desligado de fábrica: incomoda quem joga. */
   shakeOn = false;
   running = true;
+  /** Baixa a nitidez sozinho em aparelho lento. */
+  adapt = true;
   /** Só para teste e desenvolvimento: acelera a partida inteira. */
   speed = 1;
 
@@ -926,6 +928,7 @@ export class Stage extends Phaser.Scene {
 
   private drawMarkers(m: Match): void {
     const want: { x: number; y: number; tint: number }[] = [];
+    const me = this.human >= 0 ? heroOf(m, this.human) : null;
     if (this.guide) want.push({ ...this.guide, tint: 0xffffff });
     if (this.human >= 0) {
       let alerts = 0;
@@ -946,7 +949,9 @@ export class Stage extends Phaser.Scene {
       const bounce = (1 + Math.sin(this.clock * 3)) * 0.1;
       const wx = w.x * CELL;
       const wy = w.y * CELL;
-      img.setDepth(TOP + 20).setTint(w.tint);
+      // Chegou no lugar: a seta some para não tampar o rosto do herói.
+      const near = me ? clamp((Math.hypot(w.x - me.x, w.y - me.y) - 1.2) / 0.8, 0, 1) : 1;
+      img.setDepth(TOP + 20).setTint(w.tint).setAlpha(near);
       if (wx > v.x + pad && wx < v.right - pad && wy > v.y + head && wy < v.bottom - pad) {
         img.setRotation(0).setPosition(wx, wy - (1.05 + bounce) * CELL).setScale(SCALE);
         return;

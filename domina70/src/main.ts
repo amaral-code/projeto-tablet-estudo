@@ -32,6 +32,8 @@ async function boot(): Promise<void> {
     const { BOT_PROFILES } = await import('./config/bots');
     const synth = await import('./audio/synth');
     const music = await import('./audio/music');
+    // Sem placa de vídeo tudo é lento: as capturas saem sempre na nitidez cheia.
+    stage.adapt = false;
     Object.assign(window, { domina: { app, stage, Bot, BOT_PROFILES, synth, music } });
   }
 }

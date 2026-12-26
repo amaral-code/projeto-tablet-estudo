@@ -46,7 +46,7 @@ export class Ground {
       // 0 terra, 1 montanha, 2 água, 3 gelo, 4 lava; o resto da conta é a região.
       const t = m.map.terrain[i];
       const cover = t === LAND ? 0 : t === WATER ? 2 + kinds[i] : 1;
-      this.data[i * 4 + 2] = (cover * 5 + m.map.biome[i]) * 10;
+      this.data[i * 4 + 2] = (cover * 5 + m.map.biome[i]) * 10 + (this.byFrontier(i) ? 3 : 0);
       this.data[i * 4 + 3] = 255;
     }
     for (let i = 0; i < w * h; i++) this.paint(i, 255);
@@ -54,10 +54,14 @@ export class Ground {
     const map = `mapa-${id}`;
     const pal = `paleta-${id}`;
     const sym = `simbolos-${id}`;
-    this.keys = [map, pal, sym];
+    const spots = `manchas-${id}`;
+    this.keys = [map, pal, sym, spots];
     this.texture = scene.textures.addUint8Array(map, this.data, w, h)!;
     scene.textures.addUint8Array(pal, palette(looks), 32, 4);
     scene.textures.addCanvas(sym, buildSymbolStrip(looks));
+    const dots = scene.textures.addUint8Array(spots, speckle(), SPECKLE, SPECKLE)!;
+    dots.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    dots.setWrap(Phaser.Textures.WrapMode.REPEAT);
 
     const fw = w + MARGIN * 2;
     const fh = h + MARGIN * 2;
@@ -66,7 +70,7 @@ export class Ground {
         {
           name: 'Territorio',
           fragmentSource: FRAGMENT,
-          initialUniforms: { uMap: 0, uPalette: 1, uSymbols: 2, uSize: [w, h], uFull: [fw, fh], uMargin: MARGIN },
+          initialUniforms: { uMap: 0, uPalette: 1, uSymbols: 2, uSpots: 3, uSize: [w, h], uFull: [fw, fh], uMargin: MARGIN },
           setupUniforms: (set: (name: string, value: unknown) => void) => {
             set('uTime', this.time);
             set('uPixel', 1 / (scene.cameras.main.zoom * CELL));
@@ -76,9 +80,20 @@ export class Ground {
         (h * CELL) / 2,
         fw * CELL,
         fh * CELL,
-        [map, pal, sym],
+        [map, pal, sym, spots],
       )
       .setDepth(-1000);
+  }
+
+  /** Perto da divisa de duas regiões o desenho é ondulado e custa mais; longe dela o shader pula essa conta. */
+  private byFrontier(i: number): boolean {
+    const { biome } = this.m.map;
+    const x = i % this.w;
+    const y = Math.floor(i / this.w);
+    for (let ny = Math.max(0, y - 2); ny <= Math.min(this.h - 1, y + 2); ny++) {
+      for (let nx = Math.max(0, x - 2); nx <= Math.min(this.w - 1, x + 2); nx++) if (biome[ny * this.w + nx] !== biome[i]) return true;
+    }
+    return false;
   }
 
   /** A tinta sai do ponto (x, y) e alcança cada célula na sua vez. */
@@ -170,6 +185,21 @@ export class Ground {
   }
 }
 
+/** Lado da textura de sorteios. Potência de dois, para poder se repetir. */
+const SPECKLE = 256;
+/** Sorteios prontos, dois por ponto. O shader lê daqui em vez de fazer a conta: é a parte mais pesada do chão em celular simples. */
+function speckle(): Uint8Array {
+  const out = new Uint8Array(SPECKLE * SPECKLE * 4).fill(255);
+  let s = 20261;
+  for (let i = 0; i < out.length; i += 4) {
+    for (let k = 0; k < 2; k++) {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      out[i + k] = s >>> 24;
+    }
+  }
+  return out;
+}
+
 function palette(looks: readonly EmpireLook[]): Uint8Array {
   const out = new Uint8Array(32 * 4 * 4).fill(255);
   const put = (row: number, col: number, hex: string) => {
@@ -190,6 +220,7 @@ precision highp float;
 uniform sampler2D uMap;
 uniform sampler2D uPalette;
 uniform sampler2D uSymbols;
+uniform sampler2D uSpots;
 uniform vec2 uSize;
 uniform vec2 uFull;
 uniform float uMargin;
@@ -197,25 +228,28 @@ uniform float uTime;
 uniform float uPixel;
 varying vec2 outTexCoord;
 
+// 1 perto da divisa de duas regiões.
+float frontier(float b) { return step(0.15, b * 25.5 - floor(b * 25.5 + 0.5)); }
 // Fora do mapa é sempre água, com o clima da beirada mais próxima.
 vec4 cell(vec2 c) {
   vec2 k = clamp(c, vec2(0.0), uSize - 1.0);
   vec4 t = texture2D(uMap, vec2((k.x + 0.5) / uSize.x, 1.0 - (k.y + 0.5) / uSize.y));
   if (k == c) return t;
   float code = floor(t.b * 25.5 + 0.5);
-  return vec4(0.0, 1.0, (10.0 + mod(code, 5.0)) / 25.5, 1.0);
+  return vec4(0.0, 1.0, (10.0 + mod(code, 5.0) + frontier(t.b) * 0.3) / 25.5, 1.0);
 }
 vec3 pal(float owner, float row) {
   return texture2D(uPalette, vec2((owner - 0.5) / 32.0, 1.0 - (row + 0.5) / 4.0)).rgb;
 }
 float same(float a, float b) { return step(abs(a - b), 0.5); }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.85); }
-float noise(vec2 p) {
+// Dois sorteios lisos por ponto, lidos de uma textura que se repete.
+vec2 noise2(vec2 p) {
   vec2 i = floor(p);
   vec2 f = p - i;
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  return texture2D(uSpots, (i + f + 0.5) / 256.0).rg;
 }
+float noise(vec2 p) { return noise2(p).r; }
 
 // O chão de cada região: duas cores em manchas e um desenho próprio.
 vec3 soil(float b, vec2 p) {
@@ -266,9 +300,13 @@ void main() {
   float kind = max(max(ter.x, ter.y), max(ter.z, ter.w));
 
   // Região: a divisa é ondulada e dissolve em cima de um passo de célula.
-  vec2 bend = vec2(noise(p * 0.8), noise(p * 0.8 + 40.0)) - 0.5;
-  vec2 far = vec2(noise(p * 2.7 + 11.0), noise(p * 2.7 + 70.0)) - 0.5;
-  float biome = mod(floor(cell(floor(p + bend * 2.6 + far * 0.9)).b * 25.5 + 0.5), 5.0);
+  float home = cell(floor(p)).b;
+  if (frontier(home) > 0.5) {
+    vec2 bend = noise2(p * 0.8) - 0.5;
+    vec2 far = noise2(p * 2.7 + 11.0) - 0.5;
+    home = cell(floor(p + bend * 2.6 + far * 0.9)).b;
+  }
+  float biome = mod(floor(home * 25.5 + 0.5), 5.0);
   vec3 color = soil(biome, p);
 
   // Dono com mais peso entre as quatro células em volta.
@@ -331,7 +369,7 @@ void main() {
     if (ice) {
       float slab = noise(floor(p * 0.55) * 3.1 + 5.0);
       vec2 r = fract(p * 0.55) - 0.5;
-      sea = mix(sea, vec3(0.92, 0.97, 1.0), step(0.72, slab) * smoothstep(0.36, 0.33, length(r * vec2(1.0, 1.25)) + (far.x + far.y) * 0.12) * step(0.97, water));
+      sea = mix(sea, vec3(0.92, 0.97, 1.0), step(0.72, slab) * smoothstep(0.36, 0.33, length(r * vec2(1.0, 1.25)) + (noise(p * 2.7 + 11.0) - 0.5) * 0.2) * step(0.97, water));
     }
     // Duas linhas de espuma acompanham a margem.
     float foam = smoothstep(0.66 + lap + aw, 0.66 + lap - aw, water);

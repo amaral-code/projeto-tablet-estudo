@@ -4,7 +4,7 @@ Só uma fase por vez. A próxima começa quando a pessoa dona do jogo pedir.
 
 | Fase | Conteúdo | Situação |
 |---|---|---|
-| **A** | terra que muda de mãos, recursos, movimento, dois botões, som, salvar | **em andamento** |
+| **A** | terra que muda de mãos, recursos, movimento, dois botões, som, salvar | **pronta, esperando teste em celular de verdade** |
 | B | personagens e animais animados | não começou |
 | C | bots com personalidade | não começou |
 | D | modos, mapas, acontecimentos | não começou |
@@ -25,6 +25,30 @@ A ordem, um commit por passo, com a mesma lista de sementes antes e depois:
 7. Som e vibração (A7).
 
 **Pronta quando,** em 160 partidas: menos de 10% dos minutos parados, média entre 9 e 12 minutos, 75% ou mais acabam antes do relógio, o herói cai no máximo uma vez a cada 2 minutos, e a partida fechada à força volta de onde parou.
+
+### Resultado
+
+160 partidas só de bots, sementes 1 a 160, 20 em cada um dos 8 mapas, iguais às da base.
+
+| Medida | Meta | Antes | Depois |
+|---|---|---|---|
+| Minutos parados depois do minuto 4 | menos de 10% | 75% | **0%** |
+| Duração média | 9 a 12 min | 15:35 | **11:36** |
+| Acabam antes do relógio | 75% ou mais | 72% | **92%** |
+| Quedas de cada herói por minuto | até 0,5 | 1,55 | **0,37** |
+| Partida fechada à força volta | sim | não | **sim** |
+| Maior sequência parada | | 5,0 min | 0,0 min |
+| Sobra de madeira, comida e moeda | | 2.154, 1.229, 1.402 | 90, 108, 625 |
+| Postos derrubados por partida | | 0 | 151 |
+| Vitórias por herói (o justo é 17%) | | 9% a 30% | 12% a 23% |
+| Cálculo de cada passo | | 0,22 ms | 0,11 ms |
+
+**O que ainda não está bom**
+
+- Só 8 em cada 100 partidas entre bots acabam por 80% do mapa. As outras acabam com a última casa de pé (85) ou pelo relógio (8).
+- Ponte quase nunca é construída: a jangada é de graça e resolve. É a primeira candidata a sair.
+- Ainda sobra moeda no fim.
+- Som medido, não ouvido. Celular de verdade não testado.
 
 ## Riscos
 

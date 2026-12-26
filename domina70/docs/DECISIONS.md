@@ -25,6 +25,9 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Bando em meia-lua atrás do herói**, nunca na frente. O que cobrir o herói (soldado, animal, árvore, construção) fica meio transparente.
 - **Sair oferece guardar primeiro.** Desistir paga o ouro proporcional ao tempo jogado, inteiro a partir dos 10 minutos, sem o prêmio da vitória. Começar outra partida encerra a guardada e paga do mesmo jeito.
 - **A partida guardada é o estado inteiro, não um resumo.** Continuar dá o mesmo resultado que nunca ter parado, passo por passo. Se uma versão nova desenhar outro mapa com a mesma semente, a partida guardada é descartada em vez de quebrar.
+- **O seu herói é desenhado por cima de quem estiver na frente dele.** Só deixar transparente não bastava: um urso branco por cima apagava o herói.
+- **Heróis mais próximos uns dos outros.** A Arqueira vencia 31% e passou a alcançar e ferir menos; Novato, Maga e Ventania usam o poder com mais frequência ou efeito. Agora todos vencem entre 12% e 23%, com margem de uns 7 pontos.
+- **Aparelho lento perde nitidez, não quadros.** Se a média passa de 24 ms por quadro, a imagem desce um degrau (80%, depois 65%) e o jogo mede de novo. Não melhorou: volta e não insiste. Nunca sobe sozinha, para a imagem não ficar mudando.
 - **Som gerado por código.** Zero arquivo para baixar e zero licença para conferir. Música em três camadas no mesmo relógio: calma, tambores na luta, tensão no fim.
 
 ## Regras do jogo

@@ -22,6 +22,7 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Dano de relíquia não acende outra relíquia**, menos nas cinco combinações. É o que impede uma corrente sem fim.
 - **Mercador** passa aos 95 segundos e para em lugares sem dono certo, em volta do meio. Vende por moeda, que sobrava. Cada compra encarece 60% só para quem comprou.
 - **Onda final:** a câmera sobe até o mapa caber na tela, o placar some e fica só o número. A tinta fica mais forte nesse momento. O ouro da partida conta a fatia pintada.
+- **Cometa e Tempestade ficaram como estavam.** Nos 91 pares pareciam fracas (11% e 14%, com uns 7 pontos de margem). Medidas de novo com 600 vezes cada, deram 16,5% e 16,7% (margem de 3), o justo para seis impérios. A versão reforçada deu 14,8% e 18,2%, dentro da margem, e não entrou.
 - **Rival tem apelido no lugar da etiqueta BOT** (pedido de 26/12, troca a regra antiga). Sai da semente: continuar a partida mantém os nomes e a revanche traz os mesmos rivais. A tela inicial diz "Você contra 5 rivais do computador": deixar alguém, ainda mais criança, acreditar que joga com gente quando não joga é risco com as lojas e com a lei. O advogado confirma junto com a privacidade.
 - **O fim por relógio não tem onda.** Pintar o mapa ali seria mentir sobre quem dominou.
 - **Partida guardada da versão antiga não abre.** O jogo avisa na tela inicial e paga em ouro o que ela já valia. Ouro, heróis e roupas não são tocados.

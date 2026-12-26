@@ -4,7 +4,7 @@ Cada partida precisa ser diferente da anterior. Só uma etapa por vez; a próxim
 
 | Etapa | Conteúdo | Situação |
 |---|---|---|
-| **1** | relíquias, combinações, onda final, mercador | **em andamento** |
+| **1** | relíquias, combinações, onda final, mercador | **pronta** em 26/12/2026; números em `BASELINE.md` |
 | 2 | ajustes nos heróis, seis novos, poder que evolui | não começou |
 | 3 | mapa vivo: terra que prospera, lugares, guardiões, acontecimentos | não começou |
 | 4 | personagens animados | não começou |

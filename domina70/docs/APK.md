@@ -1,0 +1,39 @@
+# APK de teste
+
+Serve para testar em celular de verdade. Não é publicação: não passa por loja, não precisa de conta e a assinatura é a de teste, que o próprio Android gera.
+
+## Instalar
+
+1. No celular Android, abra a conversa ou o lugar onde está o arquivo **domina80-teste.apk** e toque nele para baixar.
+2. Toque em **Abrir** na notificação do download. Se ela sumiu, abra o aplicativo **Arquivos** (ou **Meus arquivos**), entre em **Downloads** e toque no arquivo.
+3. O Android avisa que não pode instalar aplicativos dessa fonte. Toque em **Configurações**, ligue **Permitir desta fonte** e volte.
+4. Toque em **Instalar**. Se o **Play Protect** perguntar, toque em **Mais detalhes** e depois em **Instalar mesmo assim**. O aviso aparece porque o jogo ainda não está em loja nenhuma.
+5. Abra **Domina 80 (teste)**.
+6. Terminou de instalar? Volte na mesma configuração e desligue a permissão da fonte.
+
+Para tirar: segure o ícone e toque em **Desinstalar**. Isso apaga o progresso daquele celular.
+
+iPhone não instala APK. Nele, por enquanto, o teste é pelo link no navegador.
+
+## O que observar
+
+Anote o modelo do celular e quanta memória ele tem (Configurações, Sobre o telefone). Depois jogue três partidas seguidas.
+
+| O que olhar | Está bom | Me avise se |
+|---|---|---|
+| Abrir | menu em até 4 segundos | demorar mais, ou aparecer tela branca |
+| Tocar em jogar | anda em até 3 segundos | demorar mais |
+| Andar com a tela cheia de gente | liso, sem soquinhos | engasgar; diga em que minuto |
+| Qualidade em Opções | dá para jogar em Baixa, e Alta é mais bonita | a imagem mudar sozinha toda hora |
+| Bater na casa, torre e muralha **com som no alto-falante** | ouve cada golpe, a rachadura e a queda | algum golpe ficar mudo ou virar chiado |
+| Vibração | curta, no golpe e na queda | não vibrar, ou incomodar |
+| Base | dá para andar entre os terrenos sem gastar sem querer | pagar algo que não quis |
+| Bateria | olhe a porcentagem antes e depois de 15 minutos | cair mais de 6 pontos |
+| Calor | morno | queimar a mão |
+| Botão voltar | pausa a partida | fechar o jogo |
+| Sair no meio e voltar | "Continuar" do mesmo ponto | a partida sumir |
+| Terceira partida | igual à primeira | ficar mais lenta |
+
+## Gerar de novo
+
+`npm run apk`, com o SDK do Android 36 instalado e `ANDROID_HOME` apontando para ele. O arquivo sai em `android/app/build/outputs/apk/debug/app-debug.apk`.

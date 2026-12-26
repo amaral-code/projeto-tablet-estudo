@@ -1,6 +1,6 @@
 # Domina 80
 
-Jogo de conquista de território para celular na vertical. TypeScript estrito, Phaser 4, Vite. Leia `docs/V3_PLAN.md` para saber a etapa atual e `docs/DECISIONS.md` antes de mudar uma decisão.
+Jogo de conquista de território para celular na vertical. TypeScript estrito, Phaser 4, Vite. Leia `docs/HEROIS_PLAN.md` para saber a etapa atual (o `docs/V3_PLAN.md` continua valendo onde ele não contradiz) e `docs/DECISIONS.md` antes de mudar uma decisão.
 
 ## Comandos
 
@@ -13,6 +13,8 @@ npm run build
 npm run test:e2e     # joga no navegador em 390 x 844 (Playwright; rode o build antes)
 npm run simulate -- --matches 160 --vs out/antes.json   # partidas só de bots, antes e depois nas mesmas sementes
 npm run check        # tipos + testes + build, obrigatório antes de cada commit
+node tools/perf.mjs --qualidade low --lotado 200   # tempo por quadro, memória e abertura, com o processador 6x mais lento
+npm run apk          # APK de teste em android/app/build/outputs/apk/debug (precisa do SDK do Android; docs/APK.md)
 
 cd admin             # painel: leia docs/ADMIN_PLAN.md antes
 npm run check        # tipos + testes do servidor + build
@@ -33,14 +35,19 @@ npm run local        # tudo na máquina, com a entrada simulada
 | `src/ui/` | placar, dicas e telas em HTML | `sim`, `config`, `i18n` |
 | `src/services/` | salvamento, contagem anônima e o contrato dos eventos; anúncios e compras entram na fase 3 | nada |
 | `admin/` | painel privado, coletor e avisos; pacote separado, fora do jogo | só `src/services/events.ts` |
-| `tools/` | simulador e scripts | `sim`, `ai`, `config` |
+| `android/` | casca do APK de teste (Capacitor); o jogo entra pronto, de `dist/` | nada |
+| `tools/` | simulador, medidor e scripts | `sim`, `ai`, `config` |
 
 ## Regras
 
 - `src/sim/` e `src/ai/` não usam Phaser, DOM, `Math.random`, `Date` nem `Math.sin/cos/atan2/pow/exp/log`: esses variam entre aparelhos e quebram a repetição exata. Só `+ - * /` e `Math.sqrt`. O teste `tests/unit/architecture.test.ts` cobra isso.
 - As ações do jogo nascem do movimento do herói. O comando de um império é `{ dx, dy, tool, power, dash, pick, swap }`, igual para pessoa e bot. A ferramenta automática (`src/sim/arsenal.ts`) é a mesma para os dois.
 - Arte só em desenho de cartoon por código. O 3D realista foi recusado.
-- Nada treme na tela sem a pessoa ligar.
+- Nada treme na tela sem a pessoa ligar. A construção que apanha balança por um instante, e isso também desliga.
+- Peça de arte nova entra na lista de `src/render/art/atlas.ts` e é pintada quando aparece. O que fica parado no mapa vai em `src/render/scenery.ts`; o que está longe da câmera não tem imagem.
+- Nada de criar lista, função ou texto novo a cada quadro ou a cada unidade em cada passo. Mudou o desenho ou o laço das regras? Rode `tools/perf.mjs` antes e depois e anote em `docs/PERF.md`.
+- Qualidade (`src/config/quality.ts`) só muda capricho. Aviso de perigo aparece em todas.
+- Som importante precisa de pico acima de 0,2 depois do corte em 400 Hz: entra na lista de `tests/e2e/som.spec.ts`.
 - Bônus de dano, velocidade, recarga, cura e preço só se somam em `src/sim/mods.ts`. Efeito novo é um `Mod` na configuração, nunca uma condição solta.
 - Relíquia é dado em `src/config/relics.ts`: entra com família, cor, desenho em `relicIcons.ts` e uma frase de até 10 palavras em PT e EN. Dano de relíquia não acende outra relíquia, menos nas combinações.
 - Relíquia nova ou mudada só entra depois de `npm run simulate -- --matches 1200 --relics uma` (12% a 22%) e `--matches 2100 --relics pares` (nenhum par acima de 30%). Em 330 partidas o acaso engana.

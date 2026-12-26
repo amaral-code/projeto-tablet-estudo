@@ -6,10 +6,26 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 
 - **Onde mora o código.** O repositório aberto nesta sessão é o do app de estudo. O jogo ficou isolado em `domina70/`, sem tocar em nada do app, e sai de lá com histórico por `git subtree split --prefix=domina70`.
 - **Versões, conferidas em 26/12/2026.** Phaser 4.3.0, Vite 8.4.6, TypeScript 7.1.2, Vitest 5.1.2: as estáveis mais recentes. Playwright ficou em 1.63.0 porque é a versão que casa com o navegador já instalado no ambiente.
-- **Capacitor, AdMob, RevenueCat, métricas e Sentry** só entram na fase 3 ou 4, quando houver o que testar. Instalar antes só envelhece dependência.
+- **AdMob, RevenueCat e Sentry** só entram na fase 3 ou 4, quando houver o que testar. Instalar antes só envelhece dependência. O Capacitor entrou em 26/12/2026, para o APK de teste.
 
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
+
+## Heróis, etapa 1: som, bases e desempenho (26/12/2026)
+
+- **O que treme é a construção que apanha, nunca a tela.** O pedido pede "tremor leve"; a pessoa já tinha reclamado de tela tremendo. O balanço dura um instante, é só do prédio e desliga em Opções.
+- **Som de bater por material** (`sim/wear.ts` decide: madeira, pedra, torre ou muralha). O golpe da pessoa sempre soa com o da ferramenta; o da tropa sai espaçado e com tom variado, para vinte soldados não virarem chiado.
+- **Todo som importante tem um pedaço acima de 400 Hz**, porque alto-falante de celular quase não toca abaixo disso. Um teste cobra os 34.
+- **A porta abre para qualquer um que chegue.** O pedido fala no dono; na regra o vão sempre foi livre para todos. Folha fechada na cara de um rival que atravessa seria desenho mentindo.
+- **Terreno da base só aparece e só cobra de quem pode pagar tudo, ou de quem já começou.** Antes o herói pagava sem querer ao passear em casa.
+- **Bases grandes pedem mapas novos.** Sementes que deixavam cantos sem posto tentam até 16 vezes com 95% da terra alcançada e depois aceitam 92%. Os oito mapas oficiais trocaram de número pelas sementes que acertam de primeira: o desenho é o mesmo em sete deles, e a partida abre mais rápido. O mapa 30 era o único que só saía com 94% e foi trocado pelo 444.
+- **Mercador aceita um canto mais justo** quando o mapa não tem lugar folgado. Com as bases maiores, 2 de 69 mapas ficavam sem ele.
+- **Partida guardada passou ao formato 3.** O aviso explica que o mapa cresceu e paga em ouro o que ela valia. Ouro, heróis e roupas não são tocados.
+- **Imagens em folhas pintadas quando faltam,** no lugar de uma folha única com tudo. A casa neutra com máscara de cor foi avaliada e não entrou: hoje só existem as seis casas em uso, e a máscara ocuparia o mesmo ou mais.
+- **Qualidade só muda desenho.** Aviso de poder, jangada, número de dano e moeda aparecem em todas. O automático desce e nunca sobe sozinho; quem quiser escolhe.
+- **30 e 60 quadros contados em quadros inteiros da tela.** O limitador do Phaser alterna intervalos curtos e longos, e o jogo parecia tremer.
+- **O menu abre antes do mapa que fica atrás dele.** O mapa é montado em fatias curtas, com os botões já respondendo.
+- **Capacitor entrou agora, só para o APK de teste** (`android/`), sem conta, loja nem anúncio. O nome `app.domina80.teste` é provisório: o definitivo não muda depois de publicado, então espera o nome do jogo.
 
 ## Versão 3, etapa 1 (26/12/2026)
 

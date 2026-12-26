@@ -1,5 +1,38 @@
 # Medições de base
 
+## Versão 0.5.0, depois da etapa 1 dos heróis (bases maiores)
+
+1.200 partidas só de bots, sementes 1 a 1200, 150 por mapa. "Antes" são as 400 partidas da 0.4.0. Os mapas mudaram junto com as bases, então não é a mesma partida dos dois lados: é a mesma medida.
+
+| Medida | Antes (0.4.0) | Depois (0.5.0) |
+|---|---|---|
+| Duração média (meta: 9 a 13 min) | 11:23 | **10:47** |
+| A mais curta e a mais longa | 6:50 e 15:01 | 6:25 e 15:01 |
+| Partidas entre 9 e 13 min | 77% | 71% |
+| Partidas abaixo de 9 min | 6% | 15% |
+| Acabam pelo relógio (meta: até 15%) | 7% | **4%** |
+| Acabam por 80% do mapa | 10% | 5% |
+| Primeira casa cai | 6:36 | 6:12 |
+| Média do mapa mais rápido e do mais lento | 10:36 e 12:05 | 10:18 e 11:24 |
+| Minutos parados | 0% | 0% |
+
+O ritmo ficou um pouco mais rápido: a base maior abre caminho para a tropa que ataca. Continua dentro da meta nos oito mapas.
+
+### Vitórias por herói (meta: 12% a 22%, com 600 aparições ou mais)
+
+| Herói | Aparições | Vitórias | Margem | Antes, em 300 aparições |
+|---|---|---|---|---|
+| Arqueira | 900 | 18,6% | 2,5 | 21,7% |
+| Ventania | 901 | 18,3% | 2,5 | 19,6% |
+| Novato | 900 | 17,3% | 2,5 | 13,0% |
+| Demolidor | 901 | 17,1% | 2,5 | 16,3% |
+| Lenhadora | 900 | 17,0% | 2,5 | 17,4% |
+| Maga | 899 | 16,4% | 2,4 | 17,3% |
+| Domador | 899 | 14,6% | 2,3 | 12,0% |
+| Gladiador | 900 | 14,1% | 2,3 | 16,0% |
+
+Nenhum número de herói foi mexido. A medida de 4% para a Ventania, citada no pedido, não se repetiu: em 300 e em 900 aparições ela fica acima do justo (16,7%). São bots jogando; na mão de uma pessoa pode ser diferente.
+
 ## Versão 0.4.0, depois da etapa 1 da versão 3
 
 Mesmas 400 sementes da tabela de baixo, 50 por mapa, com relíquias, mercador e onda final.

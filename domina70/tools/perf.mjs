@@ -59,10 +59,28 @@ await page.waitForTimeout(400);
 t = Date.now();
 const quality = arg('qualidade', '');
 if (quality) await page.evaluate((q) => window.domina.engine.setQuality(q), quality);
-await page.evaluate(() => window.domina.app.start(1));
+const drawn = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+// Pelo botão, como uma pessoa. Desde a 0.9.0 ele mostra os rivais antes, com o mapa sendo desenhado por baixo.
+await page.evaluate(() => (window.domina.app.next ? document.querySelector('.play').click() : window.domina.app.start(1)));
 await page.waitForFunction(() => window.domina.app.state === 'playing' && document.querySelector('.hud.on'));
-await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+await drawn();
 const playMs = Date.now() - t;
+let walkMs = playMs;
+if (await page.evaluate(() => !!document.querySelector('.meet.on'))) {
+  await page.waitForTimeout(1500);
+  t = Date.now();
+  await page.evaluate(() => window.dispatchEvent(new Event('pointerdown')));
+  await page.waitForFunction(() => window.domina.app.current.match.tick > 0);
+  await drawn();
+  walkMs = Date.now() - t;
+}
+// `--abertura`: só estes tempos, para repetir e comparar.
+if (process.argv.includes('--abertura')) {
+  console.log(`menu ${openMs} ms, fundo ${backMs} ms, jogar ${playMs} ms, andar ${walkMs} ms`);
+  await browser.close();
+  server.close();
+  process.exit(0);
+}
 await slow(1);
 
 /** Avança a partida pelas regras até `sec`, com o desenho recebendo os acontecimentos. */
@@ -166,7 +184,7 @@ const frames = async (n) => {
   return { ...r, paint, garbageKb: weigh(profile.head) / 1024 / (n + 20) };
 };
 
-const out = { rotulo: arg('rotulo', 'medida'), lento: SLOW, arquivos: size, openMs, backMs, playMs, momentos: [] };
+const out = { rotulo: arg('rotulo', 'medida'), lento: SLOW, arquivos: size, openMs, backMs, playMs, walkMs, momentos: [] };
 for (const sec of [2, 240, 480]) {
   const at = await skipTo(sec);
   out.momentos.push({ ...at, ...(await frames(90)), heap: await heap() });
@@ -237,7 +255,7 @@ server.close();
 
 const n = (v, d = 1) => v.toFixed(d).replace('.', ',');
 console.log(`${out.rotulo} (processador ${SLOW} vezes mais lento)`);
-console.log(`arquivos ${n(size.raw / 1048576, 2)} MB, comprimidos ${n(size.zip / 1048576, 2)} MB | abrir ${n(openMs / 1000)} s (mapa do fundo aos ${n(backMs / 1000)} s) | jogar ${n(playMs / 1000)} s | texturas ${n(out.texturas.mb)} MB (${out.texturas.big.join(', ')}) | processo da página ${n(out.processoMb, 0)} MB`);
+console.log(`arquivos ${n(size.raw / 1048576, 2)} MB, comprimidos ${n(size.zip / 1048576, 2)} MB | abrir ${n(openMs / 1000)} s (partida pronta atrás do menu aos ${n(backMs / 1000)} s) | jogar ${n(playMs / 1000)} s | andar ${n(walkMs / 1000)} s | texturas ${n(out.texturas.mb)} MB (${out.texturas.big.join(', ')}) | processo da página ${n(out.processoMb, 0)} MB`);
 for (const k of out.momentos) {
   console.log(`  ${String(Math.round(k.sec)).padStart(3)} s, ${k.units} unidades: quadro ${n(k.frame)} ms (pior de 20: ${n(k.p95)}), regras e cena ${n(k.update)} ms, ${n(k.calls, 0)} ordens de desenho, visíveis ${k.shown}, perto da tela ${k.near}, objetos ${k.objects}, memória do código ${n(k.heap)} MB, lixo ${n(k.garbageKb, 0)} KB por quadro, pintura ${n(k.paint, 0)} ms`);
 }

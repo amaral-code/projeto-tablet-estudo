@@ -43,7 +43,9 @@ export class Vista {
   show(me: { hero: HeroId; outfit: number }, over: HTMLElement): void {
     this.me = { hero: me.hero, outfit: me.outfit };
     this.over = over;
-    this.paint();
+    // Os botões aparecem e respondem primeiro; o cenário vem no quadro seguinte.
+    if (this.done) this.paint();
+    else requestAnimationFrame(() => setTimeout(() => this.paint()));
   }
   /** Fora da tela de início a memória do desenho volta na hora. */
   hide(): void {

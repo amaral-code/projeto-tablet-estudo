@@ -1,0 +1,28 @@
+{
+  "name": "domina-conta",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Conta do jogador: entrar com Google ou com um código por e-mail, e guardar o progresso. Separado do painel.",
+  "scripts": {
+    "local": "node tools/local.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run test",
+    "game": "cd .. && VITE_CONTA_URL=http://127.0.0.1:8791 VITE_GOOGLE_CLIENT_ID=jogo-local.apps.googleusercontent.com vite build --outDir out/dist-conta --emptyOutDir",
+    "test:e2e": "playwright test --trace off"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.8",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  }
+}

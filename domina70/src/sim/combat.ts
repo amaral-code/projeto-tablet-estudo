@@ -1,5 +1,6 @@
 import { CIVS } from '../config/civs';
 import { INCOME, TICK_RATE } from '../config/balance';
+import { WEAPONS } from '../config/weapons';
 import type { SpatialGrid } from './grid';
 import { eliminate } from './match';
 import { clearSite, recountPosts } from './territory';
@@ -15,7 +16,7 @@ export function gatherHit(m: Match, u: Unit, node: ResourceNode): void {
   const e = m.empires[u.owner];
   const per = node.kind === 'stone' ? CIVS[e.civ].stonePerHit : 1;
   const amount = Math.min(node.left, per);
-  const extra = extraPick(e);
+  const extra = extraPick(e) + weaponPick(e);
   node.left -= amount;
   e[node.kind] += amount + extra;
   e.stats.gathered[node.kind] += amount + extra;
@@ -33,6 +34,12 @@ export function gatherHit(m: Match, u: Unit, node: ResourceNode): void {
     extra,
     depleted: node.left <= 0,
   });
+}
+
+/** A arma da Lenhadora rende um recurso a mais a cada tantos golpes. */
+function weaponPick(e: Match['empires'][number]): number {
+  const every = e.armed ? WEAPONS[e.hero].gatherEvery : undefined;
+  return every && ++e.picks % every === 0 ? 1 : 0;
 }
 
 export function regrow(m: Match): void {
@@ -85,6 +92,7 @@ function hurt(m: Match, target: Unit, byEmpire: number, damage: number, byUnit: 
   // No começo da arrancada nada acerta o herói.
   if (m.tick < target.safeUntil) return false;
   if (target.raft) damage *= m.cfg.move.raft.hurt;
+  if (m.tick < target.wardUntil) damage *= 1 - target.ward;
   target.hp -= damage;
   target.lastHurt = m.tick;
   target.straight = 0;

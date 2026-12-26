@@ -1,7 +1,9 @@
 import { TICK_RATE } from '../config/balance';
-import { HEROES, SPEED_PERK } from '../config/heroes';
-import { commonMods, MOD_CAP, type Mod, type Stat, type When, type Who } from '../config/mods';
+import { SPEED_PERK } from '../config/heroes';
+import { commonMods, MOD_CAP, MOD_FLOOR, type Mod, type Stat, type When, type Who } from '../config/mods';
+import { powerOf } from '../config/powers';
 import { relicMods, RELICS } from '../config/relics';
+import { WEAPONS } from '../config/weapons';
 import type { Empire, Match, Unit } from './types';
 import { onRoad, ownerAt } from './units';
 
@@ -29,6 +31,8 @@ function amount(m: Match, e: Empire, u: Unit | null, when: When): number {
       return u && u.mount >= 0 ? 1 : 0;
     case 'evolved':
       return u ? u.evolved : 0;
+    case 'learned':
+      return e.powers.length - 1;
     case 'home':
       return u && ownerAt(m, u.x, u.y) === u.owner ? 1 : 0;
     case 'wounded':
@@ -52,14 +56,18 @@ function fits(who: Who, kind: Who): boolean {
 export function bonus(m: Match, stat: Stat, e: Empire, kind: Who, u: Unit | null, site = false): number {
   // Sem funções dentro: isto roda para cada unidade em cada passo, e o que se cria aqui vira lixo.
   let sum = 0;
-  for (let i = -1; i < e.relics.length; i++) {
-    for (const k of i < 0 ? base(m) : relicMods(e.relics[i])) {
+  // Lista -1: o que vale para todos. Depois as relíquias, e por último a arma de herói.
+  const last = e.relics.length + (e.armed ? 1 : 0);
+  for (let i = -1; i < last; i++) {
+    for (const k of i < 0 ? base(m) : i < e.relics.length ? relicMods(e.relics[i]) : WEAPONS[e.hero].mods) {
       if (k.stat !== stat || !fits(k.who, kind) || (k.site && !site)) continue;
       sum += k.when ? k.add * amount(m, e, u, k.when) : k.add;
     }
   }
   const cap = MOD_CAP[stat];
-  return cap === undefined ? sum : Math.min(cap, sum);
+  if (cap !== undefined && sum > cap) return cap;
+  const floor = MOD_FLOOR[stat];
+  return floor !== undefined && sum < floor ? floor : sum;
 }
 
 /** Dano de um golpe desta unidade, com tudo somado. */
@@ -67,12 +75,12 @@ export function hitPower(m: Match, u: Unit, damage: number, site = false): numbe
   return damage * (1 + bonus(m, 'damage', m.empires[u.owner], u.kind, u, site));
 }
 
-/** Quanto mais rápido anda: soma dos bônus e, por fora, o vento da Ventania. */
+/** Quanto mais rápido anda: soma dos bônus e, por fora, o poder de correr. */
 export function pace(m: Match, u: Unit, speed: number): number {
   return speed * hasteOf(m, u.owner) * (1 + bonus(m, 'speed', m.empires[u.owner], u.kind, u));
 }
 export function hasteOf(m: Match, empire: number): number {
-  return m.tick < m.empires[empire].hasteUntil ? HEROES.ventania.amount : 1;
+  return m.tick < m.empires[empire].hasteUntil ? m.empires[empire].hasteBy : 1;
 }
 
 /** Dano em construção que não sai de um golpe: bomba e aríete. */
@@ -87,5 +95,5 @@ export function soldierCost(m: Match, empire: number): number {
 
 /** Recarga do poder em segundos. */
 export function cooldownOf(m: Match, e: Empire): number {
-  return HEROES[e.hero].cooldownSec * (1 + bonus(m, 'cooldown', e, 'hero', null));
+  return powerOf(e.power).cooldownSec * (1 + bonus(m, 'cooldown', e, 'hero', null));
 }

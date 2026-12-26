@@ -1,6 +1,7 @@
 import type { Balance, Tool } from '../config/balance';
 import type { CivId } from '../config/civs';
 import type { HeroId } from '../config/heroes';
+import type { PowerId } from '../config/powers';
 import type { ComboId, RelicId } from '../config/relics';
 import type { SpeciesId } from '../config/species';
 import type { Rng } from './rng';
@@ -24,6 +25,10 @@ export interface Command {
   tool?: Tool;
   /** Usar o poder do herói, se já estiver pronto. */
   power?: boolean;
+  /** Trocar o poder do botão por outro já achado, pela posição em `Empire.powers`. */
+  use?: number;
+  /** Pegar a arma de herói do ponto em que está parado. A tela só manda depois do anúncio. */
+  arm?: boolean;
   /** Arrancada na direção do movimento. Parado ao lado de um animal grande, monta ou desce. */
   dash?: boolean;
   /** Carta escolhida (0, 1 ou 2), quando há relíquias na mesa. */
@@ -154,6 +159,9 @@ export interface Unit {
   dashY: number;
   dashAt: number;
   safeUntil: number;
+  /** Escudo: até quando, e a parte do dano que ele segura. */
+  wardUntil: number;
+  ward: number;
   /** Para onde o herói vem andando, em média: é o que diz onde fica o "atrás" do bando. */
   headX: number;
   headY: number;
@@ -209,9 +217,16 @@ export interface Empire {
   hero: HeroId;
   outfit: number;
   fast: boolean;
-  /** Passo em que o poder fica pronto de novo, e até quando dura a pressa. */
+  /** Poder do botão e todos os que já tem, na ordem em que achou. O primeiro é o de nascença. */
+  power: PowerId;
+  powers: PowerId[];
+  /** Já pegou a arma de herói nesta partida. `picks` conta a coleta dela. */
+  armed: boolean;
+  picks: number;
+  /** Passo em que o poder fica pronto de novo, até quando dura a pressa e de quanto ela é. */
   powerAt: number;
   hasteUntil: number;
+  hasteBy: number;
   /** Poder perigoso já mirado, esperando a hora. */
   cast: Cast | null;
   /** Banquete: o bando bate mais forte até este passo. */
@@ -263,6 +278,16 @@ export interface Offer {
   until: number;
 }
 
+/** Ponto que se pega no mapa: cristal de poder, para todos, ou arma de herói, só para a pessoa. */
+export interface Orb {
+  id: number;
+  kind: 'power' | 'weapon';
+  x: number;
+  y: number;
+  /** Passo em que nasceu. */
+  at: number;
+}
+
 /** Pedaço de chão pegando fogo. */
 export interface Fire {
   empire: number;
@@ -303,6 +328,7 @@ export interface Wave {
 
 /** Área marcada no chão antes do poder valer. */
 export interface Cast {
+  power: PowerId;
   at: number;
   x: number;
   y: number;
@@ -368,8 +394,8 @@ export type SimEvent =
   | { type: 'postDown'; empire: number; by: number; site: number }
   /** Terra que perdeu o dono. */
   | { type: 'free'; empire: number; x: number; y: number; cells: number[] }
-  | { type: 'arrow'; unit: number; x: number; y: number }
-  | { type: 'aim'; empire: number; hero: HeroId; x: number; y: number; radius: number; marks: { x: number; y: number }[] }
+  | { type: 'arrow'; unit: number; x: number; y: number; power?: PowerId }
+  | { type: 'aim'; empire: number; power: PowerId; x: number; y: number; radius: number; marks: { x: number; y: number }[] }
   /** O poder pediu um alvo e não havia nenhum: nada foi gasto. */
   | { type: 'noTarget'; empire: number }
   | { type: 'dash'; empire: number; x: number; y: number; dx: number; dy: number }
@@ -381,7 +407,11 @@ export type SimEvent =
   | { type: 'ramHit'; empire: number; x: number; y: number }
   | { type: 'feast'; empire: number; x: number; y: number }
   | { type: 'evolve'; empire: number; unit: number; level: number; x: number; y: number }
-  | { type: 'power'; empire: number; hero: HeroId; x: number; y: number; radius: number }
+  | { type: 'power'; empire: number; hero: HeroId; power: PowerId; x: number; y: number; radius: number }
+  /** Pegou um cristal. `power` nulo: já tinha os cinco, então o poder só recarregou. */
+  | { type: 'orb'; empire: number; power: PowerId | null; x: number; y: number }
+  | { type: 'orbBorn'; kind: Orb['kind']; x: number; y: number }
+  | { type: 'armed'; empire: number; x: number; y: number }
   | { type: 'wrongTool'; empire: number; node: number; kind: ResourceKind }
   | { type: 'recruit'; empire: number; unit: number }
   | { type: 'hit'; unit: number; by: number; x: number; y: number; damage: number; relic?: RelicId }
@@ -426,6 +456,10 @@ export interface MatchSetup {
   choiceSec?: number;
   /** Falso tira as escolhas da partida. */
   choices?: boolean;
+  /** Falso tira os cristais da partida. */
+  orbs?: boolean;
+  /** Liga os pontos de arma de herói. Só faz sentido com uma pessoa contra o computador. */
+  weapons?: boolean;
 }
 
 export interface Match {
@@ -458,6 +492,9 @@ export interface Match {
   nextUnitId: number;
   wildRespawns: { at: number; giant: boolean }[];
   fires: Fire[];
+  orbs: Orb[];
+  /** Quando pode nascer o próximo de cada tipo, e o próximo número. */
+  orbNext: { power: number; weapon: number; id: number };
   merchant: Merchant | null;
   wave: Wave | null;
   events: SimEvent[];

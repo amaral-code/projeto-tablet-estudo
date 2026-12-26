@@ -256,6 +256,23 @@ export const BALANCE = {
       [2.05, 0.85],
     ],
   },
+  /** Cristais de poder e pontos de arma: nascem em qualquer lugar livre do mapa, sempre em lugar novo. */
+  orbs: {
+    /** Cristais no mapa ao mesmo tempo, quando aparecem e quanto demora para nascer outro. */
+    count: 12,
+    firstSec: 20,
+    againSec: 7,
+    /** A que distância o herói pega, em células. */
+    reach: 1,
+    /** Folga para posto e obra, para outro ponto e para um herói que esteja por perto. */
+    clear: 1.9,
+    apart: 9,
+    hero: 6,
+    /** Cada poder a mais faz todos voltarem mais rápido. */
+    faster: 0.05,
+    /** Pontos de arma: só para a pessoa e só contra o computador. */
+    weapon: { on: true, count: 3, firstSec: 75, againSec: 12, reach: 1.1, safeSec: 2 },
+  },
   /** Onda de cor do fim. A fatia final fica entre `floor` e 100%, conforme o que já era do vencedor. */
   wave: { sec: 4, floor: 0.8 },
   pad: {

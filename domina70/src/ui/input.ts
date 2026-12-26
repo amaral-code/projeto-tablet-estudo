@@ -12,6 +12,9 @@ export class Controls {
   /** Tecla E: usa o poder. Espaço: arrancada. Shift não, porque cinco toques abrem um aviso do Windows. */
   onPower: () => void = () => {};
   onDash: () => void = () => {};
+  /** Tecla R: põe o próximo poder no botão. Tecla M: abre o mapa inteiro. */
+  onNext: () => void = () => {};
+  onMap: () => void = () => {};
   /** Com a ferramenta automática os números não fazem nada. */
   manual = false;
   /** Muda conforme o aparelho em uso, para a dica certa aparecer. */
@@ -73,6 +76,8 @@ export class Controls {
         this.onTool(this.command.tool);
       }
       if (this.enabled && !e.repeat && e.code === 'KeyE') this.onPower();
+      if (this.enabled && !e.repeat && e.code === 'KeyR') this.onNext();
+      if (this.enabled && !e.repeat && e.code === 'KeyM') this.onMap();
       if (this.enabled && e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) this.onDash();

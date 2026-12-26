@@ -46,6 +46,10 @@ export const EVENTS = {
   combo_on: { combo: slug },
   /** Um por relíquia, no fim da partida. */
   relic_result: { relic: slug, won: flag, left: flag },
+  /** Cristal pego. `n`: quantos poderes a pessoa passou a ter. */
+  power_found: { power: slug, n: int(10) },
+  /** Carta da arma de herói na mesa, e se a pessoa quis ver o anúncio até o fim. */
+  weapon_offer: { hero: slug, got: flag },
   store_open: {},
   item_view: { item: slug },
   /** Só dinheiro de verdade. Troca de ouro do jogo não entra aqui. */

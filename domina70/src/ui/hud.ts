@@ -1,5 +1,6 @@
 import { EMPIRE_LOOKS, type EmpireLook } from '../config/empires';
 import { t } from '../i18n';
+import { powerOf, type PowerId } from '../config/powers';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { Miniature } from '../render/miniature';
 import { soldierCap } from '../sim/pads';
@@ -45,6 +46,11 @@ export class Hud {
   /** Botão do poder do herói, com a recarga em volta. */
   private readonly power = el('button', 'tool power', '<span></span><b></b><small>E</small>');
   onPower: () => void = () => {};
+  /** Os outros poderes já achados. O dedo encosta e o poder vai para o botão grande. */
+  private readonly spare = el('div', 'spare');
+  onSpare: (index: number) => void = () => {};
+  /** O mapa pequeno é um botão: abre o grande. */
+  readonly mapButton = el('button', 'to-map');
   /** Arrancada. Parado ao lado de um animal grande, vira sela. */
   private readonly dash = el('button', 'tool dash', `<span></span><small>${'\u2423'}</small>`);
   onDash: () => void = () => {};
@@ -67,7 +73,8 @@ export class Hud {
     const left = el('div', 'left');
     left.append(this.res.wood, this.res.stone, this.res.food, this.res.coin, this.res.soldier, this.res.wolf, this.relics);
     const right = el('div', 'right');
-    right.append(this.clock, this.map);
+    this.mapButton.append(this.map, el('i', '', iconSvg('map')));
+    right.append(this.clock, this.mapButton);
     const middle = el('div', 'middle');
     middle.append(this.pct, this.goal, this.hint);
     const row = el('div', 'row');
@@ -85,6 +92,12 @@ export class Hud {
       e.stopPropagation();
       this.onPower();
     });
+    this.spare.addEventListener('pointerdown', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b) return;
+      e.stopPropagation();
+      this.onSpare(Number(b.dataset.i));
+    });
     this.dash.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       this.onDash();
@@ -100,7 +113,7 @@ export class Hud {
       this.tools.set(id, b);
       this.picks.append(b);
     });
-    this.arsenal.append(this.picks, this.power, this.dash);
+    this.arsenal.append(this.picks, this.spare, this.power, this.dash);
     this.root.append(this.race, row, this.banner, this.toasts, this.arsenal);
   }
 
@@ -110,9 +123,7 @@ export class Hud {
     this.goal.textContent = t('ofGoal', { goal: Math.round(m.cfg.match.winShare * 100) });
     this.pauseButton.setAttribute('aria-label', t('pause'));
     for (const [id, b] of this.tools) b.setAttribute('aria-label', t(TOOL_TEXT[id]));
-    const { hero } = m.empires[0];
-    this.power.firstElementChild!.innerHTML = iconSvg(`p-${hero}`);
-    this.power.setAttribute('aria-label', t('usePower', { power: powerName(hero) }));
+    this.mapButton.setAttribute('aria-label', t('openMap'));
     this.toasts.replaceChildren();
     this.toastKeys.clear();
     this.hint.className = 'hint';
@@ -151,14 +162,20 @@ export class Hud {
       this.clock.classList.toggle('late', s <= 60);
     }
 
+    const kit = `${e.power}:${e.powers.join()}`;
+    if (this.last.kit !== kit) {
+      this.last.kit = kit;
+      this.showPowers(e.power, e.powers);
+    }
     const wait = Math.max(0, e.powerAt - m.tick) / TICK_RATE;
     const rest = wait > 0 ? String(Math.ceil(wait)) : '';
     if (this.last.power !== rest) {
       this.last.power = rest;
       this.power.querySelector('b')!.textContent = rest;
       this.power.classList.toggle('ready', !rest);
+      this.spare.classList.toggle('ready', !rest);
     }
-    this.power.style.setProperty('--wait', `${(wait / cooldownOf(m, e)) * 360}deg`);
+    this.power.style.setProperty('--wait', `${Math.min(1, wait / cooldownOf(m, e)) * 360}deg`);
 
     const h0 = heroOf(m, me);
     const cool = Math.max(0, h0.dashAt - m.tick) / TICK_RATE;
@@ -185,9 +202,26 @@ export class Hud {
       const s = m.sites[o.throneSite];
       if (o.alive) this.mini!.mark(o.id, s.x, s.y, o.id === me ? 9 : 7.5);
     }
+    for (const o of m.orbs) if (o.kind === 'power') this.mini!.gem(o.x, o.y, '#8A5CF0');
     if (m.merchant) this.mini!.icon('merchant', m.merchant.x, m.merchant.y, 8);
+    for (const o of m.orbs) if (o.kind === 'weapon') this.mini!.icon('weapon', o.x, o.y, 10);
     const h = heroOf(m, me);
     if (h.alive) this.mini!.dot(h.x, h.y);
+  }
+
+  /** O poder da vez no botão grande e os outros em volta, na ordem em que foram achados. */
+  private showPowers(now: PowerId, all: readonly PowerId[]): void {
+    this.power.firstElementChild!.innerHTML = iconSvg(`p-${powerOf(now).icon}`);
+    this.power.setAttribute('aria-label', t('usePower', { power: powerName(now) }));
+    this.spare.replaceChildren(
+      ...all.flatMap((id, i) => {
+        if (id === now) return [];
+        const b = el('button', 'tool', iconSvg(`p-${powerOf(id).icon}`));
+        b.dataset.i = String(i);
+        b.setAttribute('aria-label', t('usePower', { power: powerName(id) }));
+        return [b];
+      }),
+    );
   }
 
   /** Ícones pequenos; a segunda chance escurece enquanto não volta. */
@@ -241,7 +275,7 @@ export class Hud {
   }
 
   setHint(h: Hint | null): void {
-    const key = h ? h.text : '';
+    const key = h ? h.text + (h.values?.power ?? '') : '';
     if (key !== this.hintKey) {
       this.hintKey = key;
       if (h) {

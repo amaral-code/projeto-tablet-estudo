@@ -3,7 +3,9 @@ import { BALANCE, TICK_RATE } from '../../src/config/balance';
 import { BIOMES } from '../../src/config/biomes';
 import { basePads, hitWall, houseOf, raiseHouse, raiseWall, ring } from '../../src/sim/base';
 import { SPECIES, SPECIES_IDS } from '../../src/config/species';
-import { HERO_IDS, HEROES } from '../../src/config/heroes';
+import { HERO_IDS } from '../../src/config/heroes';
+import { POWER_IDS, powerOf, powersOf, type PowerKind } from '../../src/config/powers';
+import { hasteOf } from '../../src/sim/mods';
 import { attackUnit, damageSite, siege } from '../../src/sim/combat';
 import { createMatch, fingerprint, step } from '../../src/sim/match';
 import { soldierCost } from '../../src/sim/mods';
@@ -274,7 +276,13 @@ describe('herói', () => {
     for (let i = 0; i < 90 * TICK_RATE && !m.over; i++) {
       step(m, bots.map((b) => b.command(m)));
       if (i % 30) continue;
-      for (const u of m.units) if (u.alive) expect(m.map.terrain[Math.floor(u.y) * m.map.w + Math.floor(u.x)]).toBe(u.raft ? WATER : LAND);
+      for (const u of m.units) {
+        if (!u.alive) continue;
+        const ground = m.map.terrain[Math.floor(u.y) * m.map.w + Math.floor(u.x)];
+        // Embarcando ou acabando de encostar, a jangada ainda está sobre a areia: só o contrário é erro.
+        if (u.raft) expect([LAND, WATER]).toContain(ground);
+        else expect(ground).toBe(LAND);
+      }
     }
   });
 });
@@ -509,8 +517,23 @@ describe('poder do herói', () => {
   };
   const use = (m: Match) => run(m, 1, () => ({ dx: 0, dy: 0, power: true }));
 
-  it.each(HERO_IDS)('%s: tem efeito e recarrega', (hero) => {
-    const m = armed(hero);
+  it('cada herói tem cinco poderes só dele, e o primeiro já vem com ele', () => {
+    for (const h of HERO_IDS) {
+      expect(powersOf(h)).toHaveLength(5);
+      expect(armed(h).empires[0].powers).toEqual([powersOf(h)[0]]);
+      // Dentro do mesmo herói, nenhum desenho de botão se repete.
+      expect(new Set(powersOf(h).map((p) => powerOf(p).icon)).size).toBe(5);
+    }
+    expect(POWER_IDS).toHaveLength(40);
+  });
+
+  it.each(POWER_IDS)('%s: tem efeito e recarrega', (id) => {
+    const c = powerOf(id);
+    const m = armed(c.hero);
+    const e = m.empires[0];
+    e.powers = [id];
+    e.power = id;
+    e.house = 3;
     const h = heroOf(m, 0);
     const foe = wolfInTheOpen(m);
     teleport(m, 0, foe.x, foe.y + 1.6);
@@ -522,32 +545,60 @@ describe('poder do herói', () => {
     const w = m.walls[0];
     w.x = h.x - 2;
     w.y = h.y;
+    // Uma muralha própria rachada, para quem conserta.
+    const own = c.kind === 'mend' ? { ...w, id: 999, empire: 0, hp: 10, x: h.x + 1 } : null;
+    if (own) m.walls.push(own);
     const left = n.left;
+    const far = foe.y;
     const life = [foe.hp, foe.frozenUntil, w.hp];
     const events = use(m);
     const start = m.tick;
-    expect(events.some((e) => e.type === 'aim')).toBe(HEROES[hero].warns);
-    if (HEROES[hero].warns) {
+    expect(events.some((k) => k.type === 'aim')).toBe(c.warns);
+    if (c.warns) {
       // Quem vai apanhar tem meio segundo para sair: até lá nada acontece.
-      expect(events.some((e) => e.type === 'power')).toBe(false);
+      expect(events.some((k) => k.type === 'power')).toBe(false);
       expect([foe.hp, foe.frozenUntil, w.hp]).toEqual(life);
       events.push(...run(m, m.cfg.aim.sec * TICK_RATE));
     }
-    expect(events.some((e) => e.type === 'power' && e.hero === hero)).toBe(true);
-    const effect = {
-      novato: h.hp > 70,
-      lenhadora: n.left < left,
-      gladiador: foe.hp < foe.maxHp,
-      arqueira: foe.hp < foe.maxHp,
-      maga: foe.frozenUntil > m.tick + 60,
-      domador: foe.mood === 'weak' && foe.captor === 0,
-      demolidor: w.hp < w.maxHp,
-      ventania: m.empires[0].hasteUntil > m.tick,
+    expect(events.some((k) => k.type === 'power' && k.power === id && k.hero === c.hero)).toBe(true);
+    const hurt = h.hp;
+    const effect: Record<PowerKind, () => boolean> = {
+      heal: () => h.hp > 70,
+      chop: () => n.left < left,
+      blow: () => foe.hp < foe.maxHp && (!c.durationSec || foe.frozenUntil > m.tick + 20) && (!c.wreck || w.hp < w.maxHp),
+      rain: () => foe.hp < foe.maxHp,
+      befriend: () => foe.mood === 'weak' && foe.captor === 0,
+      haste: () => e.hasteUntil > m.tick && hasteOf(m, 0) === c.amount,
+      shield: () => h.wardUntil > m.tick && h.ward === c.amount,
+      call: () => e.soldiers === c.amount && hurt > 40,
+      rally: () => e.feastUntil > m.tick,
+      fire: () => m.fires.length > 0 && m.fires.every((f) => m.paths.walkable(f.x, f.y)),
+      mend: () => own!.hp > 10 && hurt > 40,
     };
-    expect(effect[hero]).toBe(true);
+    expect(effect[c.kind]()).toBe(true);
+    if (c.push) {
+      run(m, 6);
+      if (foe.alive && foe.mood !== 'weak') expect(Math.sign(foe.y - far)).toBe(-Math.sign(c.push));
+    }
     // Em recarga não solta de novo.
-    expect(use(m).some((e) => e.type === 'power')).toBe(false);
-    expect(m.empires[0].powerAt).toBe(start + HEROES[hero].cooldownSec * TICK_RATE);
+    expect(use(m).some((k) => k.type === 'power' || k.type === 'aim')).toBe(false);
+    expect(e.powerAt).toBe(start + c.cooldownSec * TICK_RATE);
+  });
+
+  it('o escudo segura parte do dano e acaba na hora', () => {
+    const m = armed('gladiador');
+    const [a, b] = [heroOf(m, 0), heroOf(m, 1)];
+    const hit = () => {
+      a.hp = a.maxHp;
+      attackUnit(m, b, a, 20);
+      return a.maxHp - a.hp;
+    };
+    expect(hit()).toBeCloseTo(20);
+    a.wardUntil = m.tick + 5;
+    a.ward = 0.6;
+    expect(hit()).toBeCloseTo(8);
+    run(m, 6);
+    expect(hit()).toBeCloseTo(20);
   });
 
   it('congelado não anda nem bate', () => {

@@ -122,6 +122,23 @@ export class Miniature {
     this.ctx.putImageData(this.image, 0, 0);
   }
 
+  /** Pontinho de cristal, para o mapa pequeno. */
+  gem(x: number, y: number, fill: string, r = 1.7): void {
+    const c = this.ctx;
+    const s = r * this.k;
+    c.beginPath();
+    c.moveTo(x * this.k, y * this.k - s * 1.25);
+    c.lineTo(x * this.k + s, y * this.k);
+    c.lineTo(x * this.k, y * this.k + s * 1.25);
+    c.lineTo(x * this.k - s, y * this.k);
+    c.closePath();
+    c.lineWidth = this.k * 0.9;
+    c.strokeStyle = '#fff';
+    c.stroke();
+    c.fillStyle = fill;
+    c.fill();
+  }
+
   /** Símbolo de um império num ponto do mapa, em células. */
   mark(empire: number, x: number, y: number, size: number): void {
     const c = this.ctx;
@@ -163,14 +180,14 @@ export class Miniature {
 }
 
 /** #RRGGBB para a ordem de bytes do ImageData (ABGR em máquina comum). */
-function pack(hex: string): number {
+export function pack(hex: string): number {
   const v = parseInt(hex.slice(1), 16);
   return ((255 << 24) | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0;
 }
 /** Mar, gelo e lava, na ordem de `water.ts`. */
-const WET = ['#1C8AB2', '#5BABD8', '#E8501F'].map(pack);
+export const WET = ['#1C8AB2', '#5BABD8', '#E8501F'].map(pack);
 /** Raso, meio e fundo. */
-const DEPTH = ['#4FC6C9', '#2A9DBE', '#1B7BA8'].map(pack);
+export const DEPTH = ['#4FC6C9', '#2A9DBE', '#1B7BA8'].map(pack);
 /** Montanha e chão de cada região, na ordem de `config/biomes.ts`. */
-const ROCK = ['#8C7258', '#C06C44', '#A9C4DE', '#5E7358', '#3A2A42', '#8A5A45'].map(pack);
-const SOIL = ['#92C660', '#F0D08A', '#E9F1F8', '#549048', '#5E4D5F', '#A9AE57'].map(pack);
+export const ROCK = ['#8C7258', '#C06C44', '#A9C4DE', '#5E7358', '#3A2A42', '#8A5A45'].map(pack);
+export const SOIL = ['#92C660', '#F0D08A', '#E9F1F8', '#549048', '#5E4D5F', '#A9AE57'].map(pack);

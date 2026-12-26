@@ -8,7 +8,7 @@ export type Stat = 'damage' | 'speed' | 'cooldown' | 'heal' | 'cost';
 /** Em quem vale. `band` é o bando (soldados e animais) e `all` soma o herói. */
 export type Who = 'hero' | 'soldier' | 'beast' | 'band' | 'all' | 'tower';
 /** Quando vale. Sem isto, sempre. */
-export type When = 'run' | 'perk' | 'road' | 'mounted' | 'feast' | 'evolved' | 'home' | 'wounded';
+export type When = 'run' | 'perk' | 'road' | 'mounted' | 'feast' | 'evolved' | 'home' | 'wounded' | 'learned';
 
 export interface Mod {
   stat: Stat;
@@ -22,6 +22,8 @@ export interface Mod {
 
 /** Tetos da soma. O poder da Ventania é poder de herói, não bônus: multiplica por fora. */
 export const MOD_CAP: Partial<Record<Stat, number>> = { speed: 0.35, damage: 0.6 };
+/** O poder nunca volta em menos da metade do tempo. */
+export const MOD_FLOOR: Partial<Record<Stat, number>> = { cooldown: -0.5 };
 
 /** O que vale para todo mundo, com ou sem relíquia. Os números continuam em `balance.ts`. */
 export function commonMods(c: Balance, perk: number): Mod[] {
@@ -32,5 +34,6 @@ export function commonMods(c: Balance, perk: number): Mod[] {
     { stat: 'speed', who: 'hero', add: c.move.mount.bonus, when: 'mounted' },
     { stat: 'damage', who: 'beast', add: c.works.evolve.damage, when: 'evolved' },
     { stat: 'damage', who: 'band', add: c.works.feast.bonus, when: 'feast' },
+    { stat: 'cooldown', who: 'hero', add: -c.orbs.faster, when: 'learned' },
   ];
 }

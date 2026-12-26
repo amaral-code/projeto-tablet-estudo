@@ -1,5 +1,6 @@
 import { EMPIRE_LOOKS } from '../config/empires';
 import { HERO_IDS, HEROES, OUTFITS, SPEED_PERK, type HeroId } from '../config/heroes';
+import { powerOf, powersOf, type PowerId } from '../config/powers';
 import { SHOP } from '../config/shop';
 import type { Wardrobe } from '../game/wardrobe';
 import { t } from '../i18n';
@@ -20,6 +21,8 @@ export class ShopScreen {
   private readonly gallery = new Gallery(EMPIRE_LOOKS[0]);
   private hero: HeroId = 'novato';
   private outfit = 0;
+  /** Poder que está explicado embaixo dos cinco. */
+  private power: PowerId = 'lanche';
   private note = '';
   private busy = false;
 
@@ -57,14 +60,26 @@ export class ShopScreen {
       const owned = w.has(hero, i);
       return `<button class="look ${i === outfit ? 'on' : ''}" data-i="${i}" aria-pressed="${i === outfit}" aria-label="${outfitName(hero, i)}">${portraitTag(hero, i)}${owned ? '' : '<i class="lock"></i>'}</button>`;
     }).join('');
+    // Os cinco poderes: tocar em um mostra o que ele faz.
+    if (powerOf(this.power).hero !== hero) this.power = powersOf(hero)[0];
+    const kit = powersOf(hero)
+      .map((p, i) => `<button data-id="${p}" class="${p === this.power ? 'on' : ''}" aria-pressed="${p === this.power}" aria-label="${powerName(p)}">${iconSvg(`p-${powerOf(p).icon}`)}${i > 0 ? `<i>${iconSvg('orb')}</i>` : ''}</button>`)
+      .join('');
     stage.innerHTML = `
       <div class="figure">${portraitTag(hero, outfit)}</div>
       <div class="about">
         <h3>${heroName(hero)}</h3>
         <small>${outfitName(hero, outfit)}</small>
-        <p class="power">${iconSvg(`p-${hero}`)}<span><b>${powerName(hero)}</b>${powerText(hero)}<em>${t('recharge', { sec: HEROES[hero].cooldownSec })}</em></span></p>
+        <div class="kit" role="group" aria-label="${t('powersOf')}">${kit}</div>
+        <p class="power"><span><b>${powerName(this.power)}</b>${powerText(this.power)}<em>${t('recharge', { sec: powerOf(this.power).cooldownSec })}. ${t(this.power === powersOf(hero)[0] ? 'powerBorn' : 'powerFound')}</em></span></p>
         <div class="looks">${looks}</div>
       </div>`;
+    for (const b of stage.querySelectorAll<HTMLButtonElement>('.kit button')) {
+      b.onclick = () => {
+        this.power = b.dataset.id as PowerId;
+        this.paint();
+      };
+    }
     for (const b of stage.querySelectorAll<HTMLButtonElement>('.look')) {
       b.onclick = () => {
         this.outfit = Number(b.dataset.i);

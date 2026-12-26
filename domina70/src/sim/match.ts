@@ -1,10 +1,11 @@
 import { BALANCE, TICK_RATE, type Balance } from '../config/balance';
-import { HEROES } from '../config/heroes';
+import { powerOf, powersOf } from '../config/powers';
 import { GIANT } from '../config/species';
 import { regrow, stepSites } from './combat';
 import { SpatialGrid } from './grid';
 import { generateMap } from './map';
 import { stepMerchant } from './merchant';
+import { stepOrbs } from './orbs';
 import { stepPads } from './pads';
 import { PathFinder } from './path';
 import { grant, stepFires, stepRelics } from './relics';
@@ -100,6 +101,8 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     nextUnitId: 1,
     wildRespawns: [],
     fires: [],
+    orbs: [],
+    orbNext: { power: ticks(cfg.orbs.firstSec), weapon: ticks(cfg.orbs.weapon.firstSec), id: 1 },
     merchant: null,
     wave: null,
     events: [],
@@ -163,6 +166,7 @@ function indexCells(m: Match): void {
 
 function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
   const hero = setup.hero ?? 'novato';
+  const [power] = powersOf(hero);
   return {
     id,
     civ: setup.civ,
@@ -171,8 +175,13 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
     outfit: setup.outfit ?? 0,
     fast: setup.fast === true,
     // O primeiro uso já vem com meia recarga: ninguém começa a partida soltando poder.
-    powerAt: Math.round(HEROES[hero].cooldownSec * 0.5 * TICK_RATE),
+    power,
+    powers: [power],
+    armed: false,
+    picks: 0,
+    powerAt: Math.round(powerOf(power).cooldownSec * 0.5 * TICK_RATE),
     hasteUntil: -1,
+    hasteBy: 1,
     cast: null,
     feastUntil: -1,
     works: {},
@@ -243,6 +252,7 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
   revive(m);
   stepRelics(m, commands);
   stepMerchant(m);
+  stepOrbs(m, commands);
   if (m.tick % 10 === 0) formUp(m);
   for (const e of m.empires) stepGuard(m, e);
   grid.rebuild(m.units);
@@ -293,6 +303,7 @@ function revive(m: Match): void {
     u.raft = 0;
     u.sail = false;
     u.kx = u.ky = 0;
+    u.wardUntil = -1;
     u.dashUntil = 0;
     u.straight = 0;
     m.events.push({ type: 'back', unit: u.id, empire: u.owner });

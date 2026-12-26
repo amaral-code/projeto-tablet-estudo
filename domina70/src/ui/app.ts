@@ -6,7 +6,8 @@ import { pack, peek, salvage, unpack } from '../game/snapshot';
 import { buzz, Sound } from '../audio/sound';
 import { SHOP } from '../config/shop';
 import { detectLang, getLang, setLang, t } from '../i18n';
-import { heroName, petName, relicName, relicText, speciesName } from '../i18n/names';
+import { heroName, petName, powerName, powerText, relicName, relicText, speciesName, weaponName } from '../i18n/names';
+import { powerOf } from '../config/powers';
 import { Wardrobe } from '../game/wardrobe';
 import { Gallery, portraitTag } from '../render/art/atlas';
 import { DemoAds } from './demo-ad';
@@ -24,10 +25,11 @@ import type { Storage } from '../services/storage';
 import { AccountScreen } from './account';
 import { autoTool } from '../sim/arsenal';
 import { mountNear } from '../sim/move';
+import { canArm, weaponAt } from '../sim/orbs';
 import { share } from '../sim/territory';
 import { worksNear, type WorkKind } from '../sim/works';
 import { wear } from '../sim/wear';
-import type { Match, SimEvent, Tool } from '../sim/types';
+import type { Match, SimEvent, Tool, Unit } from '../sim/types';
 import { heroOf } from '../sim/units';
 import type { TextId } from '../i18n';
 import { nextHint, type Hint } from './guide';
@@ -35,7 +37,9 @@ import { el, empireTag, Hud } from './hud';
 import { Controls } from './input';
 import { ResultScreen, type Outcome } from './result';
 import { RelicScreen } from './relics';
+import { MapScreen } from './map';
 import { settingsList } from './settings';
+import { WeaponScreen } from './weapon';
 
 const ME = 0;
 /** De quanto em quanto tempo a partida é guardada, em segundos. */
@@ -43,6 +47,9 @@ const KEEP_EVERY = 15;
 /** Passos entre uma escolha e outra da ferramenta automática. */
 const PICK_EVERY = 4;
 const LESSON_SEC = 20;
+/** Quanto tempo parado no ponto abre a carta da arma, em segundos, e quanto precisa se afastar para ela voltar a abrir. */
+const ARM_STILL = 0.5;
+const ARM_AWAY = 2.6;
 /** A que distância o mercador parado vira aviso, em células. */
 const MERCHANT_NEAR = 16;
 const WORK_TEXT: Record<WorkKind, TextId> = { road: 'workRoad', bridge: 'workBridge', ram: 'workRam', feast: 'workFeast', evolve: 'workEvolve' };
@@ -56,6 +63,13 @@ export class App {
   private readonly title = el('div', 'title');
   private readonly pauseBox = el('div', 'pausebox');
   private readonly relics = new RelicScreen();
+  private readonly bigMap = new MapScreen();
+  private readonly armory: WeaponScreen;
+  /** Há quanto tempo está parado no ponto da arma, e o ponto onde já disse "agora não". */
+  private armIn = 0;
+  private armNo: { x: number; y: number } | null = null;
+  /** Viu o anúncio e a arma ainda não chegou à mão: pega no próximo ponto, sem outro anúncio. */
+  private armOwed = false;
   private readonly controls: Controls;
   private readonly save;
   private readonly wardrobe: Wardrobe;
@@ -106,7 +120,11 @@ export class App {
     this.save = storage.load();
     setLang(this.save.lang ?? detectLang());
     this.wardrobe = new Wardrobe(this.save);
-    this.shop = new ShopScreen(this.wardrobe, new DemoAds(root), metrics);
+    const ads = new DemoAds(root);
+    this.shop = new ShopScreen(this.wardrobe, ads, metrics);
+    this.armory = new WeaponScreen(ads);
+    this.armory.onDone = (got) => this.armed(got, ads.demo);
+    this.bigMap.onClose = () => this.resume();
     this.shop.onChange = () => storage.save(this.save);
     stage.shakeOn = this.save.shake;
     this.sound.music = this.save.music;
@@ -124,8 +142,12 @@ export class App {
       },
     };
     account.onChange = () => this.accounts.refresh();
-    root.append(this.hud.root, this.title, this.relics.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
+    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.bigMap.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
     this.hud.pauseButton.onclick = () => this.pause();
+    this.hud.mapButton.onclick = this.controls.onMap = () => this.openMap();
+    this.hud.mapButton.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') this.openMap();
+    });
     // Com um dedo no direcional, o navegador não gera clique para o segundo: a pausa escuta o toque.
     this.hud.pauseButton.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') this.pause();
@@ -135,6 +157,11 @@ export class App {
     this.hud.onPower = this.controls.onPower = () => {
       if (!this.controls.enabled) return;
       this.controls.command.power = true;
+    };
+    this.hud.onSpare = (i) => this.usePower(i);
+    this.controls.onNext = () => {
+      const e = this.session.match.empires[ME];
+      this.controls.command.use = (e.powers.indexOf(e.power) + 1) % e.powers.length;
     };
     this.hud.onDash = this.controls.onDash = () => {
       if (this.controls.enabled) this.controls.command.dash = true;
@@ -166,7 +193,7 @@ export class App {
       this.shop.onClose = () => this.showTitle();
       this.shop.open();
     };
-    for (const box of [this.hud.pauseButton, this.title, this.relics.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root]) {
+    for (const box of [this.hud.pauseButton, this.hud.mapButton, this.title, this.relics.root, this.armory.root, this.bigMap.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root]) {
       // Toque em botão não vira joystick.
       box.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
@@ -199,6 +226,8 @@ export class App {
   private back(): boolean {
     if (this.accounts.isOpen) this.accounts.back();
     else if (this.shop.isOpen) this.shop.close();
+    else if (this.armory.isOpen) this.armory.back();
+    else if (this.bigMap.isOpen) this.bigMap.close();
     else if (this.pauseBox.classList.contains('on')) {
       if (this.playing) this.resume();
       else this.pauseBox.classList.remove('on');
@@ -268,6 +297,8 @@ export class App {
     this.hud.root.classList.remove('on');
     this.pauseBox.classList.remove('on');
     this.relics.close();
+    this.armory.drop();
+    this.bigMap.drop();
     this.stage.guide = null;
     this.stage.running = false;
     this.reveal(false);
@@ -419,6 +450,13 @@ export class App {
     this.controls.command.dash = false;
     this.controls.command.pick = undefined;
     this.controls.command.swap = false;
+    this.controls.command.use = undefined;
+    this.controls.command.arm = false;
+    this.armory.drop();
+    this.bigMap.drop();
+    this.armIn = 0;
+    this.armNo = null;
+    this.armOwed = false;
     this.hud.root.classList.toggle('finale', m.wave !== null);
     this.hud.root.classList.add('on');
     this.controls.enabled = true;
@@ -469,9 +507,79 @@ export class App {
     this.stage.running = true;
     this.controls.enabled = true;
   }
-  /** Com cartas na mesa e a partida parada, não há o que pausar. */
+  /** Com cartas, arma ou mapa na tela e a partida parada, não há o que pausar. */
   private get choosing(): boolean {
+    if (this.armory.isOpen || this.bigMap.isOpen) return true;
     return this.relics.isOpen && !this.session.match.empires[ME].offer?.until;
+  }
+
+  /** Um dos poderes pequenos: sai na hora se estiver pronto; recarregando, vai para o botão grande. */
+  private usePower(i: number): void {
+    if (!this.controls.enabled) return;
+    const m = this.session.match;
+    this.controls.command.use = i;
+    if (m.tick >= m.empires[ME].powerAt) this.controls.command.power = true;
+  }
+
+  // ------------------------------------------------------------ arma do herói e mapa inteiro
+
+  /** Congela a partida no passo em que está. */
+  private freeze(): void {
+    this.stage.running = false;
+    this.controls.enabled = false;
+    this.controls.release();
+    this.session.stop();
+    this.keep();
+  }
+
+  /** Parou no ponto da arma: a partida para e a carta abre. Disse não: só volta a abrir quem sair e voltar. */
+  private visitArmory(m: Match, hero: Unit, still: boolean, dt: number): void {
+    // A tela continua sendo desenhada com a partida parada: sem isto a carta reabria sozinha.
+    if (!this.stage.running) return;
+    if (this.armNo && (hero.x - this.armNo.x) ** 2 + (hero.y - this.armNo.y) ** 2 > ARM_AWAY * ARM_AWAY) this.armNo = null;
+    const e = m.empires[ME];
+    if (!still || this.armNo || !hero.alive || hero.raft || this.relics.isOpen || !canArm(m, e) || !weaponAt(m, hero.x, hero.y)) {
+      this.armIn = 0;
+      return;
+    }
+    this.armIn += dt;
+    if (this.armIn < ARM_STILL) return;
+    this.armIn = 0;
+    if (this.armOwed) {
+      this.controls.command.arm = true;
+      return;
+    }
+    this.freeze();
+    this.armory.open(e.hero);
+    this.teach('hintWeapon');
+  }
+  private armed(got: boolean, demo: boolean): void {
+    const m = this.session.match;
+    const { hero } = m.empires[ME];
+    this.metrics.send('weapon_offer', { hero, got });
+    if (got) {
+      this.metrics.send('ad_complete', { demo, reward: 'weapon' });
+      this.armOwed = true;
+      this.controls.command.arm = true;
+    } else {
+      const { x, y } = heroOf(m, ME);
+      this.armNo = { x, y };
+      this.hud.toast(t('weaponLater'), 'info');
+    }
+    this.resume();
+  }
+
+  private openMap(): void {
+    if (!this.playing || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
+    this.freeze();
+    this.bigMap.open(this.session, ME, this.names);
+  }
+
+  /** Marca uma dica como vista, para não voltar em partida nenhuma. */
+  private teach(id: TextId): void {
+    if (this.save.seen.includes(id)) return;
+    this.save.seen.push(id);
+    this.storage.save(this.save);
   }
 
   private resume(): void {
@@ -494,7 +602,9 @@ export class App {
     const card = el('div', 'card', `<h2>${t('paused')}</h2><button class="cta resume">${t('resume')}</button>`);
     const quit = el('button', 'plain quit', t('quit'));
     const mine = this.session.match.empires[ME].relics;
-    if (mine.length > 0) card.append(el('ul', 'relic-notes', mine.map((r) => `<li>${iconSvg(`r-${r}`)}<span><b>${relicName(r)}</b> ${relicText(r)}</span></li>`).join('')));
+    const { powers } = this.session.match.empires[ME];
+    const note = (icon: string, name: string, text: string) => `<li>${icon}<span><b>${name}</b> ${text}</span></li>`;
+    card.append(el('ul', 'relic-notes', powers.map((p) => note(iconSvg(`p-${powerOf(p).icon}`), powerName(p), powerText(p))).join('') + mine.map((r) => note(iconSvg(`r-${r}`), relicName(r), relicText(r))).join('')));
     card.append(this.settings(), quit);
     this.pauseBox.replaceChildren(card);
     this.pauseBox.classList.add('on');
@@ -577,6 +687,7 @@ export class App {
     const still = this.controls.command.dx === 0 && this.controls.command.dy === 0;
     this.hud.setDash(hero.mount >= 0 && still ? 'dismount' : still && hero.alive && !hero.raft && mountNear(m, hero) ? 'ride' : 'dash');
 
+    this.visitArmory(m, hero, still, dt);
     this.hintIn -= dt;
     if (this.hintIn <= 0) {
       this.hintIn = 0.3;
@@ -616,9 +727,9 @@ export class App {
   private learn(m: Match): void {
     const s = m.empires[ME].stats;
     const text = this.hint?.text;
-    if (text === 'hintDash' || text === 'hintRide' || text === 'hintPower') this.lesson += 0.3;
+    if (text === 'hintDash' || text === 'hintRide' || text === 'hintPower' || text === 'hintOrb' || text === 'hintWeapon') this.lesson += 0.3;
     else this.lesson = 0;
-    const used: [TextId, number][] = [['hintDash', s.dashes], ['hintRide', s.rides], ['hintPower', s.powers]];
+    const used: [TextId, number][] = [['hintDash', s.dashes], ['hintRide', s.rides], ['hintPower', s.powers], ['hintOrb', m.empires[ME].powers.length - 1]];
     const done = used.find(([id, times]) => times > 0 && !this.save.seen.includes(id))?.[0] ?? (this.lesson > LESSON_SEC ? text : null);
     if (!done) return;
     this.lesson = 0;
@@ -703,9 +814,24 @@ export class App {
         case 'power': {
           const h = heroOf(m, ME);
           if (e.empire === ME) shiver(BUZZ.power);
-          if (e.empire !== ME && e.hero === 'maga' && h.alive && h.frozenUntil > m.tick) this.hud.toast(t('frozen'), 'bad', 'gelo', 3);
+          if (e.empire !== ME && powerOf(e.power).durationSec > 0 && h.alive && h.frozenUntil > m.tick) this.hud.toast(t('frozen'), 'bad', 'gelo', 3);
           break;
         }
+        case 'orb':
+          if (e.empire !== ME) break;
+          shiver(BUZZ.built);
+          if (!e.power) this.hud.toast(t('allPowers'), 'good');
+          else {
+            this.hud.toast(t('newPower', { power: powerName(e.power), text: powerText(e.power) }), 'good', 'poder', 0, 4.2);
+            this.metrics.send('power_found', { power: e.power, n: m.empires[ME].powers.length });
+          }
+          break;
+        case 'armed':
+          if (e.empire !== ME) break;
+          this.armOwed = false;
+          shiver(BUZZ.win);
+          this.hud.toast(t('weaponGot', { name: weaponName(m.empires[ME].hero) }), 'good', 'arma', 0, 4);
+          break;
         case 'noTarget':
           if (e.empire === ME) this.hud.toast(t('noTarget'), 'info', 'alvo', 2);
           break;

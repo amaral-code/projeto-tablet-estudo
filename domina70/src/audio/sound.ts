@@ -1,6 +1,7 @@
 import { AUDIO } from '../config/audio';
 import { FIELD, JUNGLE, LAVA } from '../config/biomes';
 import { TICK_RATE } from '../config/balance';
+import { powerOf, type PowerIcon } from '../config/powers';
 import { has } from '../sim/relics';
 import type { Match, SimEvent } from '../sim/types';
 import { heroOf, onRoad } from '../sim/units';
@@ -10,6 +11,27 @@ import { beastVoice, heroVoice, hiss, noiseBuffer, SOUNDS, tone, type Out, type 
 
 /** O mesmo som não repete antes disto, em segundos. */
 const GAP: Partial<Record<SoundId, number>> = { thud: 0.06, hurt: 0.12, chop: 0.05, pick: 0.05, rustle: 0.05, gain: 0.05, bow: 0.06, claim: 0.3, coin: 0.12, recruit: 0.12, crash: 0.15, alarm: 5, swing: 0.1, zap: 0.12, pop: 0.09, fire: 0.3, bell: 3 };
+/** Som que acompanha a voz do herói em alguns poderes, e a altura dele. */
+const POWER_SOUND: Partial<Record<PowerIcon, [SoundId, number]>> = {
+  bomba: ['crash', 1],
+  empurrao: ['crash', 1.15],
+  terremoto: ['crash', 0.75],
+  foguete: ['crash', 1.3],
+  neve: ['pick', 1.3],
+  cometa: ['pick', 1.1],
+  armadilha: ['pick', 0.8],
+  vento: ['dash', 0.7],
+  rajada: ['dash', 0.6],
+  redemoinho: ['dash', 0.5],
+  folhas: ['rustle', 1],
+  giro: ['swing', 0.6],
+  manada: ['swing', 0.5],
+  panela: ['hitStone', 1.5],
+  tora: ['hitWood', 0.8],
+  machado: ['hitWood', 1.1],
+  conserto: ['hitWood', 1.3],
+  fogo: ['pop', 0.8],
+};
 /** Golpe em cada material. */
 const STRIKE: Record<Material, SoundId> = { wood: 'hitWood', stone: 'hitStone', tower: 'hitTower', wall: 'hitWall' };
 /** Escala de cinco notas que a coleta em sequência vai subindo. */
@@ -357,6 +379,12 @@ export class Sound {
         case 'merchant':
           if (e.open) far('bell', e.x, e.y);
           break;
+        case 'orb':
+          if (e.empire === me) this.play(e.power ? 'relic' : 'upgrade', { key: true });
+          break;
+        case 'armed':
+          if (e.empire === me) this.play('combo', { key: true });
+          break;
         case 'trade':
           if (e.empire === me) this.play(e.ware === 'heal' ? 'upgrade' : 'coin', { key: true });
           break;
@@ -394,10 +422,8 @@ export class Sound {
           const p = place(e.x, e.y);
           if (p.vol < 0.05 || !this.sound || !this.room(ctx.currentTime, e.empire === me)) break;
           heroVoice(this.out(Math.max(0.35, p.vol), p.pan, 1), e.hero);
-          if (e.hero === 'demolidor') this.play('crash', { vol: p.vol });
-          else if (e.hero === 'maga') this.play('pick', { vol: p.vol, pitch: 1.3 });
-          else if (e.hero === 'ventania') this.play('dash', { vol: p.vol, pitch: 0.7 });
-          else if (e.hero === 'gladiador') this.play('swing', { vol: p.vol, pitch: 0.6 });
+          const extra = POWER_SOUND[powerOf(e.power).icon];
+          if (extra) this.play(extra[0], { vol: p.vol, pitch: extra[1] });
           break;
         }
         case 'weak':

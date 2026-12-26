@@ -1,8 +1,10 @@
 import type { TextId } from '../i18n';
 import { petName, powerName } from '../i18n/names';
+import { powerOf } from '../config/powers';
 import type { IconId } from '../render/art/icons';
 import { basePads } from '../sim/base';
 import { rideable } from '../sim/move';
+import { canArm } from '../sim/orbs';
 import { soldierCost } from '../sim/mods';
 import { postCost, tameCost } from '../sim/pads';
 import { NEUTRAL, type Match, type ResourceKind, type Tool } from '../sim/types';
@@ -51,10 +53,21 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   if (weak) return { text: 'hintChoose', icon: 'wolf', at: null };
 
   const s = e.stats;
-  if (s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt && !known.includes('hintPower')) return { text: 'hintPower', icon: `p-${e.hero}`, at: null, values: { power: powerName(e.hero) }, button: 'power' };
+  if (s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt && !known.includes('hintPower')) return { text: 'hintPower', icon: `p-${powerOf(e.power).icon}`, at: null, values: { power: powerName(e.power) }, button: 'power' };
   if (s.dashes === 0 && s.postsBuilt > 1 && !known.includes('hintDash')) return { text: 'hintDash', icon: 'dash', at: null, button: 'dash' };
   const steed = s.rides === 0 && e.pets > 0 && hero.mount < 0 && !known.includes('hintRide') ? near(m.units.filter((u) => u.alive && u.owner === empire && rideable(u))) : null;
   if (steed) return { text: 'hintRide', icon: 'saddle', at: steed, values: { name: petName(steed.id) }, button: 'dash' };
+  // Pontos do mapa se ensinam quando há um por perto.
+  if (s.postsBuilt > 0) {
+    const close = (kind: 'power' | 'weapon', reach: number) => {
+      const o = near(m.orbs.filter((k) => k.kind === kind));
+      return o && (o.x - hero.x) ** 2 + (o.y - hero.y) ** 2 < reach * reach ? o : null;
+    };
+    const arm = canArm(m, e) && !known.includes('hintWeapon') ? close('weapon', 12) : null;
+    if (arm) return { text: 'hintWeapon', icon: 'weapon', at: arm };
+    const gem = e.powers.length === 1 && !known.includes('hintOrb') ? close('power', 14) : null;
+    if (gem) return { text: 'hintOrb', icon: 'orb', at: gem };
+  }
   const cost = postCost(m, empire);
   const wood = (text: TextId): Hint => ({ text: !manual || hero.tool === 'axe' ? text : 'hintAxe', icon: !manual || hero.tool === 'axe' ? 'wood' : 'axe', have: Math.min(e.wood, cost), need: cost, at: node('wood'), tool: 'axe' });
   const site = (text: TextId): Hint => ({ text, icon: 'hammer', at: near(m.sites.filter((x) => x.owner === NEUTRAL && x.kind === 'post')) });

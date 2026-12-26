@@ -68,6 +68,8 @@ export function spawnUnit(m: Match, kind: UnitKind, owner: number, x: number, y:
     dashY: 0,
     dashAt: 0,
     safeUntil: 0,
+    wardUntil: -1,
+    ward: 0,
     headX: 0,
     headY: 1,
     slot: 0,

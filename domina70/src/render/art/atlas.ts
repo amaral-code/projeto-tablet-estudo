@@ -8,6 +8,9 @@ import { RELIC_ICONS, type RelicIconId } from './relicIcons';
 import * as N from './nature';
 import { hero, merchant, soldier } from './people';
 import * as P from './pieces';
+import { POWER_ICONS, type PowerIconId } from './powerIcons';
+import { HERO_IDS } from '../../config/heroes';
+import { orb, orbRing, pedestal, weapon, WEAPON_BOX } from './weapons';
 
 /** Pixels por célula dentro do atlas. A tela mostra entre 34 e 110, então 80 fica nítido sem gastar memória. */
 export const ART = 80;
@@ -116,12 +119,21 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
       },
     },
   ];
-  for (const id of ['wood', 'stone', 'food', 'coin', 'soldier', 'wolf', 'heart', 'tower', 'skull', 'hammer', 'axe', 'house', 'wall', 'door', 'road', 'bridge', 'ram', 'feast', 'evolve'] satisfies IconId[]) {
+  for (const id of ['wood', 'stone', 'food', 'coin', 'soldier', 'wolf', 'heart', 'tower', 'skull', 'hammer', 'axe', 'house', 'wall', 'door', 'road', 'bridge', 'ram', 'feast', 'evolve', 'ad'] satisfies IconId[]) {
+    pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
+  }
+  for (const id of Object.keys(POWER_ICONS).filter((k) => k.startsWith('p-')) as PowerIconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
   for (const id of Object.keys(RELIC_ICONS) as RelicIconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
+  pieces.push(
+    { name: 'orb', box: [-0.6, -1.45, 0.6, 0], paint: orb },
+    { name: 'orbRing', box: [-0.8, -0.5, 0.8, 0.5], paint: orbRing },
+    { name: 'pedestal', box: [-1.05, -0.55, 1.05, 0.7], paint: pedestal },
+  );
+  for (const id of HERO_IDS) pieces.push({ name: `arm-${id}`, box: WEAPON_BOX, paint: (c) => weapon(c, id) });
   for (const level of [1, 2, 3]) {
     pieces.push({ name: `leaf${level}`, box: [-0.08, -1.2, 2.4, 0.5], paint: (c) => P.doorLeaf(c, level) });
     pieces.push({ name: `crack${level}`, box: [-0.75, -1.2, 0.75, 0.25], paint: (c) => P.crack(c, level) });

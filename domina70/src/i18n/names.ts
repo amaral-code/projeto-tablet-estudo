@@ -1,5 +1,7 @@
 import { BALANCE } from '../config/balance';
 import type { HeroId } from '../config/heroes';
+import type { PowerId } from '../config/powers';
+import { WEAPONS } from '../config/weapons';
 import { COMBOS, RELICS, type ComboId, type RelicId } from '../config/relics';
 import type { SpeciesId } from '../config/species';
 import { getLang } from './index';
@@ -40,35 +42,31 @@ export function speciesName(id: SpeciesId, giant: boolean): string {
 
 interface HeroText {
   name: string;
-  power: string;
-  text: string;
   looks: [string, string, string];
 }
 const HERO_TEXT: Record<'pt' | 'en', Record<HeroId, HeroText>> = {
   pt: {
-    novato: { name: 'Novato', power: 'Lanche', text: 'Recupera a sua vida e a do bando.', looks: ['Roupa de novato', 'Aventureiro', 'Cabeça de balde'] },
-    lenhadora: { name: 'Lenhadora', power: 'Machadada', text: 'Corta tudo o que está em volta de uma vez.', looks: ['Flanela vermelha', 'Flanela verde', 'Lenhadora da neve'] },
-    gladiador: { name: 'Gladiador', power: 'Giro da espada', text: 'Acerta todos os inimigos em volta.', looks: ['Arena', 'Cavaleiro de aço', 'Armadura negra'] },
-    arqueira: { name: 'Arqueira', power: 'Chuva de flechas', text: 'Acerta até 8 inimigos de longe.', looks: ['Guarda da mata', 'Caçadora do gelo', 'Sombra roxa'] },
-    maga: { name: 'Maga do Gelo', power: 'Nevasca', text: 'Congela por 3 segundos quem está perto.', looks: ['Manto azul', 'Bruxa da noite', 'Algodão-doce'] },
-    domador: { name: 'Domador', power: 'Amizade', text: 'O animal mais próximo se acalma na hora.', looks: ['Pele de lobo', 'Pele de urso', 'Pele de tigre'] },
-    demolidor: { name: 'Demolidor', power: 'Bomba', text: 'Arrebenta muralha, torre e casa.', looks: ['Capacete amarelo', 'Exército', 'Metaleiro'] },
-    ventania: { name: 'Ventania', power: 'Vento a favor', text: 'Você e o bando correm muito mais.', looks: ['Corredora do mar', 'Ninja vermelha', 'Ninja da noite'] },
+    novato: { name: 'Novato', looks: ['Roupa de novato', 'Aventureiro', 'Cabeça de balde'] },
+    lenhadora: { name: 'Lenhadora', looks: ['Flanela vermelha', 'Flanela verde', 'Lenhadora da neve'] },
+    gladiador: { name: 'Gladiador', looks: ['Arena', 'Cavaleiro de aço', 'Armadura negra'] },
+    arqueira: { name: 'Arqueira', looks: ['Guarda da mata', 'Caçadora do gelo', 'Sombra roxa'] },
+    maga: { name: 'Maga do Gelo', looks: ['Manto azul', 'Bruxa da noite', 'Algodão-doce'] },
+    domador: { name: 'Domador', looks: ['Pele de lobo', 'Pele de urso', 'Pele de tigre'] },
+    demolidor: { name: 'Demolidor', looks: ['Capacete amarelo', 'Exército', 'Metaleiro'] },
+    ventania: { name: 'Ventania', looks: ['Corredora do mar', 'Ninja vermelha', 'Ninja da noite'] },
   },
   en: {
-    novato: { name: 'Rookie', power: 'Snack', text: 'Heals you and your pack.', looks: ['Rookie clothes', 'Adventurer', 'Buckethead'] },
-    lenhadora: { name: 'Lumberjill', power: 'Big Chop', text: 'Chops everything around you at once.', looks: ['Red flannel', 'Green flannel', 'Snow lumberjill'] },
-    gladiador: { name: 'Gladiator', power: 'Sword Spin', text: 'Hits every enemy around you.', looks: ['Arena', 'Steel knight', 'Black armor'] },
-    arqueira: { name: 'Archer', power: 'Arrow Rain', text: 'Hits up to 8 enemies from afar.', looks: ['Forest guard', 'Ice hunter', 'Purple shadow'] },
-    maga: { name: 'Ice Mage', power: 'Blizzard', text: 'Freezes nearby enemies for 3 seconds.', looks: ['Blue robe', 'Night witch', 'Cotton candy'] },
-    domador: { name: 'Tamer', power: 'Friendship', text: 'The nearest animal calms down at once.', looks: ['Wolf pelt', 'Bear pelt', 'Tiger pelt'] },
-    demolidor: { name: 'Demolisher', power: 'Bomb', text: 'Blasts walls, towers and houses.', looks: ['Yellow helmet', 'Army', 'Metalhead'] },
-    ventania: { name: 'Gale', power: 'Tailwind', text: 'You and your pack run much faster.', looks: ['Sea runner', 'Red ninja', 'Night ninja'] },
+    novato: { name: 'Rookie', looks: ['Rookie clothes', 'Adventurer', 'Buckethead'] },
+    lenhadora: { name: 'Lumberjill', looks: ['Red flannel', 'Green flannel', 'Snow lumberjill'] },
+    gladiador: { name: 'Gladiator', looks: ['Arena', 'Steel knight', 'Black armor'] },
+    arqueira: { name: 'Archer', looks: ['Forest guard', 'Ice hunter', 'Purple shadow'] },
+    maga: { name: 'Ice Mage', looks: ['Blue robe', 'Night witch', 'Cotton candy'] },
+    domador: { name: 'Tamer', looks: ['Wolf pelt', 'Bear pelt', 'Tiger pelt'] },
+    demolidor: { name: 'Demolisher', looks: ['Yellow helmet', 'Army', 'Metalhead'] },
+    ventania: { name: 'Gale', looks: ['Sea runner', 'Red ninja', 'Night ninja'] },
   },
 };
 export const heroName = (id: HeroId): string => HERO_TEXT[getLang()][id].name;
-export const powerName = (id: HeroId): string => HERO_TEXT[getLang()][id].power;
-export const powerText = (id: HeroId): string => HERO_TEXT[getLang()][id].text;
 export const outfitName = (id: HeroId, outfit: number): string => HERO_TEXT[getLang()][id].looks[outfit];
 
 /** Uma frase por carta. Os números saem da configuração, para o texto nunca mentir. */
@@ -129,3 +127,115 @@ const COMBO_TEXT: Record<'pt' | 'en', Record<ComboId, [name: string, text: strin
 };
 export const comboName = (id: ComboId): string => COMBO_TEXT[getLang()][id][0];
 export const comboText = (id: ComboId): string => COMBO_TEXT[getLang()][id][1];
+
+const POWER_TEXT: Record<'pt' | 'en', Record<PowerId, [name: string, text: string]>> = {
+  pt: {
+    lanche: ['Lanche', 'Recupera a sua vida e a do bando.'],
+    panelaco: ['Panelaço', 'Bate a panela e joga todo mundo para longe.'],
+    piquenique: ['Piquenique', 'O bando come e bate mais forte.'],
+    turma: ['Chamar a turma', 'Chegam 2 soldados novos na hora.'],
+    cascadura: ['Casca dura', 'Você e o bando levam menos dano.'],
+    machadada: ['Machadada', 'Corta tudo o que está em volta de uma vez.'],
+    tora: ['Tora rolando', 'Um tronco derruba e empurra quem está perto.'],
+    casca: ['Casca de árvore', 'Você e o bando levam menos dano.'],
+    mutirao: ['Mutirão', 'Conserta as construções em volta e cura o bando.'],
+    trilha: ['Trilha aberta', 'Você e o bando correm mais.'],
+    giro: ['Giro da espada', 'Acerta todos os inimigos em volta.'],
+    grito: ['Grito de guerra', 'O bando bate mais forte.'],
+    muralha: ['Muralha de escudos', 'Você e o bando levam menos dano.'],
+    terremoto: ['Terremoto', 'Racha construções e prende quem está perto.'],
+    investida: ['Investida', 'Uma corrida curta e muito rápida.'],
+    flechas: ['Chuva de flechas', 'Acerta até 8 inimigos de longe.'],
+    flechona: ['Flechona', 'Uma flecha enorme no inimigo mais perto.'],
+    flechafogo: ['Flechas de fogo', 'Deixa fogo embaixo de até 4 inimigos.'],
+    armadilha: ['Armadilhas', 'Prende no chão quem está em volta.'],
+    passoleve: ['Passo leve', 'Você e o bando correm mais.'],
+    nevasca: ['Nevasca', 'Congela por 3 segundos quem está perto.'],
+    cometa: ['Cometa de gelo', 'Três cometas caem nos inimigos mais perto.'],
+    bolha: ['Bolha', 'Você e o bando levam menos dano.'],
+    fogofrio: ['Fogo frio', 'Um anel de fogo nasce em volta de você.'],
+    aurora: ['Aurora', 'A luz cura você e o bando.'],
+    amizade: ['Amizade', 'O animal mais próximo se acalma na hora.'],
+    uivo: ['Uivo', 'O bando bate mais forte.'],
+    mel: ['Pote de mel', 'Cura você e o bando.'],
+    manada: ['Manada', 'Os bichos atropelam e empurram quem está perto.'],
+    faro: ['Faro', 'Você e o bando correm mais.'],
+    bomba: ['Bomba', 'Arrebenta muralha, torre e casa.'],
+    rojao: ['Rojões', 'Três rojões caem nos inimigos mais perto.'],
+    polvora: ['Pólvora', 'Um anel de fogo nasce em volta de você.'],
+    reforma: ['Reforma', 'Conserta as construções em volta e cura o bando.'],
+    estouro: ['Estouro', 'Joga todo mundo para longe e racha construções.'],
+    vento: ['Vento a favor', 'Você e o bando correm muito mais.'],
+    redemoinho: ['Redemoinho', 'Puxa os inimigos para perto e machuca.'],
+    rajada: ['Rajada', 'O vento joga todo mundo para longe.'],
+    folhas: ['Folhas ao vento', 'Colhe tudo o que está em volta.'],
+    brisa: ['Brisa boa', 'Cura você e o bando.'],
+  },
+  en: {
+    lanche: ['Snack', 'Heals you and your pack.'],
+    panelaco: ['Pan Bash', 'A loud pan sends everyone flying.'],
+    piquenique: ['Picnic', 'Your pack eats and hits harder.'],
+    turma: ['Call Friends', '2 new soldiers show up at once.'],
+    cascadura: ['Tough Shell', 'You and your pack take less damage.'],
+    machadada: ['Big Chop', 'Chops everything around you at once.'],
+    tora: ['Rolling Log', 'A log knocks back everyone nearby.'],
+    casca: ['Tree Bark', 'You and your pack take less damage.'],
+    mutirao: ['Work Party', 'Repairs buildings around you and heals your pack.'],
+    trilha: ['Open Trail', 'You and your pack run faster.'],
+    giro: ['Sword Spin', 'Hits every enemy around you.'],
+    grito: ['War Cry', 'Your pack hits harder.'],
+    muralha: ['Shield Wall', 'You and your pack take less damage.'],
+    terremoto: ['Earthquake', 'Cracks buildings and pins enemies nearby.'],
+    investida: ['Charge', 'A short and very fast run.'],
+    flechas: ['Arrow Rain', 'Hits up to 8 enemies from afar.'],
+    flechona: ['Mega Arrow', 'One huge arrow at the nearest enemy.'],
+    flechafogo: ['Fire Arrows', 'Leaves fire under up to 4 enemies.'],
+    armadilha: ['Traps', 'Pins everyone around you to the ground.'],
+    passoleve: ['Light Step', 'You and your pack run faster.'],
+    nevasca: ['Blizzard', 'Freezes nearby enemies for 3 seconds.'],
+    cometa: ['Ice Comet', 'Three comets fall on the nearest enemies.'],
+    bolha: ['Bubble', 'You and your pack take less damage.'],
+    fogofrio: ['Cold Fire', 'A ring of fire rises around you.'],
+    aurora: ['Aurora', 'Light heals you and your pack.'],
+    amizade: ['Friendship', 'The nearest animal calms down at once.'],
+    uivo: ['Howl', 'Your pack hits harder.'],
+    mel: ['Honey Pot', 'Heals you and your pack.'],
+    manada: ['Stampede', 'Animals trample and push everyone nearby.'],
+    faro: ['Good Nose', 'You and your pack run faster.'],
+    bomba: ['Bomb', 'Blasts walls, towers and houses.'],
+    rojao: ['Rockets', 'Three rockets fall on the nearest enemies.'],
+    polvora: ['Gunpowder', 'A ring of fire rises around you.'],
+    reforma: ['Renovation', 'Repairs buildings around you and heals your pack.'],
+    estouro: ['Burst', 'Throws everyone back and cracks buildings.'],
+    vento: ['Tailwind', 'You and your pack run much faster.'],
+    redemoinho: ['Whirlwind', 'Pulls enemies in and hurts them.'],
+    rajada: ['Gust', 'The wind throws everyone back.'],
+    folhas: ['Leaf Storm', 'Gathers everything around you.'],
+    brisa: ['Kind Breeze', 'Heals you and your pack.'],
+  },
+};
+export const powerName = (id: PowerId): string => POWER_TEXT[getLang()][id][0];
+export const powerText = (id: PowerId): string => POWER_TEXT[getLang()][id][1];
+
+/** Nome da arma de cada herói. O que ela faz sai dos números da configuração. */
+const WEAPON_NAME: Record<'pt' | 'en', Record<HeroId, string>> = {
+  pt: { novato: 'Frigideira gigante', lenhadora: 'Machado de duas luas', gladiador: 'Espadão do trovão', arqueira: 'Arco de cristal', maga: 'Cajado da aurora', domador: 'Clava de osso', demolidor: 'Marreta meteoro', ventania: 'Lança-pipa' },
+  en: { novato: 'Giant Frying Pan', lenhadora: 'Twin Moon Axe', gladiador: 'Thunder Blade', arqueira: 'Crystal Bow', maga: 'Aurora Staff', domador: 'Bone Club', demolidor: 'Meteor Hammer', ventania: 'Kite Lance' },
+};
+export const weaponName = (id: HeroId): string => WEAPON_NAME[getLang()][id];
+/** Uma linha por bônus: "Você bate 25% mais forte". */
+export function weaponPerks(id: HeroId): string[] {
+  const pt = getLang() === 'pt';
+  const out = WEAPONS[id].mods.map((k) => {
+    const v = pc(k.add);
+    if (k.stat === 'cooldown') return pt ? `Seus poderes voltam ${v}% mais rápido` : `Your powers come back ${v}% faster`;
+    if (k.stat === 'speed') return pt ? `Você anda ${v}% mais rápido` : `You move ${v}% faster`;
+    if (k.site) return pt ? `Seu time quebra construções ${v}% mais rápido` : `Your team breaks buildings ${v}% faster`;
+    if (k.who === 'band') return pt ? `Seu bando bate ${v}% mais forte` : `Your pack hits ${v}% harder`;
+    if (k.who === 'beast') return pt ? `Seus animais batem ${v}% mais forte` : `Your animals hit ${v}% harder`;
+    return pt ? `Você bate ${v}% mais forte` : `You hit ${v}% harder`;
+  });
+  const every = WEAPONS[id].gatherEvery;
+  if (every) out.push(pt ? `1 recurso extra a cada ${every} golpes de coleta` : `1 extra resource every ${every} gathering hits`);
+  return out;
+}

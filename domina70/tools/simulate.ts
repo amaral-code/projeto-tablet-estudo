@@ -8,6 +8,7 @@
  *   --relics uma | pares    cada império recebe uma relíquia (ou um par) em rodízio, sem outras escolhas
  *   --only a+b,c+d...       estes pares em até três lugares por partida e pares quaisquer nos outros: muita amostra contra gente comum
  *   --relics nenhuma        partida sem relíquia
+ *   --armed                 com --player: a pessoa pega a arma de herói aos dois minutos
  *   --set relics.vampiro.part=0.15   número de relíquia
  *   --from 1000    primeira semente     --empires 6     --map 7 | random | oficiais     --player facil
  */
@@ -20,6 +21,7 @@ import { BALANCE, TICK_RATE } from '../src/config/balance';
 import { BOT_PROFILES, type Difficulty } from '../src/config/bots';
 import { MAPS, PHASE1 } from '../src/config/empires';
 import { HERO_IDS } from '../src/config/heroes';
+import { powersOf } from '../src/config/powers';
 import { COMBOS, COMBO_IDS, RELIC_IDS, RELICS, type RelicId } from '../src/config/relics';
 import { Bot } from '../src/ai/bot';
 import { createMatch, step } from '../src/sim/match';
@@ -31,6 +33,8 @@ interface Job {
   /** Roda os mapas que o jogo sorteia. */
   official: boolean;
   player: Difficulty | null;
+  /** O lugar da pessoa pega a arma de herói aos dois minutos. */
+  armed: boolean;
   bots: Difficulty;
   set: string;
   /** Vazio: partida de verdade, com escolhas. */
@@ -108,6 +112,10 @@ interface Result {
   /** Fatia das ilhas com dono em cada minuto, e quantos impérios ergueram posto em alguma. */
   isleAt?: number[];
   sailors?: number;
+  /** Poderes de cada império no fim, usos de cada um e o segundo em que cada império achou o segundo e o quinto. */
+  powers?: string[][];
+  used?: Record<string, number>;
+  learnAt?: number[][];
   leadChanges: number;
   firstFight: number;
   firstPost: number;
@@ -145,6 +153,8 @@ function play(seed: number, job: Job): Result {
   let walls = 0;
   const abroad = new Set<number>();
   r.isleAt = [];
+  r.used = {};
+  r.learnAt = m.empires.map(() => []);
   const isle = [...m.map.land].flatMap((l, i) => (l > 1 ? [i] : []));
   let lead = -1;
   const last = m.owner.slice();
@@ -152,6 +162,7 @@ function play(seed: number, job: Job): Result {
   const minute = 60 * TICK_RATE;
   const t0 = performance.now();
   while (!m.over) {
+    if (job.armed && m.tick === 120 * TICK_RATE) m.empires[0].armed = true;
     step(m, bots.map((b) => b.command(m)));
     const sec = m.tick / TICK_RATE;
     for (const ev of m.events) {
@@ -166,6 +177,8 @@ function play(seed: number, job: Job): Result {
         if (ev.empire === 0) r.playerOut = sec;
       }
       if (ev.type === 'built' && m.paths.landAt(m.sites[ev.site].x, m.sites[ev.site].y) > 1) abroad.add(ev.empire);
+      if (ev.type === 'power') r.used[ev.power] = (r.used[ev.power] ?? 0) + 1;
+      else if (ev.type === 'orb' && ev.power) r.learnAt[ev.empire].push(sec);
       if (ev.type === 'postDown') r.postsLost++;
       else if (ev.type === 'trade') r.tradesByWare[ev.ware] = (r.tradesByWare[ev.ware] ?? 0) + 1;
     }
@@ -204,6 +217,7 @@ function play(seed: number, job: Job): Result {
   r.share = win.cells / m.map.conquerable;
   r.hero = win.hero;
   r.relics = m.empires.map((e) => e.relics.slice());
+  r.powers = m.empires.map((e) => e.powers.slice());
   r.playerPlace = m.empires[0].place;
   const live = m.empires.filter((e) => e.alive);
   for (const g of GOODS) r.left[g] = live.reduce((a, e) => a + e[g], 0) / live.length;
@@ -271,6 +285,22 @@ function table(rs: Result[]): [string, string][] {
 }
 
 /** Vitórias por relíquia, por par ou, na partida de verdade, por quem terminou com ela. */
+/** Quem achou mais poderes viveu mais: a taxa de vitória aqui é pista, não prova. */
+function powerTable(rs: Result[]): void {
+  if (!rs[0].powers) return;
+  const found = rs.flatMap((r) => r.powers!.map((list, i) => ({ list, won: r.winner === i })));
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  console.log(`\n  poderes por império no fim: ${avg(found.map((f) => f.list.length)).toFixed(1)}; achou o primeiro em ${avg(rs.flatMap((r) => r.learnAt!.flatMap((l) => l.slice(0, 1)))).toFixed(0)} s; com os cinco: ${pct(avg(found.map((f) => (f.list.length === 5 ? 1 : 0))))}`);
+  for (const h of HERO_IDS) {
+    const line = powersOf(h).map((p) => {
+      const has = found.filter((f) => f.list.includes(p));
+      const uses = rs.reduce((a, r) => a + (r.used![p] ?? 0), 0);
+      return `${p} ${pct(avg(has.map((f) => (f.won ? 1 : 0))))} (${(uses / Math.max(1, has.length)).toFixed(1)} usos)`;
+    });
+    console.log(`  ${h}: ${line.join(', ')}`);
+  }
+}
+
 function relicTable(rs: Result[], mode: Job['relics']): void {
   if (mode === 'nenhuma' || !rs[0].relics) return;
   const count = (keys: (list: string[]) => string[]) => {
@@ -313,6 +343,7 @@ function report(rs: Result[], job: Job, before: Result[] | null): void {
   for (const r of rs) for (const h of r.heroes) by.set(h, { played: (by.get(h)?.played ?? 0) + 1, won: (by.get(h)?.won ?? 0) + (r.hero === h ? 1 : 0) });
   console.log(`\n  vitórias por herói (o justo é ${pct(1 / job.empires)}): ${HERO_IDS.filter((h) => by.has(h)).map((h) => `${h} ${pct(by.get(h)!.won / by.get(h)!.played)}`).join(', ')}`);
   relicTable(rs, job.relics);
+  powerTable(rs);
   console.log(`  lugar 0: vence ${pct(rs.filter((r) => r.winner === 0).length / rs.length)}, perde a casa em ${pct(rs.filter((r) => r.playerOut > 0).length / rs.length)}`);
   const keys = Object.keys(rs[0].stats);
   console.log(`  por partida: ${keys.map((k) => `${k} ${avg(rs.map((r) => r.stats[k])).toFixed(0)}`).join(', ')}`);
@@ -335,6 +366,7 @@ if (isMainThread) {
     bots: arg('bots', 'normal') as Difficulty,
     set: arg('set', ''),
     relics: arg('relics', '') as Job['relics'],
+    armed: process.argv.includes('--armed'),
     only: arg('only', ''),
   };
   const threads = Math.min(matches, Math.max(1, Number(arg('threads', String(availableParallelism())))));

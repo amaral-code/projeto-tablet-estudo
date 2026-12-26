@@ -1,5 +1,5 @@
 import { TICK_RATE } from '../config/balance';
-import { HEROES } from '../config/heroes';
+import { powerOf, type PowerId, type PowerKind } from '../config/powers';
 import { DIFFICULTY, type BotProfile, type Difficulty } from '../config/bots';
 import { autoTool } from '../sim/arsenal';
 import { basePads, type BasePad } from '../sim/base';
@@ -7,6 +7,7 @@ import { attackable, siege } from '../sim/combat';
 import { shopPads, type ShopPad } from '../sim/merchant';
 import { soldierCost } from '../sim/mods';
 import { mountNear } from '../sim/move';
+import { missing } from '../sim/orbs';
 import { postCost, sitePad, soldierCap, spoils, tameCost } from '../sim/pads';
 import { canSwap, comboWith } from '../sim/relics';
 import { LIKES } from '../config/relics';
@@ -16,7 +17,7 @@ import { heroOf, padOf } from '../sim/units';
 import { evolvable, ramSpots, roadTarget, worksNear, type WorkKind } from '../sim/works';
 import { NEUTRAL, RESOURCES, WARES, type Command, type Match, type ResourceKind, type Site, type Tool, type Unit } from '../sim/types';
 
-type GoalKind = 'gather' | 'build' | 'tower' | 'recruit' | 'wolf' | 'attack' | 'defend' | 'home' | 'base' | 'corner' | 'shop' | WorkKind | 'idle';
+type GoalKind = 'gather' | 'build' | 'tower' | 'recruit' | 'wolf' | 'attack' | 'defend' | 'home' | 'base' | 'corner' | 'shop' | 'orb' | WorkKind | 'idle';
 
 interface Goal {
   kind: GoalKind;
@@ -49,6 +50,10 @@ const PICK_AFTER = 40;
 const SAIL_COST = 3;
 const ISLE_WORTH = 1.5;
 const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
+
+/** Poderes que servem quase a qualquer hora, e quanto o rival espera antes de gastar a recarga com um deles. */
+const EASY_POWERS: ReadonlySet<PowerKind> = new Set(['haste', 'chop', 'call', 'rally']);
+const SPARE_SEC = 5;
 
 /**
  * Bot por valor: olha as opções, dá nota a cada uma e segue a melhor, com um pouco de variação.
@@ -141,33 +146,54 @@ export class Bot {
     const cmd = this.steer(m, hero);
     cmd.tool = this.pickTool(m, hero);
     this.hurry(m, hero, cmd);
-    if (m.tick >= e.powerAt && m.tick % 8 === 0 && this.powerHelps(m, hero)) cmd.power = true;
+    if (m.tick >= e.powerAt && m.tick % 8 === 0) {
+      // Olha os poderes que tem, cada vez a partir de um, e solta o primeiro que serve para agora. Os que ajudam
+      // sempre, como correr, esperam uns segundos: a recarga é uma só, e o de luta pode ser preciso logo.
+      const n = e.powers.length;
+      const idle = m.tick - e.powerAt > SPARE_SEC * TICK_RATE;
+      for (let k = 0; k < n && !cmd.power; k++) {
+        const i = ((m.tick >> 3) + k) % n;
+        if (!idle && EASY_POWERS.has(powerOf(e.powers[i]).kind)) continue;
+        if (!this.powerHelps(m, hero, e.powers[i])) continue;
+        cmd.use = i;
+        cmd.power = true;
+      }
+    }
     return cmd;
   }
 
-  /** O poder vale a pena agora? Cada herói tem o seu momento. */
-  private powerHelps(m: Match, hero: Unit): boolean {
-    const id = m.empires[this.empire].hero;
-    const r = HEROES[id].radius;
-    const near = (x: number, y: number, d: number) => (x - hero.x) * (x - hero.x) + (y - hero.y) * (y - hero.y) <= d * d;
-    const foes = () => m.units.filter((u) => u.alive && u.owner !== NEUTRAL && u.owner !== this.empire && near(u.x, u.y, r * 0.9)).length;
-    switch (id) {
-      case 'novato':
+  /** Este poder vale a pena agora? Cada tipo tem o seu momento. */
+  private powerHelps(m: Match, hero: Unit, id: PowerId): boolean {
+    const c = powerOf(id);
+    const e = m.empires[this.empire];
+    const near = (p: { x: number; y: number }, d = c.radius) => (p.x - hero.x) * (p.x - hero.x) + (p.y - hero.y) * (p.y - hero.y) <= d * d;
+    const foes = (d: number) => m.units.filter((u) => u.alive && u.owner !== NEUTRAL && u.owner !== this.empire && near(u, d)).length;
+    const busy = this.goal.kind === 'attack' || this.goal.kind === 'defend';
+    switch (c.kind) {
+      case 'heal':
         return hero.hp < hero.maxHp * 0.5;
-      case 'lenhadora':
-        return m.nodes.filter((n) => n.left > 2 && near(n.x, n.y, r)).length >= 3;
-      case 'gladiador':
-      case 'arqueira':
-      case 'maga':
-        return foes() >= 2;
-      case 'domador': {
+      case 'chop':
+        return m.nodes.filter((n) => n.left > 2 && near(n)).length >= 3;
+      case 'blow':
+        if (c.wreck && (m.sites.some((s) => attackable(s, this.empire) && near(s)) || m.walls.some((w) => w.empire !== this.empire && near(w, c.radius * 0.7)))) return true;
+        return c.wreck !== undefined && c.amount < 16 ? false : foes(c.radius * 0.9) >= 2;
+      case 'rain':
+      case 'fire':
+        return foes(c.radius * 0.9) >= Math.min(2, c.marks ?? 2);
+      case 'befriend': {
         const w = this.goal.kind === 'wolf' ? m.byId.get(this.goal.id) : undefined;
-        return !!w && w.alive && w.mood !== 'weak' && near(w.x, w.y, r * 0.9);
+        return !!w && w.alive && w.mood !== 'weak' && near(w, c.radius * 0.9);
       }
-      case 'demolidor':
-        return m.sites.some((s) => attackable(s, this.empire) && near(s.x, s.y, r)) || m.walls.some((w) => w.empire !== this.empire && near(w.x, w.y, r * 0.7));
-      case 'ventania':
-        return this.goal.kind === 'attack' || this.goal.kind === 'home' || this.goal.kind === 'defend';
+      case 'haste':
+        return busy || this.goal.kind === 'home';
+      case 'shield':
+        return m.tick - hero.lastHurt < TICK_RATE && foes(7) >= 1;
+      case 'call':
+        return e.soldiers + c.amount <= soldierCap(m, this.empire) || hero.hp < hero.maxHp * 0.4;
+      case 'rally':
+        return busy && e.soldiers + e.pets >= 4 && m.tick >= e.feastUntil && near(m.sites[this.goal.id], 8);
+      case 'mend':
+        return hero.hp < hero.maxHp * 0.45 || m.sites.some((s) => s.owner === this.empire && s.level > 0 && s.hp < s.maxHp * 0.6 && near(s));
     }
   }
 
@@ -224,6 +250,7 @@ export class Bot {
     if (g.kind === 'evolve') return evolvable(m, this.empire) !== null;
     if (g.kind === 'ram') return this.ramAt(m, g.id) !== null;
     if (g.kind === 'shop') return this.shopPad(m, g.id) !== null;
+    if (g.kind === 'orb') return m.orbs.some((o) => o.id === g.id);
     if (g.kind === 'wolf') {
       const w = m.byId.get(g.id);
       return !!w && w.alive && w.owner === NEUTRAL;
@@ -303,6 +330,14 @@ export class Bot {
 
     this.considerWorks(m, e, far, cost, consider);
     this.considerShop(m, hero, far, consider);
+    // Cristal de poder: vale o desvio enquanto faltar poder.
+    const lacks = missing(e).length;
+    if (lacks > 0) {
+      for (const o of m.orbs) {
+        const d = far(o.x, o.y);
+        if (o.kind === 'power' && d < 24) consider('orb', o.id, 5.4 + lacks * 0.4 - d * 0.24 - (this.enemyLand(m, o.x, o.y) ? 1.5 : 0));
+      }
+    }
 
     // Do que está precisando? Quanto falta decide quanto vale a coleta.
     const tame = tameCost(m, this.empire);
@@ -518,6 +553,10 @@ export class Bot {
       case 'shop': {
         const p = this.shopPad(m, g.id);
         return p ? { x: p.x, y: p.y, stop: 0.3 } : null;
+      }
+      case 'orb': {
+        const o = m.orbs.find((k) => k.id === g.id);
+        return o ? { x: o.x, y: o.y, stop: 0.3 } : null;
       }
       case 'feast':
       case 'evolve': {

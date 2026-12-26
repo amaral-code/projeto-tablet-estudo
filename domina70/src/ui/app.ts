@@ -84,7 +84,6 @@ export class App {
     this.wardrobe = new Wardrobe(this.save);
     this.shop = new ShopScreen(this.wardrobe, new DemoAds(root), metrics);
     this.shop.onChange = () => storage.save(this.save);
-    this.shop.onClose = () => this.showTitle();
     stage.shakeOn = this.save.shake;
     this.sound.music = this.save.music;
     this.sound.sound = this.save.sound;
@@ -121,6 +120,7 @@ export class App {
     this.result.onFresh = () => this.start();
     this.result.onShop = () => {
       this.result.hide();
+      this.shop.onClose = () => this.showTitle();
       this.shop.open();
     };
     for (const box of [this.hud.pauseButton, this.title, this.pauseBox, this.result.root, this.shop.root]) {
@@ -206,9 +206,14 @@ export class App {
     this.session.advance(0, () => {});
     for (let i = 0; i < 70 * TICK_RATE; i += 7) this.session.advance(7 / TICK_RATE, () => {});
     this.stage.open(this.session, -1);
+    this.saved = this.recall();
+    this.writeTitle();
+  }
+
+  /** Só o que está escrito por cima. Trocar de idioma ou fechar a loja não refaz o mapa do fundo. */
+  private writeTitle(): void {
     const me = this.wardrobe.loadout;
     const logo = `<h1 class="logo"><span>${GAME_NAME.word}</span><strong>${GAME_NAME.number}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
-    this.saved = this.recall();
     const back = this.saved ? peek(this.saved.match, ME) : null;
     const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : t('goalLine', { goal: BALANCE.match.winShare * 100 });
     const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><button class="lang fresh">${t('newMatch')}</button>` : `<button class="cta play">${t('play')}</button>`;
@@ -221,13 +226,14 @@ export class App {
     (this.title.querySelector('.options') as HTMLButtonElement).onclick = () => this.showOptions();
     (this.title.querySelector('.open-shop') as HTMLButtonElement).onclick = () => {
       this.title.classList.remove('on');
+      this.shop.onClose = () => this.writeTitle();
       this.shop.open();
     };
     (this.title.querySelector('.flip') as HTMLButtonElement).onclick = () => {
       setLang(getLang() === 'pt' ? 'en' : 'pt');
       this.save.lang = getLang();
       this.storage.save(this.save);
-      this.showTitle();
+      this.writeTitle();
     };
   }
 

@@ -262,3 +262,25 @@ for (const [name, w, h] of [
     }
   });
 }
+
+test('trocar de idioma e voltar da loja não refaz o mapa do fundo; a loja aberta no resultado volta ao início', async ({ page }) => {
+  const world = () => page.evaluate(() => ((window as any).same ??= (window as any).domina.app.current) === (window as any).domina.app.current);
+  expect(await world()).toBe(true);
+  await page.locator('.flip').click();
+  await expect(page.locator('.title .play')).toHaveText('Play');
+  await page.locator('.open-shop').click();
+  await page.locator('.shop .back').click();
+  await expect(page.locator('.title.on')).toBeVisible();
+  expect(await world()).toBe(true);
+  await page.evaluate(() => {
+    const a = (window as any).domina.app;
+    a.start(3);
+    a.close({ won: false, cause: 'throne', by: 1 });
+    a.finish();
+    a.result.onShop();
+  });
+  await page.locator('.shop .back').click();
+  await expect(page.locator('.title.on')).toBeVisible();
+  await expect(page.locator('.hud.on')).toHaveCount(0);
+  expect(await world()).toBe(false);
+});

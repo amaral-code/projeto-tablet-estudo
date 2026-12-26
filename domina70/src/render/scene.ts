@@ -516,13 +516,13 @@ export class Stage extends Phaser.Scene {
       const size = SCALE * pop * (u.kind === 'hero' ? 0.92 : big * (1 + u.evolved * 0.09));
       const seat = u.mount >= 0 ? this.seatOf(m, u) : 0;
       const long = v.rush > 0 ? 1 + Math.sin((v.rush / RUSH_SEC) * Math.PI) * 0.16 : 1;
-      // Ajudante ou animal de qualquer lado na frente do herói fica meio transparente.
+      // Ajudante ou animal de qualquer lado na frente do herói fica meio transparente, e o herói sai por cima dele.
       const wide = u.kind !== 'beast' ? 0.8 : u.giant ? 1.7 : 1.15;
       const covers = me !== null && me.alive && u !== me && u.rider < 0 && (u.owner === this.human || u.kind === 'beast') && y > me.y - 0.1 && y - me.y < wide + 0.7 && Math.abs(x - me.x) < wide;
-      v.alpha += ((covers ? 0.45 : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
+      v.alpha += ((covers ? 0.55 : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
       v.body
         .setPosition((x + v.lungeX * push) * CELL, (y + 0.12 - bob - hop - seat) * CELL)
-        .setDepth(depthAt(y + 0.12) + (seat ? 0.2 : 0))
+        .setDepth(depthAt(y + 0.12 + (u === me ? ABOVE : 0)) + (seat ? 0.2 : 0))
         .setAlpha(v.alpha)
         .setFlipX(u.face < 0)
         .setScale(size * (1 - breathe * 0.6) * long, (size * (1 + breathe) * (weak ? 0.84 : 1)) / long)
@@ -1225,6 +1225,8 @@ function nodeFrame(m: Match, n: ResourceNode, full: boolean): string {
 const WORK_VIEW = 9;
 const WORK_ICON: Record<WorkKind, string> = { road: 'i-road', bridge: 'i-bridge', ram: 'i-ram', feast: 'i-feast', evolve: 'i-evolve' };
 /** Quanto dura o corpo esticado da arrancada. */
+/** Quantas casas para baixo o seu herói continua desenhado por cima do que estiver na frente. */
+const ABOVE = 2.6;
 const RUSH_SEC = 0.26;
 /** Cor da onda e das faíscas de cada poder. */
 const POWER: Record<HeroId, { color: number; piece: string; count: number }> = {

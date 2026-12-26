@@ -11,6 +11,7 @@ export interface BasePad {
   door: number;
   x: number;
   y: number;
+  good: 'coin' | 'stone';
   cost: number;
   /** De 0 a 1. */
   progress: number;
@@ -45,17 +46,18 @@ export function basePads(m: Match, empire: number): BasePad[] {
   const pads: BasePad[] = [];
   if (!e.alive || !s.throne) return pads;
   if (e.house < c.throne.hp.length) {
-    pads.push({ kind: 'house', door: -1, x: s.x - c.wall.padSide, y: s.y + 0.3, cost: c.throne.costCoin[e.house - 1], progress: e.work.house });
+    pads.push({ kind: 'house', door: -1, x: s.x - c.wall.padSide, y: s.y + 0.3, good: 'coin', cost: c.throne.costCoin[e.house - 1], progress: e.work.house });
   }
   if (e.wall === 0) {
     for (let d = 0; d < 3; d++) {
-      pads.push({ kind: 'door', door: d, x: s.x + c.wall.doors[d], y: s.y + c.wall.down, cost: c.wall.costCoin[0], progress: e.work.doors[d] });
+      pads.push({ kind: 'door', door: d, x: s.x + c.wall.doors[d], y: s.y + c.wall.down, good: 'coin', cost: c.wall.costCoin, progress: e.work.doors[d] });
     }
   } else {
     const gone = missing(m, empire);
     if (e.wall < c.wall.hp.length || gone > 0) {
-      const cost = e.wall < c.wall.hp.length ? c.wall.costCoin[e.wall] : gone * 2;
-      pads.push({ kind: 'wall', door: -1, x: s.x + c.wall.padSide, y: s.y + 0.3, cost, progress: e.work.wall });
+      // Reforço e conserto saem em pedra.
+      const cost = e.wall < c.wall.hp.length ? c.wall.costStone[e.wall - 1] : gone * 2;
+      pads.push({ kind: 'wall', door: -1, x: s.x + c.wall.padSide, y: s.y + 0.3, good: 'stone', cost, progress: e.work.wall });
     }
   }
   return pads;

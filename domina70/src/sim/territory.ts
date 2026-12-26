@@ -1,4 +1,5 @@
 import { CIVS } from '../config/civs';
+import { TICK_RATE } from '../config/balance';
 import { LAND, NEUTRAL, type Match, type Site } from './types';
 
 export function claimRadius(m: Match, site: Site): number {
@@ -76,6 +77,8 @@ export function splitLand(m: Match, loser: number, winner: number, house: Site):
     }
     if (taken >= quota) {
       clearSite(m, s);
+      s.spoilBy = winner;
+      s.spoilUntil = m.tick + m.cfg.post.fallSpoilSec * TICK_RATE;
       continue;
     }
     s.owner = winner;

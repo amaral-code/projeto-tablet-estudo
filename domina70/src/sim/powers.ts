@@ -2,18 +2,52 @@ import { HEROES } from '../config/heroes';
 import { hitWall } from './base';
 import { attackable, attackUnit, damageSite, gatherHit, surrender } from './combat';
 import type { SpatialGrid } from './grid';
-import { NEUTRAL, type Match, type Unit } from './types';
-import { ticks } from './units';
+import { NEUTRAL, type Cast, type Match, type Unit } from './types';
+import { heroOf, ticks } from './units';
 
-/** O poder de cada herói. Um botão, uma recarga, um efeito que se vê na hora. */
+/** O botão do poder. O que machuca marca o chão antes e vale meio segundo depois; o resto é na hora. */
 export function usePower(m: Match, grid: SpatialGrid, u: Unit): void {
   const e = m.empires[u.owner];
   const c = HEROES[e.hero];
+  if (!c.warns) return release(m, grid, u, null);
+  const cast: Cast = { at: m.tick + ticks(m.cfg.aim.sec), x: u.x, y: u.y, radius: c.radius, marks: [] };
+  if (e.hero === 'arqueira') {
+    const foes: { o: Unit; d: number }[] = [];
+    grid.forNear(u.x, u.y, c.radius, (o, d) => {
+      if (o.owner !== u.owner && !(o.owner === NEUTRAL && o.mood === 'weak')) foes.push({ o, d });
+    });
+    // Sem ninguém por perto as flechas não saem e o poder não é gasto.
+    if (foes.length === 0) return;
+    foes.sort((a, b) => a.d - b.d || a.o.id - b.o.id);
+    cast.radius = m.cfg.aim.markRadius;
+    cast.marks = foes.slice(0, 8).map(({ o }) => ({ x: o.x, y: o.y }));
+  }
+  e.cast = cast;
+  e.powerAt = m.tick + ticks(c.cooldownSec);
+  m.events.push({ type: 'aim', empire: e.id, hero: e.hero, x: cast.x, y: cast.y, radius: cast.radius, marks: cast.marks });
+}
+
+/** Poderes mirados que chegaram na hora. */
+export function firePowers(m: Match, grid: SpatialGrid): void {
+  for (const e of m.empires) {
+    const cast = e.cast;
+    if (!cast || m.tick < cast.at) continue;
+    e.cast = null;
+    release(m, grid, heroOf(m, e.id), cast);
+    if (m.over) return;
+  }
+}
+
+function release(m: Match, grid: SpatialGrid, u: Unit, cast: Cast | null): void {
+  const e = m.empires[u.owner];
+  const c = HEROES[e.hero];
+  // O que foi mirado vale onde a marca está, mesmo que o herói tenha andado.
+  const at = cast ?? u;
   const r2 = c.radius * c.radius;
-  const near = (x: number, y: number) => (x - u.x) * (x - u.x) + (y - u.y) * (y - u.y);
+  const near = (x: number, y: number) => (x - at.x) * (x - at.x) + (y - at.y) * (y - at.y);
 
   const foes: { o: Unit; d: number }[] = [];
-  grid.forNear(u.x, u.y, c.radius, (o, d) => {
+  grid.forNear(at.x, at.y, c.radius, (o, d) => {
     if (o.owner === u.owner || (o.owner === NEUTRAL && o.mood === 'weak')) return;
     foes.push({ o, d });
   });
@@ -36,9 +70,10 @@ export function usePower(m: Match, grid: SpatialGrid, u: Unit): void {
       for (const f of foes) attackUnit(m, u, f.o, c.amount);
       break;
     case 'arqueira':
-      for (const f of foes.slice(0, 8)) {
-        m.events.push({ type: 'arrow', unit: u.id, x: f.o.x, y: f.o.y });
-        attackUnit(m, u, f.o, c.amount);
+      for (const p of cast!.marks) m.events.push({ type: 'arrow', unit: u.id, x: p.x, y: p.y });
+      for (const f of foes) {
+        const hit = cast!.marks.some((p) => (p.x - f.o.x) * (p.x - f.o.x) + (p.y - f.o.y) * (p.y - f.o.y) <= cast!.radius * cast!.radius);
+        if (hit) attackUnit(m, u, f.o, c.amount);
       }
       break;
     case 'maga':
@@ -68,6 +103,6 @@ export function usePower(m: Match, grid: SpatialGrid, u: Unit): void {
       break;
   }
   e.stats.powers++;
-  e.powerAt = m.tick + ticks(c.cooldownSec);
-  m.events.push({ type: 'power', empire: e.id, hero: e.hero, x: u.x, y: u.y, radius: Math.max(1.6, c.radius) });
+  if (!cast) e.powerAt = m.tick + ticks(c.cooldownSec);
+  m.events.push({ type: 'power', empire: e.id, hero: e.hero, x: at.x, y: at.y, radius: Math.max(1.6, c.radius) });
 }

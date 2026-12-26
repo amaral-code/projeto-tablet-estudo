@@ -9,6 +9,9 @@ import { PathFinder } from './path';
 import { Rng } from './rng';
 import { dropBase } from './base';
 import { claimAround, splitLand, recountPosts, share } from './territory';
+import { stepRams, placeSides } from './works';
+import { hitWall } from './base';
+import { firePowers } from './powers';
 import { heal, heroOf, padOf, separate, spawnUnit, stepAlly, stepHero, stepWild, ticks } from './units';
 import {
   LAND,
@@ -48,6 +51,9 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     nearBlocked: new Uint8Array(size),
     wallAt: new Int16Array(size).fill(-1),
     walls: [],
+    road: new Uint8Array(size),
+    bridges: map.bridges.map(() => false),
+    rams: [],
     sites: map.sites.map((s, id) => ({
       id,
       kind: 'post',
@@ -70,6 +76,8 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
       exposedUntil: 0,
       spoilBy: NEUTRAL,
       spoilUntil: 0,
+      side: null,
+      road: false,
     })),
     nodes: map.nodes.map((nd, id) => ({
       id,
@@ -85,7 +93,7 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     units: [],
     byId: new Map(),
     empires: [],
-    paths: new PathFinder(map.w, map.h, map.terrain, nodeAt),
+    paths: new PathFinder(map.w, map.h, map.terrain, map.water, nodeAt),
     nextUnitId: 1,
     wildRespawns: [],
     events: [],
@@ -99,6 +107,7 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     }
   }
   indexCells(m);
+  placeSides(m);
 
   // Quem começa em qual trono muda a cada partida, mesmo com o mapa igual.
   const seats = rng.shuffle(map.thrones.slice());
@@ -158,6 +167,9 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
     // O primeiro uso já vem com meia recarga: ninguém começa a partida soltando poder.
     powerAt: Math.round(HEROES[hero].cooldownSec * 0.5 * TICK_RATE),
     hasteUntil: -1,
+    cast: null,
+    feastUntil: -1,
+    works: {},
     alive: true,
     heroId: -1,
     throneSite,
@@ -193,6 +205,14 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
       coins: 0,
       looted: 0,
       heroDeaths: 0,
+      roads: 0,
+      bridges: 0,
+      rams: 0,
+      feasts: 0,
+      evolved: 0,
+      dashes: 0,
+      rides: 0,
+      rafts: 0,
     },
   };
 }
@@ -227,6 +247,9 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
     if (m.over) return;
   }
   separate(m, grid);
+  firePowers(m, grid);
+  if (m.over) return;
+  stepRams(m, (w, by, damage) => hitWall(m, w, by, damage));
   stepSites(m, grid);
   stepPads(m);
   heal(m);
@@ -249,6 +272,10 @@ function revive(m: Match): void {
     u.px = u.x;
     u.py = u.y;
     u.lastHurt = -10000;
+    u.raft = 0;
+    u.kx = u.ky = 0;
+    u.dashUntil = 0;
+    u.straight = 0;
     m.events.push({ type: 'back', unit: u.id, empire: u.owner });
   }
 }
@@ -291,6 +318,8 @@ export function eliminate(m: Match, loser: number, by: number, throne: Site): vo
   e.bestShare = Math.max(e.bestShare, share(m, loser));
   e.place = m.empires.filter((o) => o.alive).length;
   e.alive = false;
+  e.cast = null;
+  heroOf(m, loser).mount = -1;
   dropBase(m, loser);
   splitLand(m, loser, by, throne);
   for (const u of m.units) {
@@ -311,6 +340,7 @@ export function eliminate(m: Match, loser: number, by: number, throne: Site): vo
 }
 
 function setFree(u: Unit): void {
+  u.rider = -1;
   u.owner = NEUTRAL;
   u.mood = 'calm';
   u.captor = NEUTRAL;

@@ -2,6 +2,7 @@ import { CIVS } from '../config/civs';
 import { GIANT, SPECIES, type SpeciesId } from '../config/species';
 import { scheduleWild } from './match';
 import { basePads, raiseHouse, raiseWall, type BasePad } from './base';
+import { finishWork, worksNear, type Work } from './works';
 import { claimAround, recountPosts } from './territory';
 import { heroOf, padOf, spawnUnit, ticks } from './units';
 import { NEUTRAL, type Empire, type Good, type Match, type Site, type Unit } from './types';
@@ -60,6 +61,7 @@ export function stepPads(m: Match): void {
     if (!hero.alive) continue;
     if (choosePad(m, e, hero)) continue;
     if (stepBase(m, e, hero)) continue;
+    if (stepWorks(m, e, hero)) continue;
 
     const near = m.siteNear[Math.floor(hero.y) * m.map.w + Math.floor(hero.x)];
     const pad = near >= 0 ? sitePad(m, m.sites[near], e.id) : null;
@@ -116,7 +118,7 @@ function stepBase(m: Match, e: Empire, hero: Unit): boolean {
   const pad: BasePad = best;
   if (!armed(m, e, 50000 + (pad.kind === 'house' ? 0 : pad.kind === 'wall' ? 1 : 2 + pad.door))) return true;
   const sec = pad.kind === 'house' ? m.cfg.throne.buildSec : m.cfg.wall.buildSec;
-  const p = advance(m, e, 'coin', pad.cost, sec, pad.progress, pad.x, pad.y);
+  const p = advance(m, e, pad.good, pad.cost, sec, pad.progress, pad.x, pad.y);
   const done = p >= 1;
   if (pad.kind === 'house') e.work.house = done ? 0 : p;
   else if (pad.kind === 'wall') e.work.wall = done ? 0 : p;
@@ -134,6 +136,28 @@ function stepBase(m: Match, e: Empire, hero: Unit): boolean {
   }
   return true;
 }
+
+/** Estrada, ponte, aríete, banquete e evolução. */
+function stepWorks(m: Match, e: Empire, hero: Unit): boolean {
+  if (hero.vx * hero.vx + hero.vy * hero.vy > 4) return false;
+  let best: Work | null = null;
+  let bestD = 0.8 * m.cfg.pad.radius * m.cfg.pad.radius;
+  for (const w of worksNear(m, e.id, hero.x, hero.y, 1.2)) {
+    const d = (hero.x - w.x) * (hero.x - w.x) + (hero.y - w.y) * (hero.y - w.y);
+    if (d <= bestD) {
+      bestD = d;
+      best = w;
+    }
+  }
+  if (!best) return false;
+  const w: Work = best;
+  if (!armed(m, e, 60000 + KINDS.indexOf(w.kind) * 1000 + w.id)) return true;
+  const p = advance(m, e, w.good, w.cost, w.sec, e.works[w.key] ?? 0, w.x, w.y);
+  if (p >= 1) finishWork(m, e, w);
+  else if (p > 0) e.works[w.key] = p;
+  return true;
+}
+const KINDS = ['road', 'bridge', 'ram', 'feast', 'evolve'];
 
 function build(m: Match, e: Empire, site: Site, kind: 'post' | 'tower' | 'corner'): void {
   if (site.payer !== e.id) {
@@ -180,6 +204,7 @@ export function foundPost(m: Match, site: Site, empire: number): void {
   site.lastHit = -10000;
   site.exposedUntil = 0;
   site.spoilUntil = 0;
+  site.road = false;
   recountPosts(m);
 }
 

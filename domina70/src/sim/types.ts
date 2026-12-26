@@ -23,6 +23,8 @@ export interface Command {
   tool?: Tool;
   /** Usar o poder do herói, se já estiver pronto. */
   power?: boolean;
+  /** Arrancada na direção do movimento. Parado ao lado de um animal grande, monta ou desce. */
+  dash?: boolean;
 }
 export type { Tool };
 
@@ -33,6 +35,10 @@ export interface GameMap {
   terrain: Uint8Array;
   /** Região de cada célula: ver `config/biomes.ts`. */
   biome: Uint8Array;
+  /** O que é cada célula de água: ver `water.ts`. */
+  water: Uint8Array;
+  /** Lugares do rio onde cabe uma ponte, com um terreno de obra em cada margem. */
+  bridges: { cells: number[]; pads: { x: number; y: number }[] }[];
   /** Células de terra: as que contam para a porcentagem. */
   conquerable: number;
   sites: { cx: number; cy: number }[];
@@ -70,6 +76,10 @@ export interface Site {
   /** Quem derrubou o posto que havia aqui, e até quando constrói mais barato. */
   spoilBy: number;
   spoilUntil: number;
+  /** Terreno ao lado, para a estrada. Nulo quando não há espaço. */
+  side: { x: number; y: number } | null;
+  /** Já tem estrada saindo daqui. */
+  road: boolean;
 }
 
 export interface ResourceNode {
@@ -127,6 +137,29 @@ export interface Unit {
   frozenUntil: number;
   /** O que o herói leva na mão. */
   tool: Tool;
+  /** Arrancada em curso, direção, quando pode de novo e até quando não leva dano. */
+  dashUntil: number;
+  dashX: number;
+  dashY: number;
+  dashAt: number;
+  safeUntil: number;
+  /** Embalo: passos em linha reta e a direção que vinha seguindo. */
+  straight: number;
+  dirX: number;
+  dirY: number;
+  /** Empurrão que ainda resta, em células por segundo. */
+  kx: number;
+  ky: number;
+  pushAt: number;
+  /** 0 em terra, 1 embarcando, 2 na água. */
+  raft: 0 | 1 | 2;
+  shove: number;
+  /** Herói: animal montado, ou -1. Animal: herói em cima dele, ou -1. */
+  mount: number;
+  rider: number;
+  mountHits: number;
+  /** Vezes que este animal evoluiu. */
+  evolved: number;
   target: number;
   targetSite: number;
   path: number[] | null;
@@ -161,6 +194,12 @@ export interface Empire {
   /** Passo em que o poder fica pronto de novo, e até quando dura a pressa. */
   powerAt: number;
   hasteUntil: number;
+  /** Poder perigoso já mirado, esperando a hora. */
+  cast: Cast | null;
+  /** Banquete: o bando bate mais forte até este passo. */
+  feastUntil: number;
+  /** Obras pagas em parte, de 0 a 1, pela chave de `works.ts`. */
+  works: Record<string, number>;
   throneSite: number;
   wood: number;
   stone: number;
@@ -187,6 +226,28 @@ export interface Empire {
   stats: EmpireStats;
 }
 
+/** Área marcada no chão antes do poder valer. */
+export interface Cast {
+  at: number;
+  x: number;
+  y: number;
+  radius: number;
+  /** Alvos separados, quando o poder não é um círculo só. */
+  marks: { x: number; y: number }[];
+}
+
+/** Aríete batendo sozinho num trecho de muralha. */
+export interface Ram {
+  empire: number;
+  foe: number;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  hits: number;
+  nextAt: number;
+}
+
 export interface EmpireStats {
   /** Vezes que usou o poder do herói. */
   powers: number;
@@ -202,6 +263,14 @@ export interface EmpireStats {
   coins: number;
   looted: number;
   heroDeaths: number;
+  roads: number;
+  bridges: number;
+  rams: number;
+  feasts: number;
+  evolved: number;
+  dashes: number;
+  rides: number;
+  rafts: number;
 }
 
 export type EndCause = 'share' | 'time' | 'last' | 'throne';
@@ -223,6 +292,16 @@ export type SimEvent =
   /** Terra que perdeu o dono. */
   | { type: 'free'; empire: number; x: number; y: number; cells: number[] }
   | { type: 'arrow'; unit: number; x: number; y: number }
+  | { type: 'aim'; empire: number; hero: HeroId; x: number; y: number; radius: number; marks: { x: number; y: number }[] }
+  | { type: 'dash'; empire: number; x: number; y: number; dx: number; dy: number }
+  | { type: 'mount'; empire: number; unit: number; on: boolean; thrown: boolean }
+  | { type: 'raft'; empire: number; on: boolean; x: number; y: number }
+  | { type: 'road'; empire: number; site: number; cells: number[] }
+  | { type: 'bridge'; empire: number; bridge: number }
+  | { type: 'ram'; empire: number; foe: number; x: number; y: number }
+  | { type: 'ramHit'; empire: number; x: number; y: number }
+  | { type: 'feast'; empire: number; x: number; y: number }
+  | { type: 'evolve'; empire: number; unit: number; level: number; x: number; y: number }
   | { type: 'power'; empire: number; hero: HeroId; x: number; y: number; radius: number }
   | { type: 'wrongTool'; empire: number; node: number; kind: ResourceKind }
   | { type: 'recruit'; empire: number; unit: number }
@@ -270,6 +349,11 @@ export interface Match {
   /** Muralha em cada célula, ou -1. */
   wallAt: Int16Array;
   walls: Wall[];
+  /** Células com estrada. Só acelera o dono da terra. */
+  road: Uint8Array;
+  /** Pontes já erguidas, na ordem de `map.bridges`. */
+  bridges: boolean[];
+  rams: Ram[];
   sites: Site[];
   nodes: ResourceNode[];
   units: Unit[];

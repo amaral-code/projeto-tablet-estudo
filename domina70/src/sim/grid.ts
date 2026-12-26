@@ -21,7 +21,8 @@ export class SpatialGrid {
     // De trás para a frente: a leitura sai na ordem da lista, sempre igual.
     for (let i = units.length - 1; i >= 0; i--) {
       const u = units[i];
-      if (!u.alive) continue;
+      // Animal com gente em cima não é alvo: quem apanha é o herói.
+      if (!u.alive || u.rider >= 0) continue;
       const k = this.key(u.x, u.y);
       this.next[i] = this.head[k];
       this.head[k] = i;

@@ -469,7 +469,16 @@ describe('poder do herói', () => {
     w.x = h.x - 2;
     w.y = h.y;
     const left = n.left;
+    const life = [foe.hp, foe.frozenUntil, w.hp];
     const events = use(m);
+    const start = m.tick;
+    expect(events.some((e) => e.type === 'aim')).toBe(HEROES[hero].warns);
+    if (HEROES[hero].warns) {
+      // Quem vai apanhar tem meio segundo para sair: até lá nada acontece.
+      expect(events.some((e) => e.type === 'power')).toBe(false);
+      expect([foe.hp, foe.frozenUntil, w.hp]).toEqual(life);
+      events.push(...run(m, m.cfg.aim.sec * TICK_RATE));
+    }
     expect(events.some((e) => e.type === 'power' && e.hero === hero)).toBe(true);
     const effect = {
       novato: h.hp > 70,
@@ -484,7 +493,7 @@ describe('poder do herói', () => {
     expect(effect[hero]).toBe(true);
     // Em recarga não solta de novo.
     expect(use(m).some((e) => e.type === 'power')).toBe(false);
-    expect(m.empires[0].powerAt).toBe(m.tick - 1 + HEROES[hero].cooldownSec * TICK_RATE);
+    expect(m.empires[0].powerAt).toBe(start + HEROES[hero].cooldownSec * TICK_RATE);
   });
 
   it('congelado não anda nem bate', () => {
@@ -492,6 +501,7 @@ describe('poder do herói', () => {
     const foe = heroOf(m, 1);
     teleport(m, 1, heroOf(m, 0).x + 2, heroOf(m, 0).y);
     use(m);
+    run(m, m.cfg.aim.sec * TICK_RATE);
     const x = foe.x;
     for (let i = 0; i < 30; i++) step(m, [undefined, { dx: 1, dy: 0 }]);
     expect(foe.x).toBeCloseTo(x, 1);

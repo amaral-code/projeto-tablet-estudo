@@ -11,7 +11,7 @@ import { heroOf } from '../sim/units';
 import { buildAtlas, paintHeroes, type Atlas } from './art/atlas';
 import { Effects, Label, Pool, SCALE } from './fx';
 import { CELL, Ground } from './ground';
-import { ICE, MAGMA, waterKinds } from './water';
+import { ICE, MAGMA, waterKinds } from '../sim/water';
 
 /** Quanto do mapa cabe na tela: células na largura (celular) e na altura (computador). */
 const VIEW = { across: 11.5, down: 16 };

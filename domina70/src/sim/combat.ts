@@ -3,6 +3,7 @@ import { INCOME, TICK_RATE } from '../config/balance';
 import type { SpatialGrid } from './grid';
 import { eliminate } from './match';
 import { clearSite, recountPosts } from './territory';
+import { dismount, land, pushBack } from './move';
 import { ticks } from './units';
 import { NEUTRAL, type Good, type Match, type ResourceNode, type Site, type Unit } from './types';
 
@@ -48,6 +49,7 @@ export function attackUnit(m: Match, by: Unit, target: Unit, damage: number): vo
     target.hp -= damage;
     target.lastHurt = m.tick;
     m.events.push({ type: 'hit', unit: target.id, by: by.id, x: by.x, y: by.y, damage });
+    pushBack(m, by, target, damage);
     if (target.hp <= target.maxHp * m.cfg.beast.weakAt) surrender(m, target, by);
     else {
       target.mood = 'angry';
@@ -57,12 +59,18 @@ export function attackUnit(m: Match, by: Unit, target: Unit, damage: number): vo
     return;
   }
   hurt(m, target, by.owner, damage, by.id, by.x, by.y);
+  pushBack(m, by, target, damage);
 }
 
 function hurt(m: Match, target: Unit, byEmpire: number, damage: number, byUnit: number, x: number, y: number): void {
+  // No começo da arrancada nada acerta o herói.
+  if (m.tick < target.safeUntil) return;
+  if (target.raft) damage *= m.cfg.move.raft.hurt;
   target.hp -= damage;
   target.lastHurt = m.tick;
+  target.straight = 0;
   m.events.push({ type: 'hit', unit: target.id, by: byUnit, x, y, damage });
+  if (target.mount >= 0 && ++target.mountHits >= m.cfg.move.mount.hits) dismount(m, target, true);
   if (target.hp <= 0) knockOut(m, target, byEmpire);
 }
 
@@ -75,6 +83,9 @@ export function knockOut(m: Match, u: Unit, by: number): void {
   const e = m.empires[u.owner];
   let returns = false;
   if (u.kind === 'hero') {
+    dismount(m, u, true);
+    land(m, u);
+    e.cast = null;
     u.reviveAt = m.tick + ticks(m.cfg.hero.respawnSec);
     e.stats.heroDeaths++;
     returns = true;

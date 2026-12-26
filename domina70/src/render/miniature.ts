@@ -1,7 +1,7 @@
 import type { EmpireLook } from '../config/empires';
 import type { GameMap } from '../sim/types';
 import { SYMBOLS, INK } from './art/icons';
-import { waterKinds } from './water';
+import { waterKinds } from '../sim/water';
 
 /** Pinta o mapa inteiro pequeno, com a mesma borda lisa do jogo. Serve ao minimapa e ao replay final. */
 export class Miniature {

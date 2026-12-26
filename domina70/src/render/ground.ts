@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { EmpireLook } from '../config/empires';
 import { LAND, NEUTRAL, WATER, type Match } from '../sim/types';
 import { buildSymbolStrip } from './art/atlas';
-import { waterKinds } from './water';
+import { waterKinds } from '../sim/water';
 
 /** Unidades do mundo do Phaser por célula. */
 export const CELL = 64;

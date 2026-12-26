@@ -18,15 +18,19 @@ export interface Species {
   tameCost: number;
   huntFood: number;
   huntCoin: number;
+  /** Pesado empurra leve. */
+  weight: number;
+  /** Dá para montar mesmo sem ser gigante. */
+  ride: boolean;
 }
 
 export const SPECIES: Record<SpeciesId, Species> = {
-  lobo: { biome: 'campo', hp: 55, damage: 7, attackEverySec: 0.55, speed: 7, wildSpeed: 3.4, wildDamage: 4, radius: 0.34, reach: 0.95, tameCost: 6, huntFood: 8, huntCoin: 6 },
-  escorpiao: { biome: 'deserto', hp: 85, damage: 11, attackEverySec: 0.8, speed: 6, wildSpeed: 3, wildDamage: 6, radius: 0.4, reach: 1.05, tameCost: 9, huntFood: 6, huntCoin: 11 },
-  urso: { biome: 'neve', hp: 140, damage: 15, attackEverySec: 0.95, speed: 5.9, wildSpeed: 3.1, wildDamage: 8, radius: 0.46, reach: 1.05, tameCost: 13, huntFood: 16, huntCoin: 10 },
-  aranha: { biome: 'selva', hp: 60, damage: 8, attackEverySec: 0.55, speed: 6.8, wildSpeed: 3.7, wildDamage: 4, radius: 0.38, reach: 1, tameCost: 8, huntFood: 6, huntCoin: 9 },
-  dragao: { biome: 'vulcao', hp: 110, damage: 14, attackEverySec: 0.8, speed: 6.5, wildSpeed: 3.3, wildDamage: 7, radius: 0.42, reach: 1.15, tameCost: 14, huntFood: 9, huntCoin: 16 },
+  lobo: { biome: 'campo', hp: 55, damage: 7, attackEverySec: 0.55, speed: 7, wildSpeed: 3.4, wildDamage: 4, radius: 0.34, reach: 0.95, tameCost: 6, huntFood: 8, huntCoin: 6, weight: 1, ride: false },
+  escorpiao: { biome: 'deserto', hp: 85, damage: 11, attackEverySec: 0.8, speed: 6, wildSpeed: 3, wildDamage: 6, radius: 0.4, reach: 1.05, tameCost: 9, huntFood: 6, huntCoin: 11, weight: 1.6, ride: false },
+  urso: { biome: 'neve', hp: 140, damage: 15, attackEverySec: 0.95, speed: 5.9, wildSpeed: 3.1, wildDamage: 8, radius: 0.46, reach: 1.05, tameCost: 13, huntFood: 16, huntCoin: 10, weight: 2.8, ride: true },
+  aranha: { biome: 'selva', hp: 60, damage: 8, attackEverySec: 0.55, speed: 6.8, wildSpeed: 3.7, wildDamage: 4, radius: 0.38, reach: 1, tameCost: 8, huntFood: 6, huntCoin: 9, weight: 1.1, ride: false },
+  dragao: { biome: 'vulcao', hp: 110, damage: 14, attackEverySec: 0.8, speed: 6.5, wildSpeed: 3.3, wildDamage: 7, radius: 0.42, reach: 1.15, tameCost: 14, huntFood: 9, huntCoin: 16, weight: 1.8, ride: false },
 };
 
 /** O gigante de cada região: difícil de vencer, caro de domar e muito mais forte. */
-export const GIANT = { size: 1.75, hp: 4, damage: 2.1, reach: 1.45, tameCost: 4, huntFood: 3, huntCoin: 6, respawnSec: 150 };
+export const GIANT = { size: 1.75, hp: 4, damage: 2.1, reach: 1.45, tameCost: 4, huntFood: 3, huntCoin: 6, weight: 4, respawnSec: 150 };

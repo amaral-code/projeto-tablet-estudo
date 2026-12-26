@@ -1,4 +1,9 @@
-import { LAND } from './types';
+import { LAND, WATER } from './types';
+import { MAGMA } from './water';
+
+/** Quanto a mais custa cada célula de água de jangada, e o tempo de embarcar. */
+const RAFT_COST = 1.3;
+const BOARD_COST = 4;
 
 /** Busca de caminho A* na grade, com 8 direções e sem cortar canto. Reaproveita a memória entre buscas. */
 export class PathFinder {
@@ -12,6 +17,8 @@ export class PathFinder {
   private run = 0;
   /** Água, montanha e muralha: não passa. A muralha muda durante a partida. */
   readonly blocked: Uint8Array;
+  /** Água e gelo: passa quem está de jangada. */
+  readonly float: Uint8Array;
   /** Construções: dá para mirar nelas, mas o caminho desvia. */
   readonly building: Uint8Array;
 
@@ -19,11 +26,14 @@ export class PathFinder {
     private readonly w: number,
     private readonly h: number,
     terrain: Uint8Array,
+    water: Uint8Array,
     private readonly nodeAt: Int16Array,
   ) {
     const n = w * h;
     this.blocked = new Uint8Array(n);
     for (let i = 0; i < n; i++) this.blocked[i] = terrain[i] === LAND ? 0 : 1;
+    this.float = new Uint8Array(n);
+    for (let i = 0; i < n; i++) this.float[i] = terrain[i] === WATER && water[i] !== MAGMA ? 1 : 0;
     this.building = new Uint8Array(n);
     this.g = new Float64Array(n);
     this.f = new Float64Array(n);
@@ -58,10 +68,11 @@ export class PathFinder {
     return true;
   }
 
-  /** Lista de células do início ao destino, ou null se não há caminho. */
-  find(sx: number, sy: number, tx: number, ty: number): number[] | null {
-    const { w, h, blocked, building, g, f, from, stamp, closed } = this;
-    const start = this.nearestLand(sx, sy);
+  /** Lista de células do início ao destino, ou null se não há caminho. Com `raft`, a água também conta. */
+  find(sx: number, sy: number, tx: number, ty: number, raft = false): number[] | null {
+    const { w, h, blocked, float, building, g, f, from, stamp, closed } = this;
+    const here = Math.floor(sy) * w + Math.floor(sx);
+    const start = raft && float[here] ? here : this.nearestLand(sx, sy);
     const goal = this.nearestLand(tx, ty);
     if (start < 0 || goal < 0) return null;
     if (start === goal) return [goal];
@@ -92,10 +103,16 @@ export class PathFinder {
           const ny = cy + dy;
           if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
           const n = ny * w + nx;
-          if (blocked[n] || closed[n] === run) continue;
+          const wet = raft && float[n] === 1;
+          if ((blocked[n] && !wet) || closed[n] === run) continue;
           const diagonal = dx !== 0 && dy !== 0;
-          if (diagonal && (blocked[cy * w + nx] || blocked[ny * w + cx])) continue;
-          const cost = g[c] + (diagonal ? 1.41421356 : 1) + (this.nodeAt[n] >= 0 ? 3 : 0) + (building[n] ? 9 : 0);
+          if (diagonal) {
+            const a = cy * w + nx;
+            const b = ny * w + cx;
+            if ((blocked[a] && !(raft && float[a])) || (blocked[b] && !(raft && float[b]))) continue;
+          }
+          const cost =
+            g[c] + (diagonal ? 1.41421356 : 1) + (this.nodeAt[n] >= 0 ? 3 : 0) + (building[n] ? 9 : 0) + (wet ? RAFT_COST + (float[c] ? 0 : BOARD_COST) : 0);
           if (stamp[n] === run && cost >= g[n]) continue;
           stamp[n] = run;
           g[n] = cost;

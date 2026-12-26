@@ -1,5 +1,5 @@
 import { LAVA, SNOW } from '../config/biomes';
-import { WATER, type GameMap } from '../sim/types';
+import { WATER, type GameMap } from './types';
 
 export const SEA = 0;
 export const ICE = 1;
@@ -7,9 +7,9 @@ export const MAGMA = 2;
 
 /**
  * Cada lago é uma coisa só: água, gelo ou lava, conforme a região onde está a maior parte dele.
- * O que encosta na borda do mapa é mar, sempre de água. É só aparência: na regra nada disso se atravessa.
+ * O que encosta na borda do mapa é mar, sempre de água. Água e gelo se atravessam de jangada; lava, nunca.
  */
-export function waterKinds(map: GameMap): Uint8Array {
+export function waterKinds(map: Pick<GameMap, 'w' | 'h' | 'terrain' | 'biome'>): Uint8Array {
   const { w, h, terrain, biome } = map;
   const kind = new Uint8Array(w * h);
   const seen = new Uint8Array(w * h);

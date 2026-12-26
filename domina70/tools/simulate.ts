@@ -4,6 +4,7 @@
  *   npm run simulate -- --matches 160                       resumo no terminal
  *   npm run simulate -- --matches 64 --json out/antes.json  guarda para comparar
  *   npm run simulate -- --matches 64 --vs out/antes.json    mostra antes e depois
+ *   --set post.hp=300,throne.hp.0=900                       experimenta números sem editar a configuração
  *   --from 1000    primeira semente     --empires 6     --map 7 | random | oficiais     --player facil
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ import { availableParallelism } from 'node:os';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { TICK_RATE } from '../src/config/balance';
+import { BALANCE, TICK_RATE } from '../src/config/balance';
 import { BOT_PROFILES, type Difficulty } from '../src/config/bots';
 import { MAPS, PHASE1 } from '../src/config/empires';
 import { HERO_IDS } from '../src/config/heroes';
@@ -27,6 +28,19 @@ interface Job {
   official: boolean;
   player: Difficulty | null;
   bots: Difficulty;
+  set: string;
+}
+
+function override(list: string): void {
+  for (const item of list.split(',').filter(Boolean)) {
+    const [path, value] = item.split('=');
+    const keys = path.split('.');
+    let at = BALANCE as any;
+    for (const k of keys.slice(0, -1)) at = at[k];
+    const last = keys[keys.length - 1];
+    if (at?.[last] === undefined) throw new Error(`não existe na configuração: ${path}`);
+    at[last] = Number(value);
+  }
 }
 
 const GOODS = ['wood', 'stone', 'food', 'coin'] as const;
@@ -185,6 +199,7 @@ function table(rs: Result[]): [string, string][] {
     ['Duração: a mais curta, a do meio e a mais longa', `${clock(sorted[0])}, ${clock(sorted[Math.floor(n / 2)])}, ${clock(sorted[n - 1])}`],
     ['Acabam pelo relógio', pct(rs.filter((r) => r.cause === 'time').length / n)],
     ['Acabam por 80% do mapa', pct(rs.filter((r) => r.cause === 'share').length / n)],
+    ['Fatia do vencedor no fim', pct(avg(rs.map((r) => r.share)))],
     ['Trocas de líder', avg(rs.map((r) => r.leadChanges)).toFixed(1)],
     ['Fatia do líder no minuto 10', pct(at((r) => r.leadAt, 10))],
     ['Quedas de cada herói por minuto', (rs.reduce((a, r) => a + r.heroDeaths, 0) / rs.reduce((a, r) => a + r.heroMinutes, 0)).toFixed(2)],
@@ -227,6 +242,7 @@ if (isMainThread) {
     mapSeed: map === 'random' || map === 'oficiais' ? null : Number(map),
     player: (arg('player', '') || null) as Difficulty | null,
     bots: arg('bots', 'normal') as Difficulty,
+    set: arg('set', ''),
   };
   const threads = Math.min(matches, Math.max(1, Number(arg('threads', String(availableParallelism())))));
   const file = fileURLToPath(import.meta.url);
@@ -251,5 +267,6 @@ if (isMainThread) {
   report(rs, job, vs ? (JSON.parse(readFileSync(vs, 'utf8')) as Result[]).filter((r) => seeds.has(r.seed)) : null);
 } else {
   const job = workerData as Job;
+  override(job.set);
   parentPort!.postMessage(job.seeds.map((s) => play(s, job)));
 }

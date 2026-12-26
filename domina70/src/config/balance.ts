@@ -1,13 +1,13 @@
 /** Todo número de regra do jogo mora aqui. Distâncias em células, tempos em segundos. */
 export const BALANCE = {
   match: {
-    durationSec: 1200,
+    durationSec: 900,
     winShare: 0.8,
     /** Hora do cerco: a partir daqui o dano em construção cresce até `siegeMax`, e a partida caminha para o fim. */
     /** No começo as casas são mais firmes: ninguém é eliminado antes de aprender a jogar. */
     siegeStart: 0.5,
-    siegeFromSec: 480,
-    siegeFullSec: 960,
+    siegeFromSec: 420,
+    siegeFullSec: 780,
     siegeMax: 4,
     minEmpires: 2,
     maxEmpires: 30,
@@ -19,8 +19,12 @@ export const BALANCE = {
     aspect: 2 / 3,
     siteSpacing: 6.9,
     riverHalfWidth: 1.15,
-    fordEvery: 9,
+    /** Passagens a pé pelo rio. Entre uma e outra só de jangada ou de ponte. */
+    fordEvery: 19,
     fordWidth: 3,
+    /** Pontes possíveis por mapa, só onde a volta a pé passa de tantas células. */
+    bridgesMax: 6,
+    bridgeDetour: 13,
     mountainLevel: 0.735,
     nodesPerSiteMin: 2,
     nodesPerSiteMax: 4,
@@ -33,6 +37,22 @@ export const BALANCE = {
     respawnSec: 5,
     healPerSec: 9,
   },
+  /** Movimento do herói. Os bots usam exatamente as mesmas regras. */
+  move: {
+    dash: { cells: 2.6, sec: 0.22, coolSec: 3.5, safeSec: 0.15 },
+    /** Embalo: correr em linha reta acelera aos poucos. Virar forte ou apanhar zera. */
+    run: { afterSec: 1.5, growSec: 1.5, bonus: 0.12, turn: 0.86 },
+    road: 0.15,
+    mount: { bonus: 0.25, hits: 3, reach: 2.6, againSec: 1.5 },
+    raft: { speed: 0.45, boardSec: 0.35, hurt: 1.5 },
+    /** Soma de embalo, estrada, montaria e pé ligeiro nunca passa disto. */
+    bonusMax: 0.35,
+    /** Golpe a partir de `minDamage` empurra; pesado empurra leve. Distância em células. */
+    push: { minDamage: 12, cells: 0.55, everySec: 0.45 },
+  },
+  weight: { hero: 1.5, soldier: 1, mounted: 4 },
+  /** Poder perigoso mostra a área no chão antes de valer. */
+  aim: { sec: 0.5, slow: 0.45, markRadius: 1.1 },
   /** O arsenal do herói. `site` é o dano em construção. Árvore e pedra só cedem ao machado. */
   tools: {
     axe: { damage: 6, site: 13, everySec: 0.38, range: 0 },
@@ -90,25 +110,27 @@ export const BALANCE = {
     regrowSec: 26,
   },
   post: {
-    /** Vida do posto sem torre. Quando acaba, o posto some e a terra dele fica livre. */
-    hp: 200,
+    /** Vida do posto sem torre: dá uns segundos para o dono chegar. Quando acaba, o posto some e a terra fica livre. */
+    hp: 700,
     claimRadius: 5,
     costWood: 12,
-    costWoodStep: 1.8,
-    costWoodMax: 26,
+    costWoodStep: 1,
+    costWoodMax: 20,
     buildSec: 1,
-    regenPerSec: 5,
-    /** Cada posto rende uma coisa por vez, na ordem de `INCOME`. Quem é maior cresce mais rápido. */
-    incomeEverySec: 4,
+    regenPerSec: 14,
+    /** Cada posto rende uma coisa por vez, na ordem de `INCOME`. Pouco de propósito: recurso se busca com as mãos. */
+    incomeEverySec: 13,
     /** Quem derrubou um posto ergue o seu no lugar por `spoilFactor` do preço, durante este tempo. */
     spoilSec: 12,
     spoilFactor: 0.5,
+    /** A mesma promoção na terra que sobra quando uma casa cai: é mais chão, então dura mais. */
+    fallSpoilSec: 40,
     /** Torre derrubada vira posto exposto: apanha mais e não se conserta. */
     exposedSec: 10,
     exposedFactor: 2,
   },
   tower: {
-    hp: 420,
+    hp: 1000,
     costStone: 12,
     /** Torre de canto da base: custa dinheiro. */
     costCoin: 25,
@@ -117,6 +139,16 @@ export const BALANCE = {
     damage: 7,
     attackEverySec: 0.95,
     range: 4.8,
+  },
+  /** Obras que dão destino ao que sobra. Cada uma só aparece quando serve para alguma coisa. */
+  works: {
+    road: { wood: 14, reach: 12, sec: 0.9 },
+    bridge: { wood: 30, sec: 1.4 },
+    ram: { wood: 24, sec: 1.1, hits: 6, everySec: 0.9, damage: 150, gap: 2.1 },
+    /** Banquete: o bando bate mais forte por um tempo. */
+    feast: { food: 30, sec: 1, lastSec: 20, bonus: 0.3, minBand: 3 },
+    /** Evolução: o animal mais forte do bando sobe de nível, até dois. */
+    evolve: { food: [24, 48], sec: 1.1, hp: 0.45, damage: 0.3 },
   },
   /** A casa do império. Cair é perder tudo, então cada nível vale mais que um posto. */
   throne: {
@@ -128,7 +160,7 @@ export const BALANCE = {
     range: 5.2,
     claimRadius: 8.2,
     /** Segundos entre uma moeda e outra no nível 1. No nível 4 vem quatro vezes mais rápido. */
-    coinEverySec: 6,
+    coinEverySec: 9,
     /** Parte da terra que passa para quem derruba a casa. O resto fica livre e vira disputa. */
     landToWinner: 0.5,
     /** Parte do cofre que cai a cada pancada na casa. */
@@ -145,7 +177,9 @@ export const BALANCE = {
     doorHalf: 1,
     doors: [-3, 0, 3],
     hp: [180, 320, 520],
-    costCoin: [35, 90, 180],
+    /** A primeira muralha é paliçada e custa moeda. Reforçar é com pedra. */
+    costCoin: 35,
+    costStone: [40, 80],
     buildSec: 1.2,
     regenPerSec: 4,
     /** Torres nos cantos de dentro, longe de qualquer uma das portas. */

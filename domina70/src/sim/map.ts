@@ -3,6 +3,7 @@ import { BIOMES, FIELD, JUNGLE, LAVA } from '../config/biomes';
 import { SPECIES, SPECIES_IDS, type SpeciesId } from '../config/species';
 import { Rng, valueNoise } from './rng';
 import { LAND, MOUNTAIN, WATER, type GameMap, type ResourceKind } from './types';
+import { MAGMA, waterKinds } from './water';
 
 /**
  * Gera o mapa do rio: borda de água, rio de cima a baixo com passagens, mesas de pedra,
@@ -44,7 +45,87 @@ function tryGenerate(seed: number, empires: number, cfg: Balance): GameMap | nul
   const nodes = placeNodes(terrain, w, h, sites, thrones, cfg, rng);
   const dens = placeDens(terrain, w, h, sites, thrones, biome, cfg, rng);
   if (dens.length < empires) return null;
-  return { seed, w, h, terrain, biome, conquerable, sites, thrones, nodes, dens };
+  const water = waterKinds({ w, h, terrain, biome });
+  const bridges = placeBridges(terrain, water, w, h, sites, thrones, nodes, cfg, rng);
+  return { seed, w, h, terrain, biome, water, bridges, conquerable, sites, thrones, nodes, dens };
+}
+
+/** Lugares de ponte: rio estreito, chão firme nas duas margens e uma volta grande a pé entre elas. */
+function placeBridges(
+  terrain: Uint8Array,
+  water: Uint8Array,
+  w: number,
+  h: number,
+  sites: GameMap['sites'],
+  thrones: number[],
+  nodes: GameMap['nodes'],
+  cfg: Balance,
+  rng: Rng,
+): GameMap['bridges'] {
+  const found: { cells: number[]; pads: { x: number; y: number }[]; ends: number[] }[] = [];
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : terrain[y * w + x]);
+  const free = (p: { x: number; y: number }) =>
+    !thrones.some((t) => inBase(cfg, sites[t], p.x, p.y, 2)) &&
+    sites.every((s) => (s.cx + 0.5 - p.x) * (s.cx + 0.5 - p.x) + (s.cy + 0.5 - p.y) * (s.cy + 0.5 - p.y) > 7) &&
+    nodes.every((n) => (n.cx + 0.5 - p.x) * (n.cx + 0.5 - p.x) + (n.cy + 0.5 - p.y) * (n.cy + 0.5 - p.y) > 1.6);
+  for (const [dx, dy] of [
+    [1, 0],
+    [0, 1],
+  ]) {
+    for (let y = 2; y < h - 3; y++) {
+      for (let x = 2; x < w - 3; x++) {
+        // `k` anda ao longo da ponte e `s` são as duas faixas dela.
+        const cell = (k: number, s: number) => [x + dx * k + dy * s, y + dy * k + dx * s] as const;
+        const land = (k: number) => [0, 1].every((s) => at(...cell(k, s)) === LAND);
+        if (!land(0) || !land(-1) || land(1)) continue;
+        let n = 1;
+        while (n <= 4 && [0, 1].some((s) => at(...cell(n, s)) === WATER)) n++;
+        if (n < 3 || n > 4 || !land(n) || !land(n + 1)) continue;
+        const cells: number[] = [];
+        let ok = true;
+        for (let k = 1; k < n; k++) {
+          for (const s of [0, 1]) {
+            const [cx, cy] = cell(k, s);
+            if (at(cx, cy) === LAND) continue;
+            if (at(cx, cy) !== WATER || water[cy * w + cx] === MAGMA) ok = false;
+            cells.push(cy * w + cx);
+          }
+        }
+        const pad = (k: number) => ({ x: x + dx * k + 0.5 * dx + dy, y: y + dy * k + 0.5 * dy + dx });
+        const pads = [pad(-0.6), pad(n + 0.6)];
+        if (!ok || !pads.every(free)) continue;
+        found.push({ cells, pads, ends: [y * w + x, (y + dy * n) * w + x + dx * n] });
+      }
+    }
+  }
+  const out: GameMap['bridges'] = [];
+  for (const b of rng.shuffle(found)) {
+    if (out.length >= cfg.map.bridgesMax) break;
+    const far = out.every((o) => (o.pads[0].x - b.pads[0].x) * (o.pads[0].x - b.pads[0].x) + (o.pads[0].y - b.pads[0].y) * (o.pads[0].y - b.pads[0].y) > 64);
+    if (far && !reaches(terrain, w, h, b.ends[0], b.ends[1], cfg.map.bridgeDetour)) out.push({ cells: b.cells, pads: b.pads });
+  }
+  return out;
+}
+
+/** Dá para ir de uma célula à outra a pé em até `max` passos? */
+function reaches(terrain: Uint8Array, w: number, h: number, from: number, to: number, max: number): boolean {
+  const seen = new Set([from]);
+  let edge = [from];
+  for (let k = 0; k < max && edge.length; k++) {
+    const next: number[] = [];
+    for (const c of edge) {
+      const x = c % w;
+      const y = (c - x) / w;
+      for (const n of [x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, y > 0 ? c - w : -1, y < h - 1 ? c + w : -1]) {
+        if (n < 0 || seen.has(n) || terrain[n] !== LAND) continue;
+        if (n === to) return true;
+        seen.add(n);
+        next.push(n);
+      }
+    }
+    edge = next;
+  }
+  return false;
 }
 
 function carveTerrain(seed: number, w: number, h: number, m: Balance['map']): Uint8Array {

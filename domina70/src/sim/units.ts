@@ -5,6 +5,7 @@ import { GIANT, SPECIES, type SpeciesId } from '../config/species';
 import type { SpatialGrid } from './grid';
 import { wallInReach, hitWall } from './base';
 import { attackable, attackSite, attackUnit, gatherHit } from './combat';
+import { carry, runBonus, stepRaft, useDash } from './move';
 import { usePower } from './powers';
 import { NEUTRAL, type Command, type Match, type Site, type Unit, type UnitKind } from './types';
 
@@ -21,15 +22,17 @@ export interface Fighter {
   radius: number;
 }
 const beasts = new Map<string, Fighter>();
-export function fighterOf(m: Match, u: { kind: UnitKind; species: SpeciesId; giant: boolean }): Fighter {
+export function fighterOf(m: Match, u: { kind: UnitKind; species: SpeciesId; giant: boolean; evolved?: number }): Fighter {
   if (u.kind !== 'beast') return m.cfg.soldier;
-  const key = u.species + (u.giant ? '+' : '');
+  const level = u.evolved ?? 0;
+  const key = `${u.species}${u.giant ? '+' : ''}${level}`;
   let f = beasts.get(key);
   if (!f) {
     const s = SPECIES[u.species];
     f = u.giant
       ? { hp: s.hp * GIANT.hp, damage: s.damage * GIANT.damage, attackEverySec: s.attackEverySec, speed: s.speed, reach: s.reach * GIANT.reach, radius: 0.62 }
       : s;
+    if (level > 0) f = { ...f, damage: f.damage * (1 + m.cfg.works.evolve.damage * level) };
     beasts.set(key, f);
   }
   return f;
@@ -59,6 +62,23 @@ export function spawnUnit(m: Match, kind: UnitKind, owner: number, x: number, y:
     giant,
     frozenUntil: -1,
     tool: 'axe',
+    dashUntil: 0,
+    dashX: 0,
+    dashY: 0,
+    dashAt: 0,
+    safeUntil: 0,
+    straight: 0,
+    dirX: 0,
+    dirY: 0,
+    kx: 0,
+    ky: 0,
+    pushAt: 0,
+    raft: 0,
+    shove: 0,
+    mount: -1,
+    rider: -1,
+    mountHits: 0,
+    evolved: 0,
     target: -1,
     targetSite: -1,
     path: null,
@@ -110,12 +130,18 @@ function move(m: Match, u: Unit, vx: number, vy: number): void {
     u.x += vx * DT;
     u.y += vy * DT;
   }
+  if (u.kx !== 0 || u.ky !== 0) {
+    u.x += u.kx * DT;
+    u.y += u.ky * DT;
+    u.kx = u.kx * u.kx < 0.05 ? 0 : u.kx * 0.6;
+    u.ky = u.ky * u.ky < 0.05 ? 0 : u.ky * 0.6;
+  }
   settle(m, u);
 }
 
 export function settle(m: Match, u: Unit): void {
   const { w, h } = m.map;
-  const { blocked } = m.paths;
+  const { blocked, float } = m.paths;
   u.x = Math.min(w - 0.5, Math.max(0.5, u.x));
   u.y = Math.min(h - 0.5, Math.max(0.5, u.y));
   const cx = Math.floor(u.x);
@@ -137,7 +163,7 @@ export function settle(m: Match, u: Unit): void {
   if (!m.nearBlocked[cell]) return;
   for (let y = Math.max(0, cy - 1); y <= Math.min(h - 1, cy + 1); y++) {
     for (let x = Math.max(0, cx - 1); x <= Math.min(w - 1, cx + 1); x++) {
-      if (!blocked[y * w + x]) continue;
+      if (!blocked[y * w + x] || (u.raft && float[y * w + x])) continue;
       const qx = Math.min(x + 1, Math.max(x, u.x));
       const qy = Math.min(y + 1, Math.max(y, u.y));
       const dx = u.x - qx;
@@ -184,10 +210,26 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
     dy /= len;
   }
   const e = m.empires[u.owner];
-  let speed = c.speed * hasteOf(m, u.owner) * (e.fast ? SPEED_PERK : 1);
+  if (cmd.dash) useDash(m, u, dx, dy);
+  if (m.tick < u.dashUntil) {
+    const v = (m.cfg.move.dash.cells * TICK_RATE) / ticks(m.cfg.move.dash.sec);
+    move(m, u, u.dashX * v, u.dashY * v);
+    return;
+  }
+  stepRaft(m, u, dx, dy);
+  const run = runBonus(m, u, dx, dy);
+  let speed = c.speed * hasteOf(m, u.owner);
+  if (u.raft) speed *= m.cfg.move.raft.speed;
+  else {
+    const bonus = run + (e.fast ? SPEED_PERK - 1 : 0) + (onRoad(m, u) ? m.cfg.move.road : 0) + (u.mount >= 0 ? m.cfg.move.mount.bonus : 0);
+    speed *= 1 + Math.min(m.cfg.move.bonusMax, bonus);
+  }
+  if (e.cast) speed *= m.cfg.aim.slow;
   if (ownerAt(m, u.x, u.y) === u.owner) speed *= CIVS[e.civ].homeSpeedFactor;
   move(m, u, dx * speed, dy * speed);
-  if (cmd.power && m.tick >= e.powerAt) usePower(m, grid, u);
+  // Na jangada não se luta nem se coleta.
+  if (u.raft) return;
+  if (cmd.power && m.tick >= e.powerAt && !e.cast) usePower(m, grid, u);
 
   if (cmd.tool && cmd.tool !== u.tool) {
     u.tool = cmd.tool;
@@ -221,7 +263,8 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
     hitWall(m, wall, u.owner, t.site);
     return;
   }
-  const node = nodeInReach(m, u, c.reach);
+  // Montado não coleta.
+  const node = u.mount >= 0 ? -1 : nodeInReach(m, u, c.reach);
   if (node < 0) return;
   const n = m.nodes[node];
   if (n.kind !== 'food' && u.tool !== 'axe') {
@@ -232,6 +275,12 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
   }
   strike(n.x);
   gatherHit(m, u, n);
+}
+
+/** Estrada acelera só o dono da terra onde ela passa. */
+export function onRoad(m: Match, u: Unit): boolean {
+  const cell = Math.floor(u.y) * m.map.w + Math.floor(u.x);
+  return m.road[cell] === 1 && m.owner[cell] === u.owner;
 }
 
 /** Quanto mais rápido o bando anda agora: só passa de 1 com o poder do vento. */
@@ -289,11 +338,16 @@ export function nodeInReach(m: Match, u: Unit, reach: number): number {
 
 /** Soldado e lobo domado: brigam perto do herói, ajudam a coletar e seguem o bando. */
 export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
+  if (u.rider >= 0) {
+    carry(m, u);
+    if (u.rider >= 0) return;
+  }
   const e = m.empires[u.owner];
   const hero = heroOf(m, u.owner);
   const c = fighterOf(m, u);
   const zone = m.cfg[u.kind as 'soldier' | 'beast'];
-  const pace = c.speed * hasteOf(m, u.owner);
+  const pace = c.speed * hasteOf(m, u.owner) * (onRoad(m, u) ? 1 + m.cfg.move.road : 1);
+  const damage = m.tick < e.feastUntil ? c.damage * (1 + m.cfg.works.feast.bonus) : c.damage;
   const rally = hero.alive ? hero : padOf(m, m.sites[e.throneSite]);
   const fromHero2 = (u.x - rally.x) * (u.x - rally.x) + (u.y - rally.y) * (u.y - rally.y);
 
@@ -301,7 +355,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
 
   const foe = u.target >= 0 ? m.byId.get(u.target) : undefined;
   if (foe && foe.alive && foe.owner !== u.owner) {
-    chase(m, u, foe.x, foe.y, c.reach + foe.radius * 0.5, pace, () => attackUnit(m, u, foe, c.damage), c.attackEverySec);
+    chase(m, u, foe.x, foe.y, c.reach + foe.radius * 0.5, pace, () => attackUnit(m, u, foe, damage), c.attackEverySec);
     return;
   }
   u.target = -1;
@@ -309,7 +363,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
     const s = m.sites[u.targetSite];
     if (attackable(s, u.owner)) {
       const reach = m.cfg.building.solidRadius + c.reach * 0.8;
-      chase(m, u, s.x, s.y, reach, pace, () => attackSite(m, u, s, c.damage), c.attackEverySec);
+      chase(m, u, s.x, s.y, reach, pace, () => attackSite(m, u, s, damage), c.attackEverySec);
       return;
     }
     u.targetSite = -1;
@@ -490,7 +544,7 @@ export function stepWild(m: Match, u: Unit): void {
 /** Afasta quem está encostado, para o bando não virar um ponto só. */
 export function separate(m: Match, grid: SpatialGrid): void {
   for (const u of m.units) {
-    if (!u.alive || u.kind === 'hero' || (u.owner === NEUTRAL && u.mood === 'weak')) continue;
+    if (!u.alive || u.kind === 'hero' || u.rider >= 0 || (u.owner === NEUTRAL && u.mood === 'weak')) continue;
     let px = 0;
     let py = 0;
     grid.forNear(u.x, u.y, 0.75, (o, d2) => {

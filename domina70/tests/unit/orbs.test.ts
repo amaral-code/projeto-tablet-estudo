@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE, TICK_RATE } from '../../src/config/balance';
 import { MAPS } from '../../src/config/empires';
 import { powersOf } from '../../src/config/powers';
-import { WEAPONS } from '../../src/config/weapons';
+import { SWEEP, WEAPONS } from '../../src/config/weapons';
 import { HERO_IDS } from '../../src/config/heroes';
 import { bonus, cooldownOf } from '../../src/sim/mods';
 import { createMatch, step } from '../../src/sim/match';
 import { freeSpot } from '../../src/sim/orbs';
-import { LAND, type Command, type Match, type SimEvent } from '../../src/sim/types';
-import { heroOf } from '../../src/sim/units';
+import { LAND, NEUTRAL, type Command, type Match, type SimEvent } from '../../src/sim/types';
+import { heroOf, spawnUnit } from '../../src/sim/units';
 
 const start = (mapSeed: number, seed = 1, extra: object = {}): Match =>
   createMatch({ mapSeed, seed, empires: Array.from({ length: 6 }, (_, i) => ({ civ: 'egito' as const, bot: i > 0, hero: HERO_IDS[i] })), ...extra });
@@ -159,6 +159,28 @@ describe('arma de herói', () => {
     rival.y = rival.py = o.y;
     step(m, [undefined, { dx: 0, dy: 0, arm: true }]);
     expect(m.empires[1].armed).toBe(false);
+  });
+
+  it('o golpe pega também quem está em volta, sem passar do limite nem provocar bicho manso', () => {
+    const m = ready(true);
+    const h = heroOf(m, 0);
+    const wild = m.units.filter((u) => u.owner === NEUTRAL && u.alive);
+    const calm = wild[0];
+    const around = Array.from({ length: 8 }, (_, i) => spawnUnit(m, 'soldier', 1, h.x + 0.6 + (i % 4) * 0.15, h.y + Math.floor(i / 4) * 0.15));
+    const [cx, cy] = [calm.x, calm.y];
+    const hitOnce = (armed: boolean) => {
+      m.empires[0].armed = armed;
+      for (const [i, s] of around.entries()) Object.assign(s, { hp: 1000, maxHp: 1000, alive: true, x: h.x + 0.6 + (i % 4) * 0.15, y: h.y + Math.floor(i / 4) * 0.15 });
+      Object.assign(calm, { x: h.x + 1, y: h.y + 0.4, mood: 'calm', hp: calm.maxHp });
+      Object.assign(h, { readyAt: 0, tool: 'sword' });
+      const mine = run(m, 1, { dx: 0, dy: 0, tool: 'sword' }).filter((e) => e.type === 'hit' && e.by === h.id);
+      return new Set(mine.map((e) => (e.type === 'hit' ? e.unit : -1)));
+    };
+    expect(hitOnce(false).size).toBe(1);
+    const struck = hitOnce(true);
+    expect(struck.size).toBe(1 + SWEEP.foes);
+    expect(struck.has(calm.id)).toBe(false);
+    Object.assign(calm, { x: cx, y: cy });
   });
 
   it.each(HERO_IDS)('a arma de %s dá todos os bônus que a carta promete, dentro dos tetos', (hero) => {

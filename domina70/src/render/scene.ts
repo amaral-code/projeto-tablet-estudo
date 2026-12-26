@@ -12,6 +12,7 @@ import { huntPrize, padBill, padShown, sitePad, soldierCap, tameCost } from '../
 import { comboOn, furious, has } from '../sim/relics';
 import { RELICS } from '../config/relics';
 import { AUDIO } from '../config/audio';
+import { SWEEP } from '../config/weapons';
 import { LAND, MOUNTAIN, NEUTRAL, WATER, type Match, type ResourceKind, type ResourceNode, type SimEvent, type Site, type Unit } from '../sim/types';
 import { heroOf, ownerAt, ticks } from '../sim/units';
 import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
@@ -838,7 +839,7 @@ export class Stage extends Phaser.Scene {
         v.tag ??= this.pool.take('star');
         v.tag.setPosition(x * CELL, (y - 1.5 * big) * CELL).setDepth(TOP - 3).setScale(SCALE * (0.9 + u.evolved * 0.35));
       }
-      if (m.tick < u.wardUntil && this.onScreen(x, y)) this.bubble(x, y - 0.55 * big, 0.95 * big, (u.wardUntil - m.tick) / TICK_RATE);
+      if (m.tick < u.wardUntil && this.onScreen(x, y)) this.bubble(u.kind === 'hero', x, y, big, (u.wardUntil - m.tick) / TICK_RATE);
       if (u.kind === 'soldier' && u.owner >= 0 && m.tick < m.empires[u.owner].feastUntil && (this.frameNo + u.id * 5) % 40 === 0 && this.onScreen(x, y)) {
         this.fx.burst('ember', x, y - 0.9, 1, { speed: 0.4, up: 0.8, life: 0.6, from: 1.6, to: 0.2 });
       }
@@ -861,10 +862,17 @@ export class Stage extends Phaser.Scene {
   }
 
   /** Bolha do escudo: um círculo claro que some aos poucos no fim. */
-  private bubble(x: number, y: number, r: number, left: number): void {
+  private bubble(hero: boolean, x: number, y: number, big: number, left: number): void {
     const k = Math.min(1, left * 2);
-    this.sky.fillStyle(0x9fd4ff, 0.2 * k).fillCircle(x * CELL, y * CELL, r * CELL);
-    this.sky.lineStyle(CELL * 0.07, 0xdff4ff, 0.8 * k).strokeCircle(x * CELL, y * CELL, r * CELL);
+    if (!hero) {
+      // Vinte bolhas juntas tampariam a luta: no bando o escudo é um aro no chão.
+      this.lines.fillStyle(0x9fd4ff, 0.3 * k).fillEllipse(x * CELL, y * CELL, 0.95 * big * CELL, 0.5 * big * CELL);
+      this.lines.lineStyle(CELL * 0.07, 0xdff4ff, 0.9 * k).strokeEllipse(x * CELL, y * CELL, 0.95 * big * CELL, 0.5 * big * CELL);
+      return;
+    }
+    const r = 0.95 * big * CELL;
+    this.sky.fillStyle(0x9fd4ff, 0.2 * k).fillCircle(x * CELL, (y - 0.55 * big) * CELL, r);
+    this.sky.lineStyle(CELL * 0.07, 0xdff4ff, 0.8 * k).strokeCircle(x * CELL, (y - 0.55 * big) * CELL, r);
   }
 
   /** Relíquia que dá para ver no corpo: brasas da Fúria e folhas da Terra viva. */
@@ -1641,6 +1649,9 @@ export class Stage extends Phaser.Scene {
           this.pulses.push({ x: e.x, y: e.y, r: 2.6, age: 0, color: 0xffc21a });
           this.fx.burst('spark', e.x, e.y - 0.9, 26, { speed: 4.6, up: 2.2, life: 0.8, from: 1.5, to: 0.1 });
           this.shake(0.25);
+          break;
+        case 'sweep':
+          if (this.onScreen(e.x, e.y)) this.pulses.push({ x: e.x, y: e.y, r: SWEEP.radius, age: 0.12, color: 0xfff4d6 });
           break;
         case 'trade': {
           const h = heroOf(m, e.empire);

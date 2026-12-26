@@ -1,6 +1,6 @@
 import { CIVS } from '../config/civs';
 import { INCOME, TICK_RATE } from '../config/balance';
-import { WEAPONS } from '../config/weapons';
+import { SWEEP, WEAPONS } from '../config/weapons';
 import type { SpatialGrid } from './grid';
 import { eliminate } from './match';
 import { clearSite, recountPosts } from './territory';
@@ -58,9 +58,11 @@ export function regrow(m: Match): void {
 export interface Blow {
   near?: boolean;
   relic?: RelicId;
+  /** Sobra do golpe da arma de herói em quem está em volta: machuca, mas não empurra nem acende relíquia. */
+  sweep?: boolean;
 }
 
-export function attackUnit(m: Match, by: Unit, target: Unit, damage: number, { near = false, relic }: Blow = {}): void {
+export function attackUnit(m: Match, by: Unit, target: Unit, damage: number, { near = false, relic, sweep }: Blow = {}): void {
   // Quem já mirava o animal antes de alguém montar acerta quem está em cima.
   if (target.rider >= 0) target = m.byId.get(target.rider) ?? target;
   if (!target.alive) return;
@@ -69,7 +71,7 @@ export function attackUnit(m: Match, by: Unit, target: Unit, damage: number, { n
     target.hp -= damage;
     target.lastHurt = m.tick;
     m.events.push({ type: 'hit', unit: target.id, by: by.id, x: by.x, y: by.y, damage, relic });
-    if (!relic) {
+    if (!relic && !sweep) {
       pushBack(m, by, target, damage);
       afterHit(m, by, target, damage, near);
     }
@@ -82,9 +84,21 @@ export function attackUnit(m: Match, by: Unit, target: Unit, damage: number, { n
     return;
   }
   const landed = hurt(m, target, by.owner, damage, by.id, by.x, by.y, relic);
-  if (relic) return;
+  if (relic || sweep) return;
   pushBack(m, by, target, damage);
   if (landed) afterHit(m, by, target, damage, near);
+}
+
+/** Arma de herói: parte do golpe em quem está em volta do alvo. Animal manso ninguém provoca sem querer. */
+export function sweepHit(m: Match, grid: SpatialGrid, u: Unit, foe: Unit, damage: number): void {
+  const near: { o: Unit; d: number }[] = [];
+  grid.forNear(foe.x, foe.y, SWEEP.radius, (o, d) => {
+    if (o !== foe && o.owner !== u.owner && (o.owner !== NEUTRAL || o.mood === 'angry')) near.push({ o, d });
+  });
+  if (near.length === 0) return;
+  near.sort((a, b) => a.d - b.d || a.o.id - b.o.id);
+  for (const { o } of near.slice(0, SWEEP.foes)) attackUnit(m, u, o, damage * SWEEP.part, { sweep: true });
+  m.events.push({ type: 'sweep', empire: u.owner, x: foe.x, y: foe.y });
 }
 
 /** Devolve se o golpe entrou. */

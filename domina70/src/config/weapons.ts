@@ -13,6 +13,9 @@ export interface WeaponSpec {
   gatherEvery?: number;
 }
 
+/** Com a arma na mão, o golpe do herói pega também quem está em volta do alvo. Vale para as oito. */
+export const SWEEP = { foes: 5, part: 0.65, radius: 1.8 };
+
 export const WEAPONS: Record<HeroId, WeaponSpec> = {
   /** Frigideira gigante: bate e dá coragem à turma. */
   novato: { color: '#7C86A3', mods: [{ stat: 'damage', who: 'hero', add: 0.4 }, { stat: 'damage', who: 'band', add: 0.2 }] },

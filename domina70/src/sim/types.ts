@@ -412,6 +412,7 @@ export type SimEvent =
   | { type: 'orb'; empire: number; power: PowerId | null; x: number; y: number }
   | { type: 'orbBorn'; kind: Orb['kind']; x: number; y: number }
   | { type: 'armed'; empire: number; x: number; y: number }
+  | { type: 'sweep'; empire: number; x: number; y: number }
   | { type: 'wrongTool'; empire: number; node: number; kind: ResourceKind }
   | { type: 'recruit'; empire: number; unit: number }
   | { type: 'hit'; unit: number; by: number; x: number; y: number; damage: number; relic?: RelicId }

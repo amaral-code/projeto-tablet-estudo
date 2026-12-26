@@ -191,7 +191,7 @@ export const BALANCE = {
   },
   /** A casa do império. Cair é perder tudo, então cada nível vale mais que um posto. */
   throne: {
-    hp: [800, 1200, 1700, 2300, 3000],
+    hp: [920, 1380, 1950, 2650, 3450],
     damage: [12, 14, 17, 20, 24],
     costCoin: [30, 80, 170, 300],
     buildSec: 1.4,

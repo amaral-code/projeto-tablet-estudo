@@ -228,14 +228,15 @@ export function weaponPerks(id: HeroId): string[] {
   const pt = getLang() === 'pt';
   const out = WEAPONS[id].mods.map((k) => {
     const v = pc(k.add);
-    if (k.stat === 'cooldown') return pt ? `Seus poderes voltam ${v}% mais rápido` : `Your powers come back ${v}% faster`;
+    if (k.stat === 'cooldown') return pt ? `Poderes ${v}% mais rápidos` : `Powers ${v}% faster`;
     if (k.stat === 'speed') return pt ? `Você anda ${v}% mais rápido` : `You move ${v}% faster`;
-    if (k.site) return pt ? `Seu time quebra construções ${v}% mais rápido` : `Your team breaks buildings ${v}% faster`;
-    if (k.who === 'band') return pt ? `Seu bando bate ${v}% mais forte` : `Your pack hits ${v}% harder`;
-    if (k.who === 'beast') return pt ? `Seus animais batem ${v}% mais forte` : `Your animals hit ${v}% harder`;
-    return pt ? `Você bate ${v}% mais forte` : `You hit ${v}% harder`;
+    if (k.site) return pt ? `+${v}% contra construções` : `+${v}% against buildings`;
+    if (k.who === 'band') return pt ? `+${v}% na força do bando` : `+${v}% pack strength`;
+    if (k.who === 'beast') return pt ? `+${v}% na força dos animais` : `+${v}% animal strength`;
+    return pt ? `+${v}% na sua força` : `+${v}% to your strength`;
   });
+  out.unshift(pt ? 'O golpe acerta quem está em volta' : 'Hits strike everyone around');
   const every = WEAPONS[id].gatherEvery;
-  if (every) out.push(pt ? `1 recurso extra a cada ${every} golpes de coleta` : `1 extra resource every ${every} gathering hits`);
+  if (every) out.push(pt ? `+1 recurso a cada ${every} coletas` : `+1 resource every ${every} gathers`);
   return out;
 }

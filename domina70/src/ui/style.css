@@ -202,9 +202,10 @@ svg, .ico { display: block; }
 }
 /* ---------------------------------------------------------------- arma do herói */
 .arm-card { justify-items: stretch; text-align: center; }
-.arm-pic { position: relative; height: 236px; border-radius: 20px; border: 4px solid var(--ink); background: color-mix(in srgb, var(--c) 55%, #fff); display: grid; place-items: center; overflow: hidden; }
+.arm-pic { position: relative; width: min(100%, 230px); height: clamp(84px, 27vh - 40px, 236px); border-radius: 20px; border: 4px solid var(--ink); background: color-mix(in srgb, var(--c) 55%, #fff); display: grid; place-items: center; overflow: hidden; }
 .arm-pic i { position: absolute; width: 150%; aspect-ratio: 1; background: repeating-conic-gradient(rgba(255, 255, 255, .5) 0 12deg, transparent 0 24deg); }
-.arm-pic canvas { position: relative; height: 214px; transform: rotate(14deg); }
+/* O desenho não empurra a carta: quem manda no tamanho é a tela. */
+.arm-pic canvas { position: absolute; inset: 8%; width: 84%; height: 84%; object-fit: contain; transform: rotate(14deg); }
 .arm-say small { font-size: 14px; font-weight: 800; }
 .arm-say h2 { font-size: 33px; padding-top: 4px; text-wrap: balance; }
 .arm-say ul { list-style: none; margin-top: 4px; font-size: 17px; font-weight: 800; line-height: 1.3; }
@@ -213,6 +214,13 @@ svg, .ico { display: block; }
 .arm-pair .cta .ico { width: 32px; height: 32px; }
 .arm-pair .cta span { padding-top: 5px; }
 .arm-card > p { font-size: 13.5px; font-weight: 700; line-height: 1.25; opacity: .85; }
+@media (max-height: 600px) and (orientation: portrait) {
+  .card.arm-card { gap: 8px; padding: 14px 14px 16px; }
+  .arm-say h2 { font-size: 27px; }
+  .arm-say ul { font-size: 15.5px; }
+  .arm-pair { gap: 7px; }
+  .arm-pair .cta, .arm-pair .lang { min-height: 50px; font-size: 21px; }
+}
 
 /* ---------------------------------------------------------------- mapa inteiro */
 .bigmap.on { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; padding: var(--top) 12px var(--bottom); background: #14506b; color: var(--paper); }
@@ -531,7 +539,8 @@ svg, .ico { display: block; }
   .account input.code { min-height: 54px; font-size: 32px; }
   .account .cta { font-size: 23px; padding: 12px 24px 6px; }
   .arm-card { max-width: 720px; grid-template-columns: 210px minmax(0, 1fr); gap: 8px 18px; padding: 14px 16px; align-items: center; }
-  .arm-card .arm-pic { grid-row: 1 / span 3; height: 100%; min-height: 250px; }
+  .arm-card .arm-pic { grid-row: 1 / span 3; align-self: stretch; width: 100%; height: auto; }
+  .arm-say h2 { font-size: 28px; }
   .arm-pair { grid-template-columns: 1fr 1fr; }
   .arm-pair .cta, .arm-pair .lang { font-size: 19px; padding-inline: 8px; }
   .bigmap.on { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 300px; gap: 4px 16px; padding: 10px var(--side); }
@@ -565,4 +574,11 @@ svg, .ico { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
   .play, .clock.late, .power.ready { animation: none; }
+}
+@media (max-height: 340px) and (orientation: landscape) {
+  .card.arm-card { grid-template-columns: 150px minmax(0, 1fr); gap: 5px 14px; padding: 10px 14px; }
+  .arm-say h2 { font-size: 24px; }
+  .arm-say ul { font-size: 14.5px; line-height: 1.2; }
+  .arm-pair .cta, .arm-pair .lang { min-height: 48px; font-size: 17px; }
+  .arm-card > p { font-size: 12px; }
 }

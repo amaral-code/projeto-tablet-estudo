@@ -4,7 +4,7 @@ import { GIANT, SPECIES, type SpeciesId } from '../config/species';
 import type { SpatialGrid } from './grid';
 import { wallInReach, hitWall } from './base';
 import { guardSpots, onGuard } from './guard';
-import { attackable, attackSite, attackUnit, gatherHit } from './combat';
+import { attackable, attackSite, attackUnit, gatherHit, sweepHit } from './combat';
 import { bonus, hasteOf, hitPower, pace } from './mods';
 import { carry, countRun, stepRaft, useDash } from './move';
 import { openSea } from './isles';
@@ -259,7 +259,9 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
   if (foe) {
     strike(foe.x);
     if (t.range > 0) m.events.push({ type: 'arrow', unit: u.id, x: foe.x, y: foe.y });
-    attackUnit(m, u, foe, hitPower(m, u, t.damage), { near: t.range === 0 });
+    const power = hitPower(m, u, t.damage);
+    attackUnit(m, u, foe, power, { near: t.range === 0 });
+    if (e.armed) sweepHit(m, grid, u, foe, power);
     heroStruck(m, u, foe.x, foe.y, foe);
     return;
   }

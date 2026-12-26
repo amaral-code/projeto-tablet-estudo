@@ -155,3 +155,26 @@ test('loja mostra os cinco poderes de cada herói e explica o que foi tocado', a
   const size = (await page.locator('.kit button').first().boundingBox())!;
   expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
 });
+
+test('a carta da arma cabe inteira em celular pequeno, com o "agora não" sempre à vista', async ({ page }) => {
+  for (const [w, h] of [[320, 568], [360, 640], [390, 844], [568, 320], [640, 360], [844, 390]]) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const hero of ['lenhadora', 'gladiador', 'maga']) {
+      await page.evaluate((id) => {
+        const { app } = (window as any).domina;
+        if (app.state !== 'playing') app.start(3);
+        app.freeze();
+        app.armory.open(id);
+      }, hero);
+      // Espera a carta parar de crescer.
+      await page.evaluate(() => Promise.all(document.querySelector('.arm-card')!.getAnimations().map((a) => a.finished)));
+      const out = await page.evaluate(() =>
+        [...document.querySelectorAll('.arm-card, .arm-card button, .arm-card > p')].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5;
+        }).length,
+      );
+      expect(out, `${hero} em ${w}x${h}`).toBe(0);
+    }
+  }
+});

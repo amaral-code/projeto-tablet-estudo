@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { TICK_RATE } from '../../src/config/balance';
+import { MAPS } from '../../src/config/empires';
+import { planMatch, Session } from '../../src/game/session';
+import { pack, unpack } from '../../src/game/snapshot';
+import { migrate } from '../../src/services/storage';
+import { fingerprint } from '../../src/sim/match';
+
+const go = (s: Session, sec: number) => {
+  for (let t = 0; t < sec; t++) s.advance(1, () => {});
+};
+
+describe('guardar e continuar a partida', () => {
+  it.each([
+    [3, 45],
+    [6, 200],
+    [11, 420],
+  ])('semente %i guardada aos %i s termina igual à que nunca parou', { timeout: 30_000 }, (seed, at) => {
+    const plan = planMatch(seed, 'normal', null, MAPS[seed % MAPS.length]);
+    const whole = new Session(plan);
+    go(whole, at);
+    const text = pack(whole);
+    const back = unpack(text)!;
+    expect(fingerprint(back.match)).toBe(fingerprint(whole.match));
+    go(whole, 60);
+    go(back, 60);
+    expect(back.match.tick).toBe((at + 60) * TICK_RATE);
+    expect(fingerprint(back.match)).toBe(fingerprint(whole.match));
+    expect(back.history.cell).toEqual(whole.history.cell);
+    // Cabe folgado no espaço que o navegador dá (5 MB).
+    expect(text.length).toBeLessThan(1_200_000);
+  });
+
+  it('texto estragado ou de outro formato não derruba o jogo', () => {
+    expect(unpack('')).toBeNull();
+    expect(unpack('{"format":99}')).toBeNull();
+    const text = pack(new Session(planMatch(1, 'normal', null)));
+    expect(unpack(text.slice(0, -40))).toBeNull();
+    expect(unpack(text.replace('"units":', '"unidades":'))).toBeNull();
+    expect(unpack(text)).not.toBeNull();
+  });
+});
+
+describe('salvamento', () => {
+  it('o progresso da versão 2 passa inteiro para a 3, e o que é novo nasce ligado', () => {
+    const old = { v: 2, matches: 9, wins: 4, best: 0.62, lang: 'en' as const, shake: true, gold: 312, owned: ['novato-0', 'novato-1', 'maga-0'], hero: 'maga', outfit: 0, ads: 3 };
+    expect(migrate(old)).toEqual({ ...old, v: 3, music: true, sound: true, vibrate: true, auto: true, seen: [] });
+  });
+  it('a versão 1, vazia ou estragada nunca derruba o jogo', () => {
+    expect(migrate({})).toMatchObject({ v: 3, matches: 0, gold: 0, owned: ['novato-0'], hero: 'novato' });
+    // Na versão 1 o tremor vinha ligado de fábrica: ninguém pediu, então desliga.
+    expect(migrate({ v: 1, matches: 2, shake: true }).shake).toBe(false);
+    expect(migrate({ v: 2, gold: -5, matches: 'x', owned: 'maga', lang: 'fr' } as never)).toMatchObject({ gold: 0, matches: 0, owned: ['novato-0'], lang: null });
+  });
+  it('guardar e abrir de novo não muda nada', () => {
+    const s = migrate({ music: false, auto: false, seen: ['road'], gold: 10 });
+    expect(migrate(JSON.parse(JSON.stringify(s)))).toEqual(s);
+  });
+});

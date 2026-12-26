@@ -1,0 +1,291 @@
+import type { HeroId } from '../config/heroes';
+import type { SpeciesId } from '../config/species';
+
+/** Onde um som toca: contexto, saída, instante, volume e tom. Serve tanto ao vivo quanto num teste sem alto-falante. */
+export interface Out {
+  ctx: BaseAudioContext;
+  to: AudioNode;
+  at: number;
+  /** Multiplica todas as frequências. */
+  pitch: number;
+}
+
+const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
+/** Dois segundos de chiado reaproveitados por todo som soprado, batido ou raspado. */
+export function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
+  let b = noises.get(ctx);
+  if (!b) {
+    b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    noises.set(ctx, b);
+  }
+  return b;
+}
+
+interface Tone {
+  f: number;
+  /** Frequência no fim; sem isto, o tom fica parado. */
+  to?: number;
+  dur: number;
+  vol: number;
+  type?: OscillatorType;
+  delay?: number;
+  attack?: number;
+  /** Corta os agudos acima disto. */
+  dull?: number;
+  /** Tremor de tom: ciclos por segundo e profundidade. */
+  shake?: [number, number];
+}
+export function tone(o: Out, n: Tone): void {
+  const t = o.at + (n.delay ?? 0);
+  const osc = o.ctx.createOscillator();
+  osc.type = n.type ?? 'triangle';
+  osc.frequency.setValueAtTime(n.f * o.pitch, t);
+  if (n.to) osc.frequency.exponentialRampToValueAtTime(n.to * o.pitch, t + n.dur);
+  const g = envelope(o, t, n.dur, n.vol, n.attack ?? 0.004);
+  let last: AudioNode = osc;
+  if (n.dull) last = last.connect(filter(o, 'lowpass', n.dull, 0.7));
+  last.connect(g);
+  if (n.shake) {
+    const l = o.ctx.createOscillator();
+    const d = o.ctx.createGain();
+    l.frequency.value = n.shake[0];
+    d.gain.value = n.shake[1];
+    l.connect(d).connect(osc.frequency);
+    l.start(t);
+    l.stop(t + n.dur + 0.05);
+  }
+  osc.start(t);
+  osc.stop(t + n.dur + 0.05);
+}
+
+interface Hiss {
+  dur: number;
+  vol: number;
+  type?: BiquadFilterType;
+  f: number;
+  to?: number;
+  q?: number;
+  delay?: number;
+  attack?: number;
+}
+export function hiss(o: Out, n: Hiss): void {
+  const t = o.at + (n.delay ?? 0);
+  const src = o.ctx.createBufferSource();
+  src.buffer = noiseBuffer(o.ctx);
+  src.loop = true;
+  const f = filter(o, n.type ?? 'bandpass', n.f * o.pitch, n.q ?? 1);
+  f.frequency.setValueAtTime(n.f * o.pitch, t);
+  if (n.to) f.frequency.exponentialRampToValueAtTime(n.to * o.pitch, t + n.dur);
+  src.connect(f).connect(envelope(o, t, n.dur, n.vol, n.attack ?? 0.003));
+  src.start(t, Math.random() * 1.5);
+  src.stop(t + n.dur + 0.05);
+}
+
+function filter(o: Out, type: BiquadFilterType, f: number, q: number): BiquadFilterNode {
+  const b = o.ctx.createBiquadFilter();
+  b.type = type;
+  b.frequency.value = f;
+  b.Q.value = q;
+  return b;
+}
+function envelope(o: Out, t: number, dur: number, vol: number, attack: number): GainNode {
+  const g = o.ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(attack + 0.01, dur));
+  g.connect(o.to);
+  return g;
+}
+
+/** Voz sem palavra: um zumbido que passa por duas "bocas". `v` escolhe a vogal. */
+function voice(o: Out, v: 'a' | 'e' | 'o' | 'u', f: number, to: number, dur: number, vol: number, delay = 0): void {
+  const t = o.at + delay;
+  const osc = o.ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(f * o.pitch, t);
+  osc.frequency.exponentialRampToValueAtTime(to * o.pitch, t + dur);
+  const g = envelope(o, t, dur, vol, 0.02);
+  const [f1, f2] = { a: [820, 1250], e: [480, 1900], o: [480, 880], u: [340, 760] }[v];
+  for (const [freq, q, k] of [
+    [f1, 5, 2.4],
+    [f2, 8, 1.6],
+  ]) {
+    const b = filter(o, 'bandpass', freq, q);
+    const a = o.ctx.createGain();
+    a.gain.value = k;
+    osc.connect(b).connect(a).connect(g);
+  }
+  osc.start(t);
+  osc.stop(t + dur + 0.05);
+}
+
+export type SoundId = keyof typeof SOUNDS;
+
+/** Cada som curto do jogo. Volume de 0 a 1 antes do volume geral. */
+export const SOUNDS = {
+  tap: (o: Out) => tone(o, { f: 520, to: 700, dur: 0.07, vol: 0.22 }),
+  // Passos, na ordem das regiões: campo, deserto, neve, mata, vulcão. Depois estrada e água.
+  step0: (o: Out) => hiss(o, { f: 850, dur: 0.07, vol: 0.13, q: 0.8 }),
+  step1: (o: Out) => hiss(o, { type: 'highpass', f: 2600, dur: 0.09, vol: 0.06, attack: 0.015 }),
+  step2: (o: Out) => {
+    hiss(o, { f: 1900, dur: 0.05, vol: 0.12, q: 2 });
+    hiss(o, { f: 2600, dur: 0.06, vol: 0.09, q: 2, delay: 0.045 });
+  },
+  step3: (o: Out) => hiss(o, { f: 520, dur: 0.09, vol: 0.17, q: 0.9 }),
+  step4: (o: Out) => {
+    tone(o, { f: 130, to: 80, dur: 0.07, vol: 0.16 });
+    hiss(o, { f: 1500, dur: 0.03, vol: 0.09, q: 3 });
+  },
+  stepRoad: (o: Out) => tone(o, { f: 240, to: 170, dur: 0.05, vol: 0.13 }),
+  stepRaft: (o: Out) => hiss(o, { f: 700, to: 380, dur: 0.22, vol: 0.13, q: 1.6, attack: 0.05 }),
+
+  chop: (o: Out) => {
+    hiss(o, { f: 1500, dur: 0.05, vol: 0.34, q: 1.2 });
+    tone(o, { f: 210, to: 120, dur: 0.1, vol: 0.36 });
+  },
+  pick: (o: Out) => {
+    tone(o, { f: 1850, dur: 0.12, vol: 0.12, type: 'sine' });
+    tone(o, { f: 2770, dur: 0.07, vol: 0.07, type: 'sine' });
+    hiss(o, { f: 2600, dur: 0.04, vol: 0.24, q: 1.5 });
+  },
+  rustle: (o: Out) => hiss(o, { type: 'highpass', f: 1800, dur: 0.12, vol: 0.13, attack: 0.02 }),
+  gain: (o: Out) => {
+    tone(o, { f: 523, dur: 0.13, vol: 0.2, type: 'sine' });
+    tone(o, { f: 1046, dur: 0.08, vol: 0.07, type: 'sine' });
+  },
+  swing: (o: Out) => hiss(o, { f: 2600, to: 900, dur: 0.11, vol: 0.2, q: 1.4, attack: 0.02 }),
+  thud: (o: Out) => {
+    tone(o, { f: 170, to: 70, dur: 0.11, vol: 0.4 });
+    hiss(o, { f: 900, dur: 0.04, vol: 0.2, q: 0.9 });
+  },
+  hurt: (o: Out) => {
+    tone(o, { f: 240, to: 90, dur: 0.15, vol: 0.42, type: 'square', dull: 900 });
+    hiss(o, { f: 600, dur: 0.06, vol: 0.26 });
+  },
+  bow: (o: Out) => {
+    tone(o, { f: 330, to: 170, dur: 0.1, vol: 0.18, type: 'sawtooth', dull: 1600 });
+    hiss(o, { f: 3200, to: 1500, dur: 0.12, vol: 0.11, q: 2 });
+  },
+  wall: (o: Out) => {
+    tone(o, { f: 120, to: 60, dur: 0.13, vol: 0.4 });
+    hiss(o, { f: 1800, dur: 0.05, vol: 0.18, q: 2 });
+  },
+  crash: (o: Out) => {
+    hiss(o, { type: 'lowpass', f: 1400, to: 180, dur: 0.55, vol: 0.55, q: 0.6 });
+    tone(o, { f: 110, to: 42, dur: 0.4, vol: 0.45 });
+  },
+  built: (o: Out) => {
+    tone(o, { f: 190, to: 110, dur: 0.08, vol: 0.4 });
+    [392, 523, 659].forEach((f, i) => tone(o, { f, dur: 0.2, vol: 0.2, delay: 0.07 + i * 0.07 }));
+  },
+  claim: (o: Out) => {
+    tone(o, { f: 260, to: 620, dur: 0.26, vol: 0.16, type: 'sine', attack: 0.03 });
+    hiss(o, { f: 700, to: 2400, dur: 0.28, vol: 0.09, attack: 0.05 });
+  },
+  lost: (o: Out) => [440, 370, 294].forEach((f, i) => tone(o, { f, dur: 0.22, vol: 0.22, delay: i * 0.1 })),
+  coin: (o: Out) => {
+    tone(o, { f: 1319, dur: 0.07, vol: 0.13, type: 'square', dull: 4200 });
+    tone(o, { f: 1760, dur: 0.18, vol: 0.13, type: 'square', dull: 4200, delay: 0.06 });
+  },
+  recruit: (o: Out) => voice(o, 'o', 170, 210, 0.13, 0.3),
+  upgrade: (o: Out) => [523, 659, 784, 1046].forEach((f, i) => tone(o, { f, dur: 0.3, vol: 0.2, delay: i * 0.08 })),
+  dash: (o: Out) => {
+    hiss(o, { f: 500, to: 2800, dur: 0.2, vol: 0.32, q: 1.1, attack: 0.03 });
+    tone(o, { f: 180, to: 360, dur: 0.12, vol: 0.12, type: 'sine' });
+  },
+  mount: (o: Out) => [0, 0.09, 0.2].forEach((delay) => tone(o, { f: 260, to: 140, dur: 0.06, vol: 0.3, delay })),
+  splash: (o: Out) => {
+    hiss(o, { f: 1400, to: 500, dur: 0.35, vol: 0.34, q: 0.8, attack: 0.01 });
+    tone(o, { f: 300, to: 620, dur: 0.12, vol: 0.12, type: 'sine', delay: 0.06 });
+  },
+  feast: (o: Out) => {
+    [392, 494, 587, 784].forEach((f, i) => tone(o, { f, dur: 0.24, vol: 0.18, delay: i * 0.09, type: 'square', dull: 1800 }));
+    voice(o, 'e', 220, 330, 0.3, 0.22, 0.34);
+  },
+  evolve: (o: Out) => {
+    tone(o, { f: 220, to: 880, dur: 0.5, vol: 0.2, type: 'sawtooth', dull: 1800 });
+    [880, 1108, 1318].forEach((f, i) => tone(o, { f, dur: 0.3, vol: 0.13, type: 'sine', delay: 0.4 + i * 0.06 }));
+  },
+  // Área marcada perto de você: sobe até a hora do golpe.
+  warn: (o: Out) => {
+    tone(o, { f: 330, to: 880, dur: 0.48, vol: 0.17, type: 'square', dull: 1700, attack: 0.05 });
+    tone(o, { f: 82, to: 120, dur: 0.48, vol: 0.2, attack: 0.05 });
+  },
+  denied: (o: Out) => tone(o, { f: 190, to: 150, dur: 0.14, vol: 0.2, type: 'square', dull: 700 }),
+  alarm: (o: Out) => [0, 0.17].forEach((delay) => tone(o, { f: 660, to: 560, dur: 0.14, vol: 0.2, type: 'square', dull: 2000, delay })),
+  heroDown: (o: Out) => {
+    tone(o, { f: 420, to: 90, dur: 0.6, vol: 0.32, type: 'sawtooth', dull: 1100 });
+    hiss(o, { type: 'lowpass', f: 600, dur: 0.3, vol: 0.3, delay: 0.35 });
+  },
+  houseDown: (o: Out) => {
+    hiss(o, { type: 'lowpass', f: 900, to: 90, dur: 1.5, vol: 0.8, q: 0.7 });
+    [0, 0.16, 0.38, 0.62].forEach((delay, i) => tone(o, { f: 130 - i * 14, to: 45, dur: 0.3, vol: 0.45, delay }));
+  },
+  win: (o: Out) => {
+    const m: [number, number, number][] = [[523, 0, 0.16], [523, 0.16, 0.16], [523, 0.32, 0.16], [698, 0.48, 0.42], [587, 0.92, 0.16], [698, 1.08, 0.16], [880, 1.24, 0.9]];
+    for (const [f, delay, dur] of m) {
+      tone(o, { f, dur: dur + 0.12, vol: 0.22, type: 'square', dull: 2400, delay });
+      tone(o, { f: f / 2, dur: dur + 0.12, vol: 0.18, delay });
+    }
+    hiss(o, { type: 'highpass', f: 5000, dur: 0.9, vol: 0.12, delay: 1.24 });
+  },
+  lose: (o: Out) => {
+    const m: [number, number][] = [[440, 0], [415, 0.3], [392, 0.6], [330, 0.95]];
+    m.forEach(([f, delay], i) => tone(o, { f, to: i === 3 ? f * 0.94 : undefined, dur: i === 3 ? 1 : 0.34, vol: 0.24, type: 'sawtooth', dull: 1200, delay }));
+  },
+};
+
+/** Uma voz por animal. `giant` fica mais grave e longa. */
+export function beastVoice(o: Out, id: SpeciesId, giant: boolean): void {
+  const b = { ...o, pitch: o.pitch * (giant ? 0.62 : 1) };
+  const k = giant ? 1.5 : 1;
+  switch (id) {
+    case 'lobo':
+      tone(b, { f: 330, to: 620, dur: 0.22 * k, vol: 0.2, type: 'triangle', attack: 0.05 });
+      tone(b, { f: 620, to: 430, dur: 0.4 * k, vol: 0.2, type: 'triangle', delay: 0.18 * k, attack: 0.03, shake: [6, 14] });
+      break;
+    case 'escorpiao':
+      for (let i = 0; i < 5; i++) hiss(b, { f: 3200 - i * 180, dur: 0.03, vol: 0.28, q: 6, delay: i * 0.055 });
+      hiss(b, { type: 'highpass', f: 4000, dur: 0.25 * k, vol: 0.1, delay: 0.26, attack: 0.04 });
+      break;
+    case 'urso':
+      tone(b, { f: 105, to: 78, dur: 0.55 * k, vol: 0.4, type: 'sawtooth', dull: 620, attack: 0.06, shake: [23, 16] });
+      hiss(b, { f: 420, to: 250, dur: 0.5 * k, vol: 0.28, q: 1.4, attack: 0.08 });
+      break;
+    case 'aranha':
+      for (let i = 0; i < 8; i++) tone(b, { f: 900 + (i % 3) * 260, to: 700, dur: 0.035, vol: 0.13, type: 'square', dull: 3000, delay: i * 0.038 });
+      break;
+    case 'dragao':
+      tone(b, { f: 190, to: 70, dur: 0.75 * k, vol: 0.34, type: 'sawtooth', dull: 900, attack: 0.05, shake: [31, 24] });
+      hiss(b, { f: 900, to: 240, dur: 0.85 * k, vol: 0.4, q: 0.8, attack: 0.08 });
+      break;
+  }
+}
+
+/** Uma voz por herói, sem palavras: altura, vogais e ritmo próprios. */
+export function heroVoice(o: Out, id: HeroId): void {
+  switch (id) {
+    case 'novato':
+      return voice(o, 'e', 260, 350, 0.18, 0.34);
+    case 'lenhadora':
+      voice(o, 'a', 300, 250, 0.14, 0.32);
+      return voice(o, 'o', 250, 380, 0.2, 0.32, 0.15);
+    case 'gladiador':
+      return voice(o, 'a', 150, 105, 0.34, 0.42);
+    case 'arqueira':
+      voice(o, 'e', 390, 440, 0.09, 0.28);
+      return voice(o, 'a', 470, 390, 0.13, 0.28, 0.1);
+    case 'maga':
+      return voice(o, 'u', 330, 520, 0.42, 0.32);
+    case 'domador':
+      voice(o, 'o', 200, 290, 0.12, 0.34);
+      return voice(o, 'e', 290, 210, 0.16, 0.34, 0.13);
+    case 'demolidor':
+      voice(o, 'o', 118, 96, 0.16, 0.42);
+      return voice(o, 'o', 128, 88, 0.3, 0.44, 0.17);
+    case 'ventania':
+      return voice(o, 'a', 360, 560, 0.26, 0.28);
+  }
+}

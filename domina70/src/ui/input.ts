@@ -9,8 +9,11 @@ export class Controls {
   readonly command: Command & { tool: Tool } = { dx: 0, dy: 0, tool: 'axe' };
   /** Avisa a tela quando a ferramenta muda pelo teclado. */
   onTool: (tool: Tool) => void = () => {};
-  /** Tecla E ou espaço: usa o poder. */
+  /** Tecla E: usa o poder. Espaço ou Shift: arrancada. */
   onPower: () => void = () => {};
+  onDash: () => void = () => {};
+  /** Com a ferramenta automática os números não fazem nada. */
+  manual = false;
   /** Muda conforme o aparelho em uso, para a dica certa aparecer. */
   mode: 'touch' | 'mouse' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
   enabled = false;
@@ -65,13 +68,14 @@ export class Controls {
     });
     window.addEventListener('keydown', (e) => {
       const slot = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
-      if (this.enabled && !e.repeat && (slot >= 0 || e.code === 'KeyQ')) {
+      if (this.enabled && this.manual && !e.repeat && (slot >= 0 || e.code === 'KeyQ')) {
         this.command.tool = TOOLS[slot >= 0 ? slot : (TOOLS.indexOf(this.command.tool) + 1) % TOOLS.length];
         this.onTool(this.command.tool);
       }
-      if (this.enabled && !e.repeat && (e.code === 'KeyE' || e.code === 'Space')) {
+      if (this.enabled && !e.repeat && e.code === 'KeyE') this.onPower();
+      if (this.enabled && (e.code === 'Space' || e.code.startsWith('Shift'))) {
         e.preventDefault();
-        this.onPower();
+        if (!e.repeat) this.onDash();
       }
       if (KEYS[e.code]) {
         this.keys.add(e.code);

@@ -9,6 +9,8 @@ export const SHOP = {
   goldPerPercent: 1,
   goldPerHouse: 25,
   goldWin: 60,
+  /** Quem sai no meio leva a parte do tempo jogado. A partir destes segundos leva inteiro, menos o da vitória. */
+  goldFullSec: 600,
   /** Anúncios: o primeiro dá a roupa melhor do novato, os próximos cinco dão a velocidade. Depois rendem ouro. */
   adsForSkin: 1,
   adsForSpeed: 5,

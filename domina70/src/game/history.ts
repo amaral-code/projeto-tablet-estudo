@@ -4,10 +4,10 @@ import { NEUTRAL, type Match } from '../sim/types';
 export class History {
   readonly w: number;
   readonly h: number;
-  readonly start: Int8Array;
-  private readonly tick: number[] = [];
-  private readonly cell: number[] = [];
-  private readonly owner: number[] = [];
+  start: Int8Array;
+  tick: number[] = [];
+  cell: number[] = [];
+  owner: number[] = [];
   lastTick = 0;
 
   constructor(m: Match) {

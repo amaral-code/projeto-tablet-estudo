@@ -1,0 +1,115 @@
+import type { BotMemory } from '../ai/bot';
+import { TICK_RATE } from '../config/balance';
+import type { Match } from '../sim/types';
+import { Session, type Plan } from './session';
+
+/** Muda quando o formato muda. Partida guardada em outro formato é descartada. */
+const FORMAT = 1;
+
+type Grid = Int8Array | Int16Array | Uint8Array | Uint16Array | Int32Array;
+/** Listas por célula que mudam durante a partida. O resto do mapa nasce de novo da semente. */
+const CELLS = ['owner', 'claim', 'nodeAt', 'nearBlocked', 'wallAt', 'road'] as const;
+const PATHS = ['blocked', 'float', 'building'] as const;
+const PLAIN = ['tick', 'walls', 'bridges', 'rams', 'sites', 'nodes', 'units', 'empires', 'nextUnitId', 'wildRespawns'] as const;
+
+interface Packed {
+  format: number;
+  plan: Plan;
+  /** Impressão digital do mapa: se uma versão nova desenhar outro mapa com a mesma semente, a partida não serve mais. */
+  map: number;
+  rng: number;
+  cells: Record<string, string>;
+  plain: Record<string, unknown>;
+  bots: (BotMemory | null)[];
+  history: { start: string; tick: string; cell: string; owner: string; last: number };
+}
+
+/** O que a tela inicial mostra sem abrir a partida. */
+export interface Peek {
+  sec: number;
+  pct: number;
+}
+
+/** A partida inteira num texto: guardar e abrir de novo não muda nem um passo do que vem depois. */
+export function pack(s: Session): string {
+  const m = s.match;
+  const cells: Record<string, string> = {};
+  for (const k of CELLS) cells[k] = toText(m[k]);
+  for (const k of PATHS) cells[k] = toText(m.paths[k]);
+  const plain: Record<string, unknown> = {};
+  for (const k of PLAIN) plain[k] = m[k];
+  const h = s.history;
+  const data: Packed = {
+    format: FORMAT,
+    plan: s.plan,
+    map: mapPrint(m),
+    rng: m.rng.state,
+    cells,
+    plain,
+    bots: s.bots.map((b) => b?.dump() ?? null),
+    history: { start: toText(h.start), tick: toText(Int32Array.from(h.tick)), cell: toText(Uint16Array.from(h.cell)), owner: toText(Int8Array.from(h.owner)), last: h.lastTick },
+  };
+  return JSON.stringify(data);
+}
+
+/** Devolve nulo se o texto estiver estragado ou for de outro formato. */
+export function unpack(text: string): Session | null {
+  try {
+    const d = JSON.parse(text) as Packed;
+    if (d.format !== FORMAT) return null;
+    const s = new Session(d.plan);
+    const m = s.match;
+    if (d.map !== mapPrint(m)) return null;
+    for (const k of CELLS) fill(m[k], d.cells[k]);
+    for (const k of PATHS) fill(m.paths[k], d.cells[k]);
+    for (const k of PLAIN) {
+      if (d.plain[k] === undefined) throw new Error(`falta ${k}`);
+      (m as unknown as Record<string, unknown>)[k] = d.plain[k];
+    }
+    if (m.sites.length === 0 || m.empires.length !== d.plan.empires || m.bridges.length !== m.map.bridges.length) throw new Error('mapa diferente');
+    m.byId = new Map(m.units.map((u) => [u.id, u]));
+    m.rng.state = d.rng;
+    d.bots.forEach((b, i) => b && s.bots[i]?.recall(b));
+    const h = s.history;
+    h.start = new Int8Array(bytes(d.history.start).buffer);
+    h.tick = [...new Int32Array(bytes(d.history.tick).buffer)];
+    h.cell = [...new Uint16Array(bytes(d.history.cell).buffer)];
+    h.owner = [...new Int8Array(bytes(d.history.owner).buffer)];
+    h.lastTick = d.history.last;
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+function mapPrint(m: Match): number {
+  let h = 7;
+  const mix = (v: number) => (h = (Math.imul(h, 31) + v) | 0);
+  for (const c of m.map.terrain) mix(c);
+  for (const s of m.map.sites) mix(s.cx * 1000 + s.cy);
+  for (const n of m.map.nodes) mix(n.cx * 1000 + n.cy);
+  return h;
+}
+
+export function peek(m: Match, me: number): Peek {
+  return { sec: Math.floor(m.tick / TICK_RATE), pct: Math.floor((m.empires[me].cells / m.map.conquerable) * 100) };
+}
+
+function toText(a: Grid): string {
+  const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+  let s = '';
+  // Em pedaços: passar tudo de uma vez estoura a pilha em aparelho fraco.
+  for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
+  return btoa(s);
+}
+function bytes(text: string): Uint8Array<ArrayBuffer> {
+  const s = atob(text);
+  const b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+}
+function fill(into: Int8Array | Int16Array | Uint8Array, text: string): void {
+  const b = bytes(text);
+  if (b.byteLength !== into.byteLength) throw new Error('tamanho diferente');
+  new Uint8Array(into.buffer, into.byteOffset, into.byteLength).set(b);
+}

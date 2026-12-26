@@ -1,0 +1,365 @@
+import { AUDIO } from '../config/audio';
+import { FIELD, JUNGLE, LAVA } from '../config/biomes';
+import { TICK_RATE } from '../config/balance';
+import type { Match, SimEvent } from '../sim/types';
+import { heroOf, onRoad } from '../sim/units';
+import { BEAT, LAYERS, playStep, STEPS, type Layer } from './music';
+import { beastVoice, heroVoice, hiss, noiseBuffer, SOUNDS, tone, type Out, type SoundId } from './synth';
+
+/** O mesmo som não repete antes disto, em segundos. */
+const GAP: Partial<Record<SoundId, number>> = { thud: 0.06, hurt: 0.12, wall: 0.09, chop: 0.05, pick: 0.05, rustle: 0.05, gain: 0.05, bow: 0.06, claim: 0.3, coin: 0.12, recruit: 0.12, crash: 0.15, alarm: 5, swing: 0.1 };
+/** Escala de cinco notas que a coleta em sequência vai subindo. */
+const LADDER = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+/** Chiado de fundo de cada região: tipo de filtro, frequência, estreiteza e volume. */
+const AIR: [BiquadFilterType, number, number, number][] = [
+  ['bandpass', 420, 0.6, 0.35],
+  ['bandpass', 640, 2.2, 0.75],
+  ['bandpass', 1250, 1.6, 0.7],
+  ['highpass', 3600, 0.4, 0.14],
+  ['lowpass', 150, 0.8, 1.5],
+];
+
+/** Todo o som do jogo. Só existe depois do primeiro toque, porque o navegador não deixa antes. */
+export class Sound {
+  private ctx: AudioContext | null = null;
+  private effects!: GainNode;
+  private musicBus!: GainNode;
+  private layers!: Record<Layer, GainNode>;
+  private airFilter!: BiquadFilterNode;
+  private airGain!: GainNode;
+  private airBiome = -1;
+  private airNext = 0;
+  private step = 0;
+  private stepAt = 0;
+  private last = new Map<string, number>();
+  private busy: number[] = [];
+  private combo = 0;
+  private comboUntil = 0;
+  private fightUntil = 0;
+  private strideAt = 0;
+  private tense = false;
+  music = true;
+  sound = true;
+
+  /** Chame dentro de um toque da pessoa. */
+  unlock(): void {
+    if (!this.ctx) {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      this.build(new Ctx({ latencyHint: 'interactive' }));
+    }
+    if (this.ctx!.state !== 'running' && !document.hidden) void this.ctx!.resume();
+  }
+
+  private build(ctx: AudioContext): void {
+    this.ctx = ctx;
+    const out = ctx.createDynamicsCompressor();
+    out.threshold.value = -14;
+    out.ratio.value = 5;
+    const master = ctx.createGain();
+    master.gain.value = AUDIO.master;
+    out.connect(master).connect(ctx.destination);
+    const bus = (v: number, to: AudioNode = out) => {
+      const g = ctx.createGain();
+      g.gain.value = v;
+      g.connect(to);
+      return g;
+    };
+    this.effects = bus(this.sound ? AUDIO.effects : 0);
+    this.musicBus = bus(this.music ? AUDIO.music : 0);
+    this.layers = { calm: bus(1, this.musicBus), drums: bus(0, this.musicBus), tension: bus(0, this.musicBus) };
+    this.airGain = bus(0, this.effects);
+    this.airFilter = ctx.createBiquadFilter();
+    this.airFilter.connect(this.airGain);
+    const air = ctx.createBufferSource();
+    air.buffer = noiseBuffer(ctx);
+    air.loop = true;
+    air.connect(this.airFilter);
+    air.start();
+    this.stepAt = ctx.currentTime + 0.1;
+  }
+
+  /** Liga e desliga cada parte sem estalo. */
+  apply(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.effects.gain.setTargetAtTime(this.sound ? AUDIO.effects : 0, t, 0.05);
+    this.musicBus.gain.setTargetAtTime(this.music ? AUDIO.music : 0, t, 0.15);
+  }
+
+  /** Aplicativo escondido fica mudo. */
+  sleep(hidden: boolean): void {
+    if (!this.ctx) return;
+    if (hidden) void this.ctx.suspend();
+    else void this.ctx.resume();
+  }
+
+  play(id: SoundId, o: { vol?: number; pan?: number; pitch?: number; key?: boolean } = {}): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sound || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    if (t - (this.last.get(id) ?? -9) < (GAP[id] ?? 0.03)) return;
+    if (!this.room(t, o.key === true)) return;
+    this.last.set(id, t);
+    SOUNDS[id](this.out(o.vol ?? 1, o.pan ?? 0, o.pitch ?? 1));
+  }
+
+  private out(vol: number, pan: number, pitch: number): Out {
+    const ctx = this.ctx!;
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    if (pan !== 0 && ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner();
+      p.pan.value = Math.max(-0.8, Math.min(0.8, pan));
+      g.connect(p).connect(this.effects);
+    } else g.connect(this.effects);
+    return { ctx, to: g, at: ctx.currentTime, pitch: pitch * (1 + (Math.random() * 2 - 1) * AUDIO.drift) };
+  }
+
+  /** Conta os sons do último quarto de segundo. Som importante passa por cima do limite. */
+  private room(t: number, key: boolean): boolean {
+    this.busy = this.busy.filter((x) => t - x < 0.25);
+    if (!key && this.busy.length >= AUDIO.voices) return false;
+    this.busy.push(t);
+    return true;
+  }
+
+  /** Uma vez por quadro: música, ambiente e passos. `m` nulo é a tela inicial. */
+  frame(m: Match | null, me: number): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    this.score(ctx, t, m);
+    if (!m) {
+      this.airGain.gain.setTargetAtTime(0, t, 0.4);
+      this.airBiome = -1;
+      return;
+    }
+    const h = heroOf(m, me);
+    const cell = Math.floor(h.y) * m.map.w + Math.floor(h.x);
+    const biome = m.map.biome[cell];
+    this.air(t, biome);
+    const speed = Math.sqrt(h.vx * h.vx + h.vy * h.vy);
+    if (h.alive && speed > 1 && m.tick >= this.strideAt) {
+      this.strideAt = m.tick + Math.round((h.raft ? 0.5 : h.mount >= 0 ? 0.24 : 1.55 / speed) * TICK_RATE);
+      this.play(h.raft ? 'stepRaft' : onRoad(m, h) ? 'stepRoad' : (`step${biome}` as SoundId), { vol: h.mount >= 0 ? 1.8 : 1 });
+    }
+  }
+
+  private score(ctx: AudioContext, t: number, m: Match | null): void {
+    const want = { calm: this.tense ? 0.65 : 1, drums: m && t < this.fightUntil ? 0.9 : 0, tension: m && this.tense ? 0.8 : 0 };
+    for (const id of LAYERS) this.layers[id].gain.setTargetAtTime(want[id], t, AUDIO.fadeSec / 3);
+    if (!this.music) {
+      this.stepAt = Math.max(this.stepAt, t + 0.1);
+      return;
+    }
+    // Aba que ficou lenta perde notas em vez de despejar todas juntas.
+    if (this.stepAt < t - 0.2) this.stepAt = t + 0.05;
+    while (this.stepAt < t + 0.18) {
+      playStep(ctx, this.layers, this.step, this.stepAt);
+      this.step = (this.step + 1) % STEPS;
+      this.stepAt += BEAT;
+    }
+  }
+
+  private air(t: number, biome: number): void {
+    if (biome !== this.airBiome) {
+      this.airBiome = biome;
+      const [type, f, q, vol] = AIR[biome];
+      this.airFilter.type = type;
+      this.airFilter.frequency.setTargetAtTime(f, t, 0.5);
+      this.airFilter.Q.setTargetAtTime(q, t, 0.5);
+      this.airGain.gain.setTargetAtTime(AUDIO.ambience * vol, t, 0.8);
+      this.airNext = t + 1.5;
+    }
+    if (t < this.airNext || !this.sound) return;
+    this.airNext = t + 2.2 + Math.random() * 4;
+    const o = this.out(0.5, Math.random() * 1.4 - 0.7, 1);
+    if (biome === FIELD) {
+      // Passarinho.
+      const f = 2100 + Math.random() * 900;
+      for (let i = 0; i < 3; i++) tone(o, { f, to: f * 1.25, dur: 0.07, vol: 0.05, type: 'sine', delay: i * 0.11 });
+    } else if (biome === JUNGLE) {
+      for (let i = 0; i < 9; i++) tone(o, { f: 3900, dur: 0.03, vol: 0.03, type: 'sine', delay: i * 0.05 });
+    } else if (biome === LAVA) tone(o, { f: 130, to: 340, dur: 0.16, vol: 0.2, type: 'sine' });
+    else hiss(o, { f: AIR[biome][1], to: AIR[biome][1] * 1.7, dur: 1.8, vol: 0.09, q: 5, attack: 0.8 });
+  }
+
+  /** Som de cada momento da partida, mais baixo e para o lado conforme a distância. */
+  hear(events: readonly SimEvent[], m: Match, me: number): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const h = heroOf(m, me);
+    const place = (x: number, y: number) => {
+      const d = Math.sqrt((x - h.x) * (x - h.x) + (y - h.y) * (y - h.y));
+      const k = Math.max(0, 1 - d / AUDIO.hearing);
+      return { vol: k * k, pan: (x - h.x) / 9 };
+    };
+    const far = (id: SoundId, x: number, y: number, gain = 1, pitch = 1) => {
+      const p = place(x, y);
+      if (p.vol > 0.03) this.play(id, { vol: p.vol * gain, pan: p.pan, pitch });
+    };
+    const site = (id: number) => m.sites[id];
+    for (const e of events) {
+      switch (e.type) {
+        case 'gather': {
+          const n = m.nodes[e.node];
+          const mine = e.unit === h.id;
+          far(n.kind === 'wood' ? 'chop' : n.kind === 'stone' ? 'pick' : 'rustle', n.x, n.y, mine ? 1 : 0.4);
+          if (!mine) break;
+          const t = ctx.currentTime;
+          this.combo = t < this.comboUntil ? Math.min(LADDER.length - 1, this.combo + 1) : 0;
+          this.comboUntil = t + AUDIO.comboSec;
+          this.play('gain', { pitch: Math.pow(2, LADDER[this.combo] / 12), vol: 0.9 });
+          break;
+        }
+        case 'hit': {
+          const u = m.byId.get(e.unit);
+          if (!u) break;
+          const by = m.byId.get(e.by);
+          if (u.id === h.id) {
+            this.fight();
+            this.play('hurt', { vol: 0.9, key: true });
+          } else if (by?.id === h.id) {
+            this.fight();
+            this.play('swing', { vol: h.tool === 'sword' ? 1 : 0.5 });
+            this.play('thud', { vol: 1, pan: place(u.x, u.y).pan });
+          } else far('thud', u.x, u.y, 0.45, 1.2);
+          break;
+        }
+        case 'arrow':
+        case 'shot': {
+          const p = e.type === 'shot' ? site(e.site) : (m.byId.get(e.unit) ?? e);
+          far('bow', p.x, p.y, e.type === 'arrow' && e.unit === h.id ? 1 : 0.4, e.type === 'shot' ? 0.75 : 1);
+          break;
+        }
+        case 'hitSite': {
+          const s = site(e.site);
+          far('wall', s.x, s.y, 0.7);
+          if (s.owner === me) {
+            this.fight();
+            if (s.throne) this.play('alarm', { key: true });
+          }
+          break;
+        }
+        case 'hitWall':
+        case 'ramHit':
+          if (e.type === 'ramHit') far('crash', e.x, e.y, 0.9);
+          else {
+            const w = m.walls.find((k) => k.id === e.wall);
+            if (w) far('wall', w.x, w.y, 0.7);
+          }
+          break;
+        case 'wallDown':
+          far('crash', e.x, e.y, 0.8, 1.2);
+          break;
+        case 'towerDown':
+          far('crash', site(e.site).x, site(e.site).y);
+          break;
+        case 'postDown':
+          far('crash', site(e.site).x, site(e.site).y);
+          if (e.empire === me) this.play('lost', { key: true });
+          break;
+        case 'built':
+          if (e.empire === me) this.play('built', { key: true });
+          else far('built', site(e.site).x, site(e.site).y, 0.35);
+          break;
+        case 'claim':
+          if (e.empire === me && m.tick > 1) this.play('claim');
+          break;
+        case 'recruit':
+          if (e.empire === me) this.play('recruit');
+          break;
+        case 'loot':
+          if (e.empire === me) this.play('coin');
+          break;
+        case 'house':
+        case 'wall':
+          if (e.empire === me) this.play('upgrade', { key: true });
+          break;
+        case 'dash':
+          if (e.empire === me) this.play('dash', { key: true });
+          else far('dash', e.x, e.y, 0.4);
+          break;
+        case 'noTarget':
+          if (e.empire === me) this.play('denied', { key: true });
+          break;
+        case 'mount':
+          if (e.empire === me) this.play(e.thrown ? 'heroDown' : 'mount', { key: true, vol: e.thrown ? 0.6 : 1 });
+          break;
+        case 'raft':
+          far('splash', e.x, e.y, e.empire === me ? 1 : 0.4);
+          break;
+        case 'road':
+        case 'bridge':
+        case 'ram':
+          if (e.empire === me) this.play('built', { key: true });
+          break;
+        case 'feast':
+          if (e.empire === me) this.play('feast', { key: true });
+          break;
+        case 'evolve':
+          if (e.empire !== me) break;
+          this.play('evolve', { key: true });
+          break;
+        case 'aim': {
+          const reach = Math.max(e.radius, 4) + 2.5;
+          const spots = e.marks.length ? e.marks : [e];
+          if (e.empire !== me && spots.some((p) => (p.x - h.x) * (p.x - h.x) + (p.y - h.y) * (p.y - h.y) < reach * reach)) this.play('warn', { key: true });
+          break;
+        }
+        case 'power': {
+          const p = place(e.x, e.y);
+          if (p.vol < 0.05 || !this.sound || !this.room(ctx.currentTime, e.empire === me)) break;
+          heroVoice(this.out(Math.max(0.35, p.vol), p.pan, 1), e.hero);
+          if (e.hero === 'demolidor') this.play('crash', { vol: p.vol });
+          else if (e.hero === 'maga') this.play('pick', { vol: p.vol, pitch: 1.3 });
+          else if (e.hero === 'ventania') this.play('dash', { vol: p.vol, pitch: 0.7 });
+          else if (e.hero === 'gladiador') this.play('swing', { vol: p.vol, pitch: 0.6 });
+          break;
+        }
+        case 'weak':
+        case 'tame': {
+          const u = m.byId.get(e.unit);
+          if (!u) break;
+          const p = place(u.x, u.y);
+          if (p.vol > 0.05 && this.sound && this.room(ctx.currentTime, true)) beastVoice(this.out(p.vol, p.pan, e.type === 'tame' ? 1.15 : 1), u.species, u.giant);
+          if (e.type === 'tame' && e.empire === me) this.play('upgrade', { key: true, vol: 0.8 });
+          break;
+        }
+        case 'hunt':
+          if (e.empire === me) this.play('coin', { key: true });
+          break;
+        case 'down':
+          if (e.unit === h.id) this.play('heroDown', { key: true });
+          break;
+        case 'eliminated': {
+          const p = place(e.x, e.y);
+          this.play('houseDown', { key: true, vol: e.empire === me || e.by === me ? 1 : Math.max(0.25, p.vol) });
+          break;
+        }
+        default:
+          break;
+      }
+    }
+  }
+
+  /** Partida nova ou de volta ao começo. */
+  reset(): void {
+    this.fightUntil = 0;
+    this.strideAt = 0;
+    this.tense = false;
+    this.combo = 0;
+  }
+  setTense(on: boolean): void {
+    this.tense = on;
+  }
+  private fight(): void {
+    this.fightUntil = this.ctx!.currentTime + AUDIO.fightSec;
+  }
+}
+
+/** Vibração curta, só em aparelho que tem e só se a pessoa deixar. */
+export function buzz(on: boolean, pattern: number | number[]): void {
+  if (on && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+}

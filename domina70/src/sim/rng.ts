@@ -31,6 +31,9 @@ export class Rng {
   get state(): number {
     return this.s;
   }
+  set state(v: number) {
+    this.s = v | 0;
+  }
 }
 
 /** Ruído suave entre 0 e 1, para margem de rio e montanhas. */

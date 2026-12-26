@@ -50,6 +50,8 @@ export const BALANCE = {
     /** Golpe a partir de `minDamage` empurra; pesado empurra leve. Distância em células. */
     push: { minDamage: 12, cells: 0.55, everySec: 0.45 },
   },
+  /** Bando em meia-lua atrás e dos lados do herói, em anéis. Distâncias em células. */
+  formation: { first: 1.35, ring: 0.8, gap: 0.86, still: 0.22 },
   weight: { hero: 1.5, soldier: 1, mounted: 4 },
   /** Poder perigoso mostra a área no chão antes de valer. */
   aim: { sec: 0.5, slow: 0.45, markRadius: 1.1 },

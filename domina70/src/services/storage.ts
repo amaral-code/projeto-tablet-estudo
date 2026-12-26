@@ -1,7 +1,7 @@
 /** Salvamento no aparelho. Se o navegador bloquear, o jogo segue sem lembrar. */
 export interface SaveData {
-  /** Versão do formato. */
-  v: 2;
+  /** Versão do formato. A 2 não tinha som, vibração nem ferramenta automática. */
+  v: 3;
   matches: number;
   wins: number;
   best: number;
@@ -15,36 +15,61 @@ export interface SaveData {
   outfit: number;
   /** Anúncios vistos até o fim. */
   ads: number;
+  music: boolean;
+  sound: boolean;
+  vibrate: boolean;
+  /** Ferramenta automática. Desligada, voltam os três botões. */
+  auto: boolean;
+  /** Explicações curtas que já apareceram: cada uma só uma vez na vida. */
+  seen: string[];
 }
 
 export interface Storage {
   load(): SaveData;
   save(data: SaveData): void;
+  /** Partida guardada no meio, em texto. */
+  loadMatch(): string | null;
+  saveMatch(text: string | null): void;
 }
 
 const KEY = 'domina70';
-const EMPTY: SaveData = { v: 2, matches: 0, wins: 0, best: 0, lang: null, shake: false, gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0 };
+const MATCH = 'domina70-partida';
+const EMPTY: SaveData = {
+  v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0,
+  music: true, sound: true, vibrate: true, auto: true, seen: [],
+};
+
+/** Aceita qualquer versão antiga: o que falta nasce com o valor de fábrica e nada do que a pessoa ganhou se perde. */
+export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): SaveData {
+  const count = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
+  const words = (v: unknown, none: string[]) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [...none]);
+  return {
+    v: 3,
+    matches: count(raw.matches),
+    wins: count(raw.wins),
+    best: Number(raw.best) || 0,
+    lang: raw.lang === 'pt' || raw.lang === 'en' ? raw.lang : null,
+    shake: raw.shake === true && Number(raw.v) >= 2,
+    gold: count(raw.gold),
+    owned: words(raw.owned, EMPTY.owned),
+    hero: typeof raw.hero === 'string' ? raw.hero : EMPTY.hero,
+    outfit: count(raw.outfit),
+    ads: count(raw.ads),
+    music: raw.music !== false,
+    sound: raw.sound !== false,
+    vibrate: raw.vibrate !== false,
+    auto: raw.auto !== false,
+    seen: words(raw.seen, []),
+  };
+}
 
 export const localSave: Storage = {
   load() {
     try {
-      const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SaveData>;
-      const count = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
-      return {
-        v: 2,
-        matches: count(raw.matches),
-        wins: count(raw.wins),
-        best: Number(raw.best) || 0,
-        lang: raw.lang === 'pt' || raw.lang === 'en' ? raw.lang : null,
-        shake: raw.shake === true && raw.v === 2,
-        gold: count(raw.gold),
-        owned: Array.isArray(raw.owned) ? raw.owned.filter((v) => typeof v === 'string') : [...EMPTY.owned],
-        hero: typeof raw.hero === 'string' ? raw.hero : EMPTY.hero,
-        outfit: count(raw.outfit),
-        ads: count(raw.ads),
-      };
+      const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+      return migrate(raw && typeof raw === 'object' ? raw : {});
     } catch {
-      return { ...EMPTY, owned: [...EMPTY.owned] };
+      return migrate({});
     }
   },
   save(data) {
@@ -52,6 +77,26 @@ export const localSave: Storage = {
       localStorage.setItem(KEY, JSON.stringify(data));
     } catch {
       // Sem espaço ou sem permissão: a partida não depende disso.
+    }
+  },
+  loadMatch() {
+    try {
+      return localStorage.getItem(MATCH);
+    } catch {
+      return null;
+    }
+  },
+  saveMatch(text) {
+    try {
+      if (text === null) localStorage.removeItem(MATCH);
+      else localStorage.setItem(MATCH, text);
+    } catch {
+      // Faltou espaço: melhor sem partida guardada do que com uma antiga.
+      try {
+        localStorage.removeItem(MATCH);
+      } catch {
+        // Navegador sem armazenamento.
+      }
     }
   },
 };

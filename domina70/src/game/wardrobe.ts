@@ -1,3 +1,4 @@
+import { TICK_RATE } from '../config/balance';
 import { HERO_IDS, HEROES, OUTFITS, type HeroId } from '../config/heroes';
 import { SHOP } from '../config/shop';
 import type { SaveData } from '../services/storage';
@@ -72,14 +73,25 @@ export class Wardrobe {
     return this.fast ? 'speed' : 'progress';
   }
 
-  /** Ouro da partida: joga-se bem, ganha-se mais; perder também rende. */
-  reward(m: Match, me: number, won: boolean): number {
-    const e = m.empires[me];
-    const gold = Math.round(
-      SHOP.goldBase + e.bestShare * 100 * SHOP.goldPerPercent + e.stats.thronesTaken * SHOP.goldPerHouse + (won ? SHOP.goldWin : 0),
-    );
+  /** O que leva quem sai agora: o mesmo cálculo, na proporção do tempo jogado e sem o prêmio da vitória. */
+  leaving(m: Match, me: number): number {
+    return Math.round(this.worth(m, me, false) * Math.min(1, m.tick / TICK_RATE / SHOP.goldFullSec));
+  }
+  leave(m: Match, me: number): number {
+    const gold = this.leaving(m, me);
     this.save.gold += gold;
     return gold;
+  }
+
+  /** Ouro da partida: joga-se bem, ganha-se mais; perder também rende. */
+  reward(m: Match, me: number, won: boolean): number {
+    const gold = this.worth(m, me, won);
+    this.save.gold += gold;
+    return gold;
+  }
+  private worth(m: Match, me: number, won: boolean): number {
+    const e = m.empires[me];
+    return Math.round(SHOP.goldBase + e.bestShare * 100 * SHOP.goldPerPercent + e.stats.thronesTaken * SHOP.goldPerHouse + (won ? SHOP.goldWin : 0));
   }
 }
 

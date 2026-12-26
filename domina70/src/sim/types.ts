@@ -143,6 +143,11 @@ export interface Unit {
   dashY: number;
   dashAt: number;
   safeUntil: number;
+  /** Para onde o herói vem andando, em média: é o que diz onde fica o "atrás" do bando. */
+  headX: number;
+  headY: number;
+  /** Lugar deste ajudante no bando. */
+  slot: number;
   /** Embalo: passos em linha reta e a direção que vinha seguindo. */
   straight: number;
   dirX: number;
@@ -293,6 +298,8 @@ export type SimEvent =
   | { type: 'free'; empire: number; x: number; y: number; cells: number[] }
   | { type: 'arrow'; unit: number; x: number; y: number }
   | { type: 'aim'; empire: number; hero: HeroId; x: number; y: number; radius: number; marks: { x: number; y: number }[] }
+  /** O poder pediu um alvo e não havia nenhum: nada foi gasto. */
+  | { type: 'noTarget'; empire: number }
   | { type: 'dash'; empire: number; x: number; y: number; dx: number; dy: number }
   | { type: 'mount'; empire: number; unit: number; on: boolean; thrown: boolean }
   | { type: 'raft'; empire: number; on: boolean; x: number; y: number }

@@ -12,7 +12,7 @@ import { claimAround, splitLand, recountPosts, share } from './territory';
 import { stepRams, placeSides } from './works';
 import { hitWall } from './base';
 import { firePowers } from './powers';
-import { heal, heroOf, padOf, separate, spawnUnit, stepAlly, stepHero, stepWild, ticks } from './units';
+import { formUp, heal, heroOf, padOf, separate, spawnUnit, stepAlly, stepHero, stepWild, ticks } from './units';
 import {
   LAND,
   NEUTRAL,
@@ -228,6 +228,7 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
     u.py = u.y;
   }
   revive(m);
+  if (m.tick % 10 === 0) formUp(m);
   grid.rebuild(m.units);
 
   // Copiar o tamanho evita agir com quem nasceu neste mesmo passo.

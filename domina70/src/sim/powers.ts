@@ -17,7 +17,10 @@ export function usePower(m: Match, grid: SpatialGrid, u: Unit): void {
       if (o.owner !== u.owner && !(o.owner === NEUTRAL && o.mood === 'weak')) foes.push({ o, d });
     });
     // Sem ninguém por perto as flechas não saem e o poder não é gasto.
-    if (foes.length === 0) return;
+    if (foes.length === 0) {
+      m.events.push({ type: 'noTarget', empire: e.id });
+      return;
+    }
     foes.sort((a, b) => a.d - b.d || a.o.id - b.o.id);
     cast.radius = m.cfg.aim.markRadius;
     cast.marks = foes.slice(0, 8).map(({ o }) => ({ x: o.x, y: o.y }));

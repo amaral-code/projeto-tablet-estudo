@@ -2,6 +2,9 @@ import { TICK_RATE } from '../config/balance';
 import { EASY_MATCHES } from '../config/bots';
 import { EMPIRE_LOOKS } from '../config/empires';
 import { planMatch, Session, type Plan } from '../game/session';
+import { pack, peek, unpack } from '../game/snapshot';
+import { buzz, Sound } from '../audio/sound';
+import { SHOP } from '../config/shop';
 import { detectLang, getLang, setLang, t } from '../i18n';
 import { heroName, petName, speciesName } from '../i18n/names';
 import { Wardrobe } from '../game/wardrobe';
@@ -14,15 +17,27 @@ import { iconSvg, SYMBOLS } from '../render/art/icons';
 import type { Stage } from '../render/scene';
 import type { Metrics } from '../services/metrics';
 import type { Storage } from '../services/storage';
+import { autoTool } from '../sim/arsenal';
+import { mountNear } from '../sim/move';
 import { share } from '../sim/territory';
-import type { SimEvent, Tool } from '../sim/types';
+import { worksNear, type WorkKind } from '../sim/works';
+import type { Match, SimEvent, Tool } from '../sim/types';
 import { heroOf } from '../sim/units';
+import type { TextId } from '../i18n';
 import { nextHint, type Hint } from './guide';
 import { el, empireName, empireTag, Hud } from './hud';
 import { Controls } from './input';
 import { ResultScreen, type Outcome } from './result';
+import { settingsList } from './settings';
 
 const ME = 0;
+/** De quanto em quanto tempo a partida é guardada, em segundos. */
+const KEEP_EVERY = 15;
+/** Passos entre uma escolha e outra da ferramenta automática. */
+const PICK_EVERY = 4;
+const WORK_TEXT: Record<WorkKind, TextId> = { road: 'workRoad', bridge: 'workBridge', ram: 'workRam', feast: 'workFeast', evolve: 'workEvolve' };
+/** Vibração de cada momento, em milissegundos. */
+const BUZZ = { hurt: 18, built: 25, lost: [40, 50, 40], down: [90, 60, 90], power: 30, win: [60, 50, 60, 50, 160], lose: 220, dash: 12 };
 
 /** Junta tudo: vitrine, partida, pausa e resultado. */
 export class App {
@@ -46,6 +61,12 @@ export class App {
   private warned = 0;
   private lastMinute = false;
   private siege = false;
+  private keepIn = KEEP_EVERY;
+  private pickAt = 0;
+  private tellAt = 0;
+  /** Partida guardada, já aberta e conferida. */
+  private saved: Session | null = null;
+  readonly sound = new Sound();
   /** Dicas já vistas na primeira partida: é o tutorial do jogo. */
   private readonly taught = new Set<string>();
 
@@ -62,6 +83,8 @@ export class App {
     this.shop.onChange = () => storage.save(this.save);
     this.shop.onClose = () => this.showTitle();
     stage.shakeOn = this.save.shake;
+    this.sound.music = this.save.music;
+    this.sound.sound = this.save.sound;
     this.controls = new Controls(root, () => stage.heroOnScreen());
     root.append(this.hud.root, this.title, this.pauseBox, this.result.root, this.shop.root);
     this.hud.pauseButton.onclick = () => this.pause();
@@ -72,8 +95,19 @@ export class App {
     this.hud.onTool = (tool) => this.pickTool(tool);
     this.controls.onTool = (tool) => this.pickTool(tool);
     this.hud.onPower = this.controls.onPower = () => {
-      if (this.controls.enabled) this.controls.command.power = true;
+      if (!this.controls.enabled) return;
+      this.controls.command.power = true;
     };
+    this.hud.onDash = this.controls.onDash = () => {
+      if (this.controls.enabled) this.controls.command.dash = true;
+    };
+    // O navegador só libera o som depois de um toque ou de uma tecla.
+    const wake = () => this.sound.unlock();
+    for (const ev of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(ev, wake, { capture: true });
+    root.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('button:not(.tool)')) this.sound.play('tap');
+    });
+    this.useSettings();
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'Escape' && e.code !== 'KeyP') return;
       if (this.pauseBox.classList.contains('on')) this.resume();
@@ -91,8 +125,13 @@ export class App {
     stage.onEvents = (ev) => this.listen(ev);
     stage.onFrame = (dt) => this.frame(dt);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.playing && this.endIn < 0) this.pause();
+      this.sound.sleep(document.hidden);
+      if (!document.hidden) return;
+      if (this.playing && this.endIn < 0) this.pause();
+      this.keep();
     });
+    // Fechar de vez no iPhone às vezes só avisa por aqui.
+    window.addEventListener('pagehide', () => this.keep());
     this.showTitle();
   }
 
@@ -104,6 +143,45 @@ export class App {
   }
   get currentHint(): Hint | null {
     return this.hint;
+  }
+
+  /** Aplica as opções guardadas. */
+  private useSettings(): void {
+    this.stage.shakeOn = this.save.shake;
+    this.sound.music = this.save.music;
+    this.sound.sound = this.save.sound;
+    this.sound.apply();
+    this.controls.manual = !this.save.auto;
+    this.hud.setManual(!this.save.auto);
+  }
+  private settings(): HTMLElement {
+    const count = this.metrics.available ? { get: () => this.metrics.allowed === true, set: (on: boolean) => this.metrics.allow(on) } : null;
+    return settingsList(
+      this.save,
+      (id) => {
+        this.useSettings();
+        this.storage.save(this.save);
+        if (id === 'vibrate') buzz(this.save.vibrate, BUZZ.built);
+      },
+      count,
+    );
+  }
+
+  /** Guarda a partida no aparelho. Depois do fim não há o que guardar. */
+  private keep(): void {
+    if (!this.playing || this.endIn >= 0 || this.session.match.over) return;
+    this.keepIn = KEEP_EVERY;
+    this.storage.saveMatch(pack(this.session));
+  }
+  private recall(): Session | null {
+    const text = this.storage.loadMatch();
+    if (!text) return null;
+    const s = unpack(text);
+    if (!s || s.match.over || !s.match.empires[ME].alive) {
+      this.storage.saveMatch(null);
+      return null;
+    }
+    return s;
   }
 
   // ------------------------------------------------------------ telas
@@ -123,15 +201,22 @@ export class App {
     this.stage.open(this.session, -1);
     const me = this.wardrobe.loadout;
     const logo = `<h1 class="logo"><span>${GAME_NAME.word}</span><strong>${GAME_NAME.number}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
-    this.title.innerHTML = `${logo}<div class="bottom"><p>${t('goalLine', { goal: BALANCE.match.winShare * 100, min: BALANCE.match.durationSec / 60 })}</p><button class="cta play">${t('play')}</button><button class="open-shop">${heroPortrait(EMPIRE_LOOKS[ME], me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><button class="lang" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div>`;
+    this.saved = this.recall();
+    const back = this.saved ? peek(this.saved.match, ME) : null;
+    const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : t('goalLine', { goal: BALANCE.match.winShare * 100 });
+    const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><button class="lang fresh">${t('newMatch')}</button>` : `<button class="cta play">${t('play')}</button>`;
+    this.title.innerHTML = `${logo}<div class="bottom"><p>${line}</p>${cta}<button class="open-shop">${heroPortrait(EMPIRE_LOOKS[ME], me.hero, me.outfit)}<span><b>${heroName(me.hero)}</b>${t('shopOpen')}</span><em>${iconSvg('coin')}${this.wardrobe.gold}</em></button><div class="pair"><button class="lang options">${t('options')}</button><button class="lang flip" aria-label="${t('langSwitch')}">${getLang() === 'pt' ? 'English' : 'Português'}</button></div></div>`;
     if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
     this.title.classList.add('on');
-    (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => this.start();
+    (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => (this.saved ? this.goOn(this.saved) : this.start());
+    const fresh = this.title.querySelector<HTMLButtonElement>('.fresh');
+    if (fresh) fresh.onclick = () => this.start();
+    (this.title.querySelector('.options') as HTMLButtonElement).onclick = () => this.showOptions();
     (this.title.querySelector('.open-shop') as HTMLButtonElement).onclick = () => {
       this.title.classList.remove('on');
       this.shop.open();
     };
-    (this.title.querySelector('.lang') as HTMLButtonElement).onclick = () => {
+    (this.title.querySelector('.flip') as HTMLButtonElement).onclick = () => {
       setLang(getLang() === 'pt' ? 'en' : 'pt');
       this.save.lang = getLang();
       this.storage.save(this.save);
@@ -158,30 +243,55 @@ export class App {
   }
 
   start(seed = seedNow(), plan?: Plan): void {
+    // Começar outra encerra a que estava guardada, com o ouro do que já foi jogado.
+    const old = this.saved ?? this.recall();
+    const gold = old ? this.wardrobe.leave(old.match, ME) : 0;
+    this.storage.saveMatch(null);
+    if (old) this.storage.save(this.save);
+    this.enter(new Session(plan ?? planMatch(seed, this.level, this.wardrobe.loadout)), false);
+    if (gold > 0) this.hud.toast(t('leftGold', { gold }), 'good');
+    this.metrics.send('match_start', { nth: this.save.matches + 1, level: this.level, hero: this.wardrobe.loadout.hero });
+  }
+  private get level(): 'facil' | 'normal' {
+    return this.save.matches < EASY_MATCHES ? 'facil' : 'normal';
+  }
+
+  /** Volta à partida guardada, no passo em que parou. */
+  private goOn(s: Session): void {
+    this.enter(s, true);
+  }
+
+  private enter(session: Session, going: boolean): void {
+    this.saved = null;
     this.title.classList.remove('on');
     this.result.hide();
     this.pauseBox.classList.remove('on');
-    this.session = new Session(plan ?? planMatch(seed, this.save.matches < EASY_MATCHES ? 'facil' : 'normal', this.wardrobe.loadout));
+    this.session = session;
     this.stage.running = true;
-    this.stage.open(this.session, ME);
-    const h = heroOf(this.session.match, ME);
+    this.stage.open(session, ME);
+    const m = session.match;
+    const h = heroOf(m, ME);
     this.startX = h.x;
     this.startY = h.y;
-    this.moved = false;
+    this.moved = going;
     this.hint = null;
     this.hintIn = 0;
     this.endIn = -1;
     this.outcome = null;
     this.warned = 0;
-    this.lastMinute = false;
-    this.siege = false;
-    this.hud.open(this.session.match);
+    this.lastMinute = going && m.tick > (m.cfg.match.durationSec - 60) * TICK_RATE;
+    this.siege = going && m.tick > m.cfg.match.siegeFromSec * TICK_RATE;
+    this.keepIn = KEEP_EVERY;
+    this.pickAt = 0;
+    this.tellAt = 0;
+    this.sound.reset();
+    this.hud.open(m);
     this.pickTool('axe');
     this.controls.command.power = false;
+    this.controls.command.dash = false;
     this.hud.root.classList.add('on');
     this.controls.enabled = true;
     this.playing = true;
-    this.metrics.send('match_start', { nth: this.save.matches + 1, level: this.save.matches < EASY_MATCHES ? 'facil' : 'normal', hero: this.wardrobe.loadout.hero });
   }
 
   private pickTool(tool: Tool): void {
@@ -203,27 +313,52 @@ export class App {
     this.stage.running = false;
     this.controls.enabled = false;
     this.controls.release();
-    const shake = () => `${t('effects')}: ${this.save.shake ? t('on') : t('off')}`;
-    const count = () => `${t('count')}: ${this.metrics.allowed ? t('on') : t('off')}`;
-    this.pauseBox.innerHTML = `<div class="card"><h2>${t('paused')}</h2><button class="cta resume">${t('resume')}</button><button class="plain shake">${shake()}</button>${this.metrics.available ? `<button class="plain count">${count()}</button>` : ''}<button class="plain quit">${t('quit')}</button></div>`;
+    this.showPause();
+  }
+
+  private showPause(): void {
+    const card = el('div', 'card', `<h2>${t('paused')}</h2><button class="cta resume">${t('resume')}</button>`);
+    const quit = el('button', 'plain quit', t('quit'));
+    card.append(this.settings(), quit);
+    this.pauseBox.replaceChildren(card);
     this.pauseBox.classList.add('on');
-    (this.pauseBox.querySelector('.resume') as HTMLButtonElement).onclick = () => this.resume();
-    const b = this.pauseBox.querySelector('.shake') as HTMLButtonElement;
-    b.onclick = () => {
-      this.save.shake = !this.save.shake;
-      this.stage.shakeOn = this.save.shake;
-      this.storage.save(this.save);
-      b.textContent = shake();
+    (card.querySelector('.resume') as HTMLButtonElement).onclick = () => this.resume();
+    quit.onclick = () => this.askLeave();
+  }
+
+  /** As mesmas opções da pausa, na tela inicial. */
+  private showOptions(): void {
+    const card = el('div', 'card', `<h2>${t('options')}</h2>`);
+    const ok = el('button', 'cta', t('done'));
+    ok.onclick = () => this.pauseBox.classList.remove('on');
+    card.append(this.settings(), ok);
+    this.pauseBox.replaceChildren(card);
+    this.pauseBox.classList.add('on');
+  }
+
+  /** Antes de sair: o que fica guardado e, se desistir, o que se perde e o que se leva. */
+  private askLeave(): void {
+    const m = this.session.match;
+    const pct = Math.floor(share(m, ME) * 100);
+    const gold = this.wardrobe.leaving(m, ME);
+    const card = el(
+      'div',
+      'card leave',
+      `<h2>${t('leaveTitle')}</h2><button class="cta stay">${t('leaveStay')}</button>
+      <section><button class="lang keep">${t('leaveKeep')}</button><p>${t('leaveKeepInfo')}</p></section>
+      <section><button class="lang give-up">${t('leaveQuit')}</button><p>${t('leaveQuitInfo', { pct, win: SHOP.goldWin, gold })}</p></section>`,
+    );
+    this.pauseBox.replaceChildren(card);
+    (card.querySelector('.stay') as HTMLButtonElement).onclick = () => this.resume();
+    (card.querySelector('.keep') as HTMLButtonElement).onclick = () => {
+      this.keep();
+      this.showTitle();
     };
-    const c = this.pauseBox.querySelector<HTMLButtonElement>('.count');
-    if (c) {
-      c.onclick = () => {
-        this.metrics.allow(!this.metrics.allowed);
-        c.textContent = count();
-      };
-    }
-    (this.pauseBox.querySelector('.quit') as HTMLButtonElement).onclick = () => {
+    (card.querySelector('.give-up') as HTMLButtonElement).onclick = () => {
       this.report(false, 'left');
+      this.wardrobe.leave(m, ME);
+      this.storage.saveMatch(null);
+      this.storage.save(this.save);
       this.showTitle();
     };
   }
@@ -231,8 +366,9 @@ export class App {
   // ------------------------------------------------------------ durante a partida
 
   private frame(dt: number): void {
-    if (!this.playing) return;
     const m = this.session.match;
+    this.sound.frame(this.playing ? m : null, ME);
+    if (!this.playing) return;
     this.session.input = this.controls.read();
     this.hud.update(m, ME, dt);
 
@@ -245,12 +381,25 @@ export class App {
       const h = heroOf(m, ME);
       this.moved = (h.x - this.startX) * (h.x - this.startX) + (h.y - this.startY) * (h.y - this.startY) > 1.2;
     }
+    this.keepIn -= dt;
+    // Só com o jogo andando: parado não há nada novo para guardar.
+    if (this.keepIn <= 0 && this.stage.running) this.keep();
+    const hero = heroOf(m, ME);
+    if (this.save.auto && m.tick >= this.pickAt) {
+      this.pickAt = m.tick + PICK_EVERY;
+      this.controls.command.tool = autoTool(m, hero);
+    }
+    const still = this.controls.command.dx === 0 && this.controls.command.dy === 0;
+    this.hud.setDash(hero.mount >= 0 && still ? 'dismount' : still && hero.alive && !hero.raft && mountNear(m, hero) ? 'ride' : 'dash');
+
     this.hintIn -= dt;
     if (this.hintIn <= 0) {
       this.hintIn = 0.3;
-      this.hint = nextHint(m, ME, this.moved, this.controls.mode === 'touch');
+      this.explain(m);
+      this.hint = nextHint(m, ME, this.moved, this.controls.mode === 'touch', !this.save.auto);
+      this.hud.point(this.hint?.button ?? null);
       this.hud.setHint(this.hint);
-      this.hud.want(this.hint?.tool ?? null);
+      this.hud.want(this.save.auto ? null : (this.hint?.tool ?? null));
       if (this.hint && this.save.matches === 0 && !this.taught.has(this.hint.text)) {
         this.taught.add(this.hint.text);
         this.metrics.send('tutorial_step', { step: this.hint.text });
@@ -267,6 +416,7 @@ export class App {
       this.hud.toast(t('siege'), 'info');
     }
     if (m.tick % 30 === 0) {
+      this.sound.setTense(this.lastMinute || m.empires.some((e) => share(m, e.id) >= m.cfg.match.winShare * 0.75) || m.empires.filter((e) => e.alive).length <= 2);
       const lead = m.empires.reduce((a, b) => (b.cells > a.cells ? b : a));
       const pct = Math.floor(share(m, lead.id) * 100);
       if (lead.id !== ME && pct >= 50 && pct >= this.warned + 5) {
@@ -276,9 +426,27 @@ export class App {
     }
   }
 
+  /** Conta uma vez na vida para que serve cada obra, quando a pessoa chega perto do terreno dela. */
+  private explain(m: Match): void {
+    const h = heroOf(m, ME);
+    // Uma explicação por vez, e só depois do primeiro posto.
+    if (!h.alive || m.tick < this.tellAt || m.empires[ME].stats.postsBuilt === 0) return;
+    for (const w of worksNear(m, ME, h.x, h.y, 3)) {
+      if (this.save.seen.includes(w.kind)) continue;
+      this.save.seen.push(w.kind);
+      this.tellAt = m.tick + 20 * TICK_RATE;
+      this.storage.save(this.save);
+      this.hud.toast(t(WORK_TEXT[w.kind]), 'info', w.kind, 0, 6);
+      return;
+    }
+  }
+
   private listen(events: readonly SimEvent[]): void {
-    if (!this.playing || this.endIn >= 0) return;
+    if (!this.playing) return;
     const m = this.session.match;
+    this.sound.hear(events, m, ME);
+    if (this.endIn >= 0) return;
+    const shiver = (p: number | number[]) => buzz(this.save.vibrate, p);
     for (const e of events) {
       switch (e.type) {
         case 'hunt':
@@ -297,10 +465,40 @@ export class App {
           break;
         case 'power': {
           const h = heroOf(m, ME);
+          if (e.empire === ME) shiver(BUZZ.power);
           if (e.empire !== ME && e.hero === 'maga' && h.alive && h.frozenUntil > m.tick) this.hud.toast(t('frozen'), 'bad', 'gelo', 3);
           break;
         }
+        case 'noTarget':
+          if (e.empire === ME) this.hud.toast(t('noTarget'), 'info', 'alvo', 2);
+          break;
+        case 'hit':
+          if (e.unit === m.empires[ME].heroId) shiver(BUZZ.hurt);
+          break;
+        case 'dash':
+          if (e.empire === ME) shiver(BUZZ.dash);
+          break;
+        case 'built':
+          if (e.empire === ME) shiver(BUZZ.built);
+          break;
+        case 'mount':
+          if (e.empire === ME && e.thrown) this.hud.toast(t('thrown'), 'bad', 'caiu', 4);
+          break;
+        case 'raft':
+          if (e.empire === ME && e.on && !this.save.seen.includes('raft')) {
+            this.save.seen.push('raft');
+            this.storage.save(this.save);
+            this.hud.toast(t('raftOn'), 'info', 'jangada', 0, 5);
+          }
+          break;
+        case 'feast':
+          if (e.empire === ME) this.hud.toast(t('feastOn', { sec: m.cfg.works.feast.lastSec }), 'good');
+          break;
+        case 'evolve':
+          if (e.empire === ME) this.hud.toast(t('evolved', { name: `<b>${petName(e.unit)}</b>` }), 'good');
+          break;
         case 'down':
+          if (e.empire === ME && e.kind === 'hero') shiver(BUZZ.down);
           if (e.empire === ME && e.kind === 'hero') this.hud.toast(t('heroDown', { sec: m.cfg.hero.respawnSec }), 'bad');
           break;
         case 'hitSite': {
@@ -314,6 +512,7 @@ export class App {
           if (e.empire === ME) this.hud.toast(t('towerLost'), 'bad', 'perdeu', 3);
           break;
         case 'postDown':
+          if (e.empire === ME) shiver(BUZZ.lost);
           if (e.empire === ME) this.hud.toast(t('postLost'), 'bad', 'perdeu', 3);
           else if (e.by === ME) this.hud.toast(t('postTaken', { sec: m.cfg.post.spoilSec }), 'good', 'posto-livre', 4);
           break;
@@ -327,7 +526,7 @@ export class App {
           if (e.empire === ME) this.hud.toast(t('houseUp', { level: e.level }), 'good');
           break;
         case 'wrongTool':
-          if (e.empire !== ME) break;
+          if (e.empire !== ME || this.save.auto) break;
           this.hud.toast(t(e.kind === 'wood' ? 'needAxeWood' : 'needAxeStone'), 'bad', 'machado', 4);
           this.hud.want('axe');
           break;
@@ -372,6 +571,9 @@ export class App {
   private close(out: Outcome): void {
     this.outcome = out;
     this.endIn = 1.6;
+    this.storage.saveMatch(null);
+    this.sound.play(out.won ? 'win' : 'lose', { key: true });
+    buzz(this.save.vibrate, out.won ? BUZZ.win : BUZZ.lose);
     this.controls.enabled = false;
     this.controls.release();
     this.hud.setHint(null);
@@ -396,6 +598,10 @@ export class App {
 }
 
 export { empireName };
+
+function clock(sec: number): string {
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
 
 function seedNow(): number {
   return (Date.now() ^ (Math.random() * 0x7fffffff)) | 0;

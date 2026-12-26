@@ -1,7 +1,8 @@
 import type { TextId } from '../i18n';
-import { powerName } from '../i18n/names';
+import { petName, powerName } from '../i18n/names';
 import type { IconId } from '../render/art/icons';
 import { basePads } from '../sim/base';
+import { rideable } from '../sim/move';
 import { postCost, tameCost } from '../sim/pads';
 import { NEUTRAL, type Match, type ResourceKind, type Tool } from '../sim/types';
 import { heroOf, padOf } from '../sim/units';
@@ -16,13 +17,15 @@ export interface Hint {
   values?: Record<string, string>;
   /** Ferramenta que este passo pede. */
   tool?: Tool;
+  /** Botão que este passo ensina. */
+  button?: 'dash' | 'power';
 }
 
 /**
  * O próximo passo que ensina o jogo: uma dica curta e uma seta, uma coisa por vez.
  * Olha o que a pessoa já fez, então quem descobre sozinho nunca vê a dica.
  */
-export function nextHint(m: Match, empire: number, moved: boolean, touch: boolean): Hint | null {
+export function nextHint(m: Match, empire: number, moved: boolean, touch: boolean, manual: boolean): Hint | null {
   const e = m.empires[empire];
   const hero = heroOf(m, empire);
   if (!e.alive || !hero.alive) return null;
@@ -47,9 +50,12 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   if (weak) return { text: 'hintChoose', icon: 'wolf', at: null };
 
   const s = e.stats;
-  if (s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt) return { text: 'hintPower', icon: `p-${e.hero}`, at: null, values: { power: powerName(e.hero) } };
+  if (s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt) return { text: 'hintPower', icon: `p-${e.hero}`, at: null, values: { power: powerName(e.hero) }, button: 'power' };
+  if (s.dashes === 0 && s.postsBuilt > 1) return { text: 'hintDash', icon: 'dash', at: null, button: 'dash' };
+  const steed = s.rides === 0 && e.pets > 0 ? near(m.units.filter((u) => u.alive && u.owner === empire && rideable(u))) : null;
+  if (steed) return { text: 'hintRide', icon: 'saddle', at: steed, values: { name: petName(steed.id) }, button: 'dash' };
   const cost = postCost(m, empire);
-  const wood = (text: TextId): Hint => ({ text: hero.tool === 'axe' ? text : 'hintAxe', icon: hero.tool === 'axe' ? 'wood' : 'axe', have: Math.min(e.wood, cost), need: cost, at: node('wood'), tool: 'axe' });
+  const wood = (text: TextId): Hint => ({ text: !manual || hero.tool === 'axe' ? text : 'hintAxe', icon: !manual || hero.tool === 'axe' ? 'wood' : 'axe', have: Math.min(e.wood, cost), need: cost, at: node('wood'), tool: 'axe' });
   const site = (text: TextId): Hint => ({ text, icon: 'hammer', at: near(m.sites.filter((x) => x.owner === NEUTRAL && x.kind === 'post')) });
 
   if (s.postsBuilt === 0) return e.wood < cost ? wood('hintWood') : site('hintPost');

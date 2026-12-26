@@ -35,6 +35,7 @@ interface Piece {
 type Box = Piece['box'];
 /** O vão do herói é sempre o mesmo: a cada partida o boneco é repintado nele. */
 const HERO_BOX: Box = [-1.05, -2.45, 1.05, 0.12];
+const HALO_BOX: Box = [-1.2, -2.6, 1.2, 0.27];
 const BEAST_BOX: Box = [-1.35, -1.75, 1.35, 0.12];
 
 export const GLYPHS = '0123456789+-/x!';
@@ -60,6 +61,16 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
     { name: 'tool-axe', box: [-0.35, -1.1, 0.75, 0.5], paint: P.toolAxe },
     { name: 'tool-sword', box: [-0.4, -1.3, 0.4, 0.45], paint: P.toolSword },
     { name: 'tool-bow', box: [-0.3, -0.95, 0.85, 0.85], paint: P.toolBow },
+    { name: 'road', box: [-0.8, -0.72, 0.8, 0.72], paint: (c) => P.roadPatch(c, false) },
+    { name: 'roadEdge', box: [-0.8, -0.72, 0.8, 0.72], paint: (c) => P.roadPatch(c, true) },
+    { name: 'deck', box: [-0.6, -0.6, 0.6, 0.6], paint: (c) => P.bridgeDeck(c, false) },
+    { name: 'deckDown', box: [-0.6, -0.6, 0.6, 0.6], paint: (c) => P.bridgeDeck(c, true) },
+    { name: 'raft', box: [-1.1, -0.5, 1.1, 0.55], paint: P.raft },
+    { name: 'ram', box: [-1, -1.5, 1.2, 0.35], paint: (c) => P.ram(c, false) },
+    { name: 'ramDown', box: [-0.75, -1, 0.75, 1.1], paint: (c) => P.ram(c, true) },
+    { name: 'star', box: [-0.26, -0.26, 0.26, 0.26], paint: P.star },
+    // Silhueta clara atrás do herói da pessoa. É repintada com ele, a cada partida.
+    { name: 'halo', box: HALO_BOX, paint: () => {} },
     { name: 'arrowShot', box: [-0.6, -0.25, 0.6, 0.25], paint: P.arrowShot },
     { name: 'chipWood', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#D98F52') },
     { name: 'chipStone', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#EDE8F5') },
@@ -73,7 +84,7 @@ export function buildAtlas(looks: readonly EmpireLook[]): Atlas {
       },
     },
   ];
-  for (const id of ['wood', 'stone', 'food', 'coin', 'soldier', 'wolf', 'heart', 'tower', 'skull', 'hammer', 'axe', 'house', 'wall', 'door'] satisfies IconId[]) {
+  for (const id of ['wood', 'stone', 'food', 'coin', 'soldier', 'wolf', 'heart', 'tower', 'skull', 'hammer', 'axe', 'house', 'wall', 'door', 'road', 'bridge', 'ram', 'feast', 'evolve'] satisfies IconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
   for (const level of [1, 2, 3]) {
@@ -174,6 +185,31 @@ export function paintHeroes(atlas: Atlas, looks: readonly EmpireLook[], cast: re
     hero(c, looks[i], e.hero, e.outfit);
     c.restore();
   });
+  paintHalo(atlas, looks[0], cast[0]);
+}
+
+/** Contorno claro: a silhueta do herói carimbada em volta dela mesma. */
+function paintHalo(atlas: Atlas, look: EmpireLook, who: { hero: HeroId; outfit: number }): void {
+  const f = atlas.frames.get('halo')!;
+  const shape = document.createElement('canvas');
+  shape.width = f.w;
+  shape.height = f.h;
+  const s = shape.getContext('2d')!;
+  s.translate(-HALO_BOX[0] * ART, -HALO_BOX[1] * ART);
+  s.scale(ART, ART);
+  hero(s, look, who.hero, who.outfit);
+  s.setTransform(1, 0, 0, 1, 0, 0);
+  s.globalCompositeOperation = 'source-in';
+  s.fillStyle = '#FFFFFF';
+  s.fillRect(0, 0, f.w, f.h);
+  const c = atlas.canvas.getContext('2d')!;
+  c.save();
+  c.beginPath();
+  c.rect(f.x, f.y, f.w, f.h);
+  c.clip();
+  c.clearRect(f.x, f.y, f.w, f.h);
+  for (let k = 0; k < 16; k++) c.drawImage(shape, f.x + Math.cos((k / 8) * Math.PI) * 7, f.y + Math.sin((k / 8) * Math.PI) * 7);
+  c.restore();
 }
 
 const portraits = new Map<string, string>();

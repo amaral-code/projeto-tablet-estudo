@@ -373,3 +373,58 @@ export function shadow(c: C): void {
   c.fillStyle = 'rgba(42,22,54,.3)';
   c.fill();
 }
+
+// ---------------------------------------------------------------- estrada, ponte, jangada e aríete
+
+/** Mancha de terra batida. As vizinhas se juntam; a borda escura vai numa camada por baixo. */
+export function roadPatch(c: C, edge: boolean): void {
+  c.beginPath();
+  c.ellipse(0, 0, edge ? 0.74 : 0.66, edge ? 0.66 : 0.58, 0, 0, Math.PI * 2);
+  c.fillStyle = edge ? 'rgba(94,58,34,.75)' : '#DDB477';
+  c.fill();
+  if (edge) return;
+  oval(c, -0.2, 0.12, 0.09, 0.06, '#C99B5C', 0);
+  oval(c, 0.24, -0.14, 0.11, 0.07, '#EBCB94', 0);
+}
+
+/** Uma célula de ponte: três tábuas atravessadas e o corrimão nas bordas. */
+export function bridgeDeck(c: C, down: boolean): void {
+  if (down) c.rotate(Math.PI / 2);
+  poly(c, [[-0.53, -0.56], [0.53, -0.56], [0.53, 0.56], [-0.53, 0.56]], WOOD_DARK, 0, 0);
+  for (let k = 0; k < 3; k++) {
+    const x = -0.36 + k * 0.36;
+    poly(c, [[x - 0.16, -0.54], [x + 0.16, -0.54], [x + 0.16, 0.54], [x - 0.16, 0.54]], k === 1 ? WOOD_LIGHT : WOOD, 0.04, 0);
+  }
+}
+
+/** Jangada de troncos, vista um pouco de cima. */
+export function raft(c: C): void {
+  oval(c, 0, 0.14, 1.02, 0.36, 'rgba(255,255,255,.55)', 0);
+  for (const y of [-0.2, -0.02, 0.16]) rod(c, [[-0.78, y], [0.78, y]], y === -0.02 ? WOOD_LIGHT : WOOD, 0.17, 0.07);
+  for (const x of [-0.46, 0.46]) rod(c, [[x, -0.26], [x, 0.24]], '#FFF6E0', 0.07, 0.045);
+}
+
+/** Aríete com telhado. De lado, aponta para a direita; de cima, aponta para baixo. */
+export function ram(c: C, down: boolean): void {
+  if (down) {
+    for (const x of [-0.46, 0.46]) for (const y of [-0.62, 0.1]) oval(c, x, y, 0.13, 0.24, WOOD_DARK, 0.07);
+    rod(c, [[0, -0.7], [0, 0.62]], WOOD, 0.34);
+    poly(c, [[-0.24, 0.46], [0.24, 0.46], [0.16, 0.86], [0, 0.98], [-0.16, 0.86]], '#7C86A3', 0.075);
+    poly(c, [[-0.52, -0.86], [0.52, -0.86], [0.52, 0.12], [-0.52, 0.12]], '#C2703A', 0.08);
+    line(c, [[0, -0.8], [0, 0.06]], '#8A4E28', 0.06);
+    return;
+  }
+  rod(c, [[-0.86, -0.42], [0.66, -0.42]], WOOD, 0.32);
+  poly(c, [[0.54, -0.68], [0.86, -0.66], [1.08, -0.42], [0.86, -0.18], [0.54, -0.16]], '#7C86A3', 0.075);
+  for (const x of [-0.5, 0.36]) {
+    oval(c, x, -0.02, 0.24, 0.24, WOOD_DARK, 0.075);
+    oval(c, x, -0.02, 0.07, 0.07, GOLD, 0.04);
+  }
+  for (const x of [-0.56, 0.4]) rod(c, [[x, -0.36], [x, -0.98]], WOOD_DARK, 0.08);
+  poly(c, [[-0.86, -0.92], [-0.08, -1.36], [0.7, -0.92]], '#C2703A', 0.085);
+}
+
+/** Estrela de animal evoluído. */
+export function star(c: C): void {
+  poly(c, [[0, -0.2], [0.06, -0.07], [0.2, -0.05], [0.1, 0.05], [0.13, 0.19], [0, 0.12], [-0.13, 0.19], [-0.1, 0.05], [-0.2, -0.05], [-0.06, -0.07]], GOLD, 0.05, 0);
+}

@@ -81,7 +81,7 @@ test('partida acelerada chega à tela final e joga de novo', async ({ page }) =>
   await page.evaluate(() => ((window as any).domina.stage.speed = 1));
   await page.locator('.result .cta').click();
   await expect(page.locator('.hud.on')).toBeVisible();
-  await expect(page.locator('.clock')).toHaveText(/^(20:00|19:5\d)$/);
+  await expect(page.locator('.clock')).toHaveText(/^(15:00|14:5\d)$/);
 });
 
 test('pausar para o relógio e continuar volta', async ({ page }) => {
@@ -99,7 +99,7 @@ test('pausar para o relógio e continuar volta', async ({ page }) => {
 
 test('troca de idioma na tela inicial', async ({ page }) => {
   await expect(page.locator('.play')).toHaveText('Jogar');
-  await page.locator('.lang').click();
+  await page.locator('.flip').click();
   await expect(page.locator('.play')).toHaveText('Play');
 });
 
@@ -152,3 +152,99 @@ test('botão de poder solta o poder e entra em recarga', async ({ page }) => {
   await expect(page.locator('.power b')).toHaveText(/^2\d$/);
   expect(await page.evaluate(() => (window as any).domina.app.current.match.empires[0].stats.powers)).toBe(1);
 });
+
+const tickOf = (page: Page) => page.evaluate(() => (window as any).domina.app.current.match.tick as number);
+const saved = (page: Page) => page.evaluate(() => localStorage.getItem('domina70-partida'));
+
+test('fechar o jogo à força no meio da partida e continuar de onde parou', async ({ page, context }) => {
+  await page.evaluate(() => {
+    const d = (window as any).domina;
+    d.app.start(6);
+    d.stage.speed = 20;
+  });
+  // Só o salvamento automático, de 15 em 15 segundos, tem chance de agir.
+  await expect.poll(() => saved(page), { timeout: 40_000 }).not.toBeNull();
+  const at = await page.evaluate(() => {
+    const d = (window as any).domina;
+    // Celular que mata o jogo não avisa: nada roda na saída.
+    d.app.keep = () => {};
+    return JSON.parse(localStorage.getItem('domina70-partida')!).plain.tick as number;
+  });
+  expect(at).toBeGreaterThan(300);
+  await page.close();
+  const again = await context.newPage();
+  await again.goto('/?teste');
+  await expect(again.locator('.go-on')).toHaveText('Continuar partida');
+  await again.locator('.go-on').dispatchEvent('click');
+  await expect(again.locator('.hud.on')).toBeVisible();
+  const now = await tickOf(again);
+  expect(now).toBeGreaterThanOrEqual(at);
+  expect(now).toBeLessThan(at + 120);
+  await expect.poll(() => tickOf(again)).toBeGreaterThan(now);
+});
+
+test('sair pede confirmação, diz o que se perde e paga o que já foi jogado', async ({ page }) => {
+  await page.evaluate(() => {
+    const d = (window as any).domina;
+    d.app.start(3);
+    d.app.current.match.tick = 300 * 30;
+  });
+  await page.locator('.pause').click();
+  await page.locator('.quit').click();
+  await expect(page.locator('.leave')).toContainText('60 de ouro da vitória');
+  // Guardar deixa a partida esperando.
+  await page.locator('.keep').click();
+  await expect(page.locator('.go-on')).toBeVisible();
+  expect(await saved(page)).not.toBeNull();
+  await page.locator('.go-on').dispatchEvent('click');
+  await page.locator('.pause').click();
+  await page.locator('.quit').click();
+  await page.locator('.give-up').click();
+  await expect(page.locator('.play')).toHaveText('Jogar');
+  expect(await saved(page)).toBeNull();
+  const gold = await page.evaluate(() => JSON.parse(localStorage.getItem('domina70')!).gold);
+  expect(gold).toBeGreaterThan(5);
+  expect(gold).toBeLessThan(40);
+});
+
+test('dois botões por padrão; o modo manual traz de volta as três ferramentas', async ({ page }) => {
+  await page.locator('.play').dispatchEvent('click');
+  await expect(page.locator('.arsenal .tool:visible')).toHaveCount(2);
+  await page.locator('.dash').dispatchEvent('pointerdown');
+  await expect.poll(() => page.evaluate(() => (window as any).domina.app.current.match.empires[0].stats.dashes)).toBe(1);
+  await page.locator('.pause').click();
+  await page.locator('.switch.auto').click();
+  await page.locator('.resume').click();
+  await expect(page.locator('.arsenal .tool:visible')).toHaveCount(5);
+});
+
+for (const [name, w, h] of [
+  ['em pé', 390, 844],
+  ['deitado', 844, 390],
+  ['computador', 1280, 720],
+] as const) {
+  test(`nada do placar se sobrepõe: ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.play').dispatchEvent('click');
+    await page.setViewportSize({ width: w, height: h });
+    await expect
+      .poll(() => page.locator('#stage canvas').evaluate((c) => [Math.round(c.getBoundingClientRect().width), Math.round(c.getBoundingClientRect().height)]))
+      .toEqual([w, h]);
+    // A imagem interna acompanha a proporção da tela: sem esticar.
+    const ratio = await page.locator('#stage canvas').evaluate((c) => (c as HTMLCanvasElement).width / (c as HTMLCanvasElement).height);
+    expect(ratio).toBeCloseTo(w / h, 1);
+    const boxes = await page.evaluate(() =>
+      ['.pause', '.minimap', '.clock', '.power', '.dash', '.left', '.pct'].map((q) => {
+        const b = document.querySelector(q)!.getBoundingClientRect();
+        return { q, l: b.left, t: b.top, r: b.right, b: b.bottom };
+      }),
+    );
+    for (const a of boxes) {
+      expect(a.l, a.q).toBeGreaterThanOrEqual(0);
+      expect(a.t, a.q).toBeGreaterThanOrEqual(0);
+      expect(a.r, a.q).toBeLessThanOrEqual(w);
+      expect(a.b, a.q).toBeLessThanOrEqual(h);
+      for (const o of boxes) if (a !== o) expect(a.l < o.r - 1 && o.l < a.r - 1 && a.t < o.b - 1 && o.t < a.b - 1, `${a.q} sobre ${o.q}`).toBe(false);
+    }
+  });
+}

@@ -32,8 +32,13 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
     const s = size();
     game.scale.setZoom(1 / dpr());
     game.scale.resize(s.w, s.h);
+    // Em tela de nitidez 1 o Phaser não mexe no tamanho exibido e a imagem ficava esticada ao virar a tela.
+    game.canvas.style.width = `${s.w / dpr()}px`;
+    game.canvas.style.height = `${s.h / dpr()}px`;
   };
   new ResizeObserver(fit).observe(parent);
+  // Levar a janela para outro monitor muda a nitidez sem mudar o tamanho.
+  window.addEventListener('resize', fit);
   await stage.whenReady;
   return stage;
 }

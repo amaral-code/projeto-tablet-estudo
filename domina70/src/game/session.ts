@@ -55,8 +55,9 @@ export class Session {
       this.debt -= 1;
       if (this.match.over) continue;
       step(this.match, this.bots.map((b) => (b ? b.command(this.match) : this.input)));
-      // O poder vale um toque: o próximo passo já não repete.
+      // Poder e arrancada valem um toque: o próximo passo já não repete.
       this.input.power = false;
+      this.input.dash = false;
       this.history.record(this.match);
       if (this.match.events.length) onEvents(this.match.events);
     }

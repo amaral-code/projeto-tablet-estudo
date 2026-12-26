@@ -47,6 +47,10 @@ export class Hud {
   /** Botão do poder do herói, com a recarga em volta. */
   private readonly power = el('button', 'tool power', '<span></span><b></b><small>E</small>');
   onPower: () => void = () => {};
+  /** Arrancada. Parado ao lado de um animal grande, vira sela. */
+  private readonly dash = el('button', 'tool dash', `<span></span><small>${'\u2423'}</small>`);
+  onDash: () => void = () => {};
+  private readonly picks = el('div', 'picks');
   private readonly hint = el('div', 'hint');
   private readonly toasts = el('div', 'toasts');
   private readonly map = el('canvas', 'minimap');
@@ -80,7 +84,10 @@ export class Hud {
       e.stopPropagation();
       this.onPower();
     });
-    this.arsenal.append(this.power);
+    this.dash.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      this.onDash();
+    });
     TOOLS.forEach((id, i) => {
       const b = el('button', 'tool', `${iconSvg(id)}<small>${i + 1}</small>`);
       // No toque, a troca vale na hora em que o dedo encosta: funciona com o outro dedo no direcional.
@@ -90,8 +97,9 @@ export class Hud {
       });
       b.onclick = () => this.onTool(id);
       this.tools.set(id, b);
-      this.arsenal.append(b);
+      this.picks.append(b);
     });
+    this.arsenal.append(this.picks, this.power, this.dash);
     this.root.append(this.race, row, this.toasts, this.arsenal);
   }
 
@@ -110,6 +118,8 @@ export class Hud {
     this.hintKey = '';
     this.last = {};
     this.slow = 0;
+    this.setDash('dash');
+    this.point(null);
     this.update(m, 0, 1);
   }
 
@@ -147,6 +157,12 @@ export class Hud {
     }
     this.power.style.setProperty('--wait', `${(wait / HEROES[e.hero].cooldownSec) * 360}deg`);
 
+    const h0 = heroOf(m, me);
+    const cool = Math.max(0, h0.dashAt - m.tick) / TICK_RATE;
+    this.dash.style.setProperty('--wait', `${Math.min(1, cool / m.cfg.move.dash.coolSec) * 360}deg`);
+    this.dash.classList.toggle('ready', cool === 0 && !h0.raft);
+    this.res.soldier.classList.toggle('fed', m.tick < e.feastUntil);
+
     this.slow -= dt;
     if (this.slow > 0) return;
     this.slow = 0.25;
@@ -167,6 +183,23 @@ export class Hud {
     }
     const h = heroOf(m, me);
     if (h.alive) this.mini!.dot(h.x, h.y);
+  }
+
+  /** Mostra os três botões de ferramenta só no modo manual. */
+  setManual(on: boolean): void {
+    this.picks.hidden = !on;
+  }
+  setDash(kind: 'dash' | 'ride' | 'dismount'): void {
+    if (this.last.dash === kind) return;
+    this.last.dash = kind;
+    this.dash.firstElementChild!.innerHTML = iconSvg(kind === 'dash' ? 'dash' : 'saddle');
+    this.dash.setAttribute('aria-label', t(kind));
+    this.dash.classList.toggle('ride', kind !== 'dash');
+  }
+  /** Chama atenção para o botão que a dica está ensinando. */
+  point(id: 'dash' | 'power' | null): void {
+    this.dash.classList.toggle('want', id === 'dash');
+    this.power.classList.toggle('want', id === 'power');
   }
 
   setTool(tool: Tool): void {
@@ -196,14 +229,15 @@ export class Hud {
   }
 
   /** Aviso curto. A mesma chave não repete antes de alguns segundos. */
-  toast(html: string, kind: 'good' | 'bad' | 'info', key = html, quietSec = 0): void {
+  toast(html: string, kind: 'good' | 'bad' | 'info', key = html, quietSec = 0, sec = 2.6): void {
     const now = performance.now();
     if ((this.toastKeys.get(key) ?? 0) > now) return;
     this.toastKeys.set(key, now + quietSec * 1000);
     const n = el('div', `toast ${kind}`, html);
+    n.style.animationDuration = `${sec}s`;
     this.toasts.append(n);
     while (this.toasts.children.length > 2) this.toasts.firstElementChild!.remove();
-    setTimeout(() => n.remove(), 2600);
+    setTimeout(() => n.remove(), sec * 1000);
   }
 
   private text(key: string, box: HTMLElement, value: string): void {

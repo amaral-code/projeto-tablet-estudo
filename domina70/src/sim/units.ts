@@ -67,6 +67,9 @@ export function spawnUnit(m: Match, kind: UnitKind, owner: number, x: number, y:
     dashY: 0,
     dashAt: 0,
     safeUntil: 0,
+    headX: 0,
+    headY: 1,
+    slot: 0,
     straight: 0,
     dirX: 0,
     dirY: 0,
@@ -209,6 +212,10 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
     dx /= len;
     dy /= len;
   }
+  if (len > 0.3) {
+    u.headX += (dx - u.headX) * 0.1;
+    u.headY += (dy - u.headY) * 0.1;
+  }
   const e = m.empires[u.owner];
   if (cmd.dash) useDash(m, u, dx, dy);
   if (m.tick < u.dashUntil) {
@@ -243,7 +250,7 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
     face(u, x);
   };
   const far = Math.max(c.reach + 0.35, t.range);
-  const foe = nearestFoe(m, grid, u, far, true);
+  const foe = nearestFoe(grid, u, far, true);
   if (foe) {
     strike(foe.x);
     if (t.range > 0) m.events.push({ type: 'arrow', unit: u.id, x: foe.x, y: foe.y });
@@ -293,16 +300,18 @@ function face(u: Unit, x: number): void {
   else if (x < u.x - 0.05) u.face = -1;
 }
 
-function nearestFoe(m: Match, grid: SpatialGrid, u: Unit, r: number, animals: boolean): Unit | null {
+function nearestFoe(grid: SpatialGrid, u: Unit, r: number, animals: boolean): Unit | null {
   let best: Unit | null = null;
   let bestD = Infinity;
   grid.forNear(u.x, u.y, r, (o, d2) => {
-    if (o.owner === u.owner || d2 >= bestD) return;
+    if (o.owner === u.owner) return;
     if (o.owner === NEUTRAL && (!animals || o.mood === 'weak')) return;
+    // Animal calmo fica por último: flecha perdida não compra briga com o urso que só passava.
+    const d = o.owner === NEUTRAL && o.mood === 'calm' ? d2 + 1000 : d2;
+    if (d >= bestD) return;
     best = o;
-    bestD = d2;
+    bestD = d;
   });
-  void m;
   return best;
 }
 
@@ -383,7 +392,22 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
     }
   }
 
-  // Seguir: cada um para num anel que cresce com o tamanho do bando.
+  // Seguir: cada um tem o seu lugar na meia-lua. Com parede ou água no lugar, junta em volta do herói.
+  if (hero.alive) {
+    if ((m.tick + u.id) % 6 === 0) placeInBand(m, hero, u);
+    if (u.goX !== 0 || u.goY !== 0) {
+      const tx = hero.x + u.goX;
+      const ty = hero.y + u.goY;
+      const off2 = (tx - u.x) * (tx - u.x) + (ty - u.y) * (ty - u.y);
+      const calm = hero.vx * hero.vx + hero.vy * hero.vy < 0.2;
+      if (off2 < m.cfg.formation.still * m.cfg.formation.still || (calm && off2 < 0.3 && u.vx === 0 && u.vy === 0)) {
+        move(m, u, calm ? 0 : hero.vx, calm ? 0 : hero.vy);
+        return;
+      }
+      walkTo(m, u, tx, ty, pace * (off2 > 4 ? 1.3 : 1.1));
+      return;
+    }
+  }
   const crowd = 1.1 + 0.28 * Math.sqrt(e.soldiers + e.pets);
   const stop = crowd + (u.kind === 'beast' ? 0.5 : 0);
   if (fromHero2 <= stop * stop) {
@@ -393,6 +417,42 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
   }
   const hurry = fromHero2 > 36 ? 1.3 : 1;
   walkTo(m, u, rally.x, rally.y, pace * hurry);
+}
+
+/** Distribui o bando pelos anéis: soldados perto do herói, animais por fora. */
+export function formUp(m: Match): void {
+  const next = m.empires.map(() => 0);
+  const beasts = m.empires.map((e) => e.soldiers);
+  for (const u of m.units) {
+    if (!u.alive || u.owner === NEUTRAL || u.kind === 'hero' || u.rider >= 0) continue;
+    u.slot = u.kind === 'soldier' ? next[u.owner]++ : beasts[u.owner]++;
+  }
+}
+
+/** Escreve em `goX, goY` o lugar do ajudante em relação ao herói, ou zero se ali não dá para ficar. */
+function placeInBand(m: Match, hero: Unit, u: Unit): void {
+  const c = m.cfg.formation;
+  let ring = 0;
+  let left = u.slot;
+  let r = c.first;
+  let room = 0;
+  for (; ring < 12; ring++) {
+    r = c.first + ring * c.ring;
+    room = Math.floor((3.1416 * r) / c.gap) + 1;
+    if (left < room) break;
+    left -= room;
+  }
+  const d = Math.sqrt(hero.headX * hero.headX + hero.headY * hero.headY);
+  const bx = d < 0.05 ? 0 : -hero.headX / d;
+  const by = d < 0.05 ? -1 : -hero.headY / d;
+  // Do meio para as pontas: 0, 1, -1, 2, -2... `t` de -1 a 1 percorre meia volta sem usar seno.
+  const step = left % 2 === 1 ? (left + 1) / 2 : -left / 2;
+  const t = room > 1 ? (step * 2) / (room - (room % 2 === 0 ? 0 : 1)) : 0;
+  const back = (1 - t * t) / (1 + t * t);
+  const side = (2 * t) / (1 + t * t);
+  u.goX = (bx * back - by * side) * r;
+  u.goY = (by * back + bx * side) * r;
+  if (!m.paths.clear(hero.x, hero.y, hero.x + u.goX, hero.y + u.goY)) u.goX = u.goY = 0;
 }
 
 function pickTarget(
@@ -407,7 +467,7 @@ function pickTarget(
   u.target = -1;
   u.targetSite = -1;
   if (fromHero2 > leash * leash) return;
-  const foe = nearestFoe(m, grid, u, sight, false);
+  const foe = nearestFoe(grid, u, sight, false);
   if (foe) {
     const d2 = (foe.x - rally.x) * (foe.x - rally.x) + (foe.y - rally.y) * (foe.y - rally.y);
     if (d2 <= leash * leash) {

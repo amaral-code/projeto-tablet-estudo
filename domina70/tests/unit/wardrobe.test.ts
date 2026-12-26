@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SHOP } from '../../src/config/shop';
 import { Wardrobe } from '../../src/game/wardrobe';
-import type { SaveData } from '../../src/services/storage';
+import { migrate, type SaveData } from '../../src/services/storage';
 
-const fresh = (extra: Partial<SaveData> = {}): SaveData => ({ v: 2, matches: 0, wins: 0, best: 0, lang: null, shake: false, gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, ...extra });
+const fresh = (extra: Partial<SaveData> = {}): SaveData => ({ ...migrate({}), ...extra });
 
 describe('loja', () => {
   it('todo mundo começa de novato', () => {

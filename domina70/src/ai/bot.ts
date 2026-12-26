@@ -21,6 +21,24 @@ interface Goal {
   value: number;
 }
 
+export interface BotMemory {
+  goal: Goal;
+  thinkAt: number;
+  path: number[] | null;
+  pathAt: number;
+  pathTo: number;
+  repathAt: number;
+  stuck: number;
+  lastX: number;
+  lastY: number;
+  dodgeUntil: number;
+  dodge: number;
+  tool: Tool;
+  toolAt: number;
+  rng: number;
+  wantsTame: [number, boolean][];
+}
+
 const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
 
 /**
@@ -55,6 +73,18 @@ export class Bot {
     this.rng = new Rng(seed * 31 + empire * 977 + 5);
     this.thinkAt = this.rng.int(20);
     this.door = this.rng.int(3);
+  }
+
+  /** Tudo que este bot lembra, para guardar a partida no meio. */
+  dump(): BotMemory {
+    const { goal, thinkAt, path, pathAt, pathTo, repathAt, stuck, lastX, lastY, dodgeUntil, dodge, tool, toolAt } = this;
+    return { goal, thinkAt, path, pathAt, pathTo, repathAt, stuck, lastX, lastY, dodgeUntil, dodge, tool, toolAt, rng: this.rng.state, wantsTame: [...this.wantsTame] };
+  }
+  recall(d: BotMemory): void {
+    const { rng, wantsTame, ...rest } = d;
+    Object.assign(this, rest);
+    this.rng.state = rng;
+    this.wantsTame = new Map(wantsTame);
   }
 
   command(m: Match): Command {
@@ -113,7 +143,7 @@ export class Bot {
   private pickTool(m: Match, hero: Unit): Tool {
     if (m.tick < this.toolAt) return this.tool;
     this.toolAt = m.tick + 12;
-    this.tool = autoTool(m, hero, this.goal.kind === 'wolf' ? this.goal.id : -1);
+    this.tool = autoTool(m, hero);
     return this.tool;
   }
 

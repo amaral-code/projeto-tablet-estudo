@@ -251,6 +251,7 @@ function choosePad(m: Match, e: Empire, hero: Unit): boolean {
     if (w.tame < 1) return true;
     w.owner = e.id;
     w.mood = 'calm';
+    w.goX = w.goY = 0;
     w.captor = NEUTRAL;
     w.hp = w.maxHp;
     e.pets++;

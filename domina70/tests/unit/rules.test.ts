@@ -240,6 +240,8 @@ describe('herói', () => {
     const shoot = (tool: 'sword' | 'bow', gap: number) => {
       const m = newMatch();
       const w = wolfInTheOpen(m);
+      // Só este animal na conta: herói rival ou animal bravo por perto tem prioridade sobre ele.
+      for (const u of m.units) if (u.owner !== 0 && u !== w) u.alive = false;
       teleport(m, 0, w.x, w.y + gap);
       const ev = run(m, 2, () => ({ dx: 0, dy: 0, tool }));
       const hp = w.maxHp - w.hp;

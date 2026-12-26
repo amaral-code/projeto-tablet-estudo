@@ -67,6 +67,10 @@ export class Session {
     }
     return this.debt;
   }
+  /** Para neste passo, mesmo que o quadro ainda pedisse outros. */
+  stop(): void {
+    this.debt = 0;
+  }
 }
 
 /** Cada bot sorteia um herói diferente, com uma roupa qualquer. */

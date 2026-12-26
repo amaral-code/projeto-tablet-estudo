@@ -42,7 +42,8 @@ test('todo som toca, não estoura e termina', async ({ page }) => {
   for (const [id, v] of Object.entries(out)) {
     expect(v.peak, id).toBeGreaterThan(0.02);
     expect(v.peak, id).toBeLessThan(1.6);
-    if (!id.startsWith('musica')) expect(v.end, id).toBeLessThan(2.6);
+    // A onda final sobe junto com a cor, que leva 4 segundos.
+    if (!id.startsWith('musica')) expect(v.end, id).toBeLessThan(id === 'wave' ? 4.8 : 2.6);
   }
 });
 

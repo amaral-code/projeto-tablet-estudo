@@ -59,6 +59,23 @@ test('trocar as três custa 60 moedas e só vale uma vez', async ({ page }) => {
   await expect.poll(async () => (await mine(page)).relics.length).toBe(1);
 });
 
+test('jogo morto com as cartas na mesa: elas voltam iguais e a escolha vale', async ({ page, context }) => {
+  await untilCards(page);
+  const a = await mine(page);
+  // Celular que mata o jogo não avisa: nada roda na saída.
+  await page.evaluate(() => ((window as any).domina.app.keep = () => {}));
+  await page.close();
+  const again = await context.newPage();
+  await again.goto('/?teste');
+  await again.locator('.go-on').dispatchEvent('click');
+  await expect(again.locator('.relics.on')).toBeVisible();
+  expect(await mine(again)).toEqual(a);
+  await again.waitForTimeout(600);
+  await again.locator('.relic').nth(2).tap();
+  await expect.poll(async () => (await mine(again)).relics).toEqual([a.cards![2]]);
+  await expect.poll(async () => (await mine(again)).tick).toBeGreaterThan(a.tick);
+});
+
 test('sem pausa: a partida corre e, em 8 segundos, a escolha sai sozinha', async ({ page }) => {
   await untilCards(page, '/?teste&escolha=8');
   const a = await mine(page);

@@ -169,7 +169,8 @@ test('fechar o jogo à força no meio da partida e continuar de onde parou', asy
   await page.evaluate(() => {
     const d = (window as any).domina;
     d.app.start(6);
-    d.stage.speed = 20;
+    // Dá o primeiro salvamento antes dos 60 segundos, quando as cartas parariam o jogo.
+    d.stage.speed = 2;
   });
   // Só o salvamento automático, de 15 em 15 segundos, tem chance de agir.
   await expect.poll(() => saved(page), { timeout: 40_000 }).not.toBeNull();

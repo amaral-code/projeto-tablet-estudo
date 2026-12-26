@@ -357,6 +357,9 @@ export class App {
       this.stage.running = false;
       this.controls.enabled = false;
       this.controls.release();
+      this.session.stop();
+      // Quem para para ler pode sair dali mesmo: as cartas têm de estar guardadas.
+      this.keep();
     }
     this.relics.open(e, hurry);
     const [first, second, third] = e.offer.cards;

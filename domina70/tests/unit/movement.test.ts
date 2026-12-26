@@ -172,6 +172,15 @@ describe('montaria', () => {
     expect(h.mount).toBe(-1);
   });
 
+  it('golpe que mirava o animal acerta quem está em cima, e o animal nunca cai montado', () => {
+    const { m, beast, h } = ride();
+    climb(m, h, beast);
+    attackUnit(m, heroOf(m, 1), beast, 9999);
+    expect(beast.alive).toBe(true);
+    expect(h.alive).toBe(false);
+    expect([h.mount, beast.rider]).toEqual([-1, -1]);
+  });
+
   it('não monta em lobo comum nem em animal de outro', () => {
     const { m, beast, h } = ride();
     beast.owner = 1;
@@ -254,6 +263,26 @@ describe('ferramenta automática', () => {
     foe.x = at.x + 4;
     foe.y = at.y;
     expect(autoTool(m, h)).toBe('bow');
+  });
+});
+
+describe('mão firme', () => {
+  it('inimigo na beira do alcance não faz a mão trocar de ferramenta sem parar', () => {
+    const m = newMatch();
+    alone(m);
+    const at = lane(m, 8);
+    teleport(m, 0, at.x, at.y);
+    const h = heroOf(m, 0);
+    const foe = heroOf(m, 1);
+    let swaps = 0;
+    for (let k = 0; k < 40; k++) {
+      foe.x = h.x + 2.4 + (k % 2 ? 0.1 : -0.1);
+      foe.y = h.y;
+      const tool = autoTool(m, h);
+      if (tool !== h.tool) swaps++;
+      h.tool = tool;
+    }
+    expect(swaps).toBeLessThanOrEqual(1);
   });
 });
 

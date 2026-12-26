@@ -25,7 +25,7 @@ export interface Hint {
  * O próximo passo que ensina o jogo: uma dica curta e uma seta, uma coisa por vez.
  * Olha o que a pessoa já fez, então quem descobre sozinho nunca vê a dica.
  */
-export function nextHint(m: Match, empire: number, moved: boolean, touch: boolean, manual: boolean): Hint | null {
+export function nextHint(m: Match, empire: number, moved: boolean, touch: boolean, manual: boolean, known: readonly string[] = []): Hint | null {
   const e = m.empires[empire];
   const hero = heroOf(m, empire);
   if (!e.alive || !hero.alive) return null;
@@ -51,8 +51,8 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
 
   const s = e.stats;
   if (s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt) return { text: 'hintPower', icon: `p-${e.hero}`, at: null, values: { power: powerName(e.hero) }, button: 'power' };
-  if (s.dashes === 0 && s.postsBuilt > 1) return { text: 'hintDash', icon: 'dash', at: null, button: 'dash' };
-  const steed = s.rides === 0 && e.pets > 0 ? near(m.units.filter((u) => u.alive && u.owner === empire && rideable(u))) : null;
+  if (s.dashes === 0 && s.postsBuilt > 1 && !known.includes('hintDash')) return { text: 'hintDash', icon: 'dash', at: null, button: 'dash' };
+  const steed = s.rides === 0 && e.pets > 0 && hero.mount < 0 && !known.includes('hintRide') ? near(m.units.filter((u) => u.alive && u.owner === empire && rideable(u))) : null;
   if (steed) return { text: 'hintRide', icon: 'saddle', at: steed, values: { name: petName(steed.id) }, button: 'dash' };
   const cost = postCost(m, empire);
   const wood = (text: TextId): Hint => ({ text: !manual || hero.tool === 'axe' ? text : 'hintAxe', icon: !manual || hero.tool === 'axe' ? 'wood' : 'axe', have: Math.min(e.wood, cost), need: cost, at: node('wood'), tool: 'axe' });

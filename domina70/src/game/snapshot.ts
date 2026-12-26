@@ -99,7 +99,8 @@ function toText(a: Grid): string {
   const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
   let s = '';
   // Em pedaços: passar tudo de uma vez estoura a pilha em aparelho fraco.
-  for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
+  // E com `apply`, bem mais leve que espalhar a lista: a partida é guardada com o jogo andando.
+  for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192) as unknown as number[]);
   return btoa(s);
 }
 function bytes(text: string): Uint8Array<ArrayBuffer> {

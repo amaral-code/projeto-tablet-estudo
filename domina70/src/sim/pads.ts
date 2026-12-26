@@ -204,7 +204,6 @@ export function foundPost(m: Match, site: Site, empire: number): void {
   site.lastHit = -10000;
   site.exposedUntil = 0;
   site.spoilUntil = 0;
-  site.road = false;
   recountPosts(m);
 }
 

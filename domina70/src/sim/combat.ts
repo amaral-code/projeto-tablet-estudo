@@ -43,6 +43,8 @@ export function regrow(m: Match): void {
 }
 
 export function attackUnit(m: Match, by: Unit, target: Unit, damage: number): void {
+  // Quem já mirava o animal antes de alguém montar acerta quem está em cima.
+  if (target.rider >= 0) target = m.byId.get(target.rider) ?? target;
   if (!target.alive) return;
   if (target.owner === NEUTRAL) {
     if (target.mood === 'weak') return;

@@ -35,6 +35,7 @@ const ME = 0;
 const KEEP_EVERY = 15;
 /** Passos entre uma escolha e outra da ferramenta automática. */
 const PICK_EVERY = 4;
+const LESSON_SEC = 20;
 const WORK_TEXT: Record<WorkKind, TextId> = { road: 'workRoad', bridge: 'workBridge', ram: 'workRam', feast: 'workFeast', evolve: 'workEvolve' };
 /** Vibração de cada momento, em milissegundos. */
 const BUZZ = { hurt: 18, built: 25, lost: [40, 50, 40], down: [90, 60, 90], power: 30, win: [60, 50, 60, 50, 160], lose: 220, dash: 12 };
@@ -64,6 +65,8 @@ export class App {
   private keepIn = KEEP_EVERY;
   private pickAt = 0;
   private tellAt = 0;
+  /** Segundos que a dica de botão já ficou na tela. */
+  private lesson = 0;
   /** Partida guardada, já aberta e conferida. */
   private saved: Session | null = null;
   readonly sound = new Sound();
@@ -248,7 +251,10 @@ export class App {
     const old = this.saved ?? this.recall();
     const gold = old ? this.wardrobe.leave(old.match, ME) : 0;
     this.storage.saveMatch(null);
-    if (old) this.storage.save(this.save);
+    if (old) {
+      this.report(false, 'left', old.match);
+      this.storage.save(this.save);
+    }
     this.enter(new Session(plan ?? planMatch(seed, this.level, this.wardrobe.loadout)), false);
     if (gold > 0) this.hud.toast(t('leftGold', { gold }), 'good');
     this.metrics.send('match_start', { nth: this.save.matches + 1, level: this.level, hero: this.wardrobe.loadout.hero });
@@ -397,7 +403,8 @@ export class App {
     if (this.hintIn <= 0) {
       this.hintIn = 0.3;
       this.explain(m);
-      this.hint = nextHint(m, ME, this.moved, this.controls.mode === 'touch', !this.save.auto);
+      this.hint = nextHint(m, ME, this.moved, this.controls.mode === 'touch', !this.save.auto, this.save.seen);
+      this.learn(m);
       this.hud.point(this.hint?.button ?? null);
       this.hud.setHint(this.hint);
       this.hud.want(this.save.auto ? null : (this.hint?.tool ?? null));
@@ -425,6 +432,19 @@ export class App {
         this.hud.toast(t('leaderWarning', { name: empireTag(lead.id, lead.bot), pct }), 'bad');
       }
     }
+  }
+
+  /** Arrancada e montaria se ensinam uma vez: usou, ou viu a dica por um tempo, ela não volta em partida nenhuma. */
+  private learn(m: Match): void {
+    const s = m.empires[ME].stats;
+    const text = this.hint?.text;
+    if (text === 'hintDash' || text === 'hintRide') this.lesson += 0.3;
+    else this.lesson = 0;
+    const done = s.dashes > 0 && !this.save.seen.includes('hintDash') ? 'hintDash' : s.rides > 0 && !this.save.seen.includes('hintRide') ? 'hintRide' : this.lesson > LESSON_SEC ? text : null;
+    if (!done) return;
+    this.lesson = 0;
+    this.save.seen.push(done);
+    this.storage.save(this.save);
   }
 
   /** Conta uma vez na vida para que serve cada obra, quando a pessoa chega perto do terreno dela. */
@@ -550,8 +570,7 @@ export class App {
     if (u) this.metrics.send('animal_choice', { species: u.species, giant: u.giant, choice });
   }
 
-  private report(won: boolean, cause: string): void {
-    const m = this.session.match;
+  private report(won: boolean, cause: string, m = this.session.match): void {
     const e = m.empires[ME];
     this.metrics.send('match_end', {
       nth: this.save.matches + 1,
@@ -559,7 +578,7 @@ export class App {
       won,
       cause,
       pct: Math.floor(e.bestShare * 100),
-      hero: this.wardrobe.loadout.hero,
+      hero: e.hero,
       house: e.house,
       posts: e.stats.postsBuilt,
       hunted: e.stats.hunted,

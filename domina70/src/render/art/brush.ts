@@ -26,12 +26,37 @@ function outline(c: C, p: Path2D, w: number): void {
   c.stroke(p);
 }
 
-/** Pinta uma forma com volume. `depth` é a grossura da luz e da sombra. */
-export function relief(c: C, p: Path2D, fill: string, w: number, depth: number): void {
+/** Esquerda, topo, direita e base de uma forma. */
+export type Reach = readonly [number, number, number, number];
+/** Caixa de um desenho em texto (`M`, `L` e `C`), pelos pontos de controle: basta para o degradê. */
+export function reachOf(d: string): Reach {
+  const n = d.match(/-?(?:\d+\.?\d*|\.\d+)/g)!.map(Number);
+  const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i + 1 < n.length; i += 2) {
+    box[0] = Math.min(box[0], n[i]);
+    box[1] = Math.min(box[1], n[i + 1]);
+    box[2] = Math.max(box[2], n[i]);
+    box[3] = Math.max(box[3], n[i + 1]);
+  }
+  return box;
+}
+
+/**
+ * Pinta uma forma com volume. `depth` é a grossura da luz e da sombra. Com a caixa da forma, a cor também passa de
+ * clara a escura sem degrau, e a sombra ganha um fio de luz devolvida pelo chão.
+ */
+export function relief(c: C, p: Path2D, fill: string, w: number, depth: number, box?: Reach): void {
   if (fill.startsWith('#') && depth > 0) {
     c.save();
     c.clip(p);
     c.fillStyle = fill;
+    if (box) {
+      const g = c.createLinearGradient(box[0], box[1], box[0] + (box[2] - box[0]) * 0.45, box[3]);
+      g.addColorStop(0, tone(fill, 0.2));
+      g.addColorStop(0.45, fill);
+      g.addColorStop(1, tone(fill, -0.16));
+      c.fillStyle = g;
+    }
     c.fill(p);
     const rim = (dx: number, dy: number, color: string) => {
       const q = new Path2D();
@@ -41,6 +66,7 @@ export function relief(c: C, p: Path2D, fill: string, w: number, depth: number):
       c.fill(q, 'evenodd');
     };
     rim(-depth, -depth * 1.1, tone(fill, -0.26));
+    if (box && depth > 0.045) rim(-w * 0.5 - depth * 0.2, -w * 0.5 - depth * 0.2, tone(fill, -0.04));
     rim(depth * 0.55, depth * 0.7, tone(fill, 0.42));
     c.restore();
   } else if (fill !== NONE) {
@@ -73,18 +99,18 @@ export function poly(c: C, pts: readonly Pt[], fill: string, w = LINE, depth?: n
     y1 = Math.max(y1, y);
   });
   p.closePath();
-  relief(c, p, fill, w, depth ?? (w ? Math.min(0.085, Math.min(x1 - x0, y1 - y0) * 0.2) : 0));
+  relief(c, p, fill, w, depth ?? (w ? Math.min(0.085, Math.min(x1 - x0, y1 - y0) * 0.2) : 0), [x0, y0, x1, y1]);
 }
 
 export function oval(c: C, x: number, y: number, rx: number, ry: number, fill: string, w = LINE, rot = 0): void {
   const p = new Path2D();
   p.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
-  relief(c, p, fill, w, w ? Math.min(0.085, Math.min(rx, ry) * 0.36) : 0);
+  relief(c, p, fill, w, w ? Math.min(0.085, Math.min(rx, ry) * 0.36) : 0, [x - rx, y - ry, x + rx, y + ry]);
 }
 
 export function curve(c: C, d: string, fill: string | null, w = LINE, depth = w ? 0.06 : 0): void {
   const p = new Path2D(d);
-  if (fill) relief(c, p, fill, w, depth);
+  if (fill) relief(c, p, fill, w, depth, w && depth ? reachOf(d) : undefined);
   else if (w) outline(c, p, w);
 }
 

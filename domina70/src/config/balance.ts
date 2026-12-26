@@ -90,6 +90,7 @@ export const BALANCE = {
     regrowSec: 26,
   },
   post: {
+    /** Vida do posto sem torre. Quando acaba, o posto some e a terra dele fica livre. */
     hp: 200,
     claimRadius: 5,
     costWood: 12,
@@ -99,6 +100,12 @@ export const BALANCE = {
     regenPerSec: 5,
     /** Cada posto rende uma coisa por vez, na ordem de `INCOME`. Quem é maior cresce mais rápido. */
     incomeEverySec: 4,
+    /** Quem derrubou um posto ergue o seu no lugar por `spoilFactor` do preço, durante este tempo. */
+    spoilSec: 12,
+    spoilFactor: 0.5,
+    /** Torre derrubada vira posto exposto: apanha mais e não se conserta. */
+    exposedSec: 10,
+    exposedFactor: 2,
   },
   tower: {
     hp: 420,
@@ -122,6 +129,8 @@ export const BALANCE = {
     claimRadius: 8.2,
     /** Segundos entre uma moeda e outra no nível 1. No nível 4 vem quatro vezes mais rápido. */
     coinEverySec: 6,
+    /** Parte da terra que passa para quem derruba a casa. O resto fica livre e vira disputa. */
+    landToWinner: 0.5,
     /** Parte do cofre que cai a cada pancada na casa. */
     lootPerHit: 0.02,
   },

@@ -90,19 +90,39 @@ describe('território', () => {
     expect(e.wood).toBeLessThanOrEqual(1);
   });
 
-  it('posto não apanha: a terra só muda de dono quando a casa cai', () => {
+  it('posto sem torre cai, a terra dele fica livre e quem derrubou paga metade para erguer o seu', () => {
     const m = newMatch();
     const s = freeSite(m);
+    const home = m.empires[0].cells;
     m.empires[0].wood = 50;
     teleport(m, 0, s.x, s.y);
     run(m, 40);
     const held = m.empires[0].cells;
-    damageSite(m, s, 1, 9999);
+    expect(held).toBeGreaterThan(home);
+    damageSite(m, s, 1, BALANCE.post.hp - 1);
     expect(s.owner).toBe(0);
-    expect(m.empires[0].cells).toBe(held);
+    damageSite(m, s, 1, 1);
+    expect(s.owner).toBe(NEUTRAL);
+    expect(m.empires[0].cells).toBe(home);
+    expect(m.empires[0].cells).toBe(count(m, 0));
+    expect(m.empires[1].stats.postsTaken).toBe(1);
+    expect(postCost(m, 1, s)).toBe(Math.round(postCost(m, 1) / 2));
+    expect(postCost(m, 2, s)).toBe(postCost(m, 2));
+    // Quem derrubou toma a terra de verdade.
+    teleport(m, 0, m.sites[m.empires[0].throneSite].x, m.sites[m.empires[0].throneSite].y + 3);
+    m.empires[1].wood = 50;
+    const cost = postCost(m, 1, s);
+    teleport(m, 1, s.x, s.y);
+    run(m, 40);
+    expect(s.owner).toBe(1);
+    expect(m.empires[1].wood).toBeLessThanOrEqual(50 - cost + 1);
+    // O prazo acaba.
+    damageSite(m, s, 2, BALANCE.post.hp);
+    m.tick += BALANCE.post.spoilSec * TICK_RATE + 1;
+    expect(postCost(m, 2, s)).toBe(postCost(m, 2));
   });
 
-  it('torre derrubada volta a ser posto e dá dinheiro a quem derrubou', () => {
+  it('torre derrubada vira posto exposto por 10 segundos e dá dinheiro a quem derrubou', () => {
     const m = newMatch();
     const s = freeSite(m);
     m.empires[0].wood = 50;
@@ -116,9 +136,20 @@ describe('território', () => {
     expect(s.level).toBe(1);
     expect(s.owner).toBe(0);
     expect(m.empires[1].coin).toBe(BALANCE.tower.lootCoin);
+    // Exposto apanha em dobro e não se conserta; depois volta ao normal. Sem pedra, ninguém refaz a torre.
+    m.empires[0].stone = 0;
+    damageSite(m, s, 1, 10);
+    expect(s.hp).toBe(BALANCE.post.hp - 10 * BALANCE.post.exposedFactor);
+    run(m, 9 * TICK_RATE);
+    expect(s.hp).toBe(BALANCE.post.hp - 10 * BALANCE.post.exposedFactor);
+    run(m, 4 * TICK_RATE);
+    const hp = s.hp;
+    expect(hp).toBeGreaterThan(BALANCE.post.hp - 10 * BALANCE.post.exposedFactor);
+    damageSite(m, s, 1, 10);
+    expect(s.hp).toBe(hp - 10);
   });
 
-  it('quebrar a casa elimina o império e entrega toda a terra e o cofre', () => {
+  it('quebrar a casa elimina o império, entrega metade da terra e o cofre, e o resto fica livre', () => {
     const m = newMatch(5);
     const bots = botsFor(m, 5);
     for (let i = 0; i < 70 * TICK_RATE; i++) step(m, bots.map((b) => b.command(m)));
@@ -132,9 +163,15 @@ describe('território', () => {
     damageSite(m, m.sites[loser.throneSite], 1, 999999);
     expect(loser.alive).toBe(false);
     expect(loser.cells).toBe(0);
-    expect(winner.cells).toBe(had + lost);
+    const half = Math.round(lost * BALANCE.throne.landToWinner);
+    expect(winner.cells).toBe(had + half);
     expect(winner.cells).toBe(count(m, 1));
-    expect(count(m, NEUTRAL)).toBe(neutral);
+    expect(count(m, NEUTRAL)).toBe(neutral + lost - half);
+    // Nenhuma célula fica presa a um posto que não existe mais.
+    for (let i = 0; i < m.owner.length; i++) {
+      if (m.claim[i] >= 0) expect(m.sites[m.claim[i]].owner).toBe(m.owner[i]);
+      else expect(m.owner[i]).toBe(NEUTRAL);
+    }
     expect(winner.coin).toBe(45);
     expect(m.walls.some((w) => w.empire === 2)).toBe(false);
     expect(m.sites.some((s) => s.owner === 2)).toBe(false);

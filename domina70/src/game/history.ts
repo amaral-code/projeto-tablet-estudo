@@ -1,4 +1,4 @@
-import type { Match } from '../sim/types';
+import { NEUTRAL, type Match } from '../sim/types';
 
 /** Guarda cada troca de cor da partida, para repassar o mapa inteiro em poucos segundos no fim. */
 export class History {
@@ -19,11 +19,11 @@ export class History {
   record(m: Match): void {
     this.lastTick = m.tick;
     for (const e of m.events) {
-      if (e.type !== 'claim') continue;
+      if (e.type !== 'claim' && e.type !== 'free') continue;
       for (const c of e.cells) {
         this.tick.push(m.tick);
         this.cell.push(c);
-        this.owner.push(e.empire);
+        this.owner.push(e.type === 'claim' ? e.empire : NEUTRAL);
       }
     }
   }

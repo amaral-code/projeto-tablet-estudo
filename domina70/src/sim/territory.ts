@@ -44,26 +44,59 @@ export function claimAround(m: Match, site: Site): void {
   if (cells.length) m.events.push({ type: 'claim', empire: site.owner, x: site.x, y: site.y, cells });
 }
 
-/** A casa caiu: toda a terra e todos os postos passam para quem a quebrou. */
-export function inheritAll(m: Match, loser: number, winner: number, house: Site): void {
+/** O posto deixa de existir e a terra dele fica sem dono. */
+export function clearSite(m: Match, site: Site): void {
+  const { owner } = site;
+  site.owner = NEUTRAL;
+  site.level = 0;
+  site.hp = 0;
+  site.progress = 0;
+  site.payer = NEUTRAL;
+  const cells: number[] = [];
+  for (let i = 0; i < m.claim.length; i++) {
+    if (m.claim[i] !== site.id) continue;
+    setCell(m, i, NEUTRAL, -1);
+    cells.push(i);
+  }
+  if (cells.length) m.events.push({ type: 'free', empire: owner, x: site.x, y: site.y, cells });
+}
+
+/** A casa caiu: os postos mais perto dela passam para quem a quebrou até dar a parte combinada da terra. O resto fica livre. */
+export function splitLand(m: Match, loser: number, winner: number, house: Site): void {
+  const quota = Math.round(m.empires[loser].cells * m.cfg.throne.landToWinner);
+  const near = (s: Site) => (s.x - house.x) * (s.x - house.x) + (s.y - house.y) * (s.y - house.y);
+  const mine = m.sites.filter((s) => s.owner === loser).sort((a, b) => near(a) - near(b) || a.id - b.id);
   const won: number[] = [];
-  for (const s of m.sites) {
-    if (s.owner !== loser) continue;
-    s.owner = winner;
-    s.payer = NEUTRAL;
-    s.progress = 0;
+  let taken = 0;
+  for (const s of mine) {
     if (s === house) {
       s.throne = false;
       s.kind = 'post';
       s.level = 1;
     }
+    if (taken >= quota) {
+      clearSite(m, s);
+      continue;
+    }
+    s.owner = winner;
+    s.payer = NEUTRAL;
+    s.progress = 0;
     s.maxHp = s.level === 2 ? m.cfg.tower.hp : m.cfg.post.hp;
     s.hp = s.maxHp;
-  }
-  for (let i = 0; i < m.owner.length; i++) {
-    if (m.owner[i] !== loser) continue;
-    setCell(m, i, winner, m.claim[i]);
-    won.push(i);
+    const cells: number[] = [];
+    for (let i = 0; i < m.claim.length; i++) if (m.claim[i] === s.id) cells.push(i);
+    const { w } = m.map;
+    const far = (c: number) => ((c % w) - s.cx) * ((c % w) - s.cx) + (Math.floor(c / w) - s.cy) * (Math.floor(c / w) - s.cy);
+    cells.sort((a, b) => far(a) - far(b) || a - b);
+    // O último posto entrega só o que falta para a conta fechar.
+    const lost = cells.splice(Math.max(0, quota - taken));
+    for (const c of cells) {
+      setCell(m, c, winner, s.id);
+      won.push(c);
+    }
+    for (const c of lost) setCell(m, c, NEUTRAL, -1);
+    if (lost.length) m.events.push({ type: 'free', empire: loser, x: s.x, y: s.y, cells: lost });
+    taken += cells.length;
   }
   if (won.length) m.events.push({ type: 'claim', empire: winner, x: house.x, y: house.y, cells: won });
   recountPosts(m);

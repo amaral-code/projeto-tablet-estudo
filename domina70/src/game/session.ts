@@ -17,6 +17,22 @@ export interface Loadout {
   fast: boolean;
 }
 
+/** Tudo que define uma partida antes do primeiro passo. */
+export interface Plan {
+  seed: number;
+  mapSeed: number;
+  /** Sorteia os heróis dos bots. A revanche repete este número para trazer os mesmos rivais. */
+  castSeed: number;
+  difficulty: Difficulty;
+  /** Nulo na vitrine: só bots. */
+  me: Loadout | null;
+  empires: number;
+}
+
+export function planMatch(seed: number, difficulty: Difficulty, me: Loadout | null, mapSeed = MAPS[(seed >>> 0) % MAPS.length]): Plan {
+  return { seed, mapSeed, castSeed: seed, difficulty, me, empires: PHASE1.empires };
+}
+
 /** Uma partida em andamento: regras, bots e gravação. Não sabe nada de tela. */
 export class Session {
   readonly match: Match;
@@ -26,13 +42,9 @@ export class Session {
   input: Command = STILL;
   private debt = 0;
 
-  constructor(seed: number, difficulty: Difficulty, me: Loadout | null, empires = PHASE1.empires, mapSeed = MAPS[(seed >>> 0) % MAPS.length]) {
-    this.match = createMatch({
-      mapSeed,
-      seed,
-      empires: cast(seed, me, empires),
-    });
-    this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES.equilibrado, difficulty, seed) : null));
+  constructor(readonly plan: Plan) {
+    this.match = createMatch({ mapSeed: plan.mapSeed, seed: plan.seed, empires: cast(plan.castSeed, plan.me, plan.empires) });
+    this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES.equilibrado, plan.difficulty, plan.seed) : null));
     this.history = new History(this.match);
   }
 

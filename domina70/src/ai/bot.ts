@@ -3,7 +3,7 @@ import { HEROES } from '../config/heroes';
 import { DIFFICULTY, type BotProfile, type Difficulty } from '../config/bots';
 import { basePads, type BasePad } from '../sim/base';
 import { attackable, siege } from '../sim/combat';
-import { postCost, sitePad, soldierCap, tameCost } from '../sim/pads';
+import { postCost, sitePad, soldierCap, spoils, tameCost } from '../sim/pads';
 import { Rng } from '../sim/rng';
 import { share } from '../sim/territory';
 import { heroOf, padOf } from '../sim/units';
@@ -176,7 +176,9 @@ export class Bot {
       freeSite = true;
       const d = far(s.x, s.y);
       nearFree = Math.min(nearFree, d);
-      if (e.wood >= cost) consider('build', s.id, p.expand * (10 - d * 0.28 - this.risk(m, s) * 2.5));
+      // Terreno que acabou de limpar sai pela metade: corre para erguer antes que outro chegue.
+      const mine = spoils(m, s, this.empire);
+      if (e.wood >= postCost(m, this.empire, s)) consider('build', s.id, p.expand * (10 - d * 0.28 - this.risk(m, s) * (mine ? 0.5 : 2.5) + (mine ? 2 : 0)));
     }
 
     const cap = soldierCap(m, this.empire);
@@ -257,7 +259,7 @@ export class Bot {
     const courage = p.courage * (1 + clamp01(1 - sec / p.patienceSec) * 1.8) * (push > 1 ? 0.9 : 1);
     const alive = m.empires.filter((o) => o.alive).length;
     for (const s of m.sites) {
-      if (s.owner === NEUTRAL || s.level < 2) continue;
+      if (s.owner === NEUTRAL) continue;
       const d = far(s.x, s.y);
       if (s.owner === this.empire) {
         if (m.tick - s.lastHit < 4 * TICK_RATE) {
@@ -267,12 +269,12 @@ export class Bot {
         }
         continue;
       }
-      const wall = s.throne ? 2 + s.hp / (160 * push) : 3.8 * (0.5 + 0.5 * (s.hp / s.maxHp));
+      const wall = s.throne ? 2 + s.hp / (160 * push) : s.level === 2 ? 3.8 * (0.5 + 0.5 * (s.hp / s.maxHp)) : 1.4;
       const guards = d < 14 ? this.strength(m, s.x, s.y, 7, false) : 1.5;
       const ratio = ready / (wall + guards);
       if (ratio < (m.empires[s.owner]?.bot === false ? courage * DIFFICULTY[this.difficulty].mercy : courage)) continue;
       const leader = share(m, s.owner) > 0.4 ? 1.2 : 0;
-      const prize = s.throne ? (alive <= 3 ? 5 : 3.6) + Math.min(1.5, m.empires[s.owner].coin / 60) : 0.4;
+      const prize = s.throne ? (alive <= 3 ? 5 : 3.6) + Math.min(1.5, m.empires[s.owner].coin / 60) : s.level === 2 ? 0.6 : 1.4;
       consider(
         'attack',
         s.id,

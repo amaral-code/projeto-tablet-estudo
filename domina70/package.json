@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
-    "simulate": "tsx tools/simulate.ts",
+    "simulate": "rolldown tools/simulate.ts --platform node --format esm --file out/simulate.mjs --log-level silent && node out/simulate.mjs",
     "check": "npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {

@@ -65,6 +65,11 @@ export interface Site {
   lastHit: number;
   lastHitBy: number;
   readyAt: number;
+  /** Torre recém-derrubada: apanha mais até este passo. */
+  exposedUntil: number;
+  /** Quem derrubou o posto que havia aqui, e até quando constrói mais barato. */
+  spoilBy: number;
+  spoilUntil: number;
 }
 
 export interface ResourceNode {
@@ -192,6 +197,7 @@ export interface EmpireStats {
   hunted: number;
   tamed: number;
   towersTaken: number;
+  postsTaken: number;
   thronesTaken: number;
   coins: number;
   looted: number;
@@ -213,6 +219,9 @@ export type SimEvent =
   | { type: 'hitWall'; wall: number; by: number; damage: number }
   | { type: 'wallDown'; empire: number; by: number; x: number; y: number }
   | { type: 'towerDown'; empire: number; by: number; site: number }
+  | { type: 'postDown'; empire: number; by: number; site: number }
+  /** Terra que perdeu o dono. */
+  | { type: 'free'; empire: number; x: number; y: number; cells: number[] }
   | { type: 'arrow'; unit: number; x: number; y: number }
   | { type: 'power'; empire: number; hero: HeroId; x: number; y: number; radius: number }
   | { type: 'wrongTool'; empire: number; node: number; kind: ResourceKind }

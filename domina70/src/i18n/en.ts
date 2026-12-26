@@ -3,6 +3,7 @@ import type { TextId } from './index';
 export const en: Record<TextId, string> = {
   play: 'Play',
   again: 'Play again',
+  rematch: 'Rematch',
   goalLine: 'Take {goal}% of the map in up to {min} minutes',
   langName: 'English',
   langSwitch: 'Change language',
@@ -38,10 +39,12 @@ export const en: Record<TextId, string> = {
   tamed: '{name} ({species}) joined your pack!',
   hunted: 'Good hunt! +{food} food, +{coin} coins',
   heroDown: 'You fell. Back in {sec}',
-  postAttacked: 'Your tower is under attack',
+  postAttacked: 'Your outpost is under attack',
+  postLost: 'One of your outposts fell: the land is free',
+  postTaken: 'Free land! Raise your outpost within {sec} s at half price',
   throneAttacked: 'Your house is under attack!',
   empireFell: '{name} has fallen',
-  youTookThrone: 'You broke the house of {name}! Their land and money are yours',
+  youTookThrone: 'You broke the house of {name}! Half their land and all their money are yours',
   leaderWarning: '{name} already holds {pct}% of the map',
   lastMinute: 'Last minute!',
 

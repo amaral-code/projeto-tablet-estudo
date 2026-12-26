@@ -36,7 +36,7 @@ export class ResultScreen {
       .sort((a, b) => Number(b.alive) - Number(a.alive) || b.cells - a.cells || a.place - b.place)
       .map((o) => `<li class="${o.id === me ? 'me' : ''}">${empireTag(o.id, o.bot)}<span>${Math.floor((o.cells / m.map.conquerable) * 100)}%</span></li>`)
       .join('');
-    const again = el('button', 'cta', t('again'));
+    const again = el('button', 'cta', t(out.cause === 'throne' && !out.won ? 'rematch' : 'again'));
     again.onclick = () => this.onAgain();
     card.append(
       el('h1', '', title(out, e.place)),

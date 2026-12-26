@@ -8,7 +8,7 @@ import { stepPads } from './pads';
 import { PathFinder } from './path';
 import { Rng } from './rng';
 import { dropBase } from './base';
-import { claimAround, inheritAll, recountPosts, share } from './territory';
+import { claimAround, splitLand, recountPosts, share } from './territory';
 import { heal, heroOf, padOf, separate, spawnUnit, stepAlly, stepHero, stepWild, ticks } from './units';
 import {
   LAND,
@@ -67,6 +67,9 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
       lastHit: -10000,
       lastHitBy: NEUTRAL,
       readyAt: 0,
+      exposedUntil: 0,
+      spoilBy: NEUTRAL,
+      spoilUntil: 0,
     })),
     nodes: map.nodes.map((nd, id) => ({
       id,
@@ -185,6 +188,7 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
       hunted: 0,
       tamed: 0,
       towersTaken: 0,
+      postsTaken: 0,
       thronesTaken: 0,
       coins: 0,
       looted: 0,
@@ -281,14 +285,14 @@ function bury(m: Match): void {
   m.units.length = k;
 }
 
-/** A casa caiu: o território inteiro para quem a quebrou, soldados somem, lobos voltam a ser livres. */
+/** A casa caiu: metade da terra para quem a quebrou, o resto livre. Soldados somem, lobos voltam a ser livres. */
 export function eliminate(m: Match, loser: number, by: number, throne: Site): void {
   const e = m.empires[loser];
   e.bestShare = Math.max(e.bestShare, share(m, loser));
   e.place = m.empires.filter((o) => o.alive).length;
   e.alive = false;
   dropBase(m, loser);
-  inheritAll(m, loser, by, throne);
+  splitLand(m, loser, by, throne);
   for (const u of m.units) {
     if (u.owner !== loser) continue;
     if (u.kind === 'beast' && u.alive) {

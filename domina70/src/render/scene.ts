@@ -584,7 +584,7 @@ export class Stage extends Phaser.Scene {
         const full = pad.kind === 'recruit' && e.soldiers >= soldierCap(m, this.human);
         const kind = ({ post: 'wood', tower: 'stone', recruit: 'food', corner: 'coin' } as const)[pad.kind];
         const cost =
-          pad.kind === 'post' ? postCost(m, this.human) : pad.kind === 'tower' ? m.cfg.tower.costStone : pad.kind === 'corner' ? m.cfg.tower.costCoin : m.cfg.soldier.costFood;
+          pad.kind === 'post' ? postCost(m, this.human, s) : pad.kind === 'tower' ? m.cfg.tower.costStone : pad.kind === 'corner' ? m.cfg.tower.costCoin : m.cfg.soldier.costFood;
         const progress = pad.kind === 'recruit' ? e.recruit : s.payer === this.human ? s.progress : 0;
         const left = Math.max(0, cost - Math.floor(progress * cost + 1e-6));
         this.drawPad(`s${s.id}`, {
@@ -772,6 +772,17 @@ export class Stage extends Phaser.Scene {
         case 'claim':
           g.spread(e.cells, e.empire, e.x, e.y);
           break;
+        case 'free':
+          g.spread(e.cells, NEUTRAL, e.x, e.y);
+          break;
+        case 'postDown': {
+          const s = m.sites[e.site];
+          if (!this.onScreen(s.x, s.y, 2)) break;
+          this.fx.dust(s.x, s.y, true);
+          this.fx.burst('chipWood', s.x, s.y - 0.5, 14, { speed: 3.2, up: 3.4, gravity: 9, life: 0.7, from: 1.3, to: 0.4 });
+          if (mine(e.by) || mine(e.empire)) this.shake(0.3);
+          break;
+        }
         case 'gather': {
           const n = m.nodes[e.node];
           this.lungeTo(e.unit, n.x);

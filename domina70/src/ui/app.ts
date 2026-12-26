@@ -1,7 +1,7 @@
 import { TICK_RATE } from '../config/balance';
 import { EASY_MATCHES } from '../config/bots';
 import { EMPIRE_LOOKS } from '../config/empires';
-import { Session } from '../game/session';
+import { planMatch, Session, type Plan } from '../game/session';
 import { detectLang, getLang, setLang, t } from '../i18n';
 import { heroName, petName, speciesName } from '../i18n/names';
 import { Wardrobe } from '../game/wardrobe';
@@ -79,7 +79,7 @@ export class App {
       if (this.pauseBox.classList.contains('on')) this.resume();
       else this.pause();
     });
-    this.result.onAgain = () => this.start();
+    this.result.onAgain = () => (this.outcome?.cause === 'throne' ? this.rematch() : this.start());
     this.result.onShop = () => {
       this.result.hide();
       this.shop.open();
@@ -116,7 +116,7 @@ export class App {
     this.pauseBox.classList.remove('on');
     this.stage.guide = null;
     this.stage.running = true;
-    this.session = new Session(seedNow(), 'normal', null);
+    this.session = new Session(planMatch(seedNow(), 'normal', null));
     // Começa com os impérios já de pé, para a primeira imagem ser o mapa tomado de cor.
     this.session.advance(0, () => {});
     for (let i = 0; i < 70 * TICK_RATE; i += 7) this.session.advance(7 / TICK_RATE, () => {});
@@ -151,11 +151,17 @@ export class App {
     return box;
   }
 
-  start(seed = seedNow()): void {
+  /** Mesmo mapa e mesmos rivais, com outra sorte. */
+  private rematch(): void {
+    const { plan } = this.session;
+    this.start(undefined, { ...plan, seed: seedNow(), me: this.wardrobe.loadout });
+  }
+
+  start(seed = seedNow(), plan?: Plan): void {
     this.title.classList.remove('on');
     this.result.hide();
     this.pauseBox.classList.remove('on');
-    this.session = new Session(seed, this.save.matches < EASY_MATCHES ? 'facil' : 'normal', this.wardrobe.loadout);
+    this.session = new Session(plan ?? planMatch(seed, this.save.matches < EASY_MATCHES ? 'facil' : 'normal', this.wardrobe.loadout));
     this.stage.running = true;
     this.stage.open(this.session, ME);
     const h = heroOf(this.session.match, ME);
@@ -306,6 +312,10 @@ export class App {
         }
         case 'towerDown':
           if (e.empire === ME) this.hud.toast(t('towerLost'), 'bad', 'perdeu', 3);
+          break;
+        case 'postDown':
+          if (e.empire === ME) this.hud.toast(t('postLost'), 'bad', 'perdeu', 3);
+          else if (e.by === ME) this.hud.toast(t('postTaken', { sec: m.cfg.post.spoilSec }), 'good', 'posto-livre', 4);
           break;
         case 'wallDown':
           if (e.empire === ME) this.hud.toast(t('wallBroken'), 'bad', 'muro', 8);

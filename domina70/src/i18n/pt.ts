@@ -1,6 +1,7 @@
 export const pt = {
   play: 'Jogar',
   again: 'Jogar de novo',
+  rematch: 'Revanche',
   goalLine: 'Tome {goal}% do mapa em até {min} minutos',
   langName: 'Português',
   langSwitch: 'Mudar idioma',
@@ -36,10 +37,12 @@ export const pt = {
   tamed: '{name} ({species}) entrou para o bando!',
   hunted: 'Caça! +{food} de comida, +{coin} moedas',
   heroDown: 'Você caiu. De volta em {sec}',
-  postAttacked: 'Sua torre está sob ataque',
+  postAttacked: 'Seu posto está sob ataque',
+  postLost: 'Derrubaram um posto seu: a terra ficou livre',
+  postTaken: 'Terra livre! Erga o seu posto em {sec} s: metade do preço',
   throneAttacked: 'Sua casa está sob ataque!',
   empireFell: '{name} caiu',
-  youTookThrone: 'Você quebrou a casa de {name}! A terra e o dinheiro são seus',
+  youTookThrone: 'Você quebrou a casa de {name}! Metade da terra e todo o dinheiro são seus',
   leaderWarning: '{name} já tem {pct}% do mapa',
   lastMinute: 'Último minuto!',
 

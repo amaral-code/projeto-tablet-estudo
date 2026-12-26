@@ -6,9 +6,15 @@ import { claimAround, recountPosts } from './territory';
 import { heroOf, padOf, spawnUnit, ticks } from './units';
 import { NEUTRAL, type Empire, type Good, type Match, type Site, type Unit } from './types';
 
-export function postCost(m: Match, empire: number): number {
+/** Madeira de um posto novo. No terreno que este império acabou de limpar, sai pela metade. */
+export function postCost(m: Match, empire: number, site?: Site): number {
   const c = m.cfg.post;
-  return Math.round(Math.min(c.costWoodMax, c.costWood + c.costWoodStep * m.empires[empire].posts));
+  const full = Math.min(c.costWoodMax, c.costWood + c.costWoodStep * m.empires[empire].posts);
+  return Math.round(full * (site && spoils(m, site, empire) ? c.spoilFactor : 1));
+}
+
+export function spoils(m: Match, site: Site, empire: number): boolean {
+  return site.spoilBy === empire && m.tick < site.spoilUntil;
 }
 
 /** Comida para domar este animal: cada espécie tem o seu preço, e o bando grande encarece o próximo. */
@@ -143,7 +149,7 @@ function build(m: Match, e: Empire, site: Site, kind: 'post' | 'tower' | 'corner
   const p = kind === 'tower' ? padOf(m, site) : site;
   site.progress =
     kind === 'post'
-      ? advance(m, e, 'wood', postCost(m, e.id), m.cfg.post.buildSec, site.progress, p.x, p.y)
+      ? advance(m, e, 'wood', postCost(m, e.id, site), m.cfg.post.buildSec, site.progress, p.x, p.y)
       : kind === 'corner'
         ? advance(m, e, 'coin', m.cfg.tower.costCoin, m.cfg.tower.buildSec, site.progress, p.x, p.y)
         : advance(m, e, 'stone', m.cfg.tower.costStone, m.cfg.tower.buildSec, site.progress, p.x, p.y);
@@ -172,6 +178,8 @@ export function foundPost(m: Match, site: Site, empire: number): void {
   site.maxHp = m.cfg.post.hp;
   site.hp = site.maxHp;
   site.lastHit = -10000;
+  site.exposedUntil = 0;
+  site.spoilUntil = 0;
   recountPosts(m);
 }
 

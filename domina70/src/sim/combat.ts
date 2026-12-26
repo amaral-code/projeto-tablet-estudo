@@ -2,7 +2,7 @@ import { CIVS } from '../config/civs';
 import { INCOME, TICK_RATE } from '../config/balance';
 import type { SpatialGrid } from './grid';
 import { eliminate } from './match';
-import { recountPosts } from './territory';
+import { clearSite, recountPosts } from './territory';
 import { ticks } from './units';
 import { NEUTRAL, type Good, type Match, type ResourceNode, type Site, type Unit } from './types';
 
@@ -135,9 +135,9 @@ export function surrender(m: Match, wolf: Unit, by: Unit): void {
   m.events.push({ type: 'weak', unit: wolf.id, empire: by.owner });
 }
 
-/** Só a casa e as torres apanham. Posto não cai: a terra muda de dono quando a casa cai. */
+/** Toda construção alheia pode cair: posto, torre e casa. */
 export function attackable(s: Site, by: number): boolean {
-  return s.owner !== NEUTRAL && s.owner !== by && s.level === 2;
+  return s.owner !== NEUTRAL && s.owner !== by && s.level > 0;
 }
 
 export function attackSite(m: Match, by: Unit, site: Site, damage: number): void {
@@ -166,7 +166,9 @@ export function siege(m: Match): number {
 
 export function damageSite(m: Match, site: Site, by: number, damage: number): void {
   if (!attackable(site, by)) return;
-  damage *= siege(m);
+  // A força do cerco vale para casa e torre. Posto é de madeira: apanha igual a partida inteira.
+  if (site.level === 2) damage *= siege(m);
+  else if (m.tick < site.exposedUntil) damage *= m.cfg.post.exposedFactor;
   site.hp -= damage;
   site.lastHit = m.tick;
   site.lastHitBy = by;
@@ -178,8 +180,19 @@ export function damageSite(m: Match, site: Site, by: number, damage: number): vo
     eliminate(m, site.owner, by, site);
     return;
   }
-  // Torre derrubada volta a ser posto; a de canto some. A terra continua do dono.
   const w = m.empires[by];
+  if (site.level === 1) {
+    // Posto derrubado: a terra fica livre, e quem o derrubou tem a vez para erguer o seu.
+    const { owner } = site;
+    w.stats.postsTaken++;
+    clearSite(m, site);
+    site.spoilBy = by;
+    site.spoilUntil = m.tick + ticks(m.cfg.post.spoilSec);
+    m.events.push({ type: 'postDown', empire: owner, by, site: site.id });
+    recountPosts(m);
+    return;
+  }
+  // Torre derrubada volta a ser posto, exposto por um tempo; a de canto some.
   w.stats.towersTaken++;
   w.coin += m.cfg.tower.lootCoin;
   w.stats.looted += m.cfg.tower.lootCoin;
@@ -193,6 +206,7 @@ export function damageSite(m: Match, site: Site, by: number, damage: number): vo
     site.level = 1;
     site.maxHp = m.cfg.post.hp;
     site.hp = site.maxHp;
+    site.exposedUntil = m.tick + ticks(m.cfg.post.exposedSec);
   }
   site.progress = 0;
   site.payer = NEUTRAL;
@@ -209,7 +223,7 @@ export function stepSites(m: Match, grid: SpatialGrid): void {
     const beat = m.tick + s.id * 17;
     if (s.kind === 'post' && beat % income === 0) earn(m, s, INCOME[(beat / income) % INCOME.length]);
     if (s.throne && beat % ticks(m.cfg.throne.coinEverySec / m.empires[s.owner].house) === 0) earn(m, s, 'coin');
-    if (s.hp < s.maxHp && m.tick - s.lastHit > calm) s.hp = Math.min(s.maxHp, s.hp + m.cfg.post.regenPerSec / TICK_RATE);
+    if (s.hp < s.maxHp && m.tick - s.lastHit > calm && m.tick >= s.exposedUntil) s.hp = Math.min(s.maxHp, s.hp + m.cfg.post.regenPerSec / TICK_RATE);
     if (s.level < 2 || m.tick < s.readyAt) continue;
     const c = s.throne ? m.cfg.throne : m.cfg.tower;
     let best: Unit | null = null;

@@ -45,6 +45,11 @@ export function claimAround(m: Match, site: Site): void {
   if (cells.length) m.events.push({ type: 'claim', empire: site.owner, x: site.x, y: site.y, cells });
 }
 
+/** Pinta células de uma vez para um posto. Só a onda final usa: ela passa por cima de tudo. */
+export function paint(m: Match, cells: readonly number[], site: Site): void {
+  for (const c of cells) setCell(m, c, site.owner, site.id);
+}
+
 /** O posto deixa de existir e a terra dele fica sem dono. */
 export function clearSite(m: Match, site: Site): void {
   const { owner } = site;

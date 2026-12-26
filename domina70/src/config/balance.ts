@@ -191,6 +191,28 @@ export const BALANCE = {
     ],
     padSide: 2.75,
   },
+  /** O mercador anda pelo mapa vendendo por moeda. Preço em moedas; cada compra encarece a próxima igual. */
+  merchant: {
+    firstSec: 95,
+    speed: 2.6,
+    staySec: 24,
+    /** Distância de uma parada à próxima, em células. */
+    hop: [9, 26],
+    /** Folga entre os terrenos dele e postos, bases e obras. */
+    clear: 1.7,
+    rise: 0.6,
+    relic: { coin: 90, sec: 1.4 },
+    heal: { coin: 25, sec: 0.8, radius: 9 },
+    trade: { coin: 20, sec: 0.8, amount: 18 },
+    /** Terrenos em volta dele: relíquia, cura e troca. */
+    pads: [
+      [0, 1.95],
+      [-2.05, 0.85],
+      [2.05, 0.85],
+    ],
+  },
+  /** Onda de cor do fim. A fatia final fica entre `floor` e 100%, conforme o que já era do vencedor. */
+  wave: { sec: 4, floor: 0.8 },
   pad: {
     radius: 1,
     /** Distância do centro da construção até o terreno de melhoria ou de recrutar. */

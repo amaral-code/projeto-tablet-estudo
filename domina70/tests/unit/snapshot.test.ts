@@ -5,6 +5,7 @@ import { planMatch, Session } from '../../src/game/session';
 import { pack, unpack } from '../../src/game/snapshot';
 import { migrate } from '../../src/services/storage';
 import { fingerprint } from '../../src/sim/match';
+import { grant } from '../../src/sim/relics';
 
 const go = (s: Session, sec: number) => {
   for (let t = 0; t < sec; t++) s.advance(1, () => {});
@@ -19,6 +20,18 @@ describe('guardar e continuar a partida', () => {
     const plan = planMatch(seed, 'normal', null, MAPS[seed % MAPS.length]);
     const whole = new Session(plan);
     go(whole, at);
+    // Pega um pouco de tudo que é novo: relíquia que carrega golpe, fogo no chão, mercador e cartas na mesa.
+    const m = whole.match;
+    for (const e of m.empires) e.relics = ['rastro', 'corrente'];
+    for (let t = 0; t < 40 && m.fires.length === 0; t++) go(whole, 1);
+    expect(m.fires.length).toBeGreaterThan(0);
+    if (at > 95) expect(m.merchant).not.toBeNull();
+    const alive = m.empires.find((e) => e.alive)!;
+    grant(m, alive.id);
+    whole.advance(0.1, () => {});
+    expect(alive.offer?.cards).toHaveLength(3);
+    while (m.tick % TICK_RATE) whole.advance(1 / TICK_RATE + 1e-9, () => {});
+    at = whole.match.tick / TICK_RATE;
     const text = pack(whole);
     const back = unpack(text)!;
     expect(fingerprint(back.match)).toBe(fingerprint(whole.match));

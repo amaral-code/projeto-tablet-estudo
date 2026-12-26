@@ -1,3 +1,4 @@
+import { grant } from './relics';
 import { recountPosts } from './territory';
 import { NEUTRAL, type Match, type Site, type Wall } from './types';
 
@@ -181,5 +182,6 @@ export function raiseHouse(m: Match, empire: number): void {
   s.maxHp = max;
   recountPosts(m);
   m.events.push({ type: 'house', empire, level: e.house, x: s.x, y: s.y });
+  grant(m, empire);
 }
 

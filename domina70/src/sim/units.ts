@@ -7,6 +7,7 @@ import { attackable, attackSite, attackUnit, gatherHit } from './combat';
 import { bonus, hasteOf, hitPower, pace } from './mods';
 import { carry, countRun, stepRaft, useDash } from './move';
 import { usePower } from './powers';
+import { dropFire, heroStruck } from './relics';
 import { NEUTRAL, type Command, type Match, type Site, type Unit, type UnitKind } from './types';
 
 const DT = 1 / TICK_RATE;
@@ -219,6 +220,7 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
   if (m.tick < u.dashUntil) {
     const v = (m.cfg.move.dash.cells * TICK_RATE) / ticks(m.cfg.move.dash.sec);
     move(m, u, u.dashX * v, u.dashY * v);
+    dropFire(m, u);
     return;
   }
   stepRaft(m, u, dx, dy);
@@ -247,14 +249,16 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
   if (foe) {
     strike(foe.x);
     if (t.range > 0) m.events.push({ type: 'arrow', unit: u.id, x: foe.x, y: foe.y });
-    attackUnit(m, u, foe, hitPower(m, u, t.damage));
+    attackUnit(m, u, foe, hitPower(m, u, t.damage), { near: t.range === 0 });
+    heroStruck(m, u, foe.x, foe.y, foe);
     return;
   }
   const site = enemySiteInReach(m, u, Math.max(c.reach, t.range - 1));
   if (site) {
     strike(site.x);
     if (t.range > 0) m.events.push({ type: 'arrow', unit: u.id, x: site.x, y: site.y - 0.4 });
-    attackSite(m, u, site, hitPower(m, u, t.site, true));
+    attackSite(m, u, site, hitPower(m, u, t.site, true), t.range === 0);
+    heroStruck(m, u, site.x, site.y, null);
     return;
   }
   const wall = t.range > 0 ? null : wallInReach(m, u.x, u.y, u.owner, c.reach);
@@ -351,7 +355,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
 
   const foe = u.target >= 0 ? m.byId.get(u.target) : undefined;
   if (foe && foe.alive && foe.owner !== u.owner) {
-    chase(m, u, foe.x, foe.y, c.reach + foe.radius * 0.5, speed, () => attackUnit(m, u, foe, hitPower(m, u, c.damage)), c.attackEverySec);
+    chase(m, u, foe.x, foe.y, c.reach + foe.radius * 0.5, speed, () => attackUnit(m, u, foe, hitPower(m, u, c.damage), { near: true }), c.attackEverySec);
     return;
   }
   u.target = -1;
@@ -568,7 +572,7 @@ export function stepWild(m: Match, u: Unit): void {
     } else {
       const k = SPECIES[u.species];
       const damage = k.wildDamage * (u.giant ? GIANT.damage : 1);
-      chase(m, u, foe.x, foe.y, fighterOf(m, u).reach, k.wildSpeed, () => attackUnit(m, u, foe, damage), c.wildAttackEverySec);
+      chase(m, u, foe.x, foe.y, fighterOf(m, u).reach, k.wildSpeed, () => attackUnit(m, u, foe, damage, { near: true }), c.wildAttackEverySec);
       return;
     }
   }

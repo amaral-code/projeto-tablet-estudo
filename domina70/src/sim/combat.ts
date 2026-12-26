@@ -5,6 +5,9 @@ import { eliminate } from './match';
 import { clearSite, recountPosts } from './territory';
 import { dismount, land, pushBack } from './move';
 import { ticks } from './units';
+import { afterHit, afterSiteHit, blast, extraPick, secondChance } from './relics';
+import { bonus } from './mods';
+import type { RelicId } from '../config/relics';
 import { NEUTRAL, type Good, type Match, type ResourceNode, type Site, type Unit } from './types';
 
 export function gatherHit(m: Match, u: Unit, node: ResourceNode): void {
@@ -12,9 +15,10 @@ export function gatherHit(m: Match, u: Unit, node: ResourceNode): void {
   const e = m.empires[u.owner];
   const per = node.kind === 'stone' ? CIVS[e.civ].stonePerHit : 1;
   const amount = Math.min(node.left, per);
+  const extra = extraPick(e);
   node.left -= amount;
-  e[node.kind] += amount;
-  e.stats.gathered[node.kind] += amount;
+  e[node.kind] += amount + extra;
+  e.stats.gathered[node.kind] += amount + extra;
   if (node.left <= 0) {
     node.regrowAt = m.tick + ticks(m.cfg.nodes.regrowSec);
     m.nodeAt[node.cy * m.map.w + node.cx] = -1;
@@ -25,7 +29,8 @@ export function gatherHit(m: Match, u: Unit, node: ResourceNode): void {
     unit: u.id,
     node: node.id,
     kind: node.kind,
-    amount,
+    amount: amount + extra,
+    extra,
     depleted: node.left <= 0,
   });
 }
@@ -42,7 +47,13 @@ export function regrow(m: Match): void {
   }
 }
 
-export function attackUnit(m: Match, by: Unit, target: Unit, damage: number): void {
+/** De onde vem o golpe. `near`: corpo a corpo. `relic`: não ativa mais nada. */
+export interface Blow {
+  near?: boolean;
+  relic?: RelicId;
+}
+
+export function attackUnit(m: Match, by: Unit, target: Unit, damage: number, { near = false, relic }: Blow = {}): void {
   // Quem já mirava o animal antes de alguém montar acerta quem está em cima.
   if (target.rider >= 0) target = m.byId.get(target.rider) ?? target;
   if (!target.alive) return;
@@ -50,8 +61,11 @@ export function attackUnit(m: Match, by: Unit, target: Unit, damage: number): vo
     if (target.mood === 'weak') return;
     target.hp -= damage;
     target.lastHurt = m.tick;
-    m.events.push({ type: 'hit', unit: target.id, by: by.id, x: by.x, y: by.y, damage });
-    pushBack(m, by, target, damage);
+    m.events.push({ type: 'hit', unit: target.id, by: by.id, x: by.x, y: by.y, damage, relic });
+    if (!relic) {
+      pushBack(m, by, target, damage);
+      afterHit(m, by, target, damage, near);
+    }
     if (target.hp <= target.maxHp * m.cfg.beast.weakAt) surrender(m, target, by);
     else {
       target.mood = 'angry';
@@ -60,20 +74,28 @@ export function attackUnit(m: Match, by: Unit, target: Unit, damage: number): vo
     }
     return;
   }
-  hurt(m, target, by.owner, damage, by.id, by.x, by.y);
+  const landed = hurt(m, target, by.owner, damage, by.id, by.x, by.y, relic);
+  if (relic) return;
   pushBack(m, by, target, damage);
+  if (landed) afterHit(m, by, target, damage, near);
 }
 
-function hurt(m: Match, target: Unit, byEmpire: number, damage: number, byUnit: number, x: number, y: number): void {
+/** Devolve se o golpe entrou. */
+function hurt(m: Match, target: Unit, byEmpire: number, damage: number, byUnit: number, x: number, y: number, relic?: RelicId): boolean {
   // No começo da arrancada nada acerta o herói.
-  if (m.tick < target.safeUntil) return;
+  if (m.tick < target.safeUntil) return false;
   if (target.raft) damage *= m.cfg.move.raft.hurt;
   target.hp -= damage;
   target.lastHurt = m.tick;
   target.straight = 0;
-  m.events.push({ type: 'hit', unit: target.id, by: byUnit, x, y, damage });
+  m.events.push({ type: 'hit', unit: target.id, by: byUnit, x, y, damage, relic });
   if (target.mount >= 0 && ++target.mountHits >= m.cfg.move.mount.hits) dismount(m, target, true);
-  if (target.hp <= 0) knockOut(m, target, byEmpire);
+  if (target.hp <= 0 && !secondChance(m, target)) {
+    knockOut(m, target, byEmpire);
+    // Só golpe comum acende a explosão: uma não puxa a outra sem fim.
+    if (target.kind === 'soldier' && !relic) blast(m, target);
+  }
+  return true;
 }
 
 export function knockOut(m: Match, u: Unit, by: number): void {
@@ -153,9 +175,12 @@ export function attackable(s: Site, by: number): boolean {
   return s.owner !== NEUTRAL && s.owner !== by && s.level > 0;
 }
 
-export function attackSite(m: Match, by: Unit, site: Site, damage: number): void {
+export function attackSite(m: Match, by: Unit, site: Site, damage: number, near = true): void {
   if (by.kind === 'hero' && site.throne) steal(m, site.owner, by.owner, m.cfg.throne.lootPerHit, site);
+  // Quem devolve é o dono de antes do golpe: a torre pode cair agora.
+  const was = { owner: site.owner, level: site.level, throne: site.throne, x: site.x, y: site.y };
   damageSite(m, site, by.owner, damage);
+  afterSiteHit(m, by, damage, was, near);
 }
 
 /** Dinheiro do cofre que muda de mão. */
@@ -254,7 +279,8 @@ export function stepSites(m: Match, grid: SpatialGrid): void {
     }
     s.readyAt = m.tick + ticks(c.attackEverySec);
     m.events.push({ type: 'shot', site: s.id, x: target.x, y: target.y });
-    hurt(m, target, s.owner, s.throne ? m.cfg.throne.damage[m.empires[s.owner].house - 1] : m.cfg.tower.damage, -1, s.x, s.y);
+    const owner = m.empires[s.owner];
+    hurt(m, target, s.owner, s.throne ? m.cfg.throne.damage[owner.house - 1] : m.cfg.tower.damage * (1 + bonus(m, 'damage', owner, 'tower', null)), -1, s.x, s.y);
   }
   if (m.tick % 30 === 0) {
     for (const w of m.walls) if (w.hp < w.maxHp && m.tick - w.lastHit > calm) w.hp = Math.min(w.maxHp, w.hp + m.cfg.wall.regenPerSec);

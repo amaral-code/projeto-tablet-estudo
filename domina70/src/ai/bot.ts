@@ -4,15 +4,19 @@ import { DIFFICULTY, type BotProfile, type Difficulty } from '../config/bots';
 import { autoTool } from '../sim/arsenal';
 import { basePads, type BasePad } from '../sim/base';
 import { attackable, siege } from '../sim/combat';
+import { shopPads, type ShopPad } from '../sim/merchant';
+import { soldierCost } from '../sim/mods';
 import { mountNear } from '../sim/move';
 import { postCost, sitePad, soldierCap, spoils, tameCost } from '../sim/pads';
+import { canSwap, comboWith } from '../sim/relics';
+import { LIKES } from '../config/relics';
 import { Rng } from '../sim/rng';
 import { share } from '../sim/territory';
 import { heroOf, padOf } from '../sim/units';
 import { evolvable, ramSpots, roadTarget, worksNear, type WorkKind } from '../sim/works';
-import { NEUTRAL, RESOURCES, type Command, type Match, type ResourceKind, type Site, type Tool, type Unit } from '../sim/types';
+import { NEUTRAL, RESOURCES, WARES, type Command, type Match, type ResourceKind, type Site, type Tool, type Unit } from '../sim/types';
 
-type GoalKind = 'gather' | 'build' | 'tower' | 'recruit' | 'wolf' | 'attack' | 'defend' | 'home' | 'base' | 'corner' | WorkKind | 'idle';
+type GoalKind = 'gather' | 'build' | 'tower' | 'recruit' | 'wolf' | 'attack' | 'defend' | 'home' | 'base' | 'corner' | 'shop' | WorkKind | 'idle';
 
 interface Goal {
   kind: GoalKind;
@@ -39,6 +43,8 @@ export interface BotMemory {
   wantsTame: [number, boolean][];
 }
 
+/** Passos que o bot olha as cartas antes de escolher. */
+const PICK_AFTER = 40;
 const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
 
 /**
@@ -90,6 +96,28 @@ export class Bot {
   command(m: Match): Command {
     const e = m.empires[this.empire];
     if (!e.alive) return { dx: 0, dy: 0 };
+    const cmd = this.act(m, e);
+    if (e.offer && m.tick >= e.offer.at + PICK_AFTER + this.empire * 7) this.pickRelic(e, cmd);
+    return cmd;
+  }
+
+  /** Prefere fechar uma combinação, depois o que ajuda o seu herói; o resto é gosto do momento. */
+  private pickRelic(e: Match['empires'][number], cmd: Command): void {
+    let best = 0;
+    let bestV = -1;
+    e.offer!.cards.forEach((id, i) => {
+      const v = this.rng.next() + (this.difficulty === 'facil' ? 0 : (comboWith(e, id) ? 0.8 : 0) + (LIKES[e.hero].includes(id) ? 0.4 : 0));
+      if (v > bestV) {
+        bestV = v;
+        best = i;
+      }
+    });
+    // Três cartas sem graça e moeda sobrando: às vezes paga para ver outras.
+    if (bestV < 0.9 && e.coin > 150 && canSwap(e) && this.rng.chance(0.3)) cmd.swap = true;
+    else cmd.pick = best;
+  }
+
+  private act(m: Match, e: Match['empires'][number]): Command {
     const hero = heroOf(m, this.empire);
     if (!hero.alive) {
       this.goal = IDLE;
@@ -192,6 +220,7 @@ export class Bot {
     if (g.kind === 'feast') return m.tick >= m.empires[this.empire].feastUntil;
     if (g.kind === 'evolve') return evolvable(m, this.empire) !== null;
     if (g.kind === 'ram') return this.ramAt(m, g.id) !== null;
+    if (g.kind === 'shop') return this.shopPad(m, g.id) !== null;
     if (g.kind === 'wolf') {
       const w = m.byId.get(g.id);
       return !!w && w.alive && w.owner === NEUTRAL;
@@ -237,7 +266,7 @@ export class Bot {
 
     const cap = soldierCap(m, this.empire);
     const room = cap - e.soldiers;
-    const per = m.cfg.soldier.costFood;
+    const per = soldierCost(m, this.empire);
     const afford = Math.min(room, Math.floor(e.food / per));
     if (afford > 0) {
       const at = this.nearestPad(m, hero, 'recruit');
@@ -268,6 +297,7 @@ export class Bot {
     }
 
     this.considerWorks(m, e, far, cost, consider);
+    this.considerShop(m, hero, far, consider);
 
     // Do que está precisando? Quanto falta decide quanto vale a coleta.
     const tame = tameCost(m, this.empire);
@@ -383,6 +413,30 @@ export class Bot {
     }
   }
 
+  private shopPad(m: Match, id: number): ShopPad | null {
+    return shopPads(m, this.empire).find((p) => p.ware === WARES[id]) ?? null;
+  }
+
+  /** O mercador só interessa se der para chegar antes de ele ir embora e se couber no bolso. */
+  private considerShop(m: Match, hero: Unit, far: (x: number, y: number) => number, consider: (kind: GoalKind, id: number, value: number) => void): void {
+    const t = m.merchant;
+    if (!t || t.until === 0 || hero.raft) return;
+    const e = m.empires[this.empire];
+    const time = (t.until - m.tick) / TICK_RATE;
+    for (const p of shopPads(m, this.empire)) {
+      const d = far(p.x, p.y);
+      const left = p.cost * (1 - (e.works[`shop-${p.ware}`] ?? 0));
+      if (d > 34 || d / m.cfg.hero.speed > time - 1 || e.coin < left) continue;
+      const id = WARES.indexOf(p.ware);
+      if (p.ware === 'relic') consider('shop', id, this.profile.upgrade * (9 - d * 0.1));
+      else if (p.ware === 'heal') {
+        let lost = 1 - hero.hp / hero.maxHp;
+        for (const u of m.units) if (u.alive && u.owner === this.empire && u.kind !== 'hero' && far(u.x, u.y) < 8) lost += (1 - u.hp / u.maxHp) * 0.5;
+        if (lost > 1.6) consider('shop', id, 5 + Math.min(3, lost) - d * 0.25);
+      } else if (e.coin > left + 90 && e[p.kind] < 15) consider('shop', id, 5.6 - d * 0.25);
+    }
+  }
+
   private ramAt(m: Match, id: number): { x: number; y: number } | null {
     const p = ramSpots(m, Math.floor(id / 3))[id % 3];
     return p && worksNear(m, this.empire, p.x, p.y, 0.1).some((w) => w.kind === 'ram' && w.id === id) ? p : null;
@@ -454,6 +508,10 @@ export class Bot {
       }
       case 'ram': {
         const p = this.ramAt(m, g.id);
+        return p ? { x: p.x, y: p.y, stop: 0.3 } : null;
+      }
+      case 'shop': {
+        const p = this.shopPad(m, g.id);
         return p ? { x: p.x, y: p.y, stop: 0.3 } : null;
       }
       case 'feast':

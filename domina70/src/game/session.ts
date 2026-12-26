@@ -27,6 +27,8 @@ export interface Plan {
   /** Nulo na vitrine: só bots. */
   me: Loadout | null;
   empires: number;
+  /** Escolha de relíquia sem pausa, em segundos. Guardado para partidas entre pessoas; contra bots a partida para. */
+  choiceSec?: number;
 }
 
 export function planMatch(seed: number, difficulty: Difficulty, me: Loadout | null, mapSeed = MAPS[(seed >>> 0) % MAPS.length]): Plan {
@@ -43,7 +45,7 @@ export class Session {
   private debt = 0;
 
   constructor(readonly plan: Plan) {
-    this.match = createMatch({ mapSeed: plan.mapSeed, seed: plan.seed, empires: cast(plan.castSeed, plan.me, plan.empires) });
+    this.match = createMatch({ mapSeed: plan.mapSeed, seed: plan.seed, empires: cast(plan.castSeed, plan.me, plan.empires), choiceSec: plan.choiceSec });
     this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES.equilibrado, plan.difficulty, plan.seed) : null));
     this.history = new History(this.match);
   }
@@ -55,9 +57,11 @@ export class Session {
       this.debt -= 1;
       if (this.match.over) continue;
       step(this.match, this.bots.map((b) => (b ? b.command(this.match) : this.input)));
-      // Poder e arrancada valem um toque: o próximo passo já não repete.
+      // Poder, arrancada e carta valem um toque: o próximo passo já não repete.
       this.input.power = false;
       this.input.dash = false;
+      this.input.pick = undefined;
+      this.input.swap = false;
       this.history.record(this.match);
       if (this.match.events.length) onEvents(this.match.events);
     }

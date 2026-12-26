@@ -5,6 +5,7 @@ import type { HeroId } from '../config/heroes';
 import { GIANT } from '../config/species';
 import type { Session } from '../game/session';
 import { basePads } from '../sim/base';
+import { soldierCost } from '../sim/mods';
 import { huntPrize, postCost, sitePad, soldierCap, tameCost } from '../sim/pads';
 import { LAND, MOUNTAIN, NEUTRAL, WATER, type Match, type ResourceKind, type ResourceNode, type SimEvent, type Site, type Unit } from '../sim/types';
 import { heroOf, ticks } from '../sim/units';
@@ -763,7 +764,7 @@ export class Stage extends Phaser.Scene {
         const full = pad.kind === 'recruit' && e.soldiers >= soldierCap(m, this.human);
         const kind = ({ post: 'wood', tower: 'stone', recruit: 'food', corner: 'coin' } as const)[pad.kind];
         const cost =
-          pad.kind === 'post' ? postCost(m, this.human, s) : pad.kind === 'tower' ? m.cfg.tower.costStone : pad.kind === 'corner' ? m.cfg.tower.costCoin : m.cfg.soldier.costFood;
+          pad.kind === 'post' ? postCost(m, this.human, s) : pad.kind === 'tower' ? m.cfg.tower.costStone : pad.kind === 'corner' ? m.cfg.tower.costCoin : soldierCost(m, this.human);
         const progress = pad.kind === 'recruit' ? e.recruit : s.payer === this.human ? s.progress : 0;
         const left = Math.max(0, cost - Math.floor(progress * cost + 1e-6));
         this.drawPad(`s${s.id}`, {

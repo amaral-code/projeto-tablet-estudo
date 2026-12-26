@@ -1,6 +1,7 @@
 import type { Balance, Tool } from '../config/balance';
 import type { CivId } from '../config/civs';
 import type { HeroId } from '../config/heroes';
+import type { ComboId, RelicId } from '../config/relics';
 import type { SpeciesId } from '../config/species';
 import type { Rng } from './rng';
 import type { PathFinder } from './path';
@@ -25,6 +26,10 @@ export interface Command {
   power?: boolean;
   /** Arrancada na direção do movimento. Parado ao lado de um animal grande, monta ou desce. */
   dash?: boolean;
+  /** Carta escolhida (0, 1 ou 2), quando há relíquias na mesa. */
+  pick?: number;
+  /** Trocar as três cartas por moedas, uma vez por partida. */
+  swap?: boolean;
 }
 export type { Tool };
 
@@ -226,9 +231,64 @@ export interface Empire {
   padSince: number;
   padKey: number;
   bestShare: number;
+  /** Relíquias desta partida, na ordem em que chegaram. */
+  relics: RelicId[];
+  /** Cartas na mesa, e quantas escolhas ainda esperam a vez. */
+  offer: Offer | null;
+  owed: number;
+  swapped: boolean;
+  /** Contas das relíquias: golpes até o raio, coletas até o extra e quando a segunda chance volta. */
+  charge: { hits: number; picks: number; chanceAt: number };
+  /** Quantas vezes já comprou cada coisa do mercador: o preço sobe. */
+  bought: Record<Ware, number>;
   /** Colocação final, preenchida quando é eliminado ou no fim. */
   place: number;
   stats: EmpireStats;
+}
+
+export interface Offer {
+  cards: RelicId[];
+  at: number;
+  /** Passo em que a primeira carta é escolhida sozinha. 0 espera o quanto for preciso. */
+  until: number;
+}
+
+/** Pedaço de chão pegando fogo. */
+export interface Fire {
+  empire: number;
+  x: number;
+  y: number;
+  until: number;
+}
+
+/** O que o mercador vende. */
+export type Ware = 'relic' | 'heal' | 'trade';
+export const WARES: readonly Ware[] = ['relic', 'heal', 'trade'];
+
+/** Vendedor que anda pelo mapa. Ninguém o ataca. */
+export interface Merchant {
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  vx: number;
+  vy: number;
+  face: 1 | -1;
+  path: number[];
+  at: number;
+  /** Parado vendendo até este passo. 0 = andando. */
+  until: number;
+}
+
+/** Onda de cor do fim: pinta o mapa a partir de onde a última casa caiu. */
+export interface Wave {
+  empire: number;
+  x: number;
+  y: number;
+  from: number;
+  /** Células a pintar, da mais perto para a mais longe, e quantas já foram. */
+  cells: number[];
+  done: number;
 }
 
 /** Área marcada no chão antes do poder valer. */
@@ -281,11 +341,12 @@ export interface EmpireStats {
 export type EndCause = 'share' | 'time' | 'last' | 'throne';
 
 export type SimEvent =
-  | { type: 'gather'; empire: number; unit: number; node: number; kind: ResourceKind; amount: number; depleted: boolean }
+  | { type: 'gather'; empire: number; unit: number; node: number; kind: ResourceKind; amount: number; extra: number; depleted: boolean }
   | { type: 'regrow'; node: number }
   | { type: 'pay'; empire: number; kind: Good; x: number; y: number }
   | { type: 'built'; empire: number; site: number; level: 1 | 2 }
-  | { type: 'claim'; empire: number; x: number; y: number; cells: number[] }
+  /** `wave`: a onda final já dá o ritmo, então a cor entra na hora. */
+  | { type: 'claim'; empire: number; x: number; y: number; cells: number[]; wave?: boolean }
   | { type: 'income'; empire: number; site: number; kind: Good }
   | { type: 'loot'; empire: number; from: number; x: number; y: number; coin: number }
   | { type: 'house'; empire: number; level: number; x: number; y: number }
@@ -312,7 +373,17 @@ export type SimEvent =
   | { type: 'power'; empire: number; hero: HeroId; x: number; y: number; radius: number }
   | { type: 'wrongTool'; empire: number; node: number; kind: ResourceKind }
   | { type: 'recruit'; empire: number; unit: number }
-  | { type: 'hit'; unit: number; by: number; x: number; y: number; damage: number }
+  | { type: 'hit'; unit: number; by: number; x: number; y: number; damage: number; relic?: RelicId }
+  | { type: 'offer'; empire: number; cards: RelicId[] }
+  | { type: 'relic'; empire: number; relic: RelicId; combo: ComboId | null }
+  | { type: 'bolt'; empire: number; x: number; y: number; to: { x: number; y: number }[]; storm: boolean }
+  | { type: 'blast'; empire: number; x: number; y: number; radius: number; fireworks: boolean }
+  | { type: 'drain'; empire: number; unit: number; x: number; y: number }
+  | { type: 'chance'; empire: number; x: number; y: number }
+  /** O mercador parou para vender, ou arrumou a barraca e saiu. */
+  | { type: 'merchant'; x: number; y: number; open: boolean }
+  | { type: 'trade'; empire: number; ware: Ware; x: number; y: number; kind: ResourceKind; amount: number }
+  | { type: 'wave'; empire: number; x: number; y: number }
   | { type: 'hitSite'; site: number; by: number; damage: number }
   | { type: 'shot'; site: number; x: number; y: number }
   | { type: 'down'; unit: number; kind: UnitKind; empire: number; by: number; x: number; y: number; returns: boolean }
@@ -332,12 +403,18 @@ export interface EmpireSetup {
   outfit?: number;
   /** Bônus de velocidade ganho na loja. */
   fast?: boolean;
+  /** Relíquias certas no lugar da primeira escolha. Usado pelo simulador e pelos testes. */
+  gift?: RelicId[];
 }
 
 export interface MatchSetup {
   mapSeed: number;
   seed: number;
   empires: EmpireSetup[];
+  /** Escolha sem pausa: segundos até a primeira carta ser escolhida sozinha. Sem isto, espera. */
+  choiceSec?: number;
+  /** Falso tira as escolhas da partida. */
+  choices?: boolean;
 }
 
 export interface Match {
@@ -369,6 +446,9 @@ export interface Match {
   paths: PathFinder;
   nextUnitId: number;
   wildRespawns: { at: number; giant: boolean }[];
+  fires: Fire[];
+  merchant: Merchant | null;
+  wave: Wave | null;
   events: SimEvent[];
   over: { winner: number; cause: EndCause } | null;
 }

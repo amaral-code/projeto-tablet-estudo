@@ -1,3 +1,4 @@
+import { wreckPower } from './mods';
 import type { Empire, Good, Match, Site, Unit } from './types';
 import { heroOf, ticks } from './units';
 
@@ -183,7 +184,7 @@ export function stepRams(m: Match, hit: (wall: Match['walls'][number], by: numbe
       continue;
     }
     m.events.push({ type: 'ramHit', empire: r.empire, x: r.x + r.dx * c.gap, y: r.y + r.dy * c.gap });
-    for (const w of walls) hit(w, r.empire, c.damage);
+    for (const w of walls) hit(w, r.empire, wreckPower(m, r.empire, c.damage));
   }
   m.rams = m.rams.filter((r) => r.hits > 0 && m.empires[r.foe].alive);
 }

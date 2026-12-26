@@ -4,11 +4,13 @@ import { GIANT } from '../config/species';
 import { regrow, stepSites } from './combat';
 import { SpatialGrid } from './grid';
 import { generateMap } from './map';
+import { stepMerchant } from './merchant';
 import { stepPads } from './pads';
 import { PathFinder } from './path';
+import { grant, stepFires, stepRelics } from './relics';
 import { Rng } from './rng';
 import { dropBase } from './base';
-import { claimAround, splitLand, recountPosts, share } from './territory';
+import { claimAround, paint, splitLand, recountPosts, share } from './territory';
 import { stepRams, placeSides } from './works';
 import { hitWall } from './base';
 import { firePowers } from './powers';
@@ -96,6 +98,9 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     paths: new PathFinder(map.w, map.h, map.terrain, map.water, nodeAt),
     nextUnitId: 1,
     wildRespawns: [],
+    fires: [],
+    merchant: null,
+    wave: null,
     events: [],
     over: null,
   };
@@ -190,6 +195,12 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
     padSince: 0,
     padKey: -1,
     bestShare: 0,
+    relics: [],
+    offer: null,
+    owed: 0,
+    swapped: false,
+    charge: { hits: 0, picks: 0, chanceAt: 0 },
+    bought: { relic: 0, heal: 0, trade: 0 },
     place: 0,
     stats: {
       powers: 0,
@@ -228,6 +239,8 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
     u.py = u.y;
   }
   revive(m);
+  stepRelics(m, commands);
+  stepMerchant(m);
   if (m.tick % 10 === 0) formUp(m);
   grid.rebuild(m.units);
 
@@ -250,6 +263,7 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
   separate(m, grid);
   firePowers(m, grid);
   if (m.over) return;
+  stepFires(m, grid);
   stepRams(m, (w, by, damage) => hitWall(m, w, by, damage));
   stepSites(m, grid);
   stepPads(m);
@@ -337,7 +351,44 @@ export function eliminate(m: Match, loser: number, by: number, throne: Site): vo
   }
   e.soldiers = 0;
   e.pets = 0;
+  e.offer = null;
+  e.owed = 0;
   m.events.push({ type: 'eliminated', empire: loser, by, x: throne.x, y: throne.y });
+  grant(m, by);
+  const left = m.empires.filter((o) => o.alive);
+  if (left.length === 1) startWave(m, left[0].id, throne);
+}
+
+/** Caiu a última casa rival: a cor de quem sobrou sai dali e toma o mapa. */
+function startWave(m: Match, winner: number, from: Site): void {
+  const { w } = m.map;
+  const far = (c: number) => ((c % w) - from.cx) * ((c % w) - from.cx) + (Math.floor(c / w) - from.cy) * (Math.floor(c / w) - from.cy);
+  const cells: number[] = [];
+  for (let c = 0; c < m.owner.length; c++) if (m.map.terrain[c] === LAND && m.owner[c] !== winner) cells.push(c);
+  cells.sort((a, b) => far(a) - far(b) || a - b);
+  // Quem jogou melhor termina com mais: a fatia de antes conta na parte acima de 80%.
+  const { floor } = m.cfg.wave;
+  const want = Math.ceil((floor + (1 - floor) * share(m, winner)) * m.map.conquerable) - m.empires[winner].cells;
+  cells.length = Math.max(0, Math.min(cells.length, want));
+  const e = m.empires[winner];
+  e.offer = null;
+  e.owed = 0;
+  m.wave = { empire: winner, x: from.x, y: from.y, from: m.tick, cells, done: 0 };
+  m.events.push({ type: 'wave', empire: winner, x: from.x, y: from.y });
+}
+
+function stepWave(m: Match): void {
+  const v = m.wave!;
+  const k = Math.min(1, (m.tick - v.from) / (m.cfg.wave.sec * TICK_RATE));
+  if (m.tick % 3 !== 0 && k < 1) return;
+  // Começa devagar, corre no meio e encosta no fim.
+  const to = Math.round(v.cells.length * k * k * (3 - 2 * k));
+  const cells = v.cells.slice(v.done, to);
+  v.done = to;
+  if (cells.length) {
+    paint(m, cells, m.sites[m.empires[v.empire].throneSite]);
+    m.events.push({ type: 'claim', empire: v.empire, x: v.x, y: v.y, cells, wave: true });
+  }
 }
 
 function setFree(u: Unit): void {
@@ -354,6 +405,7 @@ function setFree(u: Unit): void {
 }
 
 function checkEnd(m: Match): void {
+  if (m.wave) stepWave(m);
   let leader = -1;
   let alive = 0;
   for (const e of m.empires) {
@@ -363,8 +415,11 @@ function checkEnd(m: Match): void {
     if (s > e.bestShare) e.bestShare = s;
     if (leader < 0 || e.cells > m.empires[leader].cells) leader = e.id;
   }
+  if (m.wave) {
+    if (m.wave.done >= m.wave.cells.length && m.tick - m.wave.from >= m.cfg.wave.sec * TICK_RATE) finish(m, leader, 'last');
+    return;
+  }
   if (share(m, leader) >= m.cfg.match.winShare) finish(m, leader, 'share');
-  else if (alive === 1) finish(m, leader, 'last');
   else if (m.tick >= m.cfg.match.durationSec * TICK_RATE) finish(m, leader, 'time');
 }
 

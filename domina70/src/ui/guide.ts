@@ -3,6 +3,7 @@ import { petName, powerName } from '../i18n/names';
 import type { IconId } from '../render/art/icons';
 import { basePads } from '../sim/base';
 import { rideable } from '../sim/move';
+import { soldierCost } from '../sim/mods';
 import { postCost, tameCost } from '../sim/pads';
 import { NEUTRAL, type Match, type ResourceKind, type Tool } from '../sim/types';
 import { heroOf, padOf } from '../sim/units';
@@ -60,7 +61,8 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
 
   if (s.postsBuilt === 0) return e.wood < cost ? wood('hintWood') : site('hintPost');
   if (s.recruited === 0) {
-    const c = m.cfg.soldier.costFood - Math.floor(e.recruit * m.cfg.soldier.costFood + 1e-6);
+    const full = soldierCost(m, empire);
+    const c = full - Math.floor(e.recruit * full + 1e-6);
     if (e.food < c) return { text: 'hintFood', icon: 'food', have: e.food, need: c, at: node('food') };
     return { text: 'hintRecruit', icon: 'soldier', at: padOf(m, m.sites[e.throneSite]) };
   }

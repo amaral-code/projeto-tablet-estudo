@@ -1,6 +1,7 @@
 import { TICK_RATE } from '../config/balance';
 import { HEROES, SPEED_PERK } from '../config/heroes';
 import { commonMods, MOD_CAP, type Mod, type Stat, type When, type Who } from '../config/mods';
+import { relicMods, RELICS } from '../config/relics';
 import type { Empire, Match, Unit } from './types';
 import { onRoad, ownerAt } from './units';
 
@@ -31,7 +32,7 @@ function amount(m: Match, e: Empire, u: Unit | null, when: When): number {
     case 'home':
       return u && ownerAt(m, u.x, u.y) === u.owner ? 1 : 0;
     case 'wounded':
-      return 0;
+      return u && u.hp < u.maxHp * RELICS.furia.below ? 1 : 0;
   }
 }
 
@@ -50,10 +51,14 @@ function fits(who: Who, kind: Who): boolean {
 /** Soma dos bônus de um assunto, já no teto. `u` nulo é construção ou conta do império. */
 export function bonus(m: Match, stat: Stat, e: Empire, kind: Who, u: Unit | null, site = false): number {
   let sum = 0;
-  for (const k of base(m)) {
-    if (k.stat !== stat || !fits(k.who, kind) || (k.site && !site)) continue;
-    sum += k.when ? k.add * amount(m, e, u, k.when) : k.add;
-  }
+  const count = (list: readonly Mod[]) => {
+    for (const k of list) {
+      if (k.stat !== stat || !fits(k.who, kind) || (k.site && !site)) continue;
+      sum += k.when ? k.add * amount(m, e, u, k.when) : k.add;
+    }
+  };
+  count(base(m));
+  for (const id of e.relics) count(relicMods(id));
   const cap = MOD_CAP[stat];
   return cap === undefined ? sum : Math.min(cap, sum);
 }
@@ -69,6 +74,16 @@ export function pace(m: Match, u: Unit, speed: number): number {
 }
 export function hasteOf(m: Match, empire: number): number {
   return m.tick < m.empires[empire].hasteUntil ? HEROES.ventania.amount : 1;
+}
+
+/** Dano em construção que não sai de um golpe: bomba e aríete. */
+export function wreckPower(m: Match, empire: number, damage: number): number {
+  return damage * (1 + bonus(m, 'damage', m.empires[empire], 'hero', null, true));
+}
+
+/** Comida por soldado. */
+export function soldierCost(m: Match, empire: number): number {
+  return Math.max(1, Math.round(m.cfg.soldier.costFood * (1 + bonus(m, 'cost', m.empires[empire], 'soldier', null))));
 }
 
 /** Recarga do poder em segundos. */

@@ -2,10 +2,12 @@ import { CIVS } from '../config/civs';
 import { GIANT, SPECIES, type SpeciesId } from '../config/species';
 import { scheduleWild } from './match';
 import { basePads, raiseHouse, raiseWall, type BasePad } from './base';
+import { sell, shopPads, type ShopPad } from './merchant';
+import { soldierCost } from './mods';
 import { finishWork, worksNear, type Work } from './works';
 import { claimAround, recountPosts } from './territory';
 import { heroOf, padOf, spawnUnit, ticks } from './units';
-import { NEUTRAL, type Empire, type Good, type Match, type Site, type Unit } from './types';
+import { NEUTRAL, WARES, type Empire, type Good, type Match, type Site, type Unit } from './types';
 
 /** Madeira de um posto novo. No terreno que este império acabou de limpar, sai pela metade. */
 export function postCost(m: Match, empire: number, site?: Site): number {
@@ -61,6 +63,7 @@ export function stepPads(m: Match): void {
     if (!hero.alive) continue;
     if (choosePad(m, e, hero)) continue;
     if (stepBase(m, e, hero)) continue;
+    if (stepShop(m, e, hero)) continue;
     if (stepWorks(m, e, hero)) continue;
 
     const near = m.siteNear[Math.floor(hero.y) * m.map.w + Math.floor(hero.x)];
@@ -134,6 +137,20 @@ function stepBase(m: Match, e: Empire, hero: Unit): boolean {
     e.work.doors = [0, 0, 0];
     raiseWall(m, e.id, 1, pad.door);
   }
+  return true;
+}
+
+/** Os três terrenos em volta do mercador. O que já foi pago espera por você na próxima parada. */
+function stepShop(m: Match, e: Empire, hero: Unit): boolean {
+  const t = m.merchant;
+  if (!t || (hero.x - t.x) * (hero.x - t.x) + (hero.y - t.y) * (hero.y - t.y) > 16 || hero.vx * hero.vx + hero.vy * hero.vy > 4) return false;
+  const pad: ShopPad | undefined = shopPads(m, e.id).find((p) => (hero.x - p.x) * (hero.x - p.x) + (hero.y - p.y) * (hero.y - p.y) <= 0.8 * m.cfg.pad.radius * m.cfg.pad.radius);
+  if (!pad) return false;
+  if (!armed(m, e, 70000 + WARES.indexOf(pad.ware) + 10 * e.bought[pad.ware])) return true;
+  const key = `shop-${pad.ware}`;
+  const p = advance(m, e, 'coin', pad.cost, pad.sec, e.works[key] ?? 0, pad.x, pad.y);
+  if (p >= 1) sell(m, e, pad);
+  else if (p > 0) e.works[key] = p;
   return true;
 }
 
@@ -211,7 +228,7 @@ function recruit(m: Match, e: Empire, site: Site): void {
   if (e.soldiers >= soldierCap(m, e.id)) return;
   const c = m.cfg.soldier;
   const p = padOf(m, site);
-  e.recruit = advance(m, e, 'food', c.costFood, c.recruitSec, e.recruit, p.x, p.y);
+  e.recruit = advance(m, e, 'food', soldierCost(m, e.id), c.recruitSec, e.recruit, p.x, p.y);
   if (e.recruit < 1) return;
   e.recruit = 0;
   const side = m.rng.range(-0.8, 0.8);

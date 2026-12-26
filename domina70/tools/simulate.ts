@@ -5,6 +5,9 @@
  *   npm run simulate -- --matches 64 --json out/antes.json  guarda para comparar
  *   npm run simulate -- --matches 64 --vs out/antes.json    mostra antes e depois
  *   --set post.hp=300,throne.hp.0=900                       experimenta números sem editar a configuração
+ *   --relics uma | pares    cada império recebe uma relíquia (ou um par) em rodízio, sem outras escolhas
+ *   --relics nenhuma        partida sem relíquia
+ *   --set relics.vampiro.part=0.15   número de relíquia
  *   --from 1000    primeira semente     --empires 6     --map 7 | random | oficiais     --player facil
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,6 +19,7 @@ import { BALANCE, TICK_RATE } from '../src/config/balance';
 import { BOT_PROFILES, type Difficulty } from '../src/config/bots';
 import { MAPS, PHASE1 } from '../src/config/empires';
 import { HERO_IDS } from '../src/config/heroes';
+import { COMBOS, COMBO_IDS, RELIC_IDS, RELICS, type RelicId } from '../src/config/relics';
 import { Bot } from '../src/ai/bot';
 import { createMatch, step } from '../src/sim/match';
 
@@ -29,13 +33,15 @@ interface Job {
   player: Difficulty | null;
   bots: Difficulty;
   set: string;
+  /** Vazio: partida de verdade, com escolhas. */
+  relics: '' | 'uma' | 'pares' | 'nenhuma';
 }
 
 function override(list: string): void {
   for (const item of list.split(',').filter(Boolean)) {
     const [path, value] = item.split('=');
     const keys = path.split('.');
-    let at = BALANCE as any;
+    let at = (keys[0] === 'relics' ? { relics: RELICS } : keys[0] === 'combos' ? { combos: COMBOS } : BALANCE) as any;
     for (const k of keys.slice(0, -1)) at = at[k];
     const last = keys[keys.length - 1];
     if (at?.[last] === undefined) throw new Error(`não existe na configuração: ${path}`);
@@ -49,7 +55,34 @@ const STILL_FROM = 4;
 /** Minuto parado: menos de 1% do mapa trocou de dono. */
 const STILL_SHARE = 0.01;
 
+const PAIRS: RelicId[][] = RELIC_IDS.flatMap((a, i) => RELIC_IDS.slice(i + 1).map((b) => [a, b]));
+
+/** Rodízio que não anda junto com mapa nem herói: cada relíquia aparece igual, uma por império na partida. */
+function gifts(seed: number, job: Job): (RelicId[] | undefined)[] {
+  const list = job.relics === 'uma' ? RELIC_IDS.map((r) => [r]) : job.relics === 'pares' ? PAIRS : null;
+  if (!list) return Array.from({ length: job.empires }, () => undefined);
+  // Um embaralho por volta, com sorteio próprio: a mesma semente sempre dá a mesma mesa.
+  const round = Math.floor((seed * job.empires) / list.length);
+  return Array.from({ length: job.empires }, (_, i) => {
+    const at = seed * job.empires + i;
+    return shuffled(list.length, Math.floor(at / list.length)).map((k) => list[k])[at % list.length];
+  }).map((g, i, all) => (all.findIndex((o) => o.join() === g.join()) < i ? list[(list.indexOf(g) + 1 + round) % list.length] : g));
+}
+function shuffled(n: number, seed: number): number[] {
+  const out = Array.from({ length: n }, (_, i) => i);
+  let s = (seed * 2654435761) >>> 0;
+  for (let i = n - 1; i > 0; i--) {
+    s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x6d2b79f5) >>> 0;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 interface Result {
+  /** Relíquias de cada império no fim, e quando cada um caiu. */
+  relics: string[][];
+  tradesByWare: Record<string, number>;
   seed: number;
   sec: number;
   cause: string;
@@ -82,15 +115,17 @@ interface Result {
 }
 
 function play(seed: number, job: Job): Result {
+  const gift = gifts(seed, job);
   const m = createMatch({
+    choices: job.relics === '',
     mapSeed: job.official ? MAPS[seed % MAPS.length] : (job.mapSeed ?? seed),
     seed,
     // Troca de herói a cada volta completa pelos mapas, para mapa e herói não andarem juntos.
-    empires: Array.from({ length: job.empires }, (_, i) => ({ civ: 'egito' as const, bot: !(job.player && i === 0), hero: HERO_IDS[(seed + Math.floor(seed / 8) + i) % HERO_IDS.length] })),
+    empires: Array.from({ length: job.empires }, (_, i) => ({ civ: 'egito' as const, bot: !(job.player && i === 0), hero: HERO_IDS[(seed + Math.floor(seed / 8) + i) % HERO_IDS.length], gift: gift[i] })),
   });
   const bots = m.empires.map((e) => new Bot(e.id, BOT_PROFILES.equilibrado, e.id === 0 && job.player ? job.player : job.bots, seed));
   const r: Result = {
-    seed, sec: 0, cause: '', winner: 0, share: 0, hero: '', heroes: m.empires.map((e) => e.hero), moved: [], leadAt: [], neutralAt: [], armyAt: [],
+    relics: [], tradesByWare: {}, seed, sec: 0, cause: '', winner: 0, share: 0, hero: '', heroes: m.empires.map((e) => e.hero), moved: [], leadAt: [], neutralAt: [], armyAt: [],
     leadChanges: 0, firstFight: 0, firstPost: 0, firstFall: 0, neutralGone: 0, heroDeaths: 0, heroMinutes: 0, left: { wood: 0, stone: 0, food: 0, coin: 0 },
     postsLost: 0, playerOut: 0, playerPlace: 0, house: 0, wall: 0, stats: {}, maxUnits: 0, msPerTick: 0,
   };
@@ -114,7 +149,8 @@ function play(seed: number, job: Job): Result {
         if (!r.firstFall) r.firstFall = sec;
         if (ev.empire === 0) r.playerOut = sec;
       }
-      if ((ev.type as string) === 'postDown') r.postsLost++;
+      if (ev.type === 'postDown') r.postsLost++;
+      else if (ev.type === 'trade') r.tradesByWare[ev.ware] = (r.tradesByWare[ev.ware] ?? 0) + 1;
     }
     if (m.tick % 10 === 0) {
       for (let i = 0; i < last.length; i++) {
@@ -148,6 +184,7 @@ function play(seed: number, job: Job): Result {
   r.winner = win.id;
   r.share = win.cells / m.map.conquerable;
   r.hero = win.hero;
+  r.relics = m.empires.map((e) => e.relics.slice());
   r.playerPlace = m.empires[0].place;
   const live = m.empires.filter((e) => e.alive);
   for (const g of GOODS) r.left[g] = live.reduce((a, e) => a + e[g], 0) / live.length;
@@ -212,6 +249,38 @@ function table(rs: Result[]): [string, string][] {
   ];
 }
 
+/** Vitórias por relíquia, por par ou, na partida de verdade, por quem terminou com ela. */
+function relicTable(rs: Result[], mode: Job['relics']): void {
+  if (mode === 'nenhuma' || !rs[0].relics) return;
+  const count = (keys: (list: string[]) => string[]) => {
+    const at = new Map<string, { played: number; won: number }>();
+    for (const r of rs) {
+      r.relics.forEach((list, i) => {
+        for (const k of keys(list)) {
+          const v = at.get(k) ?? { played: 0, won: 0 };
+          v.played++;
+          if (r.winner === i) v.won++;
+          at.set(k, v);
+        }
+      });
+    }
+    return [...at].sort((a, b) => b[1].won / b[1].played - a[1].won / a[1].played);
+  };
+  const show = (list: [string, { played: number; won: number }][]) => list.map(([k, v]) => `${k} ${pct(v.won / v.played)} (${v.played})`).join(', ');
+  if (mode === 'pares') {
+    const pairs = count((l) => (l.length === 2 ? [l.join('+')] : []));
+    console.log(`\n  vitórias por par, os 20 primeiros: ${show(pairs.slice(0, 20))}`);
+    console.log(`  os 10 últimos: ${show(pairs.slice(-10))}`);
+    console.log(`  combinações: ${show(pairs.filter(([k]) => COMBO_IDS.some((c) => COMBOS[c].of.every((x) => k.split('+').includes(x)))))}`);
+  }
+  console.log(`\n  vitórias por relíquia${mode === '' ? ' (quem terminou com ela)' : ''}: ${show(count((l) => l))}`);
+  if (mode !== '') return;
+  const rows = [0, 1, 2, 3, 4, 5].map((n) => [n, rs.flatMap((r) => r.relics.map((l, i) => ({ n: l.length, won: r.winner === i }))).filter((x) => x.n === n)] as const);
+  console.log(`  impérios por número de relíquias: ${rows.map(([n, l]) => `${n}: ${l.length} (${pct(l.filter((x) => x.won).length / Math.max(1, l.length))} vencem)`).join(', ')}`);
+  console.log(`  combinações por partida: ${avg(rs.map((r) => r.relics.reduce((a, l) => a + COMBO_IDS.filter((c) => COMBOS[c].of.every((x) => l.includes(x))).length, 0))).toFixed(1)}`);
+  console.log(`  mercador, por partida: ${['relic', 'heal', 'trade'].map((w) => `${w} ${avg(rs.map((r) => r.tradesByWare[w] ?? 0)).toFixed(1)}`).join(', ')}`);
+}
+
 function report(rs: Result[], job: Omit<Job, 'seeds'>, before: Result[] | null): void {
   const maps = job.official ? `${MAPS.length} mapas oficiais` : job.mapSeed === null ? 'um mapa por partida' : `mapa ${job.mapSeed}`;
   console.log(`${rs.length} partidas, ${job.empires} impérios, ${maps}, bots ${job.bots}${job.player ? `, lugar da pessoa ${job.player}` : ''}\n`);
@@ -222,6 +291,7 @@ function report(rs: Result[], job: Omit<Job, 'seeds'>, before: Result[] | null):
   const by = new Map<string, { played: number; won: number }>();
   for (const r of rs) for (const h of r.heroes) by.set(h, { played: (by.get(h)?.played ?? 0) + 1, won: (by.get(h)?.won ?? 0) + (r.hero === h ? 1 : 0) });
   console.log(`\n  vitórias por herói (o justo é ${pct(1 / job.empires)}): ${HERO_IDS.filter((h) => by.has(h)).map((h) => `${h} ${pct(by.get(h)!.won / by.get(h)!.played)}`).join(', ')}`);
+  relicTable(rs, job.relics);
   console.log(`  lugar 0: vence ${pct(rs.filter((r) => r.winner === 0).length / rs.length)}, perde a casa em ${pct(rs.filter((r) => r.playerOut > 0).length / rs.length)}`);
   const keys = Object.keys(rs[0].stats);
   console.log(`  por partida: ${keys.map((k) => `${k} ${avg(rs.map((r) => r.stats[k])).toFixed(0)}`).join(', ')}`);
@@ -243,6 +313,7 @@ if (isMainThread) {
     player: (arg('player', '') || null) as Difficulty | null,
     bots: arg('bots', 'normal') as Difficulty,
     set: arg('set', ''),
+    relics: arg('relics', '') as Job['relics'],
   };
   const threads = Math.min(matches, Math.max(1, Number(arg('threads', String(availableParallelism())))));
   const file = fileURLToPath(import.meta.url);

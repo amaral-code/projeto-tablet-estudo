@@ -2,7 +2,7 @@ import { HEROES } from '../config/heroes';
 import { hitWall } from './base';
 import { attackable, attackUnit, damageSite, gatherHit, surrender } from './combat';
 import type { SpatialGrid } from './grid';
-import { cooldownOf } from './mods';
+import { cooldownOf, wreckPower } from './mods';
 import { NEUTRAL, type Cast, type Match, type Unit } from './types';
 import { heroOf, ticks } from './units';
 
@@ -96,10 +96,10 @@ function release(m: Match, grid: SpatialGrid, u: Unit, cast: Cast | null): void 
     }
     case 'demolidor':
       for (const f of foes) attackUnit(m, u, f.o, 15);
-      for (const w of m.walls.slice()) if (w.empire !== u.owner && near(w.x, w.y) <= r2) hitWall(m, w, u.owner, c.amount);
+      for (const w of m.walls.slice()) if (w.empire !== u.owner && near(w.x, w.y) <= r2) hitWall(m, w, u.owner, wreckPower(m, u.owner, c.amount));
       for (const s of m.sites) {
         if (m.over) return;
-        if (attackable(s, u.owner) && near(s.x, s.y) <= (c.radius + 0.6) * (c.radius + 0.6)) damageSite(m, s, u.owner, c.amount);
+        if (attackable(s, u.owner) && near(s.x, s.y) <= (c.radius + 0.6) * (c.radius + 0.6)) damageSite(m, s, u.owner, wreckPower(m, u.owner, c.amount));
       }
       break;
     case 'ventania':

@@ -366,7 +366,9 @@ svg, .ico { display: block; }
   .pct { font-size: 52px; -webkit-text-stroke-width: 8px; }
   .pct span { font-size: 28px; }
   .goal-text { font-size: 12px; }
-  .hint { margin-top: 6px; font-size: 14px; }
+  /* No meio da tela deitada, a dica tapava a casa que a pessoa está quebrando. */
+  .hint { position: absolute; left: 0; right: 0; bottom: var(--bottom); width: fit-content; max-width: 40vw; margin: 0 auto; font-size: 14px; }
+  .manual .hint { left: 12px; right: 420px; max-width: none; }
   .right { grid-template-columns: auto auto; }
   .clock { justify-self: end; grid-column: 2; }
   .minimap { grid-column: 2; grid-row: 2; width: 78px; }
@@ -376,6 +378,8 @@ svg, .ico { display: block; }
   .picks { right: auto; position: static; order: -2; grid-auto-flow: column; }
   .toasts, .manual .toasts { left: 25%; right: 25%; padding-right: 0; bottom: var(--bottom); }
   .manual .toasts { left: 12px; right: 420px; }
+  .hud:has(.hint.on) .toasts { bottom: calc(var(--bottom) + 52px); }
+  :has(> .relics.hurry.on) .hint { visibility: hidden; }
   .toast { font-size: 14px; padding: 5px 12px; }
   .my-relics { grid-template-columns: repeat(5, 26px); gap: 2px; margin-top: 3px; }
   .my-relics span { width: 26px; height: 26px; border-radius: 8px; border-width: 2px; }

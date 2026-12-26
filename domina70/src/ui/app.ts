@@ -136,10 +136,11 @@ export class App {
     });
     this.useSettings();
     window.addEventListener('keydown', (e) => {
-      if (e.code !== 'Escape' && e.code !== 'KeyP') return;
-      if (!this.pauseBox.classList.contains('on')) this.pause();
-      else if (this.playing) this.resume();
-      else this.pauseBox.classList.remove('on');
+      if (e.code === 'Escape' || e.code === 'KeyP') this.back();
+    });
+    // Botão voltar do Android. Quem chama só minimiza o aplicativo quando não havia nada para fechar.
+    window.addEventListener('voltar', (e) => {
+      if (this.back()) e.preventDefault();
     });
     this.result.onAgain = () => (this.outcome?.cause === 'throne' && !this.outcome.won ? this.rematch() : this.start());
     this.result.onFresh = () => this.start();
@@ -173,6 +174,20 @@ export class App {
   }
   get currentHint(): Hint | null {
     return this.hint;
+  }
+
+  /** Fecha o que estiver aberto por cima, ou pausa. Diz se havia o que fazer. */
+  private back(): boolean {
+    if (this.shop.isOpen) this.shop.close();
+    else if (this.pauseBox.classList.contains('on')) {
+      if (this.playing) this.resume();
+      else this.pauseBox.classList.remove('on');
+    } else if (this.playing) this.pause();
+    else if (this.result.root.classList.contains('on')) {
+      this.result.hide();
+      this.showTitle();
+    } else return false;
+    return true;
   }
 
   /** Aplica as opções guardadas. */

@@ -298,3 +298,39 @@ test('trocar de idioma e voltar da loja não refaz o mapa do fundo; a loja abert
   await expect(page.locator('.hud.on')).toHaveCount(0);
   expect(await world()).toBe(false);
 });
+
+test('botão voltar do Android fecha o que está aberto, pausa a partida e só sai pela tela inicial', async ({ page }) => {
+  await page.goto('/?teste');
+  await page.waitForSelector('.title.on');
+  const back = () => page.evaluate(() => !window.dispatchEvent(new Event('voltar', { cancelable: true })));
+  expect(await back()).toBe(false);
+  await page.locator('.open-shop').click();
+  expect(await back()).toBe(true);
+  await expect(page.locator('.shop')).not.toHaveClass(/on/);
+  await page.locator('.play').dispatchEvent('click');
+  await page.waitForFunction(() => (window as any).domina.app.state === 'playing');
+  expect(await back()).toBe(true);
+  await expect(page.locator('.pausebox')).toHaveClass(/on/);
+  expect(await back()).toBe(true);
+  await expect(page.locator('.pausebox')).not.toHaveClass(/on/);
+});
+
+test('qualidade escolhida vale na hora, fica guardada e o menu desenha a metade dos quadros', async ({ browser }) => {
+  // Em tela de nitidez dobrada, como a de quase todo celular: na comum a baixa não tem o que cortar.
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'pt-BR' })).newPage();
+  await page.goto('/?teste');
+  await page.waitForSelector('body.ready');
+  const width = () => page.evaluate(() => (window as any).domina.stage.game.canvas.width as number);
+  await page.locator('.options').click();
+  await page.locator('[data-q=high]').click();
+  expect(await width()).toBe(780);
+  await page.locator('[data-q=low]').click();
+  expect(await width()).toBe(468);
+  expect(await page.evaluate(() => (window as any).domina.engine.cap())).toBe(30);
+  await page.reload();
+  await page.waitForSelector('body.ready');
+  expect(await width()).toBe(468);
+  // Loja cobre tudo: o jogo por trás para de ser desenhado.
+  await page.locator('.open-shop').click();
+  expect(await page.evaluate(() => (window as any).domina.engine.cap())).toBe(0);
+});

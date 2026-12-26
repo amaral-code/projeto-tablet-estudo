@@ -26,6 +26,7 @@ export function surround(c: Mainland, cfg: Balance): GameMap {
   const terrain = new Uint8Array(w * h).fill(WATER);
   const biome = new Uint8Array(w * h);
   const isles = plan(main, w, h, cfg, rng);
+  const extra = beaches(c, cfg);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
@@ -45,8 +46,9 @@ export function surround(c: Mainland, cfg: Balance): GameMap {
       }
     }
   }
+  for (const i of extra) terrain[i] = LAND;
   const land = new Uint8Array(w * h);
-  for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) if (c.terrain[y * c.w + x] === LAND) land[(y + top) * w + x + side] = 1;
+  for (let i = 0; i < land.length; i++) if (terrain[i] === LAND) land[i] = 1;
 
   const shift = <T extends { cx: number; cy: number }>(k: T): T => ({ ...k, cx: k.cx + side, cy: k.cy + top });
   const map: GameMap = {
@@ -63,15 +65,76 @@ export function surround(c: Mainland, cfg: Balance): GameMap {
     sites: c.sites.map(shift),
     nodes: c.nodes.map(shift),
     dens: c.dens.map((d) => ({ ...d, x: d.x + side, y: d.y + top })),
+    conquerable: c.conquerable + extra.length,
     main,
     land,
     isles: [],
   };
   // Ponte erguida é chão do continente. Antes disso a célula é água, e ninguém pergunta por ela.
   for (const b of map.bridges) for (const k of b.cells) land[k] = 1;
-  isles.forEach((k) => raise(map, k, cfg, rng));
+  const off = away(map, cfg);
+  isles.forEach((k) => raise(map, k, cfg, rng, off));
   map.water = waterKinds(map);
   return map;
+}
+
+/** Língua de areia que avança sobre o mar, só na frente de terra firme e só até onde algum posto alcança. */
+function beaches(c: Mainland, cfg: Balance): number[] {
+  const { side, top, coast } = cfg.isles;
+  const w = c.w + side * 2;
+  const h = c.h + top * 2;
+  const wide = Math.ceil(coast);
+  const reached = (x: number, y: number) =>
+    c.sites.some((s, i) => {
+      const r = c.thrones.includes(i) ? cfg.throne.claimRadius : cfg.post.claimRadius;
+      return (s.cx - x) * (s.cx - x) + (s.cy - y) * (s.cy - y) <= r * r;
+    });
+  const maybe = new Set<number>();
+  for (let y = -wide; y < c.h + wide; y++) {
+    for (let x = -wide; x < c.w + wide; x++) {
+      const cx = Math.min(c.w - 1, Math.max(0, x));
+      const cy = Math.min(c.h - 1, Math.max(0, y));
+      if ((cx === x && cy === y) || c.terrain[cy * c.w + cx] !== LAND) continue;
+      const d = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+      if (d <= valueNoise(c.seed + 263, x * 0.21 + 40, y * 0.21 + 40) * (coast + 0.8) && reached(x, y)) maybe.add((y + top) * w + x + side);
+    }
+  }
+  // Só vale o que encosta no continente ou em outra areia que encosta.
+  const out: number[] = [];
+  const old = (i: number) => {
+    const x = (i % w) - side;
+    const y = Math.floor(i / w) - top;
+    return x >= 0 && y >= 0 && x < c.w && y < c.h && c.terrain[y * c.w + x] === LAND;
+  };
+  const queue = [...maybe].filter((i) => [i - 1, i + 1, i - w, i + w].some(old));
+  const seen = new Set(queue);
+  while (queue.length) {
+    const i = queue.pop()!;
+    out.push(i);
+    for (const n of [i - 1, i + 1, i - w, i + w]) {
+      if (!maybe.has(n) || seen.has(n) || n < 0 || n >= w * h) continue;
+      seen.add(n);
+      queue.push(n);
+    }
+  }
+  return out;
+}
+
+/** 1 nas células longe o bastante do continente para uma ilha: o canal acompanha a curva das duas praias. */
+function away(map: GameMap, cfg: Balance): Uint8Array {
+  const { w, h, terrain } = map;
+  const out = new Uint8Array(w * h).fill(1);
+  const r = cfg.isles.channel;
+  const n = Math.ceil(r);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (terrain[y * w + x] === WATER) continue;
+      for (let yy = Math.max(0, y - n); yy <= Math.min(h - 1, y + n); yy++) {
+        for (let xx = Math.max(0, x - n); xx <= Math.min(w - 1, x + n); xx++) if ((xx - x) * (xx - x) + (yy - y) * (yy - y) < r * r) out[yy * w + xx] = 0;
+      }
+    }
+  }
+  return out;
 }
 
 /** Água fora do continente: é nela que o bando entra na jangada junto com o herói. */
@@ -137,15 +200,14 @@ function plan(main: GameMap['main'], w: number, h: number, cfg: Balance, rng: Rn
 }
 
 /** O contorno da ilha e os terrenos de posto dela. `salt` muda o desenho da costa. */
-function shape(map: GameMap, k: Isle, cfg: Balance, rng: Rng, salt: number): { mask: Uint8Array; sites: GameMap['sites']; cells: number } {
-  const { w, h, main } = map;
+function shape(map: GameMap, k: Isle, cfg: Balance, rng: Rng, salt: number, off: Uint8Array): { mask: Uint8Array; sites: GameMap['sites']; cells: number } {
+  const { w, h } = map;
   const mask = new Uint8Array(w * h).fill(WATER);
-  const outside = (x: number, y: number) => x < main.x - 1 || y < main.y - 1 || x >= main.x + main.w + 1 || y >= main.y + main.h + 1;
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
-      if (!outside(x, y)) continue;
+      if (!off[y * w + x]) continue;
       const d = reach(k, x, y);
-      if (d + (valueNoise(salt, x * 0.3, y * 0.3) - 0.5) * 0.8 < 1) mask[y * w + x] = d < 0.62 && valueNoise(salt + 9, x * 0.31, y * 0.31) > 0.8 ? MOUNTAIN : LAND;
+      if (d + (valueNoise(salt, x * 0.3, y * 0.3) - 0.5) * 0.72 < 1) mask[y * w + x] = d < 0.62 && valueNoise(salt + 9, x * 0.31, y * 0.31) > 0.8 ? MOUNTAIN : LAND;
     }
   }
   // O vulcão velho, no meio da ilha pré-histórica: três células de largura por duas de fundo.
@@ -171,14 +233,14 @@ function shape(map: GameMap, k: Isle, cfg: Balance, rng: Rng, salt: number): { m
 }
 
 /** Ergue a ilha: costa torta, um pouco de rocha, terrenos, recursos e animais. */
-function raise(map: GameMap, k: Isle, cfg: Balance, rng: Rng): void {
+function raise(map: GameMap, k: Isle, cfg: Balance, rng: Rng, off: Uint8Array): void {
   const { w, h } = map;
   const c = cfg.isles;
   const salt = map.seed + 401 + map.isles.length * 97;
   // Costa que comeu ilha demais é desenhada de novo.
-  let best = shape(map, k, cfg, rng, salt);
+  let best = shape(map, k, cfg, rng, salt, off);
   for (let t = 1; t < 5 && best.cells < c.fill * 3.1416 * k.rx * k.ry; t++) {
-    const next = shape(map, k, cfg, rng, salt + t * 1009);
+    const next = shape(map, k, cfg, rng, salt + t * 1009, off);
     if (next.cells > best.cells) best = next;
   }
   const { mask, sites } = best;

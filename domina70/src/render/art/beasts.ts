@@ -9,6 +9,8 @@ export function beast(c: C, id: SpeciesId, look: EmpireLook | null): void {
   else if (id === 'escorpiao') scorpion(c, look);
   else if (id === 'urso') bear(c, look);
   else if (id === 'aranha') spider(c, look);
+  else if (id === 'tricera') tricera(c, look);
+  else if (id === 'rex') rex(c, look);
   else dragon(c, look);
 }
 const GOLD = '#FFC21A';
@@ -153,4 +155,69 @@ function dragon(c: C, look: EmpireLook | null): void {
   eye(c, 0.62, -1.05, 0.06, look);
   if (!look) for (const x of [-0.3, -0.1]) poly(c, [[x, -0.88], [x + 0.08, -1.04], [x + 0.16, -0.88]], '#E8A65A', 0.04);
   collar(c, look, 0.24, -0.76);
+}
+
+/** Três chifres e gola: o bicho de carga da ilha pré-histórica. */
+function tricera(c: C, look: EmpireLook | null): void {
+  const hide = look ? '#6FB7C9' : '#6E9A6A';
+  const dark = look ? '#3F8199' : '#476E4C';
+  const belly = look ? '#D8F1EE' : '#CFE0A6';
+  const frill = look ? '#FFB347' : '#D9784A';
+  curve(c, 'M-.5 -.62C-.82 -.7 -1.08 -.52 -1.22 -.26 -1 -.36 -.78 -.32 -.5 -.32Z', hide);
+  poly(c, [[-0.42, -0.36], [-0.16, -0.36], [-0.14, 0], [-0.44, 0]], dark, 0.06);
+  poly(c, [[0.14, -0.36], [0.38, -0.36], [0.4, 0], [0.12, 0]], dark, 0.06);
+  curve(c, 'M-.72 -.46C-.78 -.92 -.4 -1.06 -.04 -1 .34 -1.02 .56 -.8 .5 -.46 .42 -.12 -.64 -.1 -.72 -.46Z', hide, 0.075, 0.1);
+  curve(c, 'M-.5 -.24C-.3 -.13 .12 -.13 .36 -.28 .2 -.36 -.34 -.36 -.5 -.24Z', belly, 0);
+  // Placas nas costas
+  for (const [x, y] of [[-0.5, -0.94], [-0.26, -1.02], [-0.02, -1.02]] as const) curve(c, `M${x - 0.1} ${y + 0.06}C${x - 0.06} ${y - 0.12} ${x + 0.06} ${y - 0.12} ${x + 0.1} ${y + 0.06}Z`, frill, 0.045, 0.03);
+  poly(c, [[-0.66, -0.42], [-0.38, -0.42], [-0.34, 0.02], [-0.66, 0.02]], hide, 0.06);
+  poly(c, [[-0.06, -0.38], [0.2, -0.38], [0.22, 0.02], [-0.06, 0.02]], hide, 0.06);
+  for (const x of [-0.58, -0.46, 0.02, 0.13]) line(c, [[x, -0.02], [x, 0.01]], INK, 0.03);
+  // Gola em leque, com pontas
+  curve(c, 'M.2 -.5C.02 -.62 0 -.84 .08 -.94 .02 -1.12 .12 -1.26 .24 -1.28 .28 -1.46 .46 -1.5 .54 -1.42 .68 -1.46 .8 -1.34 .78 -1.2 .84 -.9 .6 -.5 .2 -.5Z', frill, 0.07, 0.08);
+  curve(c, 'M.26 -.66C.14 -.8 .18 -1.06 .34 -1.18 .46 -1.28 .62 -1.24 .66 -1.12Z', look ? '#FFD98A' : '#F0A872', 0);
+  // Cabeça com bico
+  curve(c, 'M.36 -.62C.3 -.96 .5 -1.14 .74 -1.08 .94 -1.02 1.02 -.88 1.1 -.76 1.2 -.62 1.12 -.44 .98 -.42 .74 -.34 .42 -.36 .36 -.62Z', hide, 0.07, 0.07);
+  curve(c, 'M.98 -.8C1.14 -.76 1.24 -.6 1.16 -.42 1.08 -.36 1.02 -.4 .96 -.44 1 -.56 1 -.68 .98 -.8Z', '#FFF3D6', 0.055, 0.04);
+  curve(c, 'M.7 -.46C.8 -.42 .9 -.44 .98 -.5', null, 0.035);
+  // Chifres
+  curve(c, 'M.5 -1.02C.56 -1.3 .74 -1.46 .96 -1.52 .88 -1.36 .82 -1.2 .72 -1.02Z', '#FFF3D6', 0.055, 0.04);
+  curve(c, 'M.72 -.98C.82 -1.18 1 -1.3 1.2 -1.3 1.1 -1.18 1.02 -1.04 .9 -.92Z', '#FFF3D6', 0.055, 0.04);
+  curve(c, 'M.96 -.82C1 -.94 1.08 -1 1.18 -1 1.16 -.9 1.12 -.82 1.08 -.76Z', '#FFF3D6', 0.05, 0.03);
+  oval(c, 1.02, -0.68, 0.03, 0.03, INK, 0);
+  eye(c, 0.74, -0.8, 0.055, look);
+  collar(c, look, 0.16, -0.62);
+}
+
+/** O dono da ilha: cabeça enorme e braço curtinho. Só nasce gigante. */
+function rex(c: C, look: EmpireLook | null): void {
+  const hide = look ? '#8E6BD6' : '#B5533C';
+  const dark = look ? '#5B3FA0' : '#7A2F2A';
+  const belly = look ? '#F0DDFB' : '#F2C48A';
+  const stripe = look ? '#5B3FA0' : '#6E2A28';
+  // Rabo comprido, que equilibra a cabeça
+  curve(c, 'M-.1 -.9C-.5 -1 -.92 -.98 -1.28 -1.22 -1.1 -.84 -.66 -.52 -.2 -.44Z', hide, 0.07, 0.08);
+  for (const [x, y] of [[-0.92, -0.97], [-0.7, -0.92], [-0.46, -0.88]] as const) poly(c, [[x - 0.05, y - 0.02], [x + 0.08, y], [x + 0.05, y + 0.18]], stripe, 0);
+  // Perna de trás
+  curve(c, 'M.02 -.6C.22 -.62 .34 -.44 .28 -.28L.24 -.1 .44 -.08 .46 .01 .06 .01 .08 -.26C.02 -.34 -.02 -.5 .02 -.6Z', dark, 0.06);
+  // Corpo inclinado
+  curve(c, 'M-.34 -.56C-.4 -.86 -.12 -1.04 .1 -1.1 .3 -1.2 .5 -1.16 .56 -.96 .6 -.7 .44 -.46 .16 -.36 -.08 -.28 -.3 -.34 -.34 -.56Z', hide, 0.075, 0.09);
+  curve(c, 'M.5 -.98C.56 -.72 .42 -.5 .16 -.4 .06 -.36 -.02 -.36 -.06 -.4 .14 -.52 .28 -.7 .32 -.94Z', belly, 0);
+  for (const [x, y] of [[-0.17, -0.88], [0.03, -0.97]] as const) poly(c, [[x - 0.06, y - 0.06], [x + 0.08, y - 0.1], [x + 0.04, y + 0.14]], stripe, 0);
+  // Perna da frente, com garras
+  curve(c, 'M-.36 -.62C-.14 -.72 .06 -.56 .02 -.36L-.06 -.12 .16 -.1 .2 .02 -.26 .02 -.24 -.22C-.34 -.3 -.42 -.48 -.36 -.62Z', hide, 0.065, 0.06);
+  for (const x of [0.08, 0.17]) poly(c, [[x - 0.03, -0.05], [x + 0.08, 0.03], [x - 0.04, 0.03]], '#FFF3D6', 0.03);
+  // Bracinho
+  rod(c, [[0.46, -0.8], [0.6, -0.68], [0.7, -0.74]], hide, 0.08, 0.05);
+  // Boca aberta: por dentro, de baixo e de cima
+  curve(c, 'M.34 -1.12C.4 -.88 .74 -.8 1.06 -.9L1.16 -1.1Z', '#8A1F2E', 0.06, 0);
+  curve(c, 'M.3 -1.2C.34 -.92 .62 -.78 1.06 -.86 1.12 -.94 1.08 -1 1 -1 .8 -.96 .62 -1 .5 -1.16Z', hide, 0.065, 0.05);
+  curve(c, 'M.2 -1.14C.12 -1.46 .36 -1.68 .66 -1.66 .82 -1.68 .9 -1.58 1.06 -1.54 1.26 -1.5 1.32 -1.36 1.28 -1.22 1.24 -1.12 1.1 -1.1 .98 -1.1 .78 -1.1 .64 -1.1 .52 -1.06 .36 -1 .24 -1.02 .2 -1.14Z', hide, 0.07, 0.08);
+  for (const x of [0.66, 0.8, 0.94, 1.08, 1.2]) poly(c, [[x - 0.05, -1.12], [x + 0.05, -1.12], [x, -1.01]], '#FFFFFF', 0.03);
+  for (const x of [0.74, 0.9, 1.02]) poly(c, [[x - 0.04, -0.97], [x + 0.04, -0.98], [x, -1.05]], '#FFFFFF', 0.025);
+  poly(c, [[0.37, -1.52], [0.5, -1.6], [0.46, -1.4]], stripe, 0);
+  oval(c, 1.18, -1.36, 0.035, 0.03, INK, 0);
+  curve(c, 'M.6 -1.52C.7 -1.62 .84 -1.6 .9 -1.52', null, 0.06);
+  eye(c, 0.74, -1.4, 0.06, look);
+  collar(c, look, 0.3, -0.92);
 }

@@ -1,7 +1,8 @@
 import type { EmpireLook } from '../config/empires';
 import type { GameMap } from '../sim/types';
 import { paintIcon, SYMBOLS, INK, type IconId } from './art/icons';
-import { waterKinds } from '../sim/water';
+import { SEA, waterKinds } from '../sim/water';
+import { coast } from './coast';
 
 /** Pinta o mapa inteiro pequeno, com a mesma borda lisa do jogo. Serve ao minimapa e ao replay final. */
 export class Miniature {
@@ -41,6 +42,7 @@ export class Miniature {
   private lay(): void {
     const { k, still, soil } = this;
     const { w, h, terrain, biome } = this.map;
+    const { sea } = coast(this.map);
     let at = 0;
     for (let y = 0; y < h * k; y++) {
       const qy = (y + 0.5) / k - 0.5;
@@ -64,7 +66,10 @@ export class Miniature {
         const water = part(1);
         const rock = part(2);
         still[at] = water > 0.5 || rock > 0.5 ? 1 : 0;
-        soil[at] = water > 0.5 ? WET[Math.max(this.water[c0], this.water[c1], this.water[c2], this.water[c3])] : rock > 0.5 ? ROCK[kind] : SOIL[kind];
+        const wet = Math.max(this.water[c0], this.water[c1], this.water[c2], this.water[c3]);
+        // O mar clareia perto da praia, em três faixas, como no jogo.
+        const deep = sea[c0] * (1 - fx) * (1 - fy) + sea[c1] * fx * (1 - fy) + sea[c2] * (1 - fx) * fy + sea[c3] * fx * fy;
+        soil[at] = water > 0.5 ? (wet === SEA ? DEPTH[deep < 1.5 ? 0 : deep < 4 ? 1 : 2] : WET[wet]) : rock > 0.5 ? ROCK[kind] : SOIL[kind];
         // Junto da água a tinta vai até a margem.
         this.land[at] = 1 - water - rock;
       }
@@ -164,6 +169,8 @@ function pack(hex: string): number {
 }
 /** Mar, gelo e lava, na ordem de `water.ts`. */
 const WET = ['#1C8AB2', '#5BABD8', '#E8501F'].map(pack);
+/** Raso, meio e fundo. */
+const DEPTH = ['#4FC6C9', '#2A9DBE', '#1B7BA8'].map(pack);
 /** Montanha e chão de cada região, na ordem de `config/biomes.ts`. */
-const ROCK = ['#8C7258', '#C06C44', '#A9C4DE', '#5E7358', '#3A2A42'].map(pack);
-const SOIL = ['#92C660', '#F0D08A', '#E9F1F8', '#549048', '#5E4D5F'].map(pack);
+const ROCK = ['#8C7258', '#C06C44', '#A9C4DE', '#5E7358', '#3A2A42', '#8A5A45'].map(pack);
+const SOIL = ['#92C660', '#F0D08A', '#E9F1F8', '#549048', '#5E4D5F', '#A9AE57'].map(pack);

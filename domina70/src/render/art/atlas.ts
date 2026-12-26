@@ -141,6 +141,9 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
     for (const v of [0, 1, 2]) pieces.push({ name: `mesa${b}-${v}`, box: [-1, -1.4, 1, 0.55], paint: (c) => N.mesa(c, b, v) });
     pieces.push({ name: `shore${b}`, box: [-0.5, -1.25, 0.6, 0.2], paint: (c) => N.shore(c, b) });
   });
+  for (const v of [0, 1]) {
+    pieces.push({ name: `sand-${v}`, box: [-0.3, -0.3, 0.3, 0.25], paint: (c) => N.sand(c, v) }, { name: `coral-${v}`, box: [-0.4, -0.3, 0.4, 0.25], paint: (c) => N.coral(c, v) });
+  }
   for (const id of SPECIES_IDS) pieces.push({ name: `wild-${id}`, box: BEAST_BOX, paint: (c) => beast(c, id, null) });
   looks.forEach((look, i) => {
     for (const id of SPECIES_IDS) pieces.push({ name: `beast${i}-${id}`, box: BEAST_BOX, paint: (c) => beast(c, id, look) });

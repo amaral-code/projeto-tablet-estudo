@@ -1,4 +1,4 @@
-import { DESERT, FIELD, JUNGLE, LAVA, SNOW } from '../../config/biomes';
+import { ANCIENT, DESERT, FIELD, JUNGLE, LAVA, SNOW } from '../../config/biomes';
 import { NONE, curve, gleam, line, oval, poly, rod, type C, type Pt } from './brush';
 import { INK } from './icons';
 
@@ -21,6 +21,7 @@ export function tree(c: C, biome: number, v: number): void {
   else if (biome === SNOW) pine(c, v);
   else if (biome === JUNGLE) giantTree(c, v);
   else if (biome === LAVA) burnt(c, v);
+  else if (biome === ANCIENT) cycad(c, v);
   else oak(c, v);
 }
 
@@ -103,6 +104,36 @@ function burnt(c: C, v: number): void {
   }
 }
 
+/** Samambaia-árvore da ilha pré-histórica: tronco em escamas e folhas em arco. */
+function cycad(c: C, v: number): void {
+  const s = v ? -1 : 1;
+  curve(c, `M-.24 .09C-.2 -.3 ${-0.2 + 0.06 * s} -.7 ${-0.13 + 0.08 * s} -1.08L${0.15 + 0.08 * s} -1.08C${0.2 + 0.06 * s} -.7 .22 -.3 .28 .09 .1 .03 -.08 .03 -.24 .09Z`, '#9A6A44');
+  for (let k = 0; k < 4; k++) {
+    const y = -0.1 - k * 0.24;
+    const x = 0.02 * k * s;
+    curve(c, `M${x - 0.18} ${y - 0.1}L${x - 0.06} ${y + 0.04}L${x + 0.03} ${y - 0.1}L${x + 0.13} ${y + 0.04}L${x + 0.22} ${y - 0.1}`, null, 0.045);
+  }
+  const frond = (a: number, len: number, fill: string) => {
+    c.save();
+    c.translate(0.09 * s, -1.12);
+    // As folhas da esquerda são o espelho das da direita: as duas pontas caem.
+    const left = Math.cos(a) < -0.01;
+    if (left) c.scale(-1, 1);
+    c.rotate(left ? Math.PI - a : a);
+    curve(c, `M0 .03C${len * 0.3} -.34 ${len * 0.8} -.32 ${len} .2 ${len * 0.9} .1 ${len * 0.86} .2 ${len * 0.78} .1 ${len * 0.7} .2 ${len * 0.62} .06 ${len * 0.5} .14 ${len * 0.42} .02 ${len * 0.28} .1 0 .12Z`, fill, 0.06, 0.045);
+    curve(c, `M.08 .02C${len * 0.36} -.2 ${len * 0.72} -.16 ${len * 0.88} .04`, null, 0.03);
+    c.restore();
+  };
+  frond(Math.PI * 0.9, 0.96, '#1F7A6B');
+  frond(Math.PI * 0.1, 0.96, '#1F7A6B');
+  frond(Math.PI * 1.08, 1.06, '#2B9A80');
+  frond(Math.PI * -0.08, 1.06, '#2B9A80');
+  frond(Math.PI * 1.26, 0.92, '#3DB890');
+  frond(Math.PI * -0.27, 0.92, '#3DB890');
+  frond(Math.PI * -0.5, 0.6, '#63D6A4');
+  for (const [x, y] of [[-0.1, -1.06], [0.12, -1], [0.27, -1.08]] as const) oval(c, x * s, y, 0.09, 0.1, '#FF9A3D', 0.045);
+}
+
 export function stump(c: C): void {
   curve(c, 'M-.19 .08 -.15 -.2 .16 -.2 .21 .08C.1 .04 -.08 .04 -.19 .08Z', BARK, 0.06);
   oval(c, 0, -0.2, 0.16, 0.085, '#F3CE92', 0.055);
@@ -115,6 +146,7 @@ const ROCKS: readonly (readonly [side: string, top: string, right: string, front
   ['#6FA6D0', '#FFFFFF', '#C2E6F8', '#97CBEA', '#86BCE0', '#FFFFFF'],
   ['#6F7F78', '#8FCB6A', '#A7B8A8', '#8A9A92', '#7F9088', '#B9E88F'],
   ['#3A2C40', '#7C6A84', '#5D4C66', '#4B3B54', '#443449', '#9A88A2'],
+  ['#8E6A56', '#E9CFA4', '#C9A27C', '#B08466', '#A0745A', '#F7E4C2'],
 ];
 export function rock(c: C, biome: number, v: number): void {
   const [side, top, right, front, small, shine] = ROCKS[biome];
@@ -129,6 +161,9 @@ export function rock(c: C, biome: number, v: number): void {
   if (biome === LAVA) {
     line(c, [[-0.4, -0.5], [-0.24, -0.22], [-0.32, 0.06]], '#FF8A2B', 0.055);
     line(c, [[0.42, -0.02], [0.36, 0.14]], '#FF8A2B', 0.05);
+  } else if (biome === ANCIENT) {
+    // Caracol de pedra: um fóssil na face da rocha.
+    curve(c, 'M-.02 -.06C-.02 .06 -.2 .06 -.2 -.08 -.2 -.26 .08 -.26 .08 -.06 .08 .02 .04 .08 -.02 .1M-.1 -.08C-.1 -.12 -.04 -.12 -.02 -.06', null, 0.045);
   } else curve(c, 'M-.3 -.62 -.24 -.5M-.1 -.1 .04 .02', null, 0.035);
   gleam(c, -0.36, -0.5, 0.05, 0.09, 0.7);
   c.restore();
@@ -150,6 +185,26 @@ export function bush(c: C, biome: number, v: number): void {
     apple(c, 0, -1.02, 0.13);
     apple(c, 0.44 * s, -0.86, 0.12);
     apple(c, -0.45 * s, -0.66, 0.12);
+    return;
+  }
+  if (biome === ANCIENT) {
+    // Ninho de samambaia com ovos pintados
+    for (const [a, len, fill] of [[-2.8, 0.74, '#1F7A6B'], [-0.34, 0.74, '#1F7A6B'], [-2.3, 0.9, '#2B9A80'], [-0.84, 0.9, '#2B9A80'], [-1.57, 0.92, '#3DB890']] as const) {
+      c.save();
+      c.translate(0, -0.06);
+      c.rotate(a);
+      curve(c, `M0 0C${len * 0.3} -.2 ${len * 0.8} -.2 ${len} .02 ${len * 0.86} .04 ${len * 0.8} .16 ${len * 0.66} .08 ${len * 0.54} .18 ${len * 0.4} .08 ${len * 0.24} .12 0 0Z`, fill, 0.06, 0.05);
+      c.restore();
+    }
+    curve(c, 'M-.56 -.1C-.4 .16 .42 .16 .58 -.1 .4 -.02 -.38 -.02 -.56 -.1Z', '#B98A4E', 0.06);
+    const eggs: Pt[] = v === 0 ? [[-0.3, -0.22], [0.3, -0.22], [0, -0.3]] : [[-0.24, -0.24], [0.26, -0.28], [0.02, -0.16]];
+    for (const [x, y] of eggs) {
+      oval(c, x, y, 0.17, 0.215, '#FFF3D6', 0.055);
+      for (const [dx, dy, r] of [[-0.06, -0.06, 0.035], [0.06, 0.02, 0.045], [-0.03, 0.1, 0.03]] as const) oval(c, x + dx, y + dy, r, r, '#E07A4A', 0);
+    }
+    curve(c, 'M-.58 -.1C-.3 .1 .3 .1 .6 -.1 .5 .2 -.46 .22 -.58 -.1Z', '#D2A463', 0.06);
+    line(c, [[-0.34, 0.06], [-0.1, 0.1]], '#8A5F30', 0.035);
+    line(c, [[0.08, 0.1], [0.34, 0.04]], '#8A5F30', 0.035);
     return;
   }
   const [base, light, berry] =
@@ -182,8 +237,9 @@ const PEAKS: readonly (readonly [top: string, mid: string, low: string])[] = [
   ['#FFFFFF', '#A9C4DE', '#7596B8'],
   ['#4FAE5C', '#6E8468', '#4C5F4A'],
   ['#6E5A74', '#4C3B54', '#33263C'],
+  ['#8FA64E', '#B07A56', '#7E5140'],
 ];
-/** Montanha que não se atravessa. Três formatos, cinco climas. */
+/** Montanha que não se atravessa. Três formatos, seis climas. */
 export function mesa(c: C, biome: number, v: number): void {
   const [top, mid, low] = PEAKS[biome];
   const block = (pts: Pt[], shade: Pt[], cap: Pt[]) => {
@@ -209,6 +265,12 @@ export function mesa(c: C, biome: number, v: number): void {
     line(c, [[x + 0.12, 0.2], [x + 0.32, 0.2]], low, 0.05);
   }
   if (biome === JUNGLE) rod(c, [[-0.16, -0.3], [-0.14, 0.1]], '#57B35F', 0.04, 0.045);
+  if (biome === ANCIENT && v < 2) {
+    // Costelas presas na encosta
+    curve(c, 'M-.5 -.06C-.34 -.14 -.1 -.14 .04 -.04', null, 0.09);
+    curve(c, 'M-.5 -.06C-.34 -.14 -.1 -.14 .04 -.04', '#FFF3D6', 0, 0);
+    for (const x of [-0.42, -0.27, -0.12]) rod(c, [[x, -0.1], [x - 0.05, 0.08], [x + 0.02, 0.22]], '#FFF3D6', 0.05, 0.035);
+  }
 }
 
 /** Enfeite no chão: não bloqueia nem rende nada. */
@@ -238,6 +300,12 @@ export function deco(c: C, biome: number, v: number): void {
       curve(c, 'M-.2 -.04C-.18 -.3 .2 -.3 .22 -.04Z', '#E8362F', 0.05);
       for (const [x, y] of [[-0.08, -0.12], [0.08, -0.18]] as const) oval(c, x, y, 0.035, 0.03, '#FFFFFF', 0);
     } else for (const a of [-2.5, -2, -1.57, -1.1, -0.6]) line(c, [[0, 0.1], [Math.cos(a) * 0.3, 0.1 + Math.sin(a) * 0.3]], '#2C7D43', 0.055);
+  } else if (biome === ANCIENT) {
+    if (v === 0) {
+      // Pegada de três dedos
+      for (const [x, y, r] of [[-0.17, -0.1, -0.5], [0, -0.16, 0], [0.17, -0.1, 0.5]] as const) oval(c, x, y, 0.06, 0.13, 'rgba(94,74,40,.55)', 0, r);
+      oval(c, 0, 0.05, 0.13, 0.1, 'rgba(94,74,40,.55)', 0);
+    } else for (const a of [-2.6, -2.1, -1.57, -1.05, -0.55]) line(c, [[0, 0.12], [Math.cos(a) * 0.2, 0.06 + Math.sin(a) * 0.26], [Math.cos(a) * 0.36, 0.12 + Math.sin(a) * 0.24]], '#2B9A80', 0.055);
   } else if (v === 0) {
     line(c, [[-0.26, -0.02], [-0.08, 0.05], [0.06, -0.05], [0.28, 0.03]], '#FF7A1E', 0.075);
     line(c, [[-0.24, -0.02], [-0.08, 0.05], [0.06, -0.05], [0.26, 0.03]], '#FFD25A', 0.03);
@@ -245,6 +313,28 @@ export function deco(c: C, biome: number, v: number): void {
     oval(c, -0.1, 0.02, 0.1, 0.07, '#43344A', 0);
     oval(c, 0.12, -0.03, 0.08, 0.06, '#5A4862', 0);
   }
+}
+
+/** O que se vê no raso: coral, e na areia: concha e estrela. Chapados: não parecem obstáculo. */
+export function sand(c: C, v: number): void {
+  if (v === 0) {
+    curve(c, 'M-.16 .08C-.2 -.12 -.08 -.2 0 -.2 .1 -.2 .2 -.1 .16 .08Z', '#FFD0C2', 0.04, 0.03);
+    for (const x of [-0.07, 0, 0.07]) line(c, [[x * 0.5, 0.06], [x * 1.3, -0.13]], '#E08A78', 0.028);
+  } else {
+    const pts: Pt[] = [];
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2 - Math.PI / 2;
+      const r = k % 2 ? 0.08 : 0.2;
+      pts.push([Math.cos(a) * r, Math.sin(a) * r * 0.86]);
+    }
+    poly(c, pts, '#FF8A5A', 0.04);
+  }
+}
+export function coral(c: C, v: number): void {
+  c.globalAlpha = 0.5;
+  if (v === 0) for (const [x, y, r, f] of [[-0.18, 0.04, 0.13, '#FF9FB0'], [0.06, -0.06, 0.17, '#FFB487'], [0.24, 0.08, 0.1, '#FF9FB0']] as const) oval(c, x, y, r, r * 0.7, f, 0);
+  else for (const [x, l] of [[-0.18, -0.06], [0, 0.03], [0.18, 0.08]] as const) curve(c, `M${x - 0.05} .16C${x} .02 ${x + l - 0.06} -.06 ${x + l} -.24 ${x + l + 0.08} -.08 ${x + 0.07} .02 ${x + 0.05} .16Z`, '#1E8F78', 0);
+  c.globalAlpha = 1;
 }
 
 /** Beira da água: junco, taboa na selva ou bloco de gelo na neve. */

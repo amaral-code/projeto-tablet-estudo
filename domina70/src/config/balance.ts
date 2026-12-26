@@ -47,10 +47,13 @@ export const BALANCE = {
   /** Ilhas em volta do continente. Chega-se de jangada, e o bando vai junto. */
   isles: {
     /** Faixa de mar que envolve o continente: dos lados, em cima e embaixo. */
-    side: 17,
-    top: 16,
-    /** Água entre a caixa do continente e a ilha. A costa ainda soma de uma a três células. */
-    gap: 1.6,
+    side: 18,
+    top: 17,
+    /** Do continente original até a elipse da ilha, e a largura do canal que sempre sobra entre as duas praias. */
+    gap: 2.4,
+    channel: 3.2,
+    /** Quanto a costa do continente pode avançar sobre o mar: sem isto ela seria uma régua. */
+    coast: 2.8,
     /** Meia largura e meia altura: ilha dos lados, das pontas e a pré-histórica. */
     flank: { rx: 6.3, ry: 9.6 },
     end: { rx: 11, ry: 5.9 },

@@ -21,6 +21,7 @@ const AIR: [BiquadFilterType, number, number, number][] = [
   ['bandpass', 1250, 1.6, 0.7],
   ['highpass', 3600, 0.4, 0.14],
   ['lowpass', 150, 0.8, 1.5],
+  ['bandpass', 520, 1.1, 0.5],
 ];
 
 /** Todo o som do jogo. Só existe depois do primeiro toque, porque o navegador não deixa antes. */

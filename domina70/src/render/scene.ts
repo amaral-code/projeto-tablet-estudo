@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FIELD, LAVA, SNOW } from '../config/biomes';
+import { ANCIENT, FIELD, LAVA, SNOW } from '../config/biomes';
 import type { EmpireLook } from '../config/empires';
 import type { HeroId } from '../config/heroes';
 import type { Quality } from '../config/quality';
@@ -20,7 +20,8 @@ import { nickPlate } from './art/pieces';
 import { Effects, Label, pageKey, Pool, SCALE } from './fx';
 import { canvasTexture, CELL, Ground } from './ground';
 import { Scenery, type Prop } from './scenery';
-import { ICE, MAGMA, waterKinds } from '../sim/water';
+import { ICE, MAGMA, SEA, waterKinds } from '../sim/water';
+import { coast } from './coast';
 
 /** Quanto do mapa cabe na tela: células na largura (celular) e na altura (computador). */
 const VIEW = { across: 11.5, down: 16, yard: 0.86 };
@@ -307,6 +308,7 @@ export class Stage extends Phaser.Scene {
   private plantDecor(m: Match): void {
     const { w, h, terrain, biome } = m.map;
     const wet = waterKinds(m.map);
+    const { sea, inland } = coast(m.map);
     const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? WATER : terrain[y * w + x]);
     const put = (frame: string, x: number, y: number, scale = 1, depth = depthAt(y)) => {
       this.scenery.add(frame, x, y, SCALE * scale, depth);
@@ -318,10 +320,14 @@ export class Stage extends Phaser.Scene {
         const b = biome[y * w + x];
         if (t === MOUNTAIN) {
           put(`mesa${b}-${r % 3}`, x + 0.5 + ((r >>> 4) % 10) / 60 - 0.08, y + 0.72, 0.84 + ((r >>> 8) % 10) / 45);
+        } else if (t === LAND && b !== LAVA && inland[y * w + x] <= 1.1 && r % 6 === 0) {
+          put(`sand-${(r >>> 5) % 2}`, x + 0.5, y + 0.5, 0.85 + ((r >>> 7) % 5) / 16, -900 + y / 100);
+        } else if (t === WATER && wet[y * w + x] === SEA && sea[y * w + x] > 1.3 && sea[y * w + x] < 4 && r % 11 === 0) {
+          put(`coral-${(r >>> 5) % 2}`, x + 0.5, y + 0.5, 1 + ((r >>> 7) % 5) / 8, -950);
         } else if (t === LAND && m.siteNear[y * w + x] < 0 && r % 9 === 0) {
           put(`deco${b}-${(r >>> 5) % 2}`, x + 0.5, y + 0.5, 0.9 + ((r >>> 7) % 5) / 14, -900 + y / 100);
         } else if (t === WATER && r % 5 === 0 && (at(x - 1, y) === LAND || at(x + 1, y) === LAND || at(x, y - 1) === LAND)) {
-          if (wet[y * w + x] !== MAGMA) put(`shore${wet[y * w + x] === ICE ? SNOW : b === SNOW || b === LAVA ? FIELD : b}`, x + (at(x - 1, y) === LAND ? 0.2 : at(x + 1, y) === LAND ? 0.8 : 0.5), y + 0.35, 0.9);
+          if (wet[y * w + x] !== MAGMA) put(`shore${wet[y * w + x] === ICE ? SNOW : b === SNOW || b === LAVA ? FIELD : b}`, x + (at(x - 1, y) === LAND ? 0.2 : at(x + 1, y) === LAND ? 0.8 : 0.5), y + (at(x, y - 1) === LAND ? 0.72 : 0.35), 0.9);
         }
       }
     }
@@ -384,6 +390,9 @@ export class Stage extends Phaser.Scene {
       if (b === SNOW) this.fx.burst('flake', x, y, 1, { speed: 0.4, height: 2.6, up: -1.1, life: 2.2, from: 1.2, to: 0.6 });
       else if (b === LAVA) this.fx.burst('ember', x, y, 1, { speed: 0.35, up: 1.1, gravity: -0.2, life: 1.6, from: 0.9, to: 0.1 });
     }
+    // O vulcão velho da ilha pré-histórica solta fumaça.
+    const old = m.map.isles.find((k) => k.biome === ANCIENT);
+    if (old && this.onScreen(old.x, old.y) && Math.random() < dt * 5) this.fx.burst('puff', old.x + (Math.random() - 0.5) * 0.5, old.y - 0.9, 1, { speed: 0.25, height: 0.4, up: 1.1, gravity: -0.3, life: 2.4, from: 0.5, to: 1.5 });
   }
 
   /** Área marcada de todo poder perigoso: a cor diz de quem é, a forma diz qual é, e o miolo enche até valer. */
@@ -745,7 +754,7 @@ export class Stage extends Phaser.Scene {
         this.pool.give(v.shadow);
         v.shadow = null;
       }
-      if (v.shadow && afloat) v.shadow.setVisible(true).setPosition(x * CELL, (y + 0.12) * CELL).setScale(SCALE * 1.05).setDepth(depthAt(y + 0.12) - 0.3);
+      if (v.shadow && afloat) v.shadow.setVisible(true).setPosition(x * CELL, (y + 0.12) * CELL).setScale(SCALE * (beast ? 1.25 * big : u.kind === 'hero' ? 1.05 : 0.85)).setDepth(depthAt(y + 0.12) - 0.3);
       else v.shadow
         ?.setVisible(!seat)
         .setPosition(x * CELL, (y + 0.12) * CELL)

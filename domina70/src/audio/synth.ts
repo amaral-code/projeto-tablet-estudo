@@ -149,6 +149,7 @@ export const SOUNDS = {
     hiss(o, { f: 2600, dur: 0.06, vol: 0.09, q: 2, delay: 0.045 });
   },
   step3: (o: Out) => hiss(o, { f: 520, dur: 0.09, vol: 0.17, q: 0.9 }),
+  step5: (o: Out) => hiss(o, { f: 700, dur: 0.08, vol: 0.16, q: 0.9 }),
   step4: (o: Out) => {
     tone(o, { f: 130, to: 80, dur: 0.07, vol: 0.16 });
     hiss(o, { f: 1500, dur: 0.03, vol: 0.09, q: 3 });
@@ -361,6 +362,18 @@ export function beastVoice(o: Out, id: SpeciesId, giant: boolean): void {
     case 'dragao':
       tone(b, { f: 190, to: 70, dur: 0.75 * k, vol: 0.34, type: 'sawtooth', dull: 900, attack: 0.05, shake: [31, 24] });
       hiss(b, { f: 900, to: 240, dur: 0.85 * k, vol: 0.4, q: 0.8, attack: 0.08 });
+      break;
+    case 'tricera':
+      // Bufa duas vezes, grave e curto.
+      tone(b, { f: 240, to: 165, dur: 0.24 * k, vol: 0.34, type: 'sawtooth', dull: 1100, attack: 0.03, shake: [27, 18] });
+      hiss(b, { f: 760, to: 520, dur: 0.2 * k, vol: 0.3, q: 1.1, delay: 0.26 * k, attack: 0.02 });
+      tone(b, { f: 200, to: 140, dur: 0.3 * k, vol: 0.32, type: 'sawtooth', dull: 1000, delay: 0.26 * k, attack: 0.03, shake: [24, 16] });
+      break;
+    case 'rex':
+      // Rugido que sobe rasgado e desaba.
+      tone(b, { f: 260, to: 560, dur: 0.28 * k, vol: 0.3, type: 'sawtooth', dull: 1700, attack: 0.03, shake: [38, 40] });
+      tone(b, { f: 560, to: 120, dur: 0.75 * k, vol: 0.4, type: 'sawtooth', dull: 1500, delay: 0.24 * k, attack: 0.03, shake: [33, 46] });
+      hiss(b, { f: 1500, to: 380, dur: 0.95 * k, vol: 0.42, q: 0.8, delay: 0.1, attack: 0.05 });
       break;
   }
 }

@@ -3,6 +3,7 @@ import type { EmpireLook } from '../config/empires';
 import { LAND, NEUTRAL, WATER, type Match } from '../sim/types';
 import { buildSymbolStrip } from './art/atlas';
 import { waterKinds } from '../sim/water';
+import { coast, FAR } from './coast';
 
 /** Unidades do mundo do Phaser por célula. */
 export const CELL = 64;
@@ -50,7 +51,7 @@ export class Ground {
       // 0 terra, 1 montanha, 2 água, 3 gelo, 4 lava; o resto da conta é a região.
       const t = m.map.terrain[i];
       const cover = t === LAND ? 0 : t === WATER ? 2 + kinds[i] : 1;
-      this.data[i * 4 + 2] = (cover * 5 + m.map.biome[i]) * 10 + (this.byFrontier(i) ? 3 : 0);
+      this.data[i * 4 + 2] = (cover * 6 + m.map.biome[i]) * 8 + (this.byFrontier(i) ? 3 : 0);
       this.data[i * 4 + 3] = 255;
     }
     for (let i = 0; i < w * h; i++) this.paint(i, 255);
@@ -59,13 +60,17 @@ export class Ground {
     const pal = `paleta-${id}`;
     const sym = `simbolos-${id}`;
     const spots = `manchas-${id}`;
-    this.keys = [map, pal, sym, spots];
+    const shores = `margens-${id}`;
+    this.keys = [map, pal, sym, spots, shores];
     this.texture = scene.textures.addUint8Array(map, this.data, w, h)!;
     scene.textures.addUint8Array(pal, palette(looks), 32, 4);
     canvasTexture(scene, sym, buildSymbolStrip(looks));
     const dots = scene.textures.addUint8Array(spots, speckle(), SPECKLE, SPECKLE)!;
     dots.setFilter(Phaser.Textures.FilterMode.LINEAR);
     dots.setWrap(Phaser.Textures.WrapMode.REPEAT);
+
+    const edge = scene.textures.addUint8Array(shores, margins(m), w, h)!;
+    edge.setFilter(Phaser.Textures.FilterMode.LINEAR);
 
     const fw = w + MARGIN * 2;
     const fh = h + MARGIN * 2;
@@ -74,7 +79,7 @@ export class Ground {
         {
           name: 'Territorio',
           fragmentSource: FRAGMENT,
-          initialUniforms: { uMap: 0, uPalette: 1, uSymbols: 2, uSpots: 3, uSize: [w, h], uFull: [fw, fh], uMargin: MARGIN },
+          initialUniforms: { uMap: 0, uPalette: 1, uSymbols: 2, uSpots: 3, uCoast: 4, uSize: [w, h], uFull: [fw, fh], uMargin: MARGIN },
           setupUniforms: (set: (name: string, value: unknown) => void) => {
             set('uTime', this.time);
             set('uPixel', 1 / (scene.cameras.main.zoom * CELL));
@@ -86,7 +91,7 @@ export class Ground {
         (h * CELL) / 2,
         fw * CELL,
         fh * CELL,
-        [map, pal, sym, spots],
+        [map, pal, sym, spots, shores],
       )
       .setDepth(-1000);
   }
@@ -213,6 +218,19 @@ function speckle(): Uint8Array {
   return out;
 }
 
+/** Por célula: se é água, a distância até a terra e a distância até a água. Lida com filtro liso, dá a curva da costa numa leitura só. */
+function margins(m: Match): Uint8Array {
+  const { w, h, terrain } = m.map;
+  const { sea, inland } = coast(m.map);
+  const out = new Uint8Array(w * h * 4).fill(255);
+  for (let i = 0; i < w * h; i++) {
+    out[i * 4] = terrain[i] === WATER ? 255 : 0;
+    out[i * 4 + 1] = Math.round((sea[i] / FAR) * 255);
+    out[i * 4 + 2] = Math.round((inland[i] / FAR) * 255);
+  }
+  return out;
+}
+
 function palette(looks: readonly EmpireLook[]): Uint8Array {
   const out = new Uint8Array(32 * 4 * 4).fill(255);
   const put = (row: number, col: number, hex: string) => {
@@ -234,6 +252,7 @@ uniform sampler2D uMap;
 uniform sampler2D uPalette;
 uniform sampler2D uSymbols;
 uniform sampler2D uSpots;
+uniform sampler2D uCoast;
 uniform vec2 uSize;
 uniform vec2 uFull;
 uniform float uMargin;
@@ -244,14 +263,14 @@ uniform float uDetail;
 varying vec2 outTexCoord;
 
 // 1 perto da divisa de duas regiões.
-float frontier(float b) { return step(0.15, b * 25.5 - floor(b * 25.5 + 0.5)); }
+float frontier(float b) { return step(0.15, b * 31.875 - floor(b * 31.875 + 0.5)); }
 // Fora do mapa é sempre água, com o clima da beirada mais próxima.
 vec4 cell(vec2 c) {
   vec2 k = clamp(c, vec2(0.0), uSize - 1.0);
   vec4 t = texture2D(uMap, vec2((k.x + 0.5) / uSize.x, 1.0 - (k.y + 0.5) / uSize.y));
   if (k == c) return t;
-  float code = floor(t.b * 25.5 + 0.5);
-  return vec4(0.0, 1.0, (10.0 + mod(code, 5.0) + frontier(t.b) * 0.3) / 25.5, 1.0);
+  float code = floor(t.b * 31.875 + 0.5);
+  return vec4(0.0, 1.0, (12.0 + mod(code, 6.0) + frontier(t.b) * 0.375) / 31.875, 1.0);
 }
 vec3 pal(float owner, float row) {
   return texture2D(uPalette, vec2((owner - 0.5) / 32.0, 1.0 - (row + 0.5) / 4.0)).rgb;
@@ -265,6 +284,8 @@ vec2 noise2(vec2 p) {
   return texture2D(uSpots, (i + f + 0.5) / 256.0).rg;
 }
 float noise(vec2 p) { return noise2(p).r; }
+// Margem: x se é água, y distância até a terra, z distância até a água, em células.
+vec3 shore(vec2 p) { return texture2D(uCoast, vec2(p.x / uSize.x, 1.0 - p.y / uSize.y)).rgb * vec3(1.0, 8.0, 8.0); }
 
 // O chão de cada região: duas cores em manchas e um desenho próprio.
 vec3 soil(float b, vec2 p) {
@@ -274,6 +295,7 @@ vec3 soil(float b, vec2 p) {
     if (b < 1.5) return mix(vec3(0.949, 0.831, 0.573), vec3(0.918, 0.784, 0.498), spots);
     if (b < 2.5) return mix(vec3(0.941, 0.965, 0.988), vec3(0.863, 0.918, 0.961), spots);
     if (b < 3.5) return mix(vec3(0.357, 0.600, 0.318), vec3(0.302, 0.533, 0.278), spots);
+    if (b > 4.5) return mix(vec3(0.678, 0.694, 0.353), vec3(0.612, 0.627, 0.298), spots);
     return mix(vec3(0.396, 0.329, 0.396), vec3(0.341, 0.278, 0.345), spots);
   }
   float fine = uDetail > 1.5 ? noise(p * 1.9 + b * 3.0) : 0.0;
@@ -294,6 +316,12 @@ vec3 soil(float b, vec2 p) {
     vec3 c = mix(vec3(0.357, 0.600, 0.318), vec3(0.302, 0.533, 0.278), spots);
     c = mix(c, vec3(0.545, 0.427, 0.290), smoothstep(0.70, 0.74, noise(p * 0.33 + 21.0)) * 0.75);
     return mix(c, vec3(0.427, 0.678, 0.369), smoothstep(0.76, 0.80, fine));
+  }
+  if (b > 4.5) {
+    // Musgo antigo com barro à mostra.
+    vec3 c = mix(vec3(0.678, 0.694, 0.353), vec3(0.612, 0.627, 0.298), spots);
+    c = mix(c, vec3(0.690, 0.545, 0.353), smoothstep(0.66, 0.70, noise(p * 0.36 + 13.0)) * 0.8);
+    return mix(c, vec3(0.765, 0.776, 0.443), smoothstep(0.76, 0.80, fine));
   }
   vec3 c = mix(vec3(0.396, 0.329, 0.396), vec3(0.341, 0.278, 0.345), spots);
   // Rachaduras acesas, só em algumas manchas.
@@ -316,8 +344,8 @@ void main() {
   vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
   vec4 own = floor(vec4(a.r, b.r, c.r, d.r) * 255.0 + 0.5);
   vec4 grow = vec4(a.g, b.g, c.g, d.g);
-  vec4 code = floor(vec4(a.b, b.b, c.b, d.b) * 25.5 + 0.5);
-  vec4 ter = floor(code / 5.0 + 0.01);
+  vec4 code = floor(vec4(a.b, b.b, c.b, d.b) * 31.875 + 0.5);
+  vec4 ter = floor(code / 6.0 + 0.01);
   float water = dot(w, step(1.5, ter));
   float kind = max(max(ter.x, ter.y), max(ter.z, ter.w));
 
@@ -328,8 +356,16 @@ void main() {
     vec2 far = noise2(p * 2.7 + 11.0) - 0.5;
     home = cell(floor(p + bend * 2.6 + far * 0.9)).b;
   }
-  float biome = mod(floor(home * 25.5 + 0.5), 5.0);
+  float biome = mod(floor(home * 31.875 + 0.5), 6.0);
   vec3 color = soil(biome, p);
+  // Praia: areia em volta de toda água que não é gelo nem lava, com a borda mordida pelo vento.
+  vec3 edgeAt = uDetail > 0.5 && kind < 2.5 ? shore(p) : vec3(0.0, 8.0, 8.0);
+  if (uDetail > 0.5 && edgeAt.z < 1.6) {
+    float width = (biome > 0.5 && biome < 1.5 ? 0.9 : 1.12) + (noise(p * 1.3 + 5.0) - 0.5) * 0.7;
+    vec3 sand = biome > 3.5 && biome < 4.5 ? vec3(0.455, 0.392, 0.447) : biome > 1.5 && biome < 2.5 ? vec3(0.835, 0.914, 0.973) : vec3(0.961, 0.867, 0.639);
+    color = mix(color, color * 0.86, smoothstep(width + 0.16, width + 0.10, edgeAt.z) * 0.8);
+    color = mix(color, sand, smoothstep(width + 0.03, width - 0.03, edgeAt.z));
+  }
 
   // Dono com mais peso entre as quatro células em volta.
   vec4 weight = w * grow * step(0.5, own);
@@ -376,14 +412,37 @@ void main() {
   float aw = uPixel * 1.2;
   bool lava = kind > 3.5;
   bool ice = kind > 2.5 && kind < 3.5;
-  color = mix(color, color * (lava ? vec3(0.62, 0.42, 0.42) : vec3(0.80, 0.74, 0.70)), smoothstep(0.28 - aw, 0.28 + aw, water));
+  color = mix(color, color * (lava ? vec3(0.62, 0.42, 0.42) : biome > 1.5 && biome < 2.5 ? vec3(0.74, 0.86, 0.95) : vec3(0.80, 0.74, 0.70)), smoothstep(0.28 - aw, 0.28 + aw, water));
+  // Barranco: na costa virada para baixo, a terra mostra a parede e a água começa mais embaixo.
+  float bank = 0.0;
+  if (uDetail > 0.5 && water > 0.42) {
+    float above = shore(p - vec2(0.0, lava ? 0.24 : 0.36)).x;
+    if (above < water) {
+      bank = water;
+      water = min(water, max(above, 0.0));
+    }
+  }
   float lap = 0.045 * sin(uTime * 1.6 + p.x * 1.3 + p.y * 1.7);
+  if (bank > 0.5 && water < 0.58) {
+    vec3 wall = ice || (biome > 1.5 && biome < 2.5) ? vec3(0.500, 0.690, 0.840) : biome > 3.5 && biome < 4.5 ? vec3(0.262, 0.196, 0.290) : biome > 0.5 && biome < 1.5 ? vec3(0.790, 0.560, 0.330) : vec3(0.612, 0.427, 0.290);
+    // Listras de barro, mais escuro perto da água.
+    wall *= 0.90 + 0.14 * step(0.5, noise(vec2(p.x * 2.6, p.y * 5.0)));
+    color = mix(wall, wall * 0.72, smoothstep(0.24, 0.40, water));
+    color = mix(vec3(0.165, 0.086, 0.212), color, smoothstep(0.0, 0.035, bank - 0.5));
+  }
   if (water > 0.42) {
     vec3 deep = lava ? vec3(0.91, 0.31, 0.12) : ice ? vec3(0.357, 0.671, 0.847) : vec3(0.110, 0.541, 0.698);
     vec3 crest = lava ? vec3(1.0, 0.74, 0.22) : ice ? vec3(0.62, 0.84, 0.94) : vec3(0.32, 0.74, 0.82);
     vec3 rim = lava ? vec3(1.0, 0.86, 0.40) : vec3(0.93, 0.985, 0.98);
     float slow = uTime * (lava ? 0.16 : 0.4);
-    vec3 sea = mix(deep, deep * 0.90, smoothstep(0.45, 0.55, noise(p * 0.5 + slow * 0.3)));
+    // Raso claro perto da praia, fundo escuro longe: três faixas de borda ondulada.
+    if (!lava && !ice && uDetail > 0.5) {
+      float far = edgeAt.y + (noise(p * 0.7 + 3.0) - 0.5) * 1.6;
+      deep = mix(vec3(0.310, 0.776, 0.788), vec3(0.165, 0.616, 0.745), smoothstep(1.55, 1.75, far));
+      deep = mix(deep, vec3(0.106, 0.482, 0.659), smoothstep(4.2, 4.6, far));
+      crest = mix(vec3(0.62, 0.91, 0.90), vec3(0.30, 0.68, 0.80), smoothstep(1.0, 4.5, far));
+    }
+    vec3 sea = mix(deep, deep * 0.94, smoothstep(0.45, 0.55, noise(p * 0.5 + slow * 0.3)));
     if (uDetail > 0.5) {
       float ripple = sin(p.y * 3.2 + sin(p.x * 1.1 + slow) * 1.2 + slow * 1.4);
       float patchy = uDetail > 1.5 ? smoothstep(0.52, 0.60, noise(p * 0.75 + vec2(slow * 0.4, 0.0))) : 0.6;

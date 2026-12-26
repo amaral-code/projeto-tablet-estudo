@@ -38,10 +38,12 @@ npm run local        # tudo na máquina, com a entrada simulada
 ## Regras
 
 - `src/sim/` e `src/ai/` não usam Phaser, DOM, `Math.random`, `Date` nem `Math.sin/cos/atan2/pow/exp/log`: esses variam entre aparelhos e quebram a repetição exata. Só `+ - * /` e `Math.sqrt`. O teste `tests/unit/architecture.test.ts` cobra isso.
-- As ações do jogo nascem do movimento do herói. O comando de um império é `{ dx, dy, tool, power, dash }`, igual para pessoa e bot. A ferramenta automática (`src/sim/arsenal.ts`) é a mesma para os dois.
+- As ações do jogo nascem do movimento do herói. O comando de um império é `{ dx, dy, tool, power, dash, pick, swap }`, igual para pessoa e bot. A ferramenta automática (`src/sim/arsenal.ts`) é a mesma para os dois.
 - Arte só em desenho de cartoon por código. O 3D realista foi recusado.
 - Nada treme na tela sem a pessoa ligar.
 - Bônus de dano, velocidade, recarga, cura e preço só se somam em `src/sim/mods.ts`. Efeito novo é um `Mod` na configuração, nunca uma condição solta.
+- Relíquia é dado em `src/config/relics.ts`: entra com família, cor, desenho em `relicIcons.ts` e uma frase de até 10 palavras em PT e EN. Dano de relíquia não acende outra relíquia, menos nas combinações.
+- Relíquia nova ou mudada só entra depois de `npm run simulate -- --matches 1200 --relics uma` (12% a 22%) e `--matches 2100 --relics pares` (nenhum par acima de 30%). Em 330 partidas o acaso engana.
 - Número de balanceamento só em `src/config/`. Mudança de equilíbrio só com antes e depois nas mesmas sementes, cobrindo os 8 mapas.
 - Campo novo em `Match`, `Unit` ou `Bot` que muda durante a partida precisa entrar em `src/game/snapshot.ts`; o teste de guardar e continuar acusa. Se o formato mudar, suba `FORMAT`.
 - Salvamento (`domina70`) só muda de versão com migração em `migrate` e teste. Nunca perca o que a pessoa ganhou.

@@ -6,7 +6,7 @@
  *   npm run simulate -- --matches 64 --vs out/antes.json    mostra antes e depois
  *   --set post.hp=300,throne.hp.0=900                       experimenta números sem editar a configuração
  *   --relics uma | pares    cada império recebe uma relíquia (ou um par) em rodízio, sem outras escolhas
- *   --only a+b,c+d...       só estes pares no rodízio (seis ou mais), para conferir os mais fortes
+ *   --only a+b,c+d...       estes pares em até três lugares por partida e pares quaisquer nos outros: muita amostra contra gente comum
  *   --relics nenhuma        partida sem relíquia
  *   --set relics.vampiro.part=0.15   número de relíquia
  *   --from 1000    primeira semente     --empires 6     --map 7 | random | oficiais     --player facil
@@ -61,8 +61,16 @@ const PAIRS: RelicId[][] = RELIC_IDS.flatMap((a, i) => RELIC_IDS.slice(i + 1).ma
 
 /** Rodízio que não anda junto com mapa nem herói: cada relíquia aparece igual, uma por império na partida. */
 function gifts(seed: number, job: Job): (RelicId[] | undefined)[] {
-  const list = job.relics === 'uma' ? RELIC_IDS.map((r) => [r]) : job.relics === 'pares' ? (job.only ? (job.only.split(',').map((p) => p.split('+')) as RelicId[][]) : PAIRS) : null;
+  const list = job.relics === 'uma' ? RELIC_IDS.map((r) => [r]) : job.relics === 'pares' ? PAIRS : null;
   if (!list) return Array.from({ length: job.empires }, () => undefined);
+  if (job.only) {
+    const focus = job.only.split(',').map((p) => p.split('+') as RelicId[]);
+    const others = shuffled(PAIRS.length, seed).map((k) => PAIRS[k]).filter((p) => !focus.some((f) => f.every((r) => p.includes(r))));
+    const n = Math.min(3, focus.length);
+    const mine = Array.from({ length: n }, (_, i) => focus[(seed * n + i) % focus.length]);
+    const seats = shuffled(job.empires, seed + 77);
+    return seats.map((k) => (k < n ? mine[k] : others[k]));
+  }
   // Um embaralho por volta, com sorteio próprio: a mesma semente sempre dá a mesma mesa.
   const round = Math.floor((seed * job.empires) / list.length);
   return Array.from({ length: job.empires }, (_, i) => {

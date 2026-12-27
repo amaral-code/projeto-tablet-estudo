@@ -27,6 +27,8 @@ export class Vista {
   private over: HTMLElement | null = null;
   private done = '';
   private nap = 0;
+  /** A tela parou por falta de toque, ou acordou. */
+  onRest: (on: boolean) => void = () => {};
 
   constructor() {
     for (const kind of ['pointerdown', 'keydown']) window.addEventListener(kind, () => this.wake(), { capture: true, passive: true });
@@ -59,8 +61,15 @@ export class Vista {
   private wake(): void {
     clearTimeout(this.nap);
     const { parentElement } = this.root;
-    parentElement?.classList.remove('rest');
-    if (this.me) this.nap = window.setTimeout(() => parentElement?.classList.add('rest'), REST_SEC * 1000);
+    if (parentElement?.classList.contains('rest')) {
+      parentElement.classList.remove('rest');
+      this.onRest(false);
+    }
+    if (!this.me) return;
+    this.nap = window.setTimeout(() => {
+      parentElement?.classList.add('rest');
+      this.onRest(true);
+    }, REST_SEC * 1000);
   }
   /** Fora da tela de início a memória do desenho volta na hora. */
   hide(): void {

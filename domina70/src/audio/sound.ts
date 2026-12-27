@@ -114,6 +114,11 @@ export class Sound {
   private pieces = 0;
   private tense = false;
   private weak = false;
+  /** Tela de início esquecida: ninguém está ouvindo. */
+  private resting = false;
+  /** Com quanta folga as notas são marcadas agora, e a última vez que alguém marcou. */
+  private slack: number = AUDIO.aheadSec;
+  private ledAt = 0;
   music = true;
   sound = true;
 
@@ -163,8 +168,17 @@ export class Sound {
   /** Aplicativo escondido fica mudo. */
   sleep(hidden: boolean): void {
     if (!this.ctx) return;
-    if (hidden || !(this.sound || this.music)) void this.ctx.suspend();
+    if (hidden || this.resting || !(this.sound || this.music)) void this.ctx.suspend();
     else void this.ctx.resume();
+  }
+  /** Tela de início esquecida sem toque: a música some devagar e o motor de som para. O próximo toque traz de volta. */
+  doze(on: boolean): void {
+    if (on === this.resting) return;
+    this.resting = on;
+    if (!this.ctx) return;
+    this.mix.to(this.mix.musicBus.gain, this.music && !on ? AUDIO.music : 0, on ? 2 : 0.4);
+    if (on) setTimeout(() => this.resting && this.sleep(document.hidden), 2500);
+    else this.sleep(document.hidden);
   }
 
   /** `delay`: segundos até começar. `k`: tamanho do acontecimento, para os sons que crescem com ele. */
@@ -290,7 +304,11 @@ export class Sound {
   private lead(t: number, m: Match | null, me: number): void {
     // Aparelho que engasgou perde notas em vez de despejar todas juntas.
     if (this.stepAt < t) this.stepAt = t + 0.05;
-    if (this.stepAt >= t + AUDIO.aheadSec) return;
+    // Quem engasga ganha folga para o próximo engasgo não abrir um furo; andando liso, a folga volta aos poucos.
+    const gap = t - this.ledAt;
+    this.ledAt = t;
+    this.slack = Math.min(AUDIO.aheadMaxSec, Math.max(AUDIO.aheadSec, gap * 1.8, this.slack - gap * 0.02));
+    if (this.stepAt >= t + this.slack) return;
     const { moment, want, mix } = this;
     moment.home = this.song === 'home';
     moment.still = !moment.home && !m;
@@ -304,7 +322,7 @@ export class Sound {
       if (v > 0) this.fades[id] = t + AUDIO.layerOut;
       moment.on[id] = t < this.fades[id];
     }
-    while (this.stepAt < t + AUDIO.aheadSec) this.stepAt += this.score.step(this.stepAt, moment);
+    while (this.stepAt < t + this.slack) this.stepAt += this.score.step(this.stepAt, moment);
   }
 
   /** O que a partida pede da música agora. */

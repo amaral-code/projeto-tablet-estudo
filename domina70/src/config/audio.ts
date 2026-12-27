@@ -27,6 +27,7 @@ export const AUDIO = {
   tempo: { home: 108, match: 96, boss: 104, fast: 112 },
   /** Com quanta folga cada nota é marcada: um engasgo menor que isto não se ouve. */
   aheadSec: 0.3,
+  aheadMaxSec: 1,
   /** Segundos para cada camada entrar e sair. */
   layerIn: 0.5,
   layerOut: 2.4,

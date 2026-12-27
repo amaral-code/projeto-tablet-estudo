@@ -160,6 +160,12 @@ test('o som só começa depois do toque, e cada chave cala a sua parte', async (
   await expect.poll(state).toBe('suspended');
   await page.locator('.switch.music').click();
   await expect.poll(state).toBe('running');
+  // Tela de início esquecida: o motor também para, e acorda com o toque.
+  const doze = (on: boolean) => page.evaluate((v) => (window as any).domina.app.sound.doze(v), on);
+  await doze(true);
+  await expect.poll(state).toBe('suspended');
+  await doze(false);
+  await expect.poll(state).toBe('running');
 });
 
 test('vitória e derrota são frases de 3 a 5 segundos, diferentes, e tocam com qualquer uma das duas chaves', async ({ page }) => {

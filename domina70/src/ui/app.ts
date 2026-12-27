@@ -248,6 +248,7 @@ export class App {
     };
     account.onChange = () => this.accounts.refresh();
     this.title.append(this.vista.root, this.face);
+    this.vista.onRest = (on) => this.sound.doze(on);
     this.hud.root.prepend(this.talk.root);
     root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
     this.hud.pauseButton.onclick = () => this.pause();

@@ -33,7 +33,8 @@ describe('separação entre regras e tela', () => {
     sim: ['config'],
     ai: ['config', 'sim'],
     audio: ['config', 'sim'],
-    game: ['config', 'sim', 'ai', 'services'],
+    net: ['config'],
+    game: ['config', 'sim', 'ai', 'services', 'net'],
     render: ['config', 'sim', 'game'],
   };
   for (const [dir, may] of Object.entries(SEES)) {

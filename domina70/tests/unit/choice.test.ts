@@ -12,7 +12,7 @@ import { migrate } from '../../src/services/storage';
 vi.stubGlobal('document', { documentElement: {} });
 
 describe('texto das cartas', () => {
-  for (const lang of ['pt', 'en'] as const) {
+  for (const lang of ['pt', 'en', 'es'] as const) {
     it(`toda relíquia tem nome curto e uma frase só (${lang})`, () => {
       setLang(lang);
       for (const id of RELIC_IDS) {

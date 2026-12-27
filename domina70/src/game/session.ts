@@ -4,6 +4,7 @@ import { BOT_PROFILES, STYLE_IDS, type Difficulty, type StyleId } from '../confi
 import { HERO_IDS, HEROES, isSecret, OUTFITS, type HeroId } from '../config/heroes';
 import { MODES, NEWS, type ModeId } from '../config/modes';
 import { NICKS } from '../config/nicks';
+import type { Seat } from '../net/table';
 import { Rng } from '../sim/rng';
 import { createMatch, step } from '../sim/match';
 import type { Command, EmpireSetup, Match, SimEvent } from '../sim/types';
@@ -38,6 +39,8 @@ export interface Plan {
   mode?: ModeId;
   /** Quantas partidas a pessoa já jogou. Sem isto, tudo está liberado. */
   nth?: number;
+  /** Partida entre pessoas: quem senta em cada lugar. Vazio é do computador. */
+  seats?: readonly (Seat | null)[];
 }
 
 export function planMatch(seed: number, difficulty: Difficulty, me: Loadout | null, mapSeed?: number, mode: ModeId = 'normal'): Plan {
@@ -64,7 +67,7 @@ export class Session {
       {
         mapSeed: plan.mapSeed,
         seed: plan.seed,
-        empires: cast(plan.castSeed, plan.me, plan.empires, plan.castLevel ?? plan.difficulty),
+        empires: plan.seats ? table(plan.castSeed, plan.seats) : cast(plan.castSeed, plan.me, plan.empires, plan.castLevel ?? plan.difficulty),
         choiceSec: plan.choiceSec,
         weapons: plan.me !== null && on('weapons'),
         wheel: plan.me !== null && on('wheel'),
@@ -72,6 +75,8 @@ export class Session {
         rares: on('rares'),
         boss: on('boss'),
         gentle: plan.nth === 0,
+        // Entre pessoas a raridade do personagem não dá bônus.
+        ranks: !plan.seats,
       },
       MODES[plan.mode ?? 'normal'].cfg,
     );
@@ -79,6 +84,7 @@ export class Session {
     this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES[this.styles[e.id]], plan.difficulty, plan.seed) : null));
     this.history = new History(this.match);
     this.names = new Rng(plan.castSeed * 31 + 11).shuffle([...NICKS]).slice(0, this.match.empires.length);
+    if (plan.seats) this.names = called(this.names, plan.seats);
   }
 
   /** Avança o tempo real e devolve a fração do próximo passo, para interpolar. */
@@ -120,6 +126,19 @@ function cast(seed: number, me: Loadout | null, empires: number, difficulty: Dif
     if (me && i === 0) return { civ: 'egito' as const, bot: false, ...me };
     return { civ: 'egito' as const, bot: true, hero: pool[i % pool.length], outfit: rng.int(OUTFITS) };
   });
+}
+
+/** Entre pessoas ninguém é marcado como computador nas regras: todos são tratados igual, inclusive pelos rivais. */
+function table(seed: number, seats: readonly (Seat | null)[]): EmpireSetup[] {
+  const rng = new Rng(seed * 17 + 3);
+  const pool = rng.shuffle(HERO_IDS.filter((h) => !isSecret(h) && !seats.some((s) => s?.hero === h)));
+  return seats.map((s, i) => ({ civ: 'egito' as const, bot: false, hero: s?.hero ?? pool[i], outfit: s?.outfit ?? rng.int(OUTFITS) }));
+}
+/** O apelido escolhido por cada pessoa; os lugares vazios ficam com os sorteados que sobraram. */
+function called(drawn: readonly string[], seats: readonly (Seat | null)[]): string[] {
+  const mine = seats.map((s) => (s ? NICKS[s.nick] : null));
+  const rest = [...drawn, ...NICKS].filter((n) => !mine.includes(n as (typeof NICKS)[number]));
+  return mine.map((n) => n ?? rest.shift()!);
 }
 
 /** Um jeito diferente para cada rival. No fácil ninguém vem com pressa de atacar. */

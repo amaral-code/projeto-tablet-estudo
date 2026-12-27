@@ -26,6 +26,9 @@ npm run check        # tipos + testes do servidor + build
 npm run game && npm run test:e2e   # jogo, coletor e painel juntos no navegador
 npm run local        # tudo na máquina, com a entrada simulada
 
+cd online            # servidor das partidas entre pessoas: leia docs/ONLINE.md antes
+npm run check
+
 cd conta             # conta do jogador: leia docs/CONTA.md antes
 npm run check && npm run game && npm run test:e2e
 ```
@@ -38,12 +41,14 @@ npm run check && npm run game && npm run test:e2e
 | `src/sim/` | regras, passo fixo de 30 Hz, com semente | `config` |
 | `src/ai/` | bots: leem o estado e devolvem o mesmo comando que uma pessoa | `sim`, `config` |
 | `src/game/` | sessão, replay, partida guardada (`snapshot.ts`) e regras da loja | `sim`, `ai`, `config` |
+| `src/net/` | mesa, recados e ligação da partida entre pessoas | `config` |
 | `src/render/` | desenha o estado com Phaser, não decide regra | `sim`, `config` |
 | `src/audio/` | sons, vozes e música gerados por código; só escuta os eventos | `sim`, `config` |
 | `src/ui/` | placar, dicas e telas em HTML | `sim`, `config`, `i18n` |
 | `src/services/` | salvamento, contagem anônima e o contrato dos eventos; anúncios e compras entram na fase 3 | nada |
 | `admin/` | painel privado, coletor e avisos; pacote separado, fora do jogo | só `src/services/events.ts` |
 | `conta/` | servidor da conta do jogador; pacote e banco separados do painel | só `src/services/progress.ts` |
+| `online/` | servidor das partidas entre pessoas; pacote separado, sem banco | só `src/net/table.ts` e `src/config/` |
 | `android/` | casca do APK de teste (Capacitor); o jogo entra pronto, de `dist/` | nada |
 | `tools/` | simulador, medidor e scripts | `sim`, `ai`, `config` |
 
@@ -90,8 +95,10 @@ npm run check && npm run game && npm run test:e2e
 - O analógico é preso (`src/ui/input.ts`): só o toque nele move o herói.
 - Personagem na tela de início e na loja é montado em peças (`heroPart` em `people.ts`); peça animada usa só `transform` e `opacity`. Imagem de item ou pacote fica em `src/render/art/wares.ts`.
 - Salvamento (`domina70`) só muda de versão com migração em `migrate` e teste. Nunca perca o que a pessoa ganhou.
-- Texto visível só em `src/i18n/`, sempre em português do Brasil e inglês.
-- Rival tem apelido (`src/config/nicks.ts`), sorteado pela semente da partida, sem etiqueta BOT: pedido da pessoa dona do jogo em 26/12/2026. A tela inicial continua dizendo que os rivais são do computador; não tire essa linha enquanto não houver partida entre pessoas. Quando houver, quem é pessoa e quem é computador tem de ser distinguível.
+- Texto visível só em `src/i18n/`, sempre em português do Brasil, inglês e espanhol (`tests/unit/lang.test.ts` cobra os três).
+- Rival tem apelido (`src/config/nicks.ts`), sorteado pela semente da partida, sem etiqueta BOT: pedido da pessoa dona do jogo em 26/12/2026. A tela inicial diz que os rivais da partida comum são do computador.
+- Online (`docs/ONLINE.md`): ninguém é marcado como computador durante a partida, a pedido da pessoa dona do jogo (27/12/2026), mas a escolha, a espera e a apresentação dizem que o computador completa as vagas: não tire essas linhas. Nada de contagem falsa de gente nem "fulano entrou" inventado.
+- Entre pessoas a partida nunca para e tudo que muda a regra passa por `Cut` (`src/net/table.ts`). Comando novo entra lá e em `src/game/online.ts`; `tests/unit/online.test.ts` prova que os aparelhos fazem a mesma conta.
 - Arquivo de arte, fonte ou som só entra com origem e licença em `docs/ASSETS.md`.
 - Jogar sem conta é sempre um toque. O e-mail nunca fica legível no servidor, no aparelho nem na contagem. O painel não acessa o banco das contas. Mudou a regra de juntar progresso? Rode `conta/tests/aparelhos.test.ts`.
 - Nenhuma chave no código. O jogo nunca tem tela, link ou código do painel.

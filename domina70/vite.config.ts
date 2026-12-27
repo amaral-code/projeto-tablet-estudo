@@ -1,9 +1,17 @@
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { motor } from './tools/motor.ts';
 
 const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8')) as { version: string };
+
+/** Impressão das regras: entre pessoas, só senta junto quem tem as mesmas. Muda sozinha quando qualquer regra ou número muda. */
+const rules = (() => {
+  const h = createHash('sha256');
+  for (const dir of ['src/sim', 'src/ai', 'src/config', 'src/net', 'src/game']) for (const f of readdirSync(dir).sort()) h.update(f).update(readFileSync(`${dir}/${f}`));
+  return h.digest('hex').slice(0, 10);
+})();
 
 /**
  * Lista do que a página pode carregar e com quem pode falar. Código de fora injetado na página não roda, e nada sai
@@ -11,7 +19,8 @@ const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.
  */
 function guard(mode: string): Plugin {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
-  const origins = [env.VITE_CONTA_URL, env.VITE_COLETOR_URL].filter(Boolean).map((u) => new URL(u).origin);
+  const origins = [env.VITE_CONTA_URL, env.VITE_COLETOR_URL, env.VITE_ONLINE_URL].filter(Boolean).map((u) => new URL(u).origin);
+  if (env.VITE_ONLINE_URL) origins.push(new URL(env.VITE_ONLINE_URL).origin.replace(/^http/, 'ws'));
   const google = env.VITE_CONTA_URL && env.VITE_GOOGLE_CLIENT_ID ? 'https://accounts.google.com/gsi/' : '';
   const rules: Record<string, string[]> = {
     'default-src': ["'none'"],
@@ -39,7 +48,7 @@ export default defineConfig(({ mode }) => ({
   // Caminhos relativos: o mesmo build serve para link, pasta e aplicativo (Capacitor).
   base: './',
   cacheDir: process.env.MOTOR ? 'node_modules/.vite-inteiro' : 'node_modules/.vite',
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __RULES__: JSON.stringify(rules), __APP_VERSION__: JSON.stringify(version) },
   build: {
     target: 'es2022',
     assetsInlineLimit: 0,

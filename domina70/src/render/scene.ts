@@ -295,7 +295,7 @@ export class Stage extends Phaser.Scene {
     this.session = session;
     this.human = human;
     const m = session.match;
-    this.atlas.dress(m.empires);
+    this.atlas.dress(m.empires, Math.max(0, human));
     this.ground = new Ground(this, m, this.looks, ++this.groundId);
     this.ground.detail = this.groundDetail;
     this.scenery.open(m.map.w, m.map.h, m.tide);
@@ -442,7 +442,8 @@ export class Stage extends Phaser.Scene {
 
     // Domar passa em câmera lenta por um instante.
     this.slowLeft = Math.max(0, this.slowLeft - dt);
-    const pace = (this.slowLeft > 0 ? 0.3 : 1) * this.speed;
+    // Entre pessoas o tempo é o mesmo para todos.
+    const pace = s.plan.seats ? 1 : (this.slowLeft > 0 ? 0.3 : 1) * this.speed;
     const alpha = this.running ? s.advance(Math.min(deltaMs / 1000, DRAWING.catchUpSec) * pace, (ev) => this.react(ev)) : 1;
 
     const m = s.match;
@@ -1268,7 +1269,7 @@ export class Stage extends Phaser.Scene {
       .setDepth(depth - 0.01)
       .setVisible(this.onScreen(x, y, 2));
     this.swoosh(u, v, armed, rest, side, size, depth);
-    if (!m.empires[u.owner].bot) return;
+    if (u.owner === this.human) return;
     const show = this.onScreen(x, y, 2);
     this.nicks[u.owner].setPosition(x * CELL, (y - 2.52) * CELL).setVisible(show);
     const { relics } = m.empires[u.owner];

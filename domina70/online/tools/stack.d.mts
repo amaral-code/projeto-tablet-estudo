@@ -1,0 +1,1 @@
+export function startStack(o?: { port?: number; origins?: string; waitMs?: number; limit?: number; noLimits?: boolean; env?: Record<string, string> }): Promise<{ url: string; stop(): Promise<void> }>;

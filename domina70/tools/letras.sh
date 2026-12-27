@@ -1,5 +1,5 @@
 #!/bin/sh
-# Corta as duas letras do jogo para o que ele escreve: português e inglês, com os pesos usados em `style.css`.
+# Corta as duas letras do jogo para o que ele escreve: português e inglês e espanhol, com os pesos usados em `style.css`.
 # Só é preciso rodar de novo se entrar outra língua ou outro peso. Precisa de `pip install fonttools brotli`.
 # O nome, o autor e a licença (SIL OFL 1.1) continuam gravados dentro de cada arquivo.
 set -e

@@ -17,6 +17,7 @@ const SHE: readonly HeroId[] = ['pescadora', 'ferreira', 'cavaleira', 'lenhadora
 /** O nome com o artigo: a Pescadora, o Pirata, the Pirate. Roupa diz que é roupa. */
 export function prizeName({ hero, outfit }: Thing): string {
   if (getLang() === 'pt') return outfit ? `a roupa ${outfitName(hero, outfit)}` : `${SHE.includes(hero) ? 'a' : 'o'} ${heroName(hero)}`;
+  if (getLang() === 'es') return outfit ? `la ropa ${outfitName(hero, outfit)}` : `${SHE.includes(hero) ? 'la' : 'el'} ${heroName(hero)}`;
   return outfit ? `the ${outfitName(hero, outfit)} outfit` : hero === 'ventania' ? heroName(hero) : `the ${heroName(hero)}`;
 }
 /** Quanto falta para levar, em uma frase. */

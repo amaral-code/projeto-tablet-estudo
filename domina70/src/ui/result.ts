@@ -52,7 +52,7 @@ export class ResultScreen {
       .map((o) => `<li class="${o.id === me ? 'me' : ''}">${empireTag(o.id, names[o.id])}<span>${Math.floor((o.cells / m.map.conquerable) * 100)}%</span></li>`)
       .join('');
     const why = out.fall ? fallText(out.fall) : out.won ? '' : lossTip(e);
-    const rematch = out.cause === 'throne' && !out.won;
+    const rematch = out.cause === 'throne' && !out.won && !extra.online;
     const again = el('button', 'cta', t(rematch ? 'rematch' : 'again'));
     again.onclick = () => this.onAgain();
     card.append(

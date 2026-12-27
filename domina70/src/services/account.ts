@@ -96,7 +96,7 @@ export class Account {
     }, WAIT_MS);
   }
 
-  async askCode(mail: string, lang: 'pt' | 'en'): Promise<Result> {
+  async askCode(mail: string, lang: 'pt' | 'en' | 'es'): Promise<Result> {
     const r = await this.call('POST', '/codigo', { mail, lang });
     if (r.status === 204) return { ok: true };
     if (r.status === 400) return { ok: false, why: 'badMail' };

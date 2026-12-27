@@ -7,19 +7,20 @@ import { weaponIdOf, weaponOf, type WeaponId } from '../config/weapons';
 import type { ItemId, RareId } from '../config/items';
 import { COMBOS, RELICS, type ComboId, type RelicId } from '../config/relics';
 import type { SpeciesId } from '../config/species';
-import { getLang, t } from './index';
+import { getLang, t, type Lang } from './index';
 
 /** Nome de cada animal domado, na mesma ordem nas duas línguas. */
 const PETS = {
   pt: ['Faísca', 'Duna', 'Trovão', 'Canela', 'Pipoca', 'Sombra', 'Biscoito', 'Lasca', 'Tâmara', 'Cacau', 'Neblina', 'Sardento', 'Bolota', 'Brisa', 'Trigo', 'Relâmpago'],
   en: ['Spark', 'Dune', 'Thunder', 'Cinnamon', 'Popcorn', 'Shadow', 'Biscuit', 'Flint', 'Date', 'Cocoa', 'Misty', 'Freckles', 'Acorn', 'Breeze', 'Wheat', 'Lightning'],
+  es: ['Chispa', 'Duna', 'Trueno', 'Canela', 'Palomita', 'Sombra', 'Galleta', 'Astilla', 'Dátil', 'Cacao', 'Niebla', 'Pecas', 'Bellota', 'Brisa', 'Trigo', 'Relámpago'],
 };
 export function petName(id: number): string {
   const list = PETS[getLang()];
   return list[(id * 7) % list.length];
 }
 
-const SPECIES_NAMES: Record<'pt' | 'en', Record<SpeciesId, [small: string, giant: string]>> = {
+const SPECIES_NAMES: Record<Lang, Record<SpeciesId, [small: string, giant: string]>> = {
   pt: {
     lobo: ['lobo', 'lobo gigante'],
     escorpiao: ['escorpião', 'escorpião gigante'],
@@ -44,10 +45,23 @@ const SPECIES_NAMES: Record<'pt' | 'en', Record<SpeciesId, [small: string, giant
     geleira: ['Ice Titan', 'Ice Titan'],
     brasa: ['Dragon King', 'Dragon King'],
   },
+  es: {
+    lobo: ['lobo', 'lobo gigante'],
+    escorpiao: ['escorpión', 'escorpión gigante'],
+    urso: ['oso polar', 'oso polar gigante'],
+    aranha: ['araña', 'araña gigante'],
+    dragao: ['dragoncito', 'dragón gigante'],
+    tricera: ['triceratops', 'triceratops gigante'],
+    rex: ['tiranosaurio', 'tiranosaurio'],
+    colosso: ['Coloso de Piedra', 'Coloso de Piedra'],
+    geleira: ['Titán de Hielo', 'Titán de Hielo'],
+    brasa: ['Rey Dragón', 'Rey Dragón'],
+  },
 };
 /** Lugar na disputa: 2º, 2nd. */
 export function placeText(n: number): string {
   if (getLang() === 'pt') return `${n}º lugar`;
+  if (getLang() === 'es') return `${n}.º lugar`;
   return `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'} place`;
 }
 
@@ -60,8 +74,8 @@ interface HeroText {
   /** As três primeiras roupas. A épica e a lendária têm o mesmo estilo, e o mesmo nome, para todo mundo. */
   looks: [string, string?, string?];
 }
-const STYLES = { pt: ['', 'Folha nova', 'Pôr do sol', 'Noite estrelada', 'Ouro real'], en: ['', 'Fresh leaf', 'Sunset', 'Starry night', 'Royal gold'] };
-const HERO_TEXT: Record<'pt' | 'en', Record<HeroId, HeroText>> = {
+const STYLES = { pt: ['', 'Folha nova', 'Pôr do sol', 'Noite estrelada', 'Ouro real'], en: ['', 'Fresh leaf', 'Sunset', 'Starry night', 'Royal gold'], es: ['', 'Hoja nueva', 'Atardecer', 'Noche estrellada', 'Oro real'] };
+const HERO_TEXT: Record<Lang, Record<HeroId, HeroText>> = {
   pt: {
     novato: { name: 'Novato', looks: ['Roupa de novato', 'Aventureiro', 'Cabeça de balde'] },
     lenhadora: { name: 'Lenhadora', looks: ['Flanela vermelha', 'Flanela verde', 'Lenhadora da neve'] },
@@ -100,6 +114,25 @@ const HERO_TEXT: Record<'pt' | 'en', Record<HeroId, HeroText>> = {
     cogumelo: { name: 'Mushroom King', looks: ['Red cap'] },
     robo: { name: 'Old Robot', looks: ['Original tin'] },
   },
+  es: {
+    novato: { name: 'Novato', looks: ['Ropa de novato', 'Aventurero', 'Cabeza de balde'] },
+    lenhadora: { name: 'Leñadora', looks: ['Franela roja', 'Franela verde', 'Leñadora de la nieve'] },
+    gladiador: { name: 'Gladiador', looks: ['Arena', 'Caballero de acero', 'Armadura negra'] },
+    arqueira: { name: 'Arquera', looks: ['Guardia del bosque', 'Cazadora del hielo', 'Sombra morada'] },
+    maga: { name: 'Maga del Hielo', looks: ['Manto azul', 'Bruja de la noche', 'Algodón de azúcar'] },
+    domador: { name: 'Domador', looks: ['Piel de lobo', 'Piel de oso', 'Piel de tigre'] },
+    demolidor: { name: 'Demoledor', looks: ['Casco amarillo', 'Ejército', 'Metalero'] },
+    ventania: { name: 'Ventisca', looks: ['Corredora del mar', 'Ninja roja', 'Ninja de la noche'] },
+    padeiro: { name: 'Panadero', looks: ['Delantal blanco'] },
+    pescadora: { name: 'Pescadora', looks: ['Impermeable'] },
+    carteiro: { name: 'Cartero', looks: ['Uniforme azul'] },
+    ferreira: { name: 'Herrera', looks: ['Delantal de cuero'] },
+    pirata: { name: 'Pirata', looks: ['Camisa a rayas'] },
+    alquimista: { name: 'Alquimista', looks: ['Bata morada'] },
+    cavaleira: { name: 'Caballera', looks: ['Armadura clara'] },
+    cogumelo: { name: 'Rey Hongo', looks: ['Sombrero rojo'] },
+    robo: { name: 'Robot Antiguo', looks: ['Lata original'] },
+  },
 };
 export const heroName = (id: HeroId): string => HERO_TEXT[getLang()][id].name;
 export const outfitName = (id: HeroId, outfit: number): string => HERO_TEXT[getLang()][id].looks[outfit] ?? STYLES[getLang()][outfit];
@@ -107,7 +140,7 @@ export const outfitName = (id: HeroId, outfit: number): string => HERO_TEXT[getL
 /** Uma frase por carta. Os números saem da configuração, para o texto nunca mentir. */
 const pc = (v: number) => Math.round(Math.abs(v) * 100);
 const food = BALANCE.soldier.costFood;
-const RELIC_TEXT: Record<'pt' | 'en', Record<RelicId, [name: string, text: () => string]>> = {
+const RELIC_TEXT: Record<Lang, Record<RelicId, [name: string, text: () => string]>> = {
   pt: {
     corrente: ['Corrente', () => `A cada ${RELICS.corrente.every} golpes, um raio acerta ${RELICS.corrente.jumps} inimigos.`],
     rastro: ['Rastro de fogo', () => 'Sua arrancada deixa fogo no chão.'],
@@ -140,11 +173,27 @@ const RELIC_TEXT: Record<'pt' | 'en', Record<RelicId, [name: string, text: () =>
     colheita: ['Harvest', () => `Get ${RELICS.colheita.extra} extra resource every ${RELICS.colheita.every} gathering hits.`],
     terra: ['Living Land', () => 'On your land, your team runs and heals faster.'],
   },
+  es: {
+    corrente: ['Cadena', () => `Cada ${RELICS.corrente.every} golpes, un rayo alcanza a ${RELICS.corrente.jumps} enemigos.`],
+    rastro: ['Rastro de fuego', () => 'Tu impulso deja fuego en el suelo.'],
+    estouro: ['Soldado bomba', () => 'Tus soldados explotan cuando caen.'],
+    espinhos: ['Espinas', () => 'Quien golpea de cerca también se lastima.'],
+    chance: ['2.ª oportunidad', () => `Al caer, te levantas al instante, cada ${RELICS.chance.everySec} s.`],
+    vampiro: ['Vampiro', () => 'Recuperas vida cuando golpeas.'],
+    furia: ['Furia', () => `Con poca vida, golpeas ${pc(RELICS.furia.mods[0].add)}% más fuerte.`],
+    pressa: ['Prisa', () => `Tu poder vuelve ${pc(RELICS.pressa.mods[0].add)}% más rápido.`],
+    alcateia: ['Manada', () => `Tus animales golpean ${pc(RELICS.alcateia.mods[0].add)}% más fuerte.`],
+    enxame: ['Enjambre', () => `Cada soldado cuesta ${Math.round(food * (1 + RELICS.enxame.mods[0].add))} comidas, no ${food}.`],
+    torre: ['Torre fuerte', () => `Tus torres hacen ${pc(RELICS.torre.mods[0].add)}% más daño.`],
+    marreta: ['Mazo', () => `Rompes construcciones ${pc(RELICS.marreta.mods[0].add)}% más rápido.`],
+    colheita: ['Cosecha', () => `Gana ${RELICS.colheita.extra} recurso extra cada ${RELICS.colheita.every} golpes.`],
+    terra: ['Tierra viva', () => 'En tu tierra, corren y se curan más.'],
+  },
 };
 export const relicName = (id: RelicId): string => RELIC_TEXT[getLang()][id][0];
 export const relicText = (id: RelicId): string => RELIC_TEXT[getLang()][id][1]();
 
-const COMBO_TEXT: Record<'pt' | 'en', Record<ComboId, [name: string, text: string]>> = {
+const COMBO_TEXT: Record<Lang, Record<ComboId, [name: string, text: string]>> = {
   pt: {
     fogos: ['Fogos de artifício', 'Uma explosão acende outra.'],
     cometa: ['Cometa', 'Acertar com o fogo adianta a sua arrancada.'],
@@ -159,11 +208,18 @@ const COMBO_TEXT: Record<'pt' | 'en', Record<ComboId, [name: string, text: strin
     fortaleza: ['Living Fortress', 'Your towers send back part of the damage.'],
     matilha: ['Hungry Pack', 'Your animals also heal when they hit.'],
   },
+  es: {
+    fogos: ['Fuegos artificiales', 'Una explosión enciende otra.'],
+    cometa: ['Cometa', 'Acertar con fuego adelanta tu impulso.'],
+    tempestade: ['Tormenta', `El rayo ahora salta a ${COMBOS.tempestade.jumps}.`],
+    fortaleza: ['Fortaleza viva', 'Tus torres devuelven parte del daño.'],
+    matilha: ['Manada hambrienta', 'Tus animales también se curan golpeando.'],
+  },
 };
 export const comboName = (id: ComboId): string => COMBO_TEXT[getLang()][id][0];
 export const comboText = (id: ComboId): string => COMBO_TEXT[getLang()][id][1];
 
-const POWER_TEXT: Record<'pt' | 'en', Record<PowerId, [name: string, text: string]>> = {
+const POWER_TEXT: Record<Lang, Record<PowerId, [name: string, text: string]>> = {
   pt: {
     lanche: ['Lanche', 'Recupera a sua vida e a do bando.'],
     panelaco: ['Panelaço', 'Bate a panela e joga todo mundo para longe.'],
@@ -314,42 +370,119 @@ const POWER_TEXT: Record<'pt' | 'en', Record<PowerId, [name: string, text: strin
     oficina: ['Workshop', 'Repairs buildings around you and heals your pack.'],
     turbo: ['Turbo', 'You and your pack run much faster.'],
   },
+  es: {
+    lanche: ['Bocadillo', 'Recupera tu vida y la del grupo.'],
+    panelaco: ['Sartenazo', 'Golpea la olla y lanza a todos lejos.'],
+    piquenique: ['Picnic', 'Tu grupo come y golpea más fuerte.'],
+    turma: ['Llamar amigos', 'Llegan 2 soldados nuevos al instante.'],
+    cascadura: ['Cáscara dura', 'Tú y tu grupo reciben menos daño.'],
+    machadada: ['Hachazo', 'Corta todo lo que está alrededor de una vez.'],
+    tora: ['Tronco rodante', 'Un tronco golpea y empuja a quien está cerca.'],
+    casca: ['Corteza', 'Tú y tu grupo reciben menos daño.'],
+    mutirao: ['Trabajo en equipo', 'Repara las construcciones cercanas y cura al grupo.'],
+    trilha: ['Sendero abierto', 'Tú y tu grupo corren más.'],
+    giro: ['Giro de espada', 'Golpea a todos los enemigos alrededor.'],
+    grito: ['Grito de guerra', 'Tu grupo golpea más fuerte.'],
+    muralha: ['Muro de escudos', 'Tú y tu grupo reciben menos daño.'],
+    terremoto: ['Terremoto', 'Agrieta construcciones y atrapa a quien está cerca.'],
+    investida: ['Embestida', 'Una carrera corta y muy rápida.'],
+    flechas: ['Lluvia de flechas', 'Alcanza a 8 enemigos de lejos.'],
+    flechona: ['Megaflecha', 'Una flecha enorme al enemigo más cercano.'],
+    flechafogo: ['Flechas de fuego', 'Deja fuego bajo 4 enemigos.'],
+    armadilha: ['Trampas', 'Atrapa en el suelo a quien está alrededor.'],
+    passoleve: ['Paso ligero', 'Tú y tu grupo corren más.'],
+    nevasca: ['Soplo helado', 'Congela por 3 segundos a quien está cerca.'],
+    cometa: ['Cometa de hielo', 'Tres cometas caen en los enemigos más cercanos.'],
+    bolha: ['Burbuja', 'Tú y tu grupo reciben menos daño.'],
+    fogofrio: ['Fuego frío', 'Un anillo de fuego nace a tu alrededor.'],
+    aurora: ['Aurora', 'La luz los cura a ti y a tu grupo.'],
+    amizade: ['Amistad', 'El animal más cercano se calma al instante.'],
+    uivo: ['Aullido', 'Tu grupo golpea más fuerte.'],
+    mel: ['Tarro de miel', 'Los cura a ti y a tu grupo.'],
+    manada: ['Estampida', 'Los animales atropellan y empujan a quien está cerca.'],
+    faro: ['Olfato', 'Tú y tu grupo corren más.'],
+    bomba: ['Bomba', 'Revienta muralla, torre y casa.'],
+    rojao: ['Cohetes', 'Tres cohetes caen en los enemigos más cercanos.'],
+    polvora: ['Pólvora', 'Un anillo de fuego nace a tu alrededor.'],
+    reforma: ['Reforma', 'Repara las construcciones cercanas y cura al grupo.'],
+    estouro: ['Estallido', 'Lanza a todos lejos y agrieta construcciones.'],
+    vento: ['Viento a favor', 'Tú y tu grupo corren mucho más.'],
+    redemoinho: ['Remolino', 'Atrae a los enemigos y los lastima.'],
+    rajada: ['Ráfaga', 'El viento lanza a todos lejos.'],
+    folhas: ['Hojas al viento', 'Recolecta todo lo que está alrededor.'],
+    brisa: ['Brisa buena', 'Los cura a ti y a tu grupo.'],
+    fornada: ['Hornada', 'Pan caliente: tu grupo golpea más fuerte.'],
+    farinha: ['Nube de harina', 'Nadie alrededor se mueve por un instante.'],
+    bolo: ['Pastel de fiesta', 'Los cura a ti y a tu grupo.'],
+    rede: ['Red de pesca', 'Atrapa en el suelo a quien está alrededor.'],
+    mare: ['Marea alta', 'Una ola empuja a quien está cerca.'],
+    peixada: ['Guiso de pescado', 'Los cura a ti y a tu grupo.'],
+    entrega: ['Entrega rápida', 'Tú y tu grupo corren mucho más.'],
+    cartas: ['Lluvia de cartas', 'Alcanza a 5 enemigos de lejos.'],
+    encomenda: ['Paquete', 'Llegan 2 soldados nuevos al instante.'],
+    bigorna: ['Yunque', 'Lastima alrededor y agrieta construcciones.'],
+    brasas: ['Brasas', 'Un anillo de fuego nace a tu alrededor.'],
+    remendo: ['Remiendo', 'Repara las construcciones cercanas y cura al grupo.'],
+    canhao: ['Cañonazo', 'Dos balas caen en los enemigos más cercanos.'],
+    gancho: ['Gancho', 'Atrae a los enemigos y los lastima.'],
+    tripulacao: ['Tripulación', 'Llegan 3 soldados nuevos al instante.'],
+    frasco: ['Frasco caliente', 'Un anillo de fuego nace a tu alrededor.'],
+    gelatina: ['Gelatina', 'Pega al suelo a quien está alrededor.'],
+    elixir: ['Elixir', 'Cura mucho a ti y a tu grupo.'],
+    fumaca: ['Humo', 'Tú y tu grupo reciben menos daño.'],
+    carga: ['Carga', 'Tú y tu grupo corren mucho más.'],
+    escudao: ['Gran escudo', 'Tú y tu grupo reciben menos daño.'],
+    lanca: ['Lanza giratoria', 'Lastima y empuja a quien está cerca.'],
+    estandarte: ['Estandarte', 'Tu grupo golpea más fuerte.'],
+    esporos: ['Esporas', 'Una nube duerme a todos alrededor.'],
+    brotos: ['Brotes', 'Brotan 3 soldados nuevos del suelo.'],
+    jardim: ['Jardín', 'Cura mucho a ti y a tu grupo.'],
+    raiz: ['Raíz hambrienta', 'Recolecta todo lo que está alrededor.'],
+    pulo: ['Salto de hongo', 'Lastima y lanza lejos a quien está cerca.'],
+    laser: ['Rayo láser', 'Cuatro rayos caen en los enemigos más cercanos.'],
+    ima: ['Imán', 'Atrae a los enemigos y los lastima.'],
+    blindagem: ['Blindaje', 'Tú y tu grupo reciben menos daño.'],
+    oficina: ['Taller', 'Repara las construcciones cercanas y cura al grupo.'],
+    turbo: ['Turbo', 'Tú y tu grupo corren mucho más.'],
+  },
 };
 export const powerName = (id: PowerId): string => POWER_TEXT[getLang()][id][0];
 export const powerText = (id: PowerId): string => POWER_TEXT[getLang()][id][1];
 
 /** Nome da arma de cada herói. O que ela faz sai dos números da configuração. */
-const WEAPON_NAME: Record<'pt' | 'en', Record<WeaponId, string>> = {
+const WEAPON_NAME: Record<Lang, Record<WeaponId, string>> = {
   pt: { novato: 'Frigideira gigante', lenhadora: 'Machado de duas luas', gladiador: 'Espadão do trovão', arqueira: 'Arco de cristal', maga: 'Cajado da aurora', domador: 'Clava de osso', demolidor: 'Marreta meteoro', ventania: 'Lança-pipa' },
   en: { novato: 'Giant Frying Pan', lenhadora: 'Twin Moon Axe', gladiador: 'Thunder Blade', arqueira: 'Crystal Bow', maga: 'Aurora Staff', domador: 'Bone Club', demolidor: 'Meteor Hammer', ventania: 'Kite Lance' },
+  es: { novato: 'Sartén gigante', lenhadora: 'Hacha de dos lunas', gladiador: 'Espadón del trueno', arqueira: 'Arco de cristal', maga: 'Báculo de la aurora', domador: 'Garrote de hueso', demolidor: 'Mazo meteoro', ventania: 'Lanza cometa' },
 };
 export const weaponName = (id: HeroId): string => WEAPON_NAME[getLang()][weaponIdOf(id)];
 /** Uma linha por bônus: "Você bate 25% mais forte". */
 export function weaponPerks(id: HeroId): string[] {
-  const pt = getLang() === 'pt';
+  const say = (pt: string, en: string, es: string) => ({ pt, en, es })[getLang()];
   const out = weaponOf(id).mods.map((k) => {
     const v = pc(k.add);
-    if (k.stat === 'cooldown') return pt ? `Poderes ${v}% mais rápidos` : `Powers ${v}% faster`;
-    if (k.stat === 'speed') return pt ? `Você anda ${v}% mais rápido` : `You move ${v}% faster`;
-    if (k.site) return pt ? `+${v}% contra construções` : `+${v}% against buildings`;
-    if (k.who === 'band') return pt ? `+${v}% na força do bando` : `+${v}% pack strength`;
-    if (k.who === 'beast') return pt ? `+${v}% na força dos animais` : `+${v}% animal strength`;
-    return pt ? `+${v}% na sua força` : `+${v}% to your strength`;
+    if (k.stat === 'cooldown') return say(`Poderes ${v}% mais rápidos`, `Powers ${v}% faster`, `Poderes ${v}% más rápidos`);
+    if (k.stat === 'speed') return say(`Você anda ${v}% mais rápido`, `You move ${v}% faster`, `Caminas ${v}% más rápido`);
+    if (k.site) return say(`+${v}% contra construções`, `+${v}% against buildings`, `+${v}% contra construcciones`);
+    if (k.who === 'band') return say(`+${v}% na força do bando`, `+${v}% pack strength`, `+${v}% de fuerza del grupo`);
+    if (k.who === 'beast') return say(`+${v}% na força dos animais`, `+${v}% animal strength`, `+${v}% de fuerza de los animales`);
+    return say(`+${v}% na sua força`, `+${v}% to your strength`, `+${v}% de tu fuerza`);
   });
-  out.unshift(pt ? 'O golpe acerta quem está em volta' : 'Hits strike everyone around');
+  out.unshift(say('O golpe acerta quem está em volta', 'Hits strike everyone around', 'El golpe alcanza a quien está alrededor'));
   const every = weaponOf(id).gatherEvery;
-  if (every) out.push(pt ? `+1 recurso a cada ${every} coletas` : `+1 resource every ${every} gathers`);
+  if (every) out.push(say(`+1 recurso a cada ${every} coletas`, `+1 resource every ${every} gathers`, `+1 recurso cada ${every} recolecciones`));
   return out;
 }
 
-const DISASTER_NAME: Record<'pt' | 'en', Record<DisasterId, string>> = {
+const DISASTER_NAME: Record<Lang, Record<DisasterId, string>> = {
   pt: { tsunami: 'Tsunami', meteoros: 'Chuva de meteoros', tornado: 'Tornado', nevasca: 'Nevasca' },
   en: { tsunami: 'Tsunami', meteoros: 'Meteor shower', tornado: 'Tornado', nevasca: 'Blizzard' },
+  es: { tsunami: 'Tsunami', meteoros: 'Lluvia de meteoros', tornado: 'Tornado', nevasca: 'Tormenta de nieve' },
 };
 export const disasterName = (id: DisasterId): string => DISASTER_NAME[getLang()][id];
 
 /** Prêmios da roda: nome curto e o que entrega. Os números vêm da configuração da partida (na rápida são menores). */
-const PRIZE_TEXT = (W: Balance['wheel']): Record<'pt' | 'en', Record<PrizeId, [string, string]>> => ({
+const PRIZE_TEXT = (W: Balance['wheel']): Record<Lang, Record<PrizeId, [string, string]>> => ({
   pt: {
     tropa: ['Reforço', `${W.soldiers} ajudantes chegam do seu lado`],
     carga: ['Carga', `+${W.goods} de madeira, pedra e comida`],
@@ -370,18 +503,29 @@ const PRIZE_TEXT = (W: Balance['wheel']): Record<'pt' | 'en', Record<PrizeId, [s
     postos: ['Free posts', `Your next ${W.posts} posts cost nothing`],
     gigante: ['T-Rex!', 'A giant dinosaur now fights for you'],
   },
+  es: {
+    tropa: ['Refuerzo', `${W.soldiers} ayudantes llegan a tu lado`],
+    carga: ['Carga', `+${W.goods} de madera, piedra y comida`],
+    moedas: ['Monedas', `+${W.coin} monedas`],
+    cura: ['Cura total', 'Tú, tu grupo, la casa y la muralla quedan como nuevos'],
+    escudo: ['Escudo', `Tú y tu grupo reciben mucho menos daño por ${W.shieldSec} segundos`],
+    poder: ['Poder nuevo', 'Un poder que te faltaba, listo para usar'],
+    postos: ['Puestos gratis', `Los próximos ${W.posts} puestos no cuestan nada`],
+    gigante: ['¡T-Rex!', 'Un dinosaurio gigante ahora pelea por ti'],
+  },
 });
 export const prizeName = (id: PrizeId): string => PRIZE_TEXT(BALANCE.wheel)[getLang()][id][0];
 export const prizeText = (id: PrizeId, cfg: Balance['wheel']): string => PRIZE_TEXT(cfg)[getLang()][id][1];
 
-const RARITY_NAME: Record<'pt' | 'en', Record<Rarity, string>> = {
+const RARITY_NAME: Record<Lang, Record<Rarity, string>> = {
   pt: { comum: 'Comum', incomum: 'Incomum', raro: 'Raro', epico: 'Épico', lendario: 'Lendário' },
   en: { comum: 'Common', incomum: 'Uncommon', raro: 'Rare', epico: 'Epic', lendario: 'Legendary' },
+  es: { comum: 'Común', incomum: 'Poco común', raro: 'Raro', epico: 'Épico', lendario: 'Legendario' },
 };
 export const rarityName = (id: Rarity): string => RARITY_NAME[getLang()][id];
 
 /** Consumíveis: o nome e o que fazem, com o número da configuração da partida. */
-const ITEM_TEXT = (I: Balance['items']): Record<'pt' | 'en', Record<ItemId, [name: string, text: string]>> => ({
+const ITEM_TEXT = (I: Balance['items']): Record<Lang, Record<ItemId, [name: string, text: string]>> => ({
   pt: {
     pocao: ['Poção de vida', `Cura ${pc(I.heal)}% da vida, sua e do bando`],
     tonico: ['Tônico de força', `Você e o bando batem mais forte por ${I.rallySec} s`],
@@ -398,12 +542,20 @@ const ITEM_TEXT = (I: Balance['items']): Record<'pt' | 'en', Record<ItemId, [nam
     corneta: ['Horn', `${I.soldiers} soldiers show up at once`],
     isca: ['Magic bait', 'The nearest animal becomes your friend'],
   },
+  es: {
+    pocao: ['Poción de vida', `Cura ${pc(I.heal)}% de la vida, tuya y del grupo`],
+    tonico: ['Tónico de fuerza', `Tú y tu grupo golpean más fuerte por ${I.rallySec} s`],
+    bolha: ['Burbuja protectora', `Tú y tu grupo reciben menos daño por ${I.shieldSec} s`],
+    cesta: ['Canasta llena', `+${I.goods} de madera, piedra y comida`],
+    corneta: ['Corneta', `Llegan ${I.soldiers} soldados al instante`],
+    isca: ['Carnada mágica', 'El animal más cercano se hace tu amigo'],
+  },
 });
 export const itemName = (id: ItemId): string => ITEM_TEXT(BALANCE.items)[getLang()][id][0];
 export const itemText = (id: ItemId, cfg: Balance['items'] = BALANCE.items): string => ITEM_TEXT(cfg)[getLang()][id][1];
 
 const R = BALANCE.rares;
-const RARE_TEXT: Record<'pt' | 'en', Record<RareId, [name: string, text: string]>> = {
+const RARE_TEXT: Record<Lang, Record<RareId, [name: string, text: string]>> = {
   pt: {
     coroa: ['Coroa do gigante', `Você e o bando batem ${pc(R.might)}% mais forte por ${R.mightSec} s`],
     asas: ['Botas de vento', `Você e o bando correm mais por ${R.hasteSec} s`],
@@ -418,12 +570,19 @@ const RARE_TEXT: Record<'pt' | 'en', Record<RareId, [name: string, text: string]
     totem: ['Storm totem', 'Pick a disaster and where it strikes'],
     ovo: ['Rare egg', 'A new animal hatches and fights for you'],
   },
+  es: {
+    coroa: ['Corona del gigante', `Tú y tu grupo golpean ${pc(R.might)}% más fuerte por ${R.mightSec} s`],
+    asas: ['Botas de viento', `Tú y tu grupo corren más por ${R.hasteSec} s`],
+    coracao: ['Corazón de cristal', 'Vida llena y un escudo para todo el equipo'],
+    totem: ['Tótem de la tormenta', 'Elige un desastre y dónde cae'],
+    ovo: ['Huevo raro', 'Nace un animal que pelea por ti'],
+  },
 };
 export const rareName = (id: RareId): string => RARE_TEXT[getLang()][id][0];
 export const rareText = (id: RareId): string => RARE_TEXT[getLang()][id][1];
 
 /** O jeito de cada rival numa palavra, e o que ele diz quando vem para cima da pessoa, em até três. */
-const WAYS: Record<'pt' | 'en', Record<StyleId, [name: string, shout: string]>> = {
+const WAYS: Record<Lang, Record<StyleId, [name: string, shout: string]>> = {
   pt: {
     terras: ['Conquista', 'Quero essa terra!'],
     fortaleza: ['Fortaleza', 'Minha vez!'],
@@ -441,6 +600,15 @@ const WAYS: Record<'pt' | 'en', Record<StyleId, [name: string, shout: string]>> 
     emboscada: ['Ambush', 'Got you!'],
     vinganca: ['Revenge', 'Payback time!'],
     ilhas: ['Islands', 'Land ahead!'],
+  },
+  es: {
+    terras: ['Conquista', '¡Quiero esa tierra!'],
+    fortaleza: ['Fortaleza', '¡Mi turno!'],
+    bichos: ['Animales', '¡Vamos, fieras!'],
+    ataque: ['Ataque', '¡Allá voy!'],
+    emboscada: ['Emboscada', '¡Te atrapé!'],
+    vinganca: ['Venganza', '¡La revancha!'],
+    ilhas: ['Islas', '¡Tierra a la vista!'],
   },
 };
 export const styleName = (id: StyleId): string => WAYS[getLang()][id][0];

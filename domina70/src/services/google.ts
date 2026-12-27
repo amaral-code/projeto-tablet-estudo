@@ -31,8 +31,8 @@ function load(): Promise<GoogleId> {
   return loading;
 }
 
-export async function googleButton(box: HTMLElement, clientId: string, lang: 'pt' | 'en', done: (credential: string) => void): Promise<void> {
+export async function googleButton(box: HTMLElement, clientId: string, lang: 'pt' | 'en' | 'es', done: (credential: string) => void): Promise<void> {
   const id = await load();
   id.initialize({ client_id: clientId, ux_mode: 'popup', callback: (r) => r.credential && done(r.credential) });
-  id.renderButton(box, { type: 'standard', theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', logo_alignment: 'center', width: Math.min(320, Math.max(220, box.clientWidth)), locale: lang === 'pt' ? 'pt-BR' : 'en' });
+  id.renderButton(box, { type: 'standard', theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', logo_alignment: 'center', width: Math.min(320, Math.max(220, box.clientWidth)), locale: lang === 'pt' ? 'pt-BR' : lang });
 }

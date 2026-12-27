@@ -164,9 +164,10 @@ test('pausar para o relógio e continuar volta', async ({ page }) => {
 });
 
 test('troca de idioma na tela inicial', async ({ page }) => {
-  await expect(page.locator('.play')).toHaveText('Jogar');
+  await expect(page.locator('.play b')).toHaveText('Jogar');
   await page.locator('.flip').click();
-  await expect(page.locator('.play')).toHaveText('Play');
+  await page.locator('.langs [lang=en]').click();
+  await expect(page.locator('.play b')).toHaveText('Play');
 });
 
 test('a tela não treme: câmera parada com o herói parado, mesmo com tremor pedido', async ({ page }) => {
@@ -243,7 +244,7 @@ test('fechar o jogo à força no meio da partida e continuar de onde parou', asy
   await page.close();
   const again = await context.newPage();
   await again.goto('/?teste');
-  await expect(again.locator('.go-on')).toHaveText('Continuar partida');
+  await expect(again.locator('.go-on b')).toHaveText('Continuar partida');
   await again.locator('.go-on').dispatchEvent('click');
   await expect(again.locator('.hud.on')).toBeVisible();
   const now = await tickOf(again);
@@ -270,7 +271,7 @@ test('sair pede confirmação, diz o que se perde e paga o que já foi jogado', 
   await page.locator('.pause').click();
   await page.locator('.quit').click();
   await page.locator('.give-up').click();
-  await expect(page.locator('.play')).toHaveText('Jogar');
+  await expect(page.locator('.play b')).toHaveText('Jogar');
   expect(await saved(page)).toBeNull();
   const gold = await page.evaluate(() => JSON.parse(localStorage.getItem('domina70')!).gold);
   expect(gold).toBeGreaterThan(5);
@@ -339,7 +340,8 @@ test('trocar de idioma e voltar da loja não refaz a partida preparada; a loja a
   const world = () => page.evaluate(() => ((window as any).same ??= (window as any).domina.app.next) === (window as any).domina.app.next);
   expect(await world()).toBe(true);
   await page.locator('.flip').click();
-  await expect(page.locator('.title .play')).toHaveText('Play');
+  await page.locator('.langs [lang=en]').click();
+  await expect(page.locator('.title .play b')).toHaveText('Play');
   await page.locator('.open-shop').click();
   await page.locator('.shop .back').click();
   await expect(page.locator('.title.on')).toBeVisible();

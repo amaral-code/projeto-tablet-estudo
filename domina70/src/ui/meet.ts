@@ -58,13 +58,13 @@ export class MeetScreen {
     const face = (i: number) => {
       const look = EMPIRE_LOOKS[i];
       const mine = i === me;
-      return `<li class="${mine ? 'me' : ''}" style="--c:${look.color};--d:${look.dark};--l:${look.light};--i:${i}"><i>${symbolSvg(look.symbol)}</i>${portraitTag(empires[i].hero, empires[i].outfit, i)}<b>${mine ? t('you') : session.names[i]}</b><small>${heroName(empires[i].hero)}</small>${mine ? '' : `<span class="way">${styleName(session.styles[i])}</span>`}</li>`;
+      return `<li class="${mine ? 'me' : ''}" style="--c:${look.color};--d:${look.dark};--l:${look.light};--i:${i}"><i>${symbolSvg(look.symbol)}</i>${portraitTag(empires[i].hero, empires[i].outfit, i)}<b>${mine ? t('you') : session.names[i]}</b><small>${heroName(empires[i].hero)}</small>${mine || session.plan.seats ? '' : `<span class="way">${styleName(session.styles[i])}</span>`}</li>`;
     };
     const rivals = empires.filter((e) => e.id !== me).map((e) => face(e.id));
     const level = levelName(session.plan.difficulty);
     const say = shift ? t(shift === 'up' ? 'levelUp' : 'levelDown', { level: level.toLowerCase() }) : t('levelLine', { level: level.toLowerCase() });
     this.root.innerHTML = `<ul class="mine">${face(me)}</ul><h2>${t('meetVs')}</h2><ul class="foes">${rivals.join('')}</ul>
-      <footer>${news ? `<p class="news"><b>${t('newsNow')}</b>${news}</p>` : ''}<p>${t('goalLine', { goal: BALANCE.match.winShare * 100 })}<small>${t('rivals', { n: rivals.length })}</small><small class="level">${say}</small></p><span class="bar"><i style="animation-duration:${MEET_SEC}s"></i></span><em>${t('meetTap')}</em></footer>`;
+      <footer>${news ? `<p class="news"><b>${t('newsNow')}</b>${news}</p>` : ''}<p>${t('goalLine', { goal: BALANCE.match.winShare * 100 })}${session.plan.seats ? `<small>${t('netRivals')}</small>` : `<small>${t('rivals', { n: rivals.length })}</small><small class="level">${say}</small>`}</p><span class="bar"><i style="animation-duration:${MEET_SEC}s"></i></span><em>${t(session.plan.seats ? 'netSoon' : 'meetTap')}</em></footer>`;
     this.gallery.hang(this.root);
     this.root.classList.add('on');
     clearTimeout(this.timer);

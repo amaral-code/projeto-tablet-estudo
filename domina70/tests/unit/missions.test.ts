@@ -153,8 +153,8 @@ describe('missões', () => {
     expect(done).toBeGreaterThan(45);
   });
 
-  it('toda missão tem texto nas duas línguas, certo para uma coisa e para várias', () => {
-    for (const lang of ['pt', 'en'] as const) {
+  it('toda missão tem texto nas três línguas, certo para uma coisa e para várias', () => {
+    for (const lang of ['pt', 'en', 'es'] as const) {
       setLang(lang);
       for (const [id, { steps }] of Object.entries(MISSIONS) as [MissionId, (typeof MISSIONS)[MissionId]][]) {
         for (const [goal] of steps) {

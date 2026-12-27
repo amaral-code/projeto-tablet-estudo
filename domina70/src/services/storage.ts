@@ -1,4 +1,6 @@
 import { LEVELS, type Difficulty } from '../config/bots';
+import { REGIONS, type RegionId } from '../config/net';
+import { NICKS } from '../config/nicks';
 import { QUALITY_IDS, type QualityId } from '../config/quality';
 import { cleanItems, MAX_COUNT, MAX_PIECES, PIECE } from './progress';
 
@@ -9,7 +11,7 @@ export interface SaveData {
   matches: number;
   wins: number;
   best: number;
-  lang: 'pt' | 'en' | null;
+  lang: 'pt' | 'en' | 'es' | null;
   /** Tremor da tela. Nasce desligado; o salvamento antigo, que vinha ligado, é ignorado. */
   shake: boolean;
   /** Balanço da construção que apanha. */
@@ -39,6 +41,9 @@ export interface SaveData {
   /** Nível dos rivais escolhido nas opções. No automático vale `form`: o nível de agora e a sequência, positiva de vitórias e negativa de derrotas. */
   rivals: Difficulty | 'auto';
   form: { at: Difficulty; run: number };
+  /** Partida entre pessoas: a fila escolhida (nula: a mais rápida) e o número do apelido (-1: ainda não sorteado). */
+  region: RegionId | null;
+  nick: number;
 }
 
 export interface MissionState {
@@ -72,6 +77,7 @@ const EMPTY: SaveData = {
   v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, items: {},
   music: true, sound: true, vibrate: true, auto: true, steer: null, seen: [], missions: { next: 0, open: [] },
   rivals: 'auto', form: { at: 'normal', run: 0 },
+  region: null, nick: -1,
 };
 
 function cleanMissions(raw: unknown, count: (v: unknown) => number): SaveData['missions'] {
@@ -96,7 +102,7 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     matches: count(raw.matches),
     wins: count(raw.wins),
     best: Math.min(1, Math.max(0, Number(raw.best) || 0)),
-    lang: raw.lang === 'pt' || raw.lang === 'en' ? raw.lang : null,
+    lang: raw.lang === 'pt' || raw.lang === 'en' || raw.lang === 'es' ? raw.lang : null,
     shake: raw.shake === true && Number(raw.v) >= 2,
     jolt: raw.jolt !== false,
     quality: QUALITY_IDS.find((q) => q === raw.quality) ?? 'auto',
@@ -115,6 +121,8 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     missions: cleanMissions(raw.missions, count),
     rivals: LEVELS.find((l) => l === raw.rivals) ?? 'auto',
     form: { at: LEVELS.find((l) => l === raw.form?.at) ?? 'normal', run: Math.max(-9, Math.min(9, Math.trunc(Number(raw.form?.run)) || 0)) },
+    region: REGIONS.find((r) => r === raw.region) ?? null,
+    nick: Number.isInteger(raw.nick) && raw.nick! >= 0 && raw.nick! < NICKS.length ? raw.nick! : -1,
   };
 }
 

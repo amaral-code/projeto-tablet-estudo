@@ -229,7 +229,7 @@ for (const [what, spoil] of [
   }, spoil);
   await page.reload();
   await expect(page.locator('.title.on .notice')).toBeVisible();
-  await expect(page.locator('.play')).toHaveText('Jogar');
+  await expect(page.locator('.play b')).toHaveText('Jogar');
   (page as any).errors.length = 0;
   await page.locator('.play').dispatchEvent('click');
   await expect.poll(() => tick(page), { timeout: 10_000 }).toBeGreaterThan(5);

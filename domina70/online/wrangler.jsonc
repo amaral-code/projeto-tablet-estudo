@@ -1,0 +1,26 @@
+// Servidor das partidas entre pessoas. Não tem banco: não guarda nome, comando, IP nem partida. Leia docs/ONLINE.md antes.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "terraboom-online",
+  "main": "server/online.ts",
+  "compatibility_date": "2026-12-01",
+  "preview_urls": false,
+  // Registro desligado de propósito: ele guardaria o IP de quem joga.
+  "observability": { "enabled": false },
+  "env": {
+    "teste": {
+      "workers_dev": true,
+      "vars": { "ORIGINS": "http://localhost:5173,https://localhost", "FREIO": "1" },
+      "durable_objects": { "bindings": [{ "name": "QUEUE", "class_name": "Queue" }, { "name": "ROOM", "class_name": "Room" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Queue", "Room"] }],
+      "ratelimits": [{ "name": "LIMIT", "namespace_id": "8201", "simple": { "limit": 40, "period": 60 } }]
+    },
+    "producao": {
+      "workers_dev": true,
+      "vars": { "ORIGINS": "https://localhost,capacitor://localhost", "FREIO": "1" },
+      "durable_objects": { "bindings": [{ "name": "QUEUE", "class_name": "Queue" }, { "name": "ROOM", "class_name": "Room" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Queue", "Room"] }],
+      "ratelimits": [{ "name": "LIMIT", "namespace_id": "8202", "simple": { "limit": 40, "period": 60 } }]
+    }
+  }
+}

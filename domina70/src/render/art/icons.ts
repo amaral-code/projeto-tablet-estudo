@@ -12,7 +12,7 @@ import { STORM_ICONS, type StormIconId } from './stormIcons';
 export type IconId =
   | 'wood' | 'stone' | 'food' | 'coin' | 'soldier' | 'wolf' | 'hammer' | 'heart' | 'crown' | 'tower' | 'skull' | 'clock'
   | 'axe' | 'sword' | 'bow' | 'house' | 'wall' | 'door' | 'goal'
-  | 'mail' | 'gear' | 'person' | 'share'
+  | 'mail' | 'gear' | 'person' | 'share' | 'globe'
   | 'dash' | 'saddle' | 'bed' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve' | 'elite'
   | PowerIconId
   | RelicIconId
@@ -28,6 +28,12 @@ export const ICONS: Record<IconId, Part[]> = {
   ...POWER_ICONS,
   ...STORM_ICONS,
   ...ITEM_ICONS,
+  // Planeta com duas terras.
+  globe: [
+    ['#3FA9F5', 'M12 2C17.6 2 22 6.4 22 12 22 17.6 17.6 22 12 22 6.4 22 2 17.6 2 12 2 6.4 6.4 2 12 2Z'],
+    ['#5CC46A', 'M8.6 3.6C11.6 3.4 13.4 5 12.6 7 11.8 8.8 9.4 8.6 9 10.6 8.7 12.2 6.6 12.8 5 11.8 3.6 11 3.2 9.6 3.6 8.4 4.6 6 6.4 4.4 8.6 3.6Z', 1.2],
+    ['#5CC46A', 'M14.4 11C16.8 10 19.6 11 20.6 12.8 20.4 15.8 18.6 18.4 16.2 19.6 14 19 14.4 17 13.4 15.6 12.4 14 12.6 11.8 14.4 11Z', 1.2],
+  ],
   // Bota correndo, com riscos de vento.
   dash: [
     ['#2A1636', 'M1.6 8.2 6 8.2M1 12.4 5 12.4M2.2 16.6 6 16.6', 1.7],

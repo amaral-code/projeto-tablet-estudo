@@ -11,6 +11,16 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Online, espanhol e início novo (27/12/2026, versão 0.14.0)
+
+- **O servidor só repassa comandos.** A regra já era exata e igual em todo aparelho; mandar o mapa inteiro custaria muito mais e pediria servidor pago. Detalhes em `ONLINE.md`.
+- **Vaga vazia é do computador, dito na tela uma vez por etapa, sem marcar quem.** O pedido era "sem a pessoa saber"; ficou o meio-termo que não engana: o apelido não entrega ninguém, e o jogo não afirma que todos são gente.
+- **Quatro lugares e partida rápida.** Com pouca gente, mesa pequena enche antes e a espera é curta.
+- **Sem servidor configurado o botão some.** No link de teste a tela diz que os servidores ainda não foram ligados.
+- **Raridade, arma, roda e mochila ficam fora.** Nada comprado decide partida entre pessoas.
+- **Espanhol neutro da América Latina.** O botão de idioma abre a lista dos três. O "¿" sai na letra dos textos, porque na dos títulos ele vem espelhado.
+- **Início por modos.** O botão largo é o melhor passo de agora: continuar a guardada, a primeira partida (que ensina) ou, depois dela, Online.
+
 ## Versão 0.13.0: mapas mais bonitos e herói que anda com as pernas (27/12/2026)
 
 - **O herói tem um passo de 8 quadros.** As pernas se revezam, o joelho dobra, o braço livre e a capa acompanham. A mão da ferramenta fica firme, para o machado não sacudir. O desenho dele é o mesmo. Rival usa 4 quadros; soldado e mercador, 2 e a pose parada. Na qualidade baixa os rivais ficam sem passo, para não gastar memória.

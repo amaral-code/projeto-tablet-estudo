@@ -213,7 +213,7 @@ async function askCode(env: Env, body: Record<string, unknown>, now: number, ans
   const max = Math.ceil(Number(env.MAX_MAILS_DAY) * (has ? 1 : NEW_SHARE));
   // Só conta o que vai mesmo sair: passado o teto, a soma para e a parte guardada continua lá.
   const n = await env.DB.prepare('INSERT INTO mails SELECT ?1, 1 WHERE ?2 > 0 ON CONFLICT DO UPDATE SET n = n + 1 WHERE n < ?2 RETURNING n').bind(day, max).first<number>('n');
-  if (n !== null && (await sendCode(env, mail, code, body.lang === 'en' ? 'en' : 'pt'))) return answer(204);
+  if (n !== null && (await sendCode(env, mail, code, body.lang === 'en' || body.lang === 'es' ? body.lang : 'pt'))) return answer(204);
   // Não saiu: a pessoa pode tentar de novo já, e o código que ninguém recebeu não vale.
   await env.DB.prepare('UPDATE codes SET expires = 0, last = 0 WHERE who = ?').bind(who).run();
   return answer(502);

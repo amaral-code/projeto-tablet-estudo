@@ -1,0 +1,22 @@
+{
+  "name": "terraboom-online",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Servidor das partidas entre pessoas: junta gente por região e repassa os comandos. Não guarda nada.",
+  "scripts": {
+    "local": "node tools/local.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@types/node": "22.20.8",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  }
+}

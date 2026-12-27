@@ -79,7 +79,7 @@ const BEAST_BOX: Box = [-1.35, -1.75, 1.35, 0.12];
 export const GLYPHS = '0123456789+-/x!';
 
 /** Tudo que o jogo sabe desenhar. Aqui é só a lista: cada peça só é pintada quando alguém precisa dela. */
-function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): Map<string, Piece> {
+function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], mine: () => number): Map<string, Piece> {
   const pieces: Piece[] = [
     { name: 'stump', box: [-0.35, -0.4, 0.35, 0.2], paint: N.stump },
     { name: 'rubble', box: [-0.4, -0.2, 0.4, 0.2], paint: N.rubble },
@@ -120,9 +120,9 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
     { name: 'ramDown', box: [-0.75, -1, 0.75, 1.1], paint: (c) => P.ram(c, true) },
     { name: 'star', box: [-0.26, -0.26, 0.26, 0.26], paint: P.star },
     // Silhueta clara atrás do herói da pessoa.
-    { name: 'halo', box: HALO_BOX, paint: (c) => halo(c, (s) => hero(s, looks[0], cast()[0].hero, cast()[0].outfit)) },
-    { name: 'haloRow', box: HALO_BOX, paint: (c) => halo(c, (s) => rower(s, looks[0], cast()[0].hero, cast()[0].outfit)) },
-    ...STEPS.map((k): Piece => ({ name: `haloWalk-${k}`, box: HALO_BOX, paint: (c) => halo(c, (s) => strider(s, looks[0], cast()[0].hero, cast()[0].outfit, k)) })),
+    { name: 'halo', box: HALO_BOX, paint: (c) => halo(c, (s) => hero(s, looks[mine()], cast()[mine()].hero, cast()[mine()].outfit)) },
+    { name: 'haloRow', box: HALO_BOX, paint: (c) => halo(c, (s) => rower(s, looks[mine()], cast()[mine()].hero, cast()[mine()].outfit)) },
+    ...STEPS.map((k): Piece => ({ name: `haloWalk-${k}`, box: HALO_BOX, paint: (c) => halo(c, (s) => strider(s, looks[mine()], cast()[mine()].hero, cast()[mine()].outfit, k)) })),
     { name: 'arrowShot', box: [-0.6, -0.25, 0.6, 0.25], paint: P.arrowShot },
     { name: 'chipWood', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#D98F52') },
     { name: 'chipStone', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#EDE8F5') },
@@ -268,13 +268,15 @@ export class Atlas {
   private readonly part = document.createElement('canvas');
   private readonly partInk = this.part.getContext('2d', { willReadFrequently: true })!;
   private cast: readonly Dressed[] = [];
+  /** Lugar da pessoa: é dela o contorno claro. */
+  private mine = 0;
 
   constructor(
     looks: readonly EmpireLook[],
     private readonly sink: AtlasSink,
   ) {
     this.cast = looks.map(() => ({ hero: 'novato', outfit: 0 }));
-    this.pieces = catalog(looks, () => this.cast);
+    this.pieces = catalog(looks, () => this.cast, () => this.mine);
   }
 
   get size(): number {
@@ -322,7 +324,8 @@ export class Atlas {
     this.pages.length = 0;
   }
   /** Veste os heróis da partida: quem já estava pintado é repintado no mesmo lugar. */
-  dress(cast: readonly Dressed[]): void {
+  dress(cast: readonly Dressed[], mine = 0): void {
+    this.mine = mine;
     this.cast = cast.map((e) => ({ hero: e.hero, outfit: e.outfit }));
     for (const name of ['halo', 'haloRow', ...STEPS.map((k) => `haloWalk-${k}`), ...cast.flatMap((_, i) => [...STEPS.map((k) => `walk${i}-${k}`), `hero${i}`, `ai-hero${i}`, `row${i}`, `nap${i}`])]) {
       const f = this.frames.get(name);

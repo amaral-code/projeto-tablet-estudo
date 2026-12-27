@@ -21,6 +21,8 @@ export interface EndExtra {
   prize: Prize | null;
   /** Ouro que entrou agora, com o das missões: é o pedaço da barra que anda. */
   gained: number;
+  /** Foi entre pessoas: não há a mesma mesa para uma revanche. */
+  online?: boolean;
 }
 
 /** Nitidez do herói: a folha de estilo escolhe o tamanho, isto é só o desenho. */

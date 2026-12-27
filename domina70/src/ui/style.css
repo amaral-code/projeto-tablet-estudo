@@ -1,5 +1,5 @@
 /* Paleta e letra: docs/ART.md. As letras saem de `tools/letras.sh`, só com o que o jogo escreve. */
-@font-face { font-family: 'Lalezar'; font-weight: 400; font-display: swap; src: url(./fonts/lalezar.woff2) format('woff2'); }
+@font-face { font-family: 'Lalezar'; font-weight: 400; font-display: swap; src: url(./fonts/lalezar.woff2) format('woff2'); /* O ¿ desta letra vem espelhado: ele sai na outra. */ unicode-range: U+0-BE, U+C0-10FFFF; }
 @font-face { font-family: 'Cairo Variable'; font-weight: 600 800; font-display: swap; src: url(./fonts/cairo.woff2) format('woff2'); }
 :root {
   --ink: #2a1636;
@@ -345,6 +345,13 @@ svg, .ico { display: block; }
 .arm-pair .cta .ico { width: 32px; height: 32px; }
 .arm-pair .cta span { padding-top: 5px; }
 .arm-card > p { font-size: 13.5px; font-weight: 700; line-height: 1.25; opacity: .85; }
+@media (max-height: 380px) and (orientation: landscape) {
+  .bottom .level, .mode:not(:first-child) small { display: none; }
+  .bottom { gap: 7px !important; }
+  .mode:not(:first-child) { min-height: 44px; padding-block: 2px 0; }
+  .mode.go-on:first-child { font-size: 23px; padding-block: 3px 1px; }
+  .mode.go-on small { font-size: 13px; }
+}
 @media (max-height: 600px) and (orientation: portrait) {
   .card.arm-card { gap: 8px; padding: 14px 14px 16px; }
   .arm-say h2 { font-size: 27px; }
@@ -511,6 +518,7 @@ svg, .ico { display: block; }
 .round.to-account b { font: 800 10.5px/1 var(--small); padding-bottom: 5px; }
 .round { width: 50px; height: 50px; display: grid; place-items: center; padding: 0; font: 400 22px/1 var(--big); background: var(--paper); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); pointer-events: auto; }
 .round.flip { padding-top: 5px; }
+:lang(es) .round.to-account b { font-size: 9.5px !important; }
 .round .ico { width: 30px; height: 30px; }
 .round:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 /* A marca escala inteira pelo tamanho de `.logo`. As medidas da explosão são as de `render/art/brand.ts`. */
@@ -529,17 +537,32 @@ svg, .ico { display: block; }
 .ask summary { min-height: 32px; display: flex; align-items: center; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ask div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .ask button { min-height: 44px; font: 800 17px/1 inherit; font-weight: 800; background: #fff; border: 3px solid var(--ink); border-radius: 12px; }
-.bottom { display: grid; justify-items: center; gap: 14px; }
+.bottom { width: min(100%, 360px); flex: none; display: grid; justify-items: center; gap: 14px; }
 .bottom p small { display: block; font-size: 14px; font-weight: 700; opacity: .85; }
 .bottom p.notice { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); font-size: 15px; max-width: 350px; }
 .bottom p { text-wrap: balance; padding: 6px 16px; border-radius: 14px; background: var(--ink); color: var(--paper); font-size: 17px; font-weight: 800; text-align: center; }
-.play { font-size: 48px; padding: 22px 74px 15px; animation: beat 2.8s ease-in-out infinite; }
-.play.go-on { font-size: 34px; padding: 20px 30px 13px; }
-/* A partida completa é o botão grande; a rápida mora ao lado, com o tempo escrito. */
-.go { display: flex; align-items: stretch; justify-content: center; gap: 12px; }
-.go .play { padding-inline: 46px; }
-.go .cta.quick { display: grid; align-content: center; font-size: 27px; padding: 8px 15px 5px; background: #8fe0ff; }
-.go .quick small { display: block; margin-top: 1px; font: 800 13px/1.1 var(--small); }
+/* Os modos: o de cima ocupa a largura toda, os outros dividem a linha de baixo. */
+.modes { width: min(100%, 360px); display: flex; flex-wrap: wrap; gap: 11px; }
+.mode { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 8px 6px; font-size: 25px; text-align: left; border-radius: 18px; }
+.mode:first-child { flex-basis: 100%; gap: 13px; padding: 11px 16px 9px; font-size: 40px; animation: beat 2.8s ease-in-out infinite; }
+.mode b { display: block; font-weight: 400; padding-top: .12em; line-height: .95; }
+.mode small { display: block; font: 800 12.5px/1.15 var(--small); }
+.mode:first-child small { font-size: 15px; }
+.mode .ico { flex: none; width: 30px; height: 30px; }
+.mode:first-child .ico { width: 56px; height: 56px; }
+.mode.net { background: linear-gradient(#5b8cff, #2f5fe6); color: #fff; }
+.mode.net b { -webkit-text-stroke: .14em var(--ink); paint-order: stroke fill; }
+.mode.quick { background: #8fe0ff; }
+.mode.fresh { background: var(--paper); }
+.mode.go-on { font-size: 30px; }
+/* Só a completa e a rápida (sem online): uma linha basta. */
+.modes:has(> :nth-child(2):last-child) .mode:first-child { flex: 1.6 1 0; }
+.modes:has(> :nth-child(2):last-child) .mode:first-child .ico { width: 42px; height: 42px; }
+/* Continuar em cima e três embaixo: sem ícone, para o nome caber inteiro. */
+.modes:has(> :nth-child(4)) .mode:not(:first-child) { font-size: 21px; text-align: center; padding-inline: 4px; }
+.modes:has(> :nth-child(4)) .mode:not(:first-child) .ico { display: none; }
+.langs .lang { width: 100%; min-height: 54px; font-size: 19px; }
+.langs .lang[aria-pressed='true'] { background: #cdeed9; }
 /* O que entra de novo, na apresentação e no resultado das primeiras partidas. */
 .news { padding: 8px 14px; border-radius: 14px; background: #cfe9ff; color: var(--ink); font-size: 15px; font-weight: 800; line-height: 1.25; text-align: center; text-wrap: balance; }
 .news b { display: block; font-size: 13px; color: #1d4fb8; }
@@ -850,19 +873,29 @@ svg, .ico { display: block; }
   .bottom { gap: 9px; }
   .bottom p { font-size: 15px; padding: 5px 14px; }
   .bottom p small { font-size: 13px; }
-  .play { font-size: 40px; padding: 17px 60px 11px; }
-  .go .play { padding-inline: 32px; }
-  .go .cta.quick { font-size: 23px; padding: 6px 11px 3px; }
+  .mode:first-child { font-size: 33px; padding-block: 7px 5px; }
+  .mode:first-child .ico { width: 44px; height: 44px; }
+  .mode.go-on:first-child { font-size: 26px; }
+  .modes { gap: 9px; }
   .best strong { font-size: 66px; }
   .replay { max-height: 40vh; width: auto; max-width: 100%; justify-self: center; align-self: center; }
 }
+@media (max-height: 600px) and (orientation: portrait) {
+  /* Tela mínima: o nível fica nas opções e o tempo, só no botão largo, para sobrar paisagem. */
+  .face { padding-block: calc(var(--top) + 2px) calc(var(--bottom) + 2px); }
+  .bottom { gap: 7px; }
+  .bottom .level, .mode:not(:first-child) small { display: none; }
+  .mode:not(:first-child) { min-height: 44px; padding-block: 2px 0; }
+  .mode:first-child, .mode.go-on:first-child { font-size: 25px; padding-block: 3px 1px; }
+  .mode:first-child .ico { width: 34px; height: 34px; }
+  .modes { gap: 8px; }
+}
 @media (max-width: 345px) and (orientation: portrait) {
-  .round.to-account b { font-size: 11px; letter-spacing: -.02em; }
+  .round.to-account b { font-size: 10px; letter-spacing: -.03em; }
   .shop-tabs button { font-size: 13px; }
   .shop-tabs .ico { width: 21px; height: 21px; }
-  .logo, .title:has(.ask) .logo { font-size: 45px; }
+  .logo, .title:has(.ask) .logo { font-size: 42px; }
   .round { width: 46px; height: 46px; }
-  .play.go-on { font-size: 28px; padding: 15px 16px 9px; white-space: nowrap; }
   .shelf > div button { height: 64px; }
   .shelf > div .ico { width: 34px; height: 34px; }
   .shelf > div em .ico { width: 16px; height: 16px; }
@@ -970,16 +1003,17 @@ svg, .ico { display: block; }
   .face { flex-direction: row; padding: 12px calc(var(--side) + 10px); }
   .logo { font-size: min(60px, 8vw); }
   .bottom { gap: 9px; }
+  .bottom { width: min(360px, 44vw); flex: none; }
   .shelf > div button { height: 74px; }
   .shelf .portrait { height: 50px; }
   /* Deitado, os botões do canto ficam todos à esquerda: à direita mora a coluna de jogar e da loja. */
   .face nav { justify-content: flex-start; gap: 9px; }
   .face nav span { display: flex; }
   .bottom p { font-size: 15px; padding: 4px 12px; }
-  .play { font-size: 36px; padding: 15px 44px 9px; }
-  .go .play { padding-inline: 30px; }
-  .go .cta.quick { font-size: 22px; padding: 5px 11px 3px; }
-  .play.go-on { font-size: 30px; }
+  .mode:first-child { font-size: 32px; padding-block: 6px 4px; }
+  .mode:first-child .ico { width: 42px; height: 42px; }
+  .mode.go-on:first-child { font-size: 26px; }
+  .modes { gap: 9px; }
   .ask { position: absolute; left: var(--side); bottom: var(--bottom); max-width: 300px; z-index: 1; }
   .title:has(.ask) .logo { align-self: flex-start; font-size: 50px; margin-top: 8px; }
   .meet .mine .portrait { height: 36vh; margin-top: -10px; }
@@ -1054,7 +1088,7 @@ svg, .ico { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
   /* Quem pede menos movimento no aparelho: nada se repete sozinho. O que precisa ser visto fica aceso, parado. */
-  .play, .pause:has(.clock.late), .power.ready, .power.urge, .spare.urge .heals, .tool.want, .cloud, .meet li, .cast *, .stick.on.fresh i, .legend .figure::after { animation: none; }
+  .mode, .pause:has(.clock.late), .power.ready, .power.urge, .spare.urge .heals, .tool.want, .cloud, .meet li, .cast *, .stick.on.fresh i, .legend .figure::after { animation: none; }
   .power.urge, .spare.urge .heals { box-shadow: 0 0 0 4px #fff, 0 0 0 9px #57c26a; }
   .to-wheel::after { animation: none; inset: -7px; }
   .turning .rim .l0, .won .rim .l0, .turning .rim .l1, .won .rim .l1 { animation: none; opacity: 1; }

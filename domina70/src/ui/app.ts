@@ -3,11 +3,13 @@ import type { Difficulty } from '../config/bots';
 import type { DisasterId } from '../config/disasters';
 import { EMPIRE_LOOKS, PHASE1 } from '../config/empires';
 import { planMatch, Session, type Plan } from '../game/session';
+import { OnlineSession } from '../game/online';
+import type { Go, Link } from '../net/link';
 import { keepAwake } from '../services/awake';
 import { pack, peek, salvage, unpack } from '../game/snapshot';
 import { buzz, Sound } from '../audio/sound';
 import { SHOP } from '../config/shop';
-import { detectLang, getLang, setLang, t } from '../i18n';
+import { detectLang, getLang, langName, LANGS, setLang, t, type Lang } from '../i18n';
 import { disasterName, heroName, itemName, levelName, outfitName, petName, powerName, powerText, rareName, rareText, relicName, relicText, speciesName, weaponName } from '../i18n/names';
 import { FEAT_WINS, HEROES, RARITIES, RARITY, type Feat, type HeroId } from '../config/heroes';
 import { ITEM_IDS, ITEMS } from '../config/items';
@@ -34,7 +36,7 @@ import { Talk } from './talk';
 import { missionList } from './missions';
 import { collectionChip, nearLine } from './goals';
 import { BALANCE } from '../config/balance';
-import { iconSvg } from '../render/art/icons';
+import { iconSvg, type IconId } from '../render/art/icons';
 import { wareTag } from '../render/art/wares';
 import type { Engine } from '../render/engine';
 import { firstGuess } from '../render/pace';
@@ -58,6 +60,7 @@ import type { TextId } from '../i18n';
 import { nextHint, steady, type Hint } from './guide';
 import { el, empireTag, Hud } from './hud';
 import { Controls } from './input';
+import { OnlineScreen } from './online';
 import { ResultScreen, type Outcome } from './result';
 import { RelicScreen } from './relics';
 import { BagScreen } from './bag';
@@ -69,7 +72,8 @@ import { DESK, settingsList } from './settings';
 import { WeaponScreen } from './weapon';
 import { WheelScreen } from './wheel';
 
-const ME = 0;
+/** Lugar da pessoa. Contra o computador é sempre o 0; entre pessoas é o que a mesa sorteou, e vale até voltar ao início. */
+let ME = 0;
 /** De quanto em quanto tempo a partida é guardada, em segundos. */
 const KEEP_EVERY = 15;
 /** Passos entre uma escolha e outra da ferramenta automática. */
@@ -155,6 +159,7 @@ export class App {
   private saved: Session | null = null;
   readonly sound = new Sound();
   private readonly accounts: AccountScreen;
+  private readonly net: OnlineScreen;
   private readonly stage: Stage;
   /** Conta as trocas de cena: o fundo que ainda se montava quando a pessoa tocou em jogar é jogado fora. */
   private scenes = 0;
@@ -191,12 +196,16 @@ export class App {
     // O computador tirou a placa de vídeo do jogo: sem isto a partida seguia andando numa tela branca.
     engine.lost = () => {
       this.keep();
-      if (this.playing && this.stage.running) this.halt();
+      if (this.online) this.online.link.away(true);
+      else if (this.playing && this.stage.running) this.halt();
       loading.show();
       loading.say(t('imageBack'));
     };
-    engine.back = () => loading.hide();
-    engine.gone = () => loading.gone(this.saved || (this.playing && !this.held) ? t('imageSafe') : '');
+    engine.back = () => {
+      loading.hide();
+      this.online?.link.away(false);
+    };
+    engine.gone = () => loading.gone(!this.online && (this.saved || (this.playing && !this.held)) ? t('imageSafe') : '');
     this.save = storage.load();
     setLang(this.save.lang ?? detectLang());
     this.wardrobe = new Wardrobe(this.save);
@@ -250,6 +259,9 @@ export class App {
     this.controls = new Controls(root, () => stage.heroOnScreen());
     this.accounts = new AccountScreen(account);
     this.accounts.onClose = () => this.rewrite();
+    this.net = new OnlineScreen(this.save, () => storage.save(this.save));
+    this.net.onReady = (go, link) => this.behind(() => this.sit(go, link));
+    void this.net.look().then(() => this.rewrite());
     account.progress = {
       get: () => progressOf(this.save),
       set: (p) => {
@@ -263,7 +275,7 @@ export class App {
     this.title.append(this.vista.root, this.face);
     this.vista.onRest = (on) => this.sound.doze(on);
     this.hud.root.prepend(this.talk.root);
-    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.count, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
+    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.count, this.pauseBox, this.result.root, this.shop.root, this.accounts.root, this.net.root);
     this.count.onpointerdown = () => this.resume();
     this.hud.pauseButton.onclick = () => this.pause();
     this.hud.mapButton.onclick = this.controls.onMap = () => this.openMap();
@@ -318,8 +330,8 @@ export class App {
     window.addEventListener('voltar', (e) => {
       if (this.back()) e.preventDefault();
     });
-    this.result.onAgain = () => (this.outcome?.cause === 'throne' && !this.outcome.won ? this.rematch() : this.launch(this.session.plan.mode));
-    this.result.onFresh = () => this.launch(this.session.plan.mode);
+    this.result.onAgain = () => (this.session instanceof OnlineSession ? this.another() : this.outcome?.cause === 'throne' && !this.outcome.won ? this.rematch() : this.launch(this.session.plan.mode));
+    this.result.onFresh = () => (this.session instanceof OnlineSession ? this.another() : this.launch(this.session.plan.mode));
     this.meet.onDone = () => {
       this.resume();
       this.thank();
@@ -332,7 +344,7 @@ export class App {
     this.result.onShop = () => toShop();
     this.result.onPrize = toShop;
     this.result.onShared = (way) => this.metrics.send('result_share', { way, won: this.outcome!.won });
-    for (const box of [this.hud.pauseButton, this.hud.mapButton, this.hud.wheelButton, this.hud.bagButton, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root]) {
+    for (const box of [this.hud.pauseButton, this.hud.mapButton, this.hud.wheelButton, this.hud.bagButton, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root, this.net.root]) {
       // Toque em botão não vira joystick.
       box.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
@@ -340,8 +352,13 @@ export class App {
     stage.onFrame = (dt) => this.frame(dt);
     document.addEventListener('visibilitychange', () => {
       this.sound.sleep(document.hidden);
+      if (this.online) {
+        // Tela escondida não joga: o computador segura o lugar e a pessoa alcança a partida quando volta.
+        this.controls.release();
+        this.online.link.away(document.hidden);
+      }
       if (!document.hidden) return;
-      if (this.playing && this.endIn < 0) this.pause();
+      if (this.playing && this.endIn < 0 && !this.online) this.pause();
       this.keep();
     });
     // Fechar de vez no iPhone às vezes só avisa por aqui.
@@ -356,6 +373,10 @@ export class App {
   get state(): 'title' | 'playing' | 'result' {
     return this.playing ? 'playing' : this.result.root.classList.contains('on') ? 'result' : 'title';
   }
+  /** A partida entre pessoas que está sendo jogada agora. Ela não para, não é guardada e não mexe na que está guardada. */
+  private get online(): OnlineSession | null {
+    return this.playing && this.session instanceof OnlineSession ? this.session : null;
+  }
   get current(): Session {
     return this.session;
   }
@@ -365,14 +386,16 @@ export class App {
 
   /** Fecha o que estiver aberto por cima, ou pausa. Diz se havia o que fazer. */
   private back(): boolean {
-    if (this.accounts.isOpen) this.accounts.back();
+    if (this.net.isOpen) this.net.back();
+    else if (this.accounts.isOpen) this.accounts.back();
     else if (this.shop.isOpen) this.shop.back();
     else if (this.armory.isOpen) this.armory.back();
     else if (this.wheel.isOpen) this.wheel.back();
     else if (this.bigMap.isOpen) this.bigMap.close();
     else if (this.bag.isOpen) this.bag.close();
     else if (this.pauseBox.classList.contains('on')) {
-      if (this.playing) this.countIn();
+      if (this.online) this.resume();
+      else if (this.playing) this.countIn();
       else this.pauseBox.classList.remove('on');
     } else if (this.playing) this.pause();
     else if (this.result.root.classList.contains('on')) {
@@ -415,12 +438,17 @@ export class App {
   private keep(): void {
     // Fechou o jogo no segundo em que a partida acabou: o ouro entra antes de sair.
     if (this.playing && this.endIn >= 0 && document.hidden) this.finish();
-    if (!this.playing || this.endIn >= 0 || this.session.match.over) return;
+    if (!this.playing || this.online || this.endIn >= 0 || this.session.match.over) return;
     this.keepIn = KEEP_EVERY;
     this.held = this.storage.saveMatch(pack(this.session)) ? null : this.session;
   }
   /** Partida que não abre ou que quebra andando não prende ninguém: paga o que ela valia, esquece e volta ao início. */
   private rescue(s: Session | null): void {
+    if (s instanceof OnlineSession) {
+      this.notice = 'oops';
+      this.leaveTable();
+      return;
+    }
     let text = this.storage.loadMatch();
     try {
       if (s) text = pack(s);
@@ -461,6 +489,7 @@ export class App {
   /** Um cenário pintado, parado e leve. A partida que vem é montada atrás dele, sem ser desenhada. */
   private showTitle(): void {
     this.playing = false;
+    ME = 0;
     this.sound.home();
     keepAwake(false);
     this.controls.enabled = false;
@@ -540,13 +569,17 @@ export class App {
     const logo = brandHtml();
     const back = this.saved ? peek(this.saved.match, ME) : null;
     // Quem volta já sabe a meta do mapa: no lugar dela vai o que está mais perto de ganhar, se houver.
-    const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : nearLine(this.save, this.wardrobe) || t('goalLine', { goal: BALANCE.match.winShare * 100 });
-    const quick = `<button class="cta quick" aria-label="${t('quickSay')}">${t('quick')}<small>${t('quickInfo')}</small></button>`;
-    const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><div class="go"><button class="lang fresh">${t('newMatch')}</button><button class="lang quick" aria-label="${t('quickSay')}">${t('quick')}</button></div>` : `<div class="go"><button class="cta play">${t('play')}</button>${quick}</div>`;
-    const other = getLang() === 'pt' ? 'EN' : 'PT';
+    const line = nearLine(this.save, this.wardrobe) || t('goalLine', { goal: BALANCE.match.winShare * 100 });
+    // O botão largo é o melhor passo de agora: continuar, a primeira partida (que ensina) ou, depois dela, jogar com gente.
+    const mode = (css: string, icon: IconId, name: string, info: string, say = '') => `<button class="cta mode ${css}"${say ? ` aria-label="${say}"` : ''}>${iconSvg(icon)}<span><b>${name}</b><small>${info}</small></span></button>`;
+    const online = this.net.on ? mode('net', 'globe', t('online'), t('onlineInfo'), t('onlineSay')) : '';
+    const quick = mode('quick', 'clock', t('quick'), t('quickInfo'), t('quickSay'));
+    const full = back ? mode('fresh', 'crown', t('newShort'), t('playInfo'), t('newMatch')) : mode('play', 'crown', t('play'), t('playInfo'));
+    const first = back ? mode('play go-on', 'house', t('goOn'), t('goOnInfo', { time: clock(back.sec), pct: back.pct })) : online && this.save.matches > 0 ? online : full;
+    const cta = `<div class="modes">${first}${[online, full, quick].filter((b) => b && b !== first).join('')}</div>`;
     const mineTag = this.account.mode === 'off' ? '' : `<button class="round to-account">${iconSvg('person')}<b>${t(this.account.inside ? 'accMineShort' : 'accOpen')}</b></button>`;
     const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t(this.notice)}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
-    this.face.innerHTML = `<nav><span><button class="round flip" aria-label="${t('langSwitch')}">${other}</button>${mineTag}</span><span><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button><button class="round to-account to-missions">${iconSvg('goal')}<b>${t('missions')}</b></button></span></nav>${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small><small class="level">${t('levelLine', { level: levelName(back ? this.saved!.plan.difficulty : this.level).toLowerCase() })}</small></p>${cta}${this.shelf()}</div>`;
+    this.face.innerHTML = `<nav><span><button class="round flip" aria-label="${t('langSwitch')}">${getLang().toUpperCase()}</button>${mineTag}</span><span><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button><button class="round to-account to-missions">${iconSvg('goal')}<b>${t('missions')}</b></button></span></nav>${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small><small class="level">${t('levelLine', { level: levelName(back ? this.saved!.plan.difficulty : this.level).toLowerCase() })}</small></p>${cta}${this.shelf()}</div>`;
     this.gallery.hang(this.face);
     if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
     this.title.classList.add('on');
@@ -556,6 +589,8 @@ export class App {
     const fresh = this.title.querySelector<HTMLButtonElement>('.fresh');
     if (fresh) fresh.onclick = () => this.askSteer(() => this.launch());
     this.title.querySelector<HTMLButtonElement>('.quick')!.onclick = () => this.askSteer(() => this.launch('rapida'));
+    const people = this.title.querySelector<HTMLButtonElement>('.net');
+    if (people) people.onclick = () => this.askSteer(() => this.net.open());
     (this.title.querySelector('.options') as HTMLButtonElement).onclick = () => this.showOptions();
     (this.title.querySelector('.to-missions') as HTMLButtonElement).onclick = () => this.showMissions();
     const mine = this.title.querySelector<HTMLButtonElement>('.to-account:not(.to-missions)');
@@ -568,12 +603,7 @@ export class App {
         this.shop.open(tab as Tab | undefined, hero as HeroId | undefined, outfit ? Number(outfit) : undefined);
       };
     }
-    (this.title.querySelector('.flip') as HTMLButtonElement).onclick = () => {
-      setLang(getLang() === 'pt' ? 'en' : 'pt');
-      this.save.lang = getLang();
-      this.storage.save(this.save);
-      this.writeTitle();
-    };
+    (this.title.querySelector('.flip') as HTMLButtonElement).onclick = () => this.showLangs();
   }
 
   /** A banca da loja na própria tela de início: o que dá para levar agora, com o preço. Tocar abre a loja já naquilo. */
@@ -664,6 +694,7 @@ export class App {
   }
 
   start(seed?: number, plan?: Plan, meet = false): void {
+    ME = 0;
     // Começar outra encerra a que estava guardada, com o ouro do que já foi jogado.
     const old = this.saved ?? this.recall();
     // O menu já tinha preparado a guardada para continuar: ela não pode voltar como se fosse a nova.
@@ -704,6 +735,7 @@ export class App {
   }
 
   private enter(session: Session, going: boolean): void {
+    ME = session instanceof OnlineSession ? session.seat : 0;
     this.saved = null;
     this.oldGold = null;
     this.relics.close();
@@ -762,6 +794,60 @@ export class App {
     this.controls.enabled = true;
     this.playing = true;
     if (m.empires[ME].offer) this.offer();
+  }
+
+  // ------------------------------------------------------------ partida entre pessoas
+
+  /** A mesa fechou: monta a partida e apresenta quem está nela enquanto o servidor conta para começar. */
+  private sit(go: Go, link: Link): void {
+    if (link.lost) return this.net.failed();
+    const s = new OnlineSession(go, link);
+    this.net.close();
+    link.onLost = () => {
+      if (this.online?.link !== link) return;
+      this.online.alone = true;
+      this.hud.toast(t('netLost'), 'bad', 'rede', 0, 6);
+    };
+    // A conta deste aparelho não bateu com a dos outros: refaz a partida inteira pela lista e segue.
+    link.onRedo = () =>
+      this.behind(() => {
+        if (this.online?.link !== link) return;
+        this.session = this.online.redo();
+        this.stage.open(this.session, ME);
+      });
+    this.enter(s, false);
+    this.freeze();
+    this.meet.open(s, ME);
+    this.metrics.send('match_start', { nth: this.save.matches + 1, mode: 'online', level: 'dificil', hero: this.wardrobe.loadout.hero });
+  }
+  /** Sai da mesa no meio: leva o ouro do que jogou, e o computador fica no lugar. */
+  private leaveTable(): void {
+    const s = this.session as OnlineSession;
+    const m = s.match;
+    this.report(false, 'left');
+    this.wardrobe.leave(m, ME);
+    settleMissions(this.save, m, ME, { finished: false, won: false });
+    s.link.close();
+    this.storage.save(this.save);
+    this.result.hide();
+    this.showTitle();
+  }
+  private another(): void {
+    this.result.hide();
+    this.showTitle();
+    this.net.open(true);
+  }
+  /** O menu durante a partida entre pessoas: ela continua andando por trás. */
+  private showTableMenu(): void {
+    const gold = this.wardrobe.leaving(this.session.match, ME);
+    const card = el('div', 'card leave', `<h2>${t('netMenu')}</h2><p class="hush">${t('netMenuInfo')}</p><button class="cta stay">${t('leaveStay')}</button><section><button class="lang give-up">${t('netLeave')}</button><p>${t('netLeaveInfo', { gold })}</p></section>`);
+    const options = this.settings();
+    options.querySelector('.rivals-level')?.remove();
+    card.append(options);
+    card.querySelector<HTMLButtonElement>('.stay')!.onclick = () => this.resume();
+    card.querySelector<HTMLButtonElement>('.give-up')!.onclick = () => this.leaveTable();
+    this.pauseBox.replaceChildren(card);
+    this.pauseBox.classList.add('on');
   }
 
   private pickTool(tool: Tool): void {
@@ -825,7 +911,7 @@ export class App {
 
   /** Congela a partida no passo em que está. */
   private freeze(): void {
-    this.stage.running = false;
+    this.stage.running = this.online !== null;
     this.controls.enabled = false;
     this.controls.release();
     this.session.stop();
@@ -946,7 +1032,7 @@ export class App {
     this.stopCount();
     if (!this.playing) return;
     // Saiu do jogo com um anúncio ou painel aberto: a partida espera na pausa, e não andando sozinha.
-    if (document.hidden) return this.halt();
+    if (document.hidden && !this.online) return this.halt();
     this.pauseBox.classList.remove('on');
     this.stage.running = true;
     this.controls.enabled = true;
@@ -962,6 +1048,10 @@ export class App {
   private halt(): void {
     this.stopCount();
     this.meet.drop();
+    if (this.online) {
+      this.freeze();
+      return this.showTableMenu();
+    }
     this.stage.running = false;
     this.controls.enabled = false;
     this.controls.release();
@@ -1006,6 +1096,21 @@ export class App {
     const place = 1 + m.empires.filter((e) => e.alive && e.cells > me.cells).length;
     const left = Math.max(0, Math.ceil(m.cfg.match.durationSec - m.tick / TICK_RATE));
     return t('soFar', { place, pct: Math.floor(share(m, ME) * 100), left: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });
+  }
+
+  private showLangs(): void {
+    const card = el('div', 'card langs', `<h2>${t('langSwitch')}</h2>${LANGS.map((l) => `<button class="lang" lang="${l}" aria-pressed="${l === getLang()}">${langName(l)}</button>`).join('')}`);
+    for (const b of card.querySelectorAll('button')) {
+      b.onclick = () => {
+        setLang(b.lang as Lang);
+        this.save.lang = getLang();
+        this.storage.save(this.save);
+        this.pauseBox.classList.remove('on');
+        this.writeTitle();
+      };
+    }
+    this.pauseBox.replaceChildren(card);
+    this.pauseBox.classList.add('on');
   }
 
   /** As mesmas opções da pausa, na tela inicial. */
@@ -1078,8 +1183,8 @@ export class App {
     this.hud.update(m, ME, dt);
     this.hud.flow(this.stage.running, dt);
     this.hud.track(m, ME, (x, y) => this.stage.toScreen(x, y), this.stage.running ? dt : 0);
-    this.talk.update(this.session, ME, (x, y) => this.stage.toScreen(x, y), this.stage.running ? dt : 0);
-    this.hud.setBag(this.wardrobe.bag, m.empires[ME].storms);
+    if (!this.online) this.talk.update(this.session, ME, (x, y) => this.stage.toScreen(x, y), this.stage.running ? dt : 0);
+    this.hud.setBag(this.online ? 0 : this.wardrobe.bag, m.empires[ME].storms);
     if (this.relics.isOpen) {
       const o = m.empires[ME].offer;
       if (!o) this.relics.close();
@@ -1188,6 +1293,7 @@ export class App {
 
   private listen(events: readonly SimEvent[]): void {
     if (!this.playing) return;
+    if (this.online?.rushing) events = events.filter((e) => e.type === 'eliminated' || e.type === 'end' || e.type === 'wave');
     const m = this.session.match;
     const spun = this.wheel.isOpen ? events.find((e) => e.type === 'spin' && e.empire === ME) : undefined;
     if (spun?.type === 'spin') {
@@ -1199,7 +1305,7 @@ export class App {
       events = events.filter((e) => e.type === 'eliminated' || e.type === 'end' || e.type === 'wave' || e.type === 'bossOver' || e.type === 'item');
     }
     this.sound.hear(events, m, ME);
-    this.talk.hear(events, this.session, ME);
+    if (!this.online) this.talk.hear(events, this.session, ME);
     if (this.endIn >= 0) return;
     const shiver = (p: number | number[]) => buzz(this.save.vibrate, p);
     for (const e of events) {
@@ -1461,7 +1567,7 @@ export class App {
   private report(won: boolean, cause: string, { match: m, plan } = this.session): void {
     const e = m.empires[ME];
     this.metrics.send('match_end', {
-      mode: plan.mode ?? 'normal',
+      mode: plan.seats ? 'online' : (plan.mode ?? 'normal'),
       nth: this.save.matches + 1,
       sec: Math.round(m.tick / TICK_RATE),
       won,
@@ -1486,7 +1592,7 @@ export class App {
     this.wheel.drop();
     this.bigMap.drop();
     this.bag.drop();
-    this.storage.saveMatch(null);
+    if (!this.online) this.storage.saveMatch(null);
     this.sound.finish(out.won);
     buzz(this.save.vibrate, out.won ? BUZZ.win : BUZZ.lose);
     this.controls.enabled = false;
@@ -1497,6 +1603,8 @@ export class App {
 
   private finish(): void {
     const m = this.session.match;
+    const net = this.online;
+    net?.link.close();
     this.playing = false;
     this.stage.running = false;
     this.hud.root.classList.remove('on');
@@ -1509,10 +1617,11 @@ export class App {
     const secret = this.save.wins >= FEAT_WINS ? this.unlock('vitorias') : [];
     this.save.best = Math.max(this.save.best, best);
     const gold = this.wardrobe.reward(m, ME, this.outcome!.won);
-    this.shift = settleLevel(this.save, this.outcome!.won) ?? this.shift;
+    // O nível automático é o dos rivais do computador: partida entre pessoas não mexe nele.
+    if (!net) this.shift = settleLevel(this.save, this.outcome!.won) ?? this.shift;
     const missions = settleMissions(this.save, m, ME, { finished: true, won: this.outcome!.won });
     this.storage.save(this.save);
-    this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold) });
+    this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold), online: net !== null });
     if (missions.some((r) => r.done)) this.sound.play('mission', { key: true, delay: this.sound.rest });
   }
 }

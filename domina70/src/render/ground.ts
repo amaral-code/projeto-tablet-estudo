@@ -459,15 +459,17 @@ void main() {
     vec3 dark = pal(owner, 1.0);
     vec3 light = pal(owner, 2.0);
     // A terra continua aparecendo por baixo: a cor do império é uma tinta, nunca uma chapa que parece água.
+    // O claro e o escuro do chão viram claro e escuro da cor do império. Só misturar as duas cores dava cinza: azul com areia, por exemplo.
     float lum = dot(color, vec3(0.3, 0.59, 0.11));
-    vec3 tint = mix(main, light, clamp(lum * 1.3 - 0.35, 0.0, 0.8));
-    vec3 fill = mix(color, mix(tint, main, uFlood * 0.7), 0.27 + uFlood * 0.55);
+    vec3 tint = mix(main, light, clamp(lum * 1.5 - 0.42, 0.0, 0.9));
+    vec3 fill = mix(mix(color, vec3(lum), 0.6), mix(tint, main, uFlood * 0.7), 0.60 + uFlood * 0.3);
+    fill = clamp(mix(vec3(dot(fill, vec3(0.3, 0.59, 0.11))), fill, 1.2), 0.0, 1.0);
     // Símbolo do império repetido como estampa.
-    vec2 g = p / 2.6;
+    vec2 g = p / 3.2;
     g.x += 0.5 * mod(floor(g.y), 2.0);
     vec2 t = fract(g);
     float mark = texture2D(uSymbols, vec2((owner - 1.0 + t.x) / 32.0, 1.0 - t.y)).a;
-    fill = mix(fill, main, mark * 0.62);
+    fill = mix(fill, main, mark * 0.34);
     // Beira escura, faixa cheia por dentro.
     fill = mix(fill, main, smoothstep(0.98, 0.60, edge) * 0.92);
     fill = mix(dark, fill, smoothstep(0.21 - aa, 0.21 + aa, edge));

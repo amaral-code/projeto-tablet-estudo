@@ -6,6 +6,7 @@ import type { Session } from '../game/session';
 import { t } from '../i18n';
 import { disasterName, rareName, speciesName } from '../i18n/names';
 import { iconSvg, symbolSvg } from '../render/art/icons';
+import { bossIcon } from '../render/art/itemIcons';
 import { Chart } from '../render/chart';
 import { bossUnit } from '../sim/boss';
 import { aimArea } from '../sim/disasters';
@@ -47,7 +48,7 @@ export class MapScreen {
     const rare = m.orbs.find((o) => o.kind === 'rare');
     if (rare) mini.icon(`r-${rare.item!}`, rare.x, rare.y, 7.5);
     const boss = m.boss && (bossUnit(m) ?? (m.boss.unit < 0 ? m.boss : null));
-    if (boss) mini.icon('boss', boss.x, boss.y, 11);
+    if (boss) mini.icon(bossIcon(m.boss!.kind), boss.x, boss.y, 11);
 
     const sheet = el('div', 'sheet');
     sheet.style.setProperty('--w', String(w));
@@ -88,7 +89,7 @@ export class MapScreen {
     if (m.disaster) key.push([iconSvg(`d-${m.disaster.kind}`), disasterName(m.disaster.kind)]);
     if (m.orbs.some((o) => o.kind === 'gift')) key.push([iconSvg('gift'), t('mapGift')]);
     if (rare) key.push([iconSvg(`r-${rare.item!}`), rareName(rare.item!)]);
-    if (boss) key.push([iconSvg('boss'), speciesName(m.boss!.kind, true)]);
+    if (boss) key.push([iconSvg(bossIcon(m.boss!.kind)), speciesName(m.boss!.kind, true)]);
 
     const top = el('header', '', `<h2>${t(aim ? 'aimTitle' : 'mapTitle')}</h2><button class="map-close" aria-label="${t('close')}">×</button>`);
     top.querySelector('button')!.onclick = () => this.close();

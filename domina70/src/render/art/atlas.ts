@@ -182,6 +182,7 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
       { name: `row${i}`, box: HERO_BOX, paint: (c) => rower(c, look, cast()[i].hero, cast()[i].outfit) },
       { name: `nap${i}`, box: [-1.05, -1.6, 1.05, 0.98], paint: (c) => napper(c, look, cast()[i].hero, cast()[i].outfit) },
       { name: `bed${i}`, box: [-0.98, -1.2, 0.98, 0.98], paint: (c) => bed(c, look) },
+      { name: `ring${i}`, box: [-0.66, -0.36, 0.66, 0.36], paint: (c) => P.heroRing(c, look) },
       { name: `soldier${i}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look) },
       { name: `post${i}`, box: [-1, -1.75, 1.4, 0.45], paint: (c) => P.post(c, look) },
       { name: `tower${i}`, box: [-1.05, -2.7, 1.1, 0.5], paint: (c) => P.tower(c, look) },

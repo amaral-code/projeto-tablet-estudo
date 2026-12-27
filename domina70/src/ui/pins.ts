@@ -1,6 +1,7 @@
 import { TICK_RATE } from '../config/balance';
 import { t } from '../i18n';
 import { iconSvg, type IconId } from '../render/art/icons';
+import { bossIcon } from '../render/art/itemIcons';
 import { bossUnit } from '../sim/boss';
 import { inside } from '../sim/disasters';
 import type { Match, Unit } from '../sim/types';
@@ -61,7 +62,7 @@ export class Pins {
       const u = bossUnit(m);
       const at = u ?? b;
       const wait = b.unit < 0 ? Math.max(1, Math.ceil((b.from - m.tick) / TICK_RATE)) : null;
-      if (b.unit < 0 || u) this.place('boss', 'boss', at.x, at.y - (u ? 2.6 : 0), wait, hero, to, wide, high, false);
+      if (b.unit < 0 || u) this.place('boss', bossIcon(b.kind), at.x, at.y - (u ? 2.6 : 0), wait, hero, to, wide, high, false);
       else this.hide('boss');
     } else this.hide('boss');
 

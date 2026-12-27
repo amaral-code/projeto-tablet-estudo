@@ -162,6 +162,9 @@ export class Account {
     const p = this.progress;
     const token = this.kept.token;
     if (!p || !token) return false;
+    // O registro do jogo sumiu e o da conta ficou: enviar o zero apagaria a cópia boa. O que a conta já tinha volta antes.
+    const had = this.kept.pending?.save ?? this.kept.base;
+    if (p.get().matches < had.matches) p.set(mergeProgress(progressOf(START), p.get(), had));
     for (let i = 0; i < 6; i++) {
       const k = this.kept;
       if (!k.pending) {

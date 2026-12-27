@@ -57,7 +57,17 @@ export const QUICK_MAPS = [24, 27, 53, 61, 62, 65, 66, 73];
  * O que ainda não aparece nas primeiras partidas, para ninguém aprender tudo de uma vez: `from` é quantas partidas a
  * pessoa já jogou quando a novidade entra. Os rivais seguem a mesma regra: o que está fora, está fora para todos.
  */
-export const NEWS = { merchant: 1, rares: 1, wheel: 1, weapons: 1, boss: 2 } as const;
+export const NEWS = { merchant: 1, wheel: 1, rares: 2, weapons: 2, boss: 3 } as const;
+
+/**
+ * A primeira partida da vida começa sempre no mesmo lugar, escolhido entre todos os começos dos mapas oficiais: campo aberto,
+ * terreno livre dos lados, um lobo por perto e rival longe. Seguindo só as dicas, em 50 segundos dá para ter cinco terrenos,
+ * um soldado e um lobo amigo. A regra e os rivais são os de sempre.
+ */
+export const FIRST: Record<ModeId, { map: number; seed: number }> = {
+  normal: { map: 7952, seed: 9 },
+  rapida: { map: 65, seed: 7 },
+};
 
 export const MODES: Record<ModeId, Mode> = {
   normal: { empires: PHASE1.empires, maps: MAPS, cfg: BALANCE },

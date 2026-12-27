@@ -3,7 +3,8 @@ import { petName, powerName } from '../i18n/names';
 import { TICK_RATE } from '../config/balance';
 import { powerOf } from '../config/powers';
 import type { IconId } from '../render/art/icons';
-import { basePads } from '../sim/base';
+import { bossIcon } from '../render/art/itemIcons';
+import { basePads, leftOf } from '../sim/base';
 import { asleep, bedOf } from '../sim/bed';
 import { bossUnit } from '../sim/boss';
 import { refuge, timeLeft } from '../sim/disasters';
@@ -53,6 +54,14 @@ function fromStorm(m: Match, hero: { x: number; y: number; hp: number; maxHp: nu
   };
 }
 
+/** Segundos que o aviso de perigo segura na tela depois que a pessoa sai da região. */
+const DANGER_HOLD = 2;
+
+/** Na beira do desastre, um passo para cada lado trocava a dica sem parar. O aviso de perigo sai só quando a saída dura. */
+export function steady(shown: Hint | null, next: Hint | null, safeSec: number): Hint | null {
+  return shown?.danger && !next?.danger && safeSec < DANGER_HOLD ? shown : next;
+}
+
 /**
  * O próximo passo que ensina o jogo: uma dica curta e uma seta, uma coisa por vez.
  * Olha o que a pessoa já fez, então quem descobre sozinho nunca vê a dica.
@@ -63,11 +72,17 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   if (!e.alive || !hero.alive) return null;
   const flee = fromStorm(m, hero);
   if (flee) return flee;
+  const here = m.paths.landAt(hero.x, hero.y);
   const near = <T extends { x: number; y: number }>(list: T[]): T | null => {
     let best: T | null = null;
     let bestD = Infinity;
     for (const p of list) {
-      const d = (p.x - hero.x) * (p.x - hero.x) + (p.y - hero.y) * (p.y - hero.y);
+      let d = (p.x - hero.x) * (p.x - hero.x) + (p.y - hero.y) * (p.y - hero.y);
+      if (d >= bestD) continue;
+      // Atrás de muralha ou montanha parece perto e não é: um pouco mais longe em linha livre ganha.
+      if (!m.paths.clear(hero.x, hero.y, p.x, p.y)) d = d * 2.5 + 16;
+      // Do outro lado da água só quando não sobrou nada deste lado: quem está aprendendo não deve ir parar numa jangada.
+      if (m.paths.landAt(p.x, p.y) !== here) d += 2000;
       if (d < bestD) {
         bestD = d;
         best = p;
@@ -83,7 +98,7 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   const boss = bossUnit(m);
   if (boss && m.boss && (boss.x - hero.x) ** 2 + (boss.y - hero.y) ** 2 < BOSS_NEAR * BOSS_NEAR) {
     // Já bateu nele: entendeu. A dica sai da frente para dar para ver a luta.
-    if (boss.mood !== 'weak') return m.boss.hurt[empire] > 0 ? null : { text: 'hintBoss', icon: 'boss', at: null };
+    if (boss.mood !== 'weak') return m.boss.hurt[empire] > 0 ? null : { text: 'hintBoss', icon: bossIcon(m.boss.kind), at: null };
     const cost = tameCost(m, empire, boss);
     const left = cost - Math.floor(m.boss.tame[empire] * cost + 1e-6);
     return e.food >= left ? { text: 'hintBossTame', icon: 'heart', at: { x: boss.tameX, y: boss.tameY } } : { text: 'hintBossFood', icon: 'food', at: near(m.nodes.filter((n) => n.kind === 'food' && n.left > 0)), have: e.food, need: left };
@@ -99,12 +114,14 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
     const b = bedOf(m, empire);
     if ((b.x - hero.x) ** 2 + (b.y - hero.y) ** 2 < 256) return { text: 'hintBed', icon: 'bed', at: b };
   }
-  if (s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt && !known.includes('hintPower')) return { text: 'hintPower', icon: `p-${powerOf(e.power).icon}`, at: null, values: { power: powerName(e.power) }, button: 'power' };
-  if (s.dashes === 0 && s.postsBuilt > 1 && !known.includes('hintDash')) return { text: 'hintDash', icon: 'dash', at: null, button: 'dash' };
+  // De jangada ou montado, o botão ensinado não responderia.
+  const free = !hero.raft && hero.mount < 0;
+  if (free && s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt && !known.includes('hintPower')) return { text: 'hintPower', icon: `p-${powerOf(e.power).icon}`, at: null, values: { power: powerName(e.power) }, button: 'power' };
+  if (free && s.dashes === 0 && s.postsBuilt > 1 && !known.includes('hintDash')) return { text: 'hintDash', icon: 'dash', at: null, button: 'dash' };
   const steed = s.rides === 0 && e.pets > 0 && hero.mount < 0 && !known.includes('hintRide') ? near(m.units.filter((u) => u.alive && u.owner === empire && rideable(u))) : null;
   if (steed) return { text: 'hintRide', icon: 'saddle', at: steed, values: { name: petName(steed.id) }, button: 'dash' };
-  // Pontos do mapa se ensinam quando há um por perto.
-  if (s.postsBuilt > 0) {
+  // Pontos do mapa se ensinam quando há um por perto, depois que a pessoa já cresceu um pouco: no primeiro minuto só confundiam.
+  if (s.postsBuilt > 2) {
     const close = (kind: 'power' | 'weapon', reach: number) => {
       const o = near(m.orbs.filter((k) => k.kind === kind));
       return o && (o.x - hero.x) ** 2 + (o.y - hero.y) ** 2 < reach * reach ? o : null;
@@ -114,9 +131,11 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
     const gem = e.powers.length === 1 && !known.includes('hintOrb') ? close('power', 14) : null;
     if (gem) return { text: 'hintOrb', icon: 'orb', at: gem };
   }
-  const cost = postCost(m, empire);
+  // Posto pela metade: conta só o que falta e aponta para ele. Sem isto, a dica pulava entre "madeira" e "construa" a cada tronco gasto.
+  const begun = m.sites.find((x) => x.owner === NEUTRAL && x.kind === 'post' && x.payer === empire && x.progress > 0);
+  const cost = begun ? leftOf(postCost(m, empire, begun), begun.progress) : postCost(m, empire);
   const wood = (text: TextId): Hint => ({ text: !manual || hero.tool === 'axe' ? text : 'hintAxe', icon: !manual || hero.tool === 'axe' ? 'wood' : 'axe', have: Math.min(e.wood, cost), need: cost, at: node('wood'), tool: 'axe' });
-  const site = (text: TextId): Hint => ({ text, icon: 'hammer', at: near(m.sites.filter((x) => x.owner === NEUTRAL && x.kind === 'post')) });
+  const site = (text: TextId): Hint => ({ text, icon: 'hammer', at: begun ?? near(m.sites.filter((x) => x.owner === NEUTRAL && x.kind === 'post')) });
 
   if (s.postsBuilt === 0) return e.wood < cost ? wood('hintWood') : site('hintPost');
   if (s.recruited === 0) {
@@ -138,13 +157,15 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   if (e.house === 1 && house && e.wall > 0 && e.coin >= house.cost) return { text: 'hintHouse', icon: 'house', at: house };
   if (s.tamed + s.hunted === 0) {
     // Um animal comum: o gigante fica para quando já houver bando.
-    const w = near(m.units.filter((u) => u.alive && u.owner === NEUTRAL && !u.giant));
+    // Um que a comida já paga ganha do mais perto: com dois bichos de preços diferentes, a dica ficava trocando.
+    const wild = m.units.filter((u) => u.alive && u.owner === NEUTRAL && !u.giant);
+    const w = near(wild.filter((u) => e.food >= tameCost(m, empire, u))) ?? near(wild);
     const c = tameCost(m, empire, w ?? undefined);
     if (e.food < c) return { text: 'hintTameFood', icon: 'food', have: e.food, need: c, at: node('food') };
     if (w) return { text: 'hintWolf', icon: 'sword', at: w, tool: hero.tool === 'axe' ? 'sword' : undefined };
   }
-  const free = m.sites.some((x) => x.owner === NEUTRAL && x.kind === 'post');
-  if (s.postsBuilt < 6 && free) return e.wood < cost ? wood('hintGrow') : site('hintGrow');
+  const open = m.sites.some((x) => x.owner === NEUTRAL && x.kind === 'post');
+  if (s.postsBuilt < 6 && open) return e.wood < cost ? wood('hintGrow') : site('hintGrow');
   if (s.thronesTaken === 0 && e.soldiers + e.pets >= 5) {
     return { text: 'hintAttack', icon: 'house', at: near(m.sites.filter((x) => x.throne && x.owner !== empire)) };
   }

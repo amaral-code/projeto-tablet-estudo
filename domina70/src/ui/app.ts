@@ -37,6 +37,7 @@ import { BALANCE } from '../config/balance';
 import { iconSvg } from '../render/art/icons';
 import { wareTag } from '../render/art/wares';
 import type { Engine } from '../render/engine';
+import { firstGuess } from '../render/pace';
 import type { Stage } from '../render/scene';
 import { NoAds, type RewardedAds } from '../services/ads';
 import type { Metrics } from '../services/metrics';
@@ -216,7 +217,10 @@ export class App {
       this.resume();
     };
     this.bag.onAim = () => this.bigMap.open(this.session, ME, this.names, true);
-    this.shop.onChange = () => storage.save(this.save);
+    this.shop.onChange = () => {
+      this.sound.bought(this.save);
+      storage.save(this.save);
+    };
     const lost = storage.lost?.();
     if (lost) {
       this.notice = lost === 'copia' ? 'saveCopy' : 'saveLost';
@@ -284,10 +288,11 @@ export class App {
       this.stage.running = true;
     };
     // O navegador só libera o som depois de um toque ou de uma tecla.
-    const wake = () => this.sound.unlock();
+    const wake = () => this.sound.unlock(this.save);
     for (const ev of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(ev, wake, { capture: true });
     root.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('button:not(.tool)')) this.sound.play('tap');
+      const button = (e.target as HTMLElement).closest('button');
+      if (button) this.sound.press(button);
     });
     this.useSettings();
     window.addEventListener('keydown', (e) => {
@@ -368,6 +373,8 @@ export class App {
     this.engine.setQuality(this.save.quality);
     this.sound.music = this.save.music;
     this.sound.sound = this.save.sound;
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    this.sound.lite = (this.save.quality === 'auto' ? firstGuess(nav.deviceMemory, nav.hardwareConcurrency) : this.save.quality) === 'low';
     this.sound.apply();
     this.controls.manual = !this.save.auto;
     this.hud.setManual(!this.save.auto);
@@ -437,6 +444,7 @@ export class App {
   /** Um cenário pintado, parado e leve. A partida que vem é montada atrás dele, sem ser desenhada. */
   private showTitle(): void {
     this.playing = false;
+    this.sound.home();
     keepAwake(false);
     this.controls.enabled = false;
     this.hud.root.classList.remove('on');
@@ -710,7 +718,7 @@ export class App {
     this.keepIn = KEEP_EVERY;
     this.pickAt = 0;
     this.tellAt = 0;
-    this.sound.reset();
+    this.sound.reset(session.plan.seed);
     this.talk.clear();
     this.hud.open(m, session.plan.nth === 0, (session.plan.nth ?? Infinity) < TRAIL_MATCHES);
     this.pickTool('axe');
@@ -883,7 +891,7 @@ export class App {
     const won = this.wardrobe.feat(kind);
     if (won.length === 0) return won;
     this.storage.save(this.save);
-    this.sound.play('prize', { key: true });
+    this.sound.play('reveal', { key: true, k: 4, delay: this.sound.rest });
     return won;
   }
 
@@ -1414,7 +1422,7 @@ export class App {
     this.bigMap.drop();
     this.bag.drop();
     this.storage.saveMatch(null);
-    this.sound.play(out.won ? 'win' : 'lose', { key: true });
+    this.sound.finish(out.won);
     buzz(this.save.vibrate, out.won ? BUZZ.win : BUZZ.lose);
     this.controls.enabled = false;
     this.controls.release();
@@ -1440,7 +1448,7 @@ export class App {
     const missions = settleMissions(this.save, m, ME, { finished: true, won: this.outcome!.won });
     this.storage.save(this.save);
     this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold) });
-    if (missions.some((r) => r.done)) this.sound.play('prize', { key: true });
+    if (missions.some((r) => r.done)) this.sound.play('mission', { key: true, delay: this.sound.rest });
   }
 }
 

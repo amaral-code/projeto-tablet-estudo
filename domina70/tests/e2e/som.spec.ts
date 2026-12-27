@@ -8,6 +8,7 @@ test('todo som toca, não estoura e termina', async ({ page }) => {
   const out = await page.evaluate(async () => {
     const { synth, music } = (window as any).domina;
     const RATE = 22050;
+    const LONG = ['win', 'lose', 'wave'];
     const measure = async (sec: number, make: (ctx: OfflineAudioContext, to: AudioNode) => void) => {
       const ctx = new OfflineAudioContext(1, RATE * sec, RATE);
       make(ctx, ctx.destination);
@@ -26,14 +27,18 @@ test('todo som toca, não estoura e termina', async ({ page }) => {
     };
     const res: Record<string, { peak: number; end: number; rms: number }> = {};
     const at = (ctx: BaseAudioContext, to: AudioNode) => ({ ctx, to, at: 0.01, pitch: 1 });
-    for (const [id, play] of Object.entries(synth.SOUNDS) as [string, (o: unknown) => void][]) res[id] = await measure(4, (c, to) => play(at(c, to)));
+    for (const [id, play] of Object.entries(synth.SOUNDS) as [string, (o: unknown) => void][]) res[id] = await measure(LONG.includes(id) ? 7 : 4, (c, to) => play(at(c, to)));
     for (const id of ['lobo', 'escorpiao', 'urso', 'aranha', 'dragao', 'colosso', 'geleira', 'brasa']) for (const big of [false, true]) res[`${id}${big ? '-gigante' : ''}`] = await measure(4, (c, to) => synth.beastVoice(at(c, to), id, big));
     for (const id of ['novato', 'lenhadora', 'gladiador', 'arqueira', 'maga', 'domador', 'demolidor', 'ventania']) res[id] = await measure(3, (c, to) => synth.heroVoice(at(c, to), id));
-    for (const layer of music.LAYERS as string[]) {
-      res[`musica-${layer}`] = await measure(Math.ceil(music.BEAT * music.STEPS) + 1, (c, to) => {
+    // Uma volta inteira da música, uma camada por vez, com tudo o que ela pode ter ligado.
+    for (const layer of [...(music.LAYERS as string[]), 'inicio']) {
+      res[`musica-${layer}`] = await measure(26, (c, to) => {
         const mute = c.createGain();
-        const outs = Object.fromEntries((music.LAYERS as string[]).map((l) => [l, l === layer ? to : mute]));
-        for (let k = 0; k < music.STEPS; k++) music.playStep(c, outs, k, 0.02 + k * music.BEAT);
+        const outs = Object.fromEntries((music.LAYERS as string[]).map((l) => [l, l === layer || layer === 'inicio' ? to : mute]));
+        const on = Object.fromEntries((music.LAYERS as string[]).map((l) => [l, l === layer]));
+        const score = new music.Score(c, outs, 7, layer === 'inicio');
+        const moment = { ...music.quiet(), grow: 3, storm: 'tsunami', boss: layer === 'boss', fury: true, final: layer === 'tension', on };
+        for (let t = 0.02; t < 20; ) t += score.step(t, moment);
       });
     }
     return res;
@@ -43,8 +48,8 @@ test('todo som toca, não estoura e termina', async ({ page }) => {
   for (const [id, v] of Object.entries(out)) {
     expect(v.peak, id).toBeGreaterThan(0.02);
     expect(v.peak, id).toBeLessThan(1.6);
-    // A onda final sobe junto com a cor, que leva 4 segundos.
-    if (!id.startsWith('musica')) expect(v.end, id).toBeLessThan(id === 'wave' ? 4.8 : 2.6);
+    // A onda final sobe junto com a cor, que leva 4 segundos; vitória e derrota são frases inteiras.
+    if (!id.startsWith('musica')) expect(v.end, id).toBeLessThan(id === 'win' || id === 'lose' ? 5.3 : id === 'wave' ? 4.8 : 2.6);
   }
 });
 
@@ -52,7 +57,7 @@ test('todo som toca, não estoura e termina', async ({ page }) => {
 const IMPORTANT = [
   'chop', 'pick', 'swing', 'hitWood', 'hitStone', 'hitTower', 'hitWall', 'crack1', 'crack2', 'crack3', 'crash', 'houseDown', 'cheer', 'thud', 'hurt', 'heroDown',
   'alarm', 'warn', 'built', 'evolve', 'claim', 'recruit', 'coin', 'denied', 'bow', 'zap', 'relic', 'offer', 'dash', 'mount', 'win', 'lose', 'lost', 'tap',
-  'siren', 'surge', 'gale', 'impact', 'lift', 'tick', 'prize',
+  'tsunamiWarn', 'meteorosWarn', 'tornadoWarn', 'nevascaWarn', 'bossWarn', 'bossRise', 'bossFall', 'friend', 'house', 'wallUp', 'buy', 'reveal', 'mission', 'treasure', 'brand', 'surge', 'gale', 'impact', 'lift', 'tick', 'prize',
 ];
 test('no alto-falante do celular, que quase não toca abaixo de 400 Hz, todo som importante aparece', async ({ page }) => {
   await page.goto('/?teste');
@@ -148,7 +153,89 @@ test('o som só começa depois do toque, e cada chave cala a sua parte', async (
   await expect.poll(state).toBe('running');
   await page.locator('.switch.music').click();
   await page.locator('.switch.sound').click();
-  await expect.poll(() => page.evaluate(() => { const s = (window as any).domina.app.sound; return Math.max(s.musicBus.gain.value, s.effects.gain.value); })).toBeLessThan(0.02);
+  await expect.poll(() => page.evaluate(() => { const s = (window as any).domina.app.sound; return Math.max(s.mix.musicBus.gain.value, s.mix.effects.gain.value); })).toBeLessThan(0.02);
   await expect(page.locator('.switch.music')).toHaveAttribute('aria-checked', 'false');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('domina70')!))).toMatchObject({ music: false, sound: false, vibrate: true });
+  // As duas desligadas: o motor de som para de vez, e volta com uma delas.
+  await expect.poll(state).toBe('suspended');
+  await page.locator('.switch.music').click();
+  await expect.poll(state).toBe('running');
+});
+
+test('vitória e derrota são frases de 3 a 5 segundos, diferentes, e tocam com qualquer uma das duas chaves', async ({ page }) => {
+  await page.goto('/?teste');
+  await page.waitForFunction(() => (window as any).domina);
+  const out = await page.evaluate(async () => {
+    const { app } = (window as any).domina;
+    const Sound = app.sound.constructor;
+    const RATE = 22050;
+    const res: Record<string, { from: number; end: number; peak: number }> = {};
+    for (const won of [true, false]) for (const [sound, music] of [[true, true], [true, false], [false, true]]) {
+      const ctx = new OfflineAudioContext(1, RATE * 6, RATE);
+      const s = new Sound();
+      Object.assign(s, { sound, music });
+      s.build(ctx);
+      Object.defineProperty(ctx, 'state', { value: 'running' });
+      s.finish(won);
+      const d = (await ctx.startRendering()).getChannelData(0);
+      const peak = d.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+      // Conta como frase o que passa de um vigésimo do pico: o resto é a cauda da sala.
+      const heard = Array.from(d.keys()).filter((i) => Math.abs(d[i]) > peak / 20);
+      res[`${won ? 'vitória' : 'derrota'} som=${sound} música=${music}`] = { from: heard[0] / RATE, end: heard.at(-1)! / RATE, peak };
+    }
+    return res;
+  });
+  if (process.env.SOM) console.log(out);
+  for (const [id, v] of Object.entries(out)) {
+    expect(v.peak, id).toBeGreaterThan(0.1);
+    expect(v.peak, id).toBeLessThanOrEqual(AUDIO.roof + 0.01);
+    expect(v.end - v.from, id).toBeGreaterThan(3);
+    expect(v.end - v.from, id).toBeLessThan(5);
+  }
+});
+
+test('a marca toca uma vez só, no primeiro toque da tela de início', async ({ page }) => {
+  await page.goto('/?teste');
+  await page.waitForSelector('.title.on');
+  await page.evaluate(() => {
+    const { synth } = (window as any).domina;
+    (window as any).marcas = 0;
+    const brand = synth.SOUNDS.brand;
+    synth.SOUNDS.brand = (o: unknown) => ((window as any).marcas++, brand(o));
+  });
+  const count = () => page.evaluate(() => (window as any).marcas);
+  expect(await count()).toBe(0);
+  await page.locator('.title').click({ position: { x: 5, y: 5 } });
+  await expect.poll(count).toBe(1);
+  await page.locator('.title').click({ position: { x: 5, y: 5 } });
+  await page.waitForTimeout(400);
+  expect(await count()).toBe(1);
+});
+
+test('na loja, personagem novo toca conforme a raridade e consumível cai no balcão', async ({ page }) => {
+  await page.goto('/?teste');
+  await page.waitForSelector('.vista.done');
+  await page.evaluate(() => {
+    const { app } = (window as any).domina;
+    app.save.gold = 1000;
+    app.writeTitle();
+    const heard: string[] = ((window as any).ouvido = []);
+    const play = app.sound.play.bind(app.sound);
+    app.sound.play = (id: string, o: any = {}) => (heard.push(id + (o.k ?? '')), play(id, o));
+  });
+  const heard = () => page.evaluate(() => (window as any).ouvido.splice(0));
+  await page.locator('.open-shop').click();
+  await page.locator('.shop [data-hero=padeiro]').click();
+  await heard();
+  await page.locator('.shop-act .cta').click();
+  expect(await heard()).toEqual(['reveal0']);
+  await page.locator('.shop [data-hero=lenhadora]').click();
+  await heard();
+  await page.locator('.shop-act .cta').click();
+  expect(await heard()).toEqual(['reveal4']);
+  await page.locator('.shop .back').click();
+  await page.locator('.shelf [data-tab=items]').click();
+  await heard();
+  await page.locator('.shop [data-item=pocao]').click();
+  expect(await heard()).toEqual(['buy']);
 });

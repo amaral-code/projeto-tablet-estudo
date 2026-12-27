@@ -1,132 +1,11 @@
 import { AUDIO } from '../config/audio';
 import type { HeroId } from '../config/heroes';
 import type { SpeciesId } from '../config/species';
-
-/** Onde um som toca: contexto, saída, instante, volume e tom. Serve tanto ao vivo quanto num teste sem alto-falante. */
-export interface Out {
-  ctx: BaseAudioContext;
-  to: AudioNode;
-  at: number;
-  /** Multiplica todas as frequências. */
-  pitch: number;
-}
-
-const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
-/** Dois segundos de chiado reaproveitados por todo som soprado, batido ou raspado. */
-export function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
-  let b = noises.get(ctx);
-  if (!b) {
-    b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    noises.set(ctx, b);
-  }
-  return b;
-}
-
-interface Tone {
-  f: number;
-  /** Frequência no fim; sem isto, o tom fica parado. */
-  to?: number;
-  dur: number;
-  vol: number;
-  type?: OscillatorType;
-  delay?: number;
-  attack?: number;
-  /** Corta os agudos acima disto. */
-  dull?: number;
-  /** Tremor de tom: ciclos por segundo e profundidade. */
-  shake?: [number, number];
-}
-export function tone(o: Out, n: Tone): void {
-  const t = o.at + (n.delay ?? 0);
-  const osc = o.ctx.createOscillator();
-  osc.type = n.type ?? 'triangle';
-  osc.frequency.setValueAtTime(n.f * o.pitch, t);
-  if (n.to) osc.frequency.exponentialRampToValueAtTime(n.to * o.pitch, t + n.dur);
-  const g = envelope(o, t, n.dur, n.vol, n.attack ?? 0.004);
-  let last: AudioNode = osc;
-  if (n.dull) last = last.connect(filter(o, 'lowpass', n.dull, 0.7));
-  last.connect(g);
-  if (n.shake) {
-    const l = o.ctx.createOscillator();
-    const d = o.ctx.createGain();
-    l.frequency.value = n.shake[0];
-    d.gain.value = n.shake[1];
-    l.connect(d).connect(osc.frequency);
-    l.start(t);
-    l.stop(t + n.dur + 0.05);
-  }
-  osc.start(t);
-  osc.stop(t + n.dur + 0.05);
-}
-
-interface Hiss {
-  dur: number;
-  vol: number;
-  type?: BiquadFilterType;
-  f: number;
-  to?: number;
-  q?: number;
-  delay?: number;
-  attack?: number;
-}
-export function hiss(o: Out, n: Hiss): void {
-  const t = o.at + (n.delay ?? 0);
-  const src = o.ctx.createBufferSource();
-  src.buffer = noiseBuffer(o.ctx);
-  src.loop = true;
-  const f = filter(o, n.type ?? 'bandpass', n.f * o.pitch, n.q ?? 1);
-  f.frequency.setValueAtTime(n.f * o.pitch, t);
-  if (n.to) f.frequency.exponentialRampToValueAtTime(n.to * o.pitch, t + n.dur);
-  // Faixa estreita deixa passar pouco chiado: compensa para o volume pedido valer.
-  const vol = n.vol * ((n.type ?? 'bandpass') === 'bandpass' ? 2 : 1);
-  src.connect(f).connect(envelope(o, t, n.dur, vol, n.attack ?? 0.003));
-  src.start(t, Math.random() * 1.5);
-  src.stop(t + n.dur + 0.05);
-}
-
-function filter(o: Out, type: BiquadFilterType, f: number, q: number): BiquadFilterNode {
-  const b = o.ctx.createBiquadFilter();
-  b.type = type;
-  b.frequency.value = f;
-  b.Q.value = q;
-  return b;
-}
-function envelope(o: Out, t: number, dur: number, vol: number, attack: number): GainNode {
-  const g = o.ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(attack + 0.01, dur));
-  g.connect(o.to);
-  return g;
-}
-
-type Vowel = 'a' | 'e' | 'o' | 'u';
-/** Voz sem palavra: um zumbido que passa por duas "bocas". `v` escolhe a vogal. */
-function voice(o: Out, v: Vowel, f: number, to: number, dur: number, vol: number, delay = 0): void {
-  const t = o.at + delay;
-  const osc = o.ctx.createOscillator();
-  osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(f * o.pitch, t);
-  osc.frequency.exponentialRampToValueAtTime(to * o.pitch, t + dur);
-  const g = envelope(o, t, dur, vol, 0.02);
-  const [f1, f2] = { a: [820, 1250], e: [480, 1900], o: [480, 880], u: [340, 760] }[v];
-  for (const [freq, q, k] of [
-    [f1, 5, 2.4],
-    [f2, 8, 1.6],
-  ]) {
-    const b = filter(o, 'bandpass', freq, q);
-    const a = o.ctx.createGain();
-    a.gain.value = k;
-    osc.connect(b).connect(a).connect(g);
-  }
-  osc.start(t);
-  osc.stop(t + dur + 0.05);
-}
+import { bell, flute, hiss, horn, hz, ring, tone, voice, wood, type Out, type Voice, type Vowel } from './tones';
 
 /** Pedacinhos caindo depois de uma pancada, cada vez mais fracos. */
 function crumbs(o: Out, notes: readonly number[], vol: number): void {
+  if (o.lite) return;
   notes.forEach((f, i) => hiss(o, { f, dur: 0.03, vol: vol * (1 - i * 0.2), q: 2.2, delay: 0.07 + i * 0.045 + Math.random() * 0.02 }));
 }
 /** Estalos rápidos, como madeira seca ou pedra abrindo. */
@@ -136,11 +15,60 @@ function crackle(o: Out, vol: number, n: number, dur: number): void {
   crumbs(o, [1700, 1400, 1900, 1300], vol * 0.3);
 }
 
+/** A mesma saída, mais baixa: acerta de uma vez o volume de um som feito de muitas peças. */
+function low(o: Out, vol: number): Out {
+  const g = o.ctx.createGain();
+  g.gain.value = vol;
+  g.connect(o.to);
+  return { ...o, to: g };
+}
+/** Notas em fila: semitom a partir do lá de 220 Hz, instante, duração e volume. */
+type Line = readonly (readonly [note: number, at: number, len: number, vol: number])[];
+function sing(o: Out, by: Voice, line: Line, up = 0): void {
+  const { at } = o;
+  for (const [note, start, len, vol] of line) {
+    o.at = at + start;
+    by(o, hz(note + up), len, vol);
+  }
+  o.at = at;
+}
+/** O BOOM da marca: couro, terra que voa e o prato. É o mesmo na abertura, na vitória e na casa nova. */
+function boom(o: Out, delay: number, vol: number): void {
+  tone(o, { f: 210, to: 44, dur: 0.75, vol: 0.55 * vol, type: 'sine', glide: 0.22, delay });
+  tone(o, { f: 760, to: 190, dur: 0.14, vol: 0.42 * vol, delay });
+  hiss(o, { type: 'lowpass', f: 3200, to: 220, dur: 0.7, vol: 0.4 * vol, q: 0.6, delay });
+  if (o.lite) return;
+  hiss(o, { type: 'highpass', f: 3600, dur: 1.1, vol: 0.09 * vol, delay });
+  for (let i = 0; i < 5; i++) hiss(o, { f: 1900 - i * 170, dur: 0.05, vol: 0.14 * vol, q: 1.6, delay: delay + 0.22 + i * 0.085 });
+}
+/** Gente comemorando: vozes que sobem juntas e palmas. */
+function crowd(o: Out, delay: number, vol: number, claps: number): void {
+  const all: [Vowel, number, number][] = [['e', 210, 0], ['a', 265, 0.05], ['e', 330, 0.03], ['a', 178, 0.09], ['e', 395, 0.12], ['o', 236, 0.07]];
+  for (const [v, f, late] of o.lite ? all.slice(0, 3) : all) {
+    voice(o, v, f, f * 1.34, 0.42, 0.15 * vol, delay + late);
+    voice(o, 'a', f * 1.3, f * 1.12, 0.62, 0.14 * vol, delay + late + 0.4);
+  }
+  for (let i = 0; i < claps; i++) hiss(o, { f: 1700 + (i % 3) * 260, dur: 0.035, vol: 0.16 * vol, q: 1.4, delay: delay + 0.42 + i * 0.105 });
+}
+const [G4, A4, B4, C5, D5, E5, F5, G5, A5, B5, C6, E6, G6] = [10, 12, 14, 15, 17, 19, 20, 22, 24, 26, 27, 31, 34];
+/** Escada de cinco notas que o terreno tomado sobe. */
+const STAIRS = [G4, A4, C5, E5, G5, A5, C6, E6];
+
 export type SoundId = keyof typeof SOUNDS;
 
 /** Cada som curto do jogo. Volume de 0 a 1 antes do volume geral. */
 export const SOUNDS = {
-  tap: (o: Out) => tone(o, { f: 520, to: 700, dur: 0.07, vol: 0.22 }),
+  // Botões: o comum é um toque de madeira; o grande chama; voltar desce; trocar de aba só estala.
+  tap: (o: Out) => ring(o, { f: 700, ratio: 1.5, index: 0.8, fade: 0.03, dur: 0.09, vol: 0.26 }),
+  go: (o: Out) => {
+    sing(o, wood, [[G4, 0, 0.1, 0.24], [C5, 0.07, 0.2, 0.3]]);
+    hiss(o, { f: 900, to: 2600, dur: 0.14, vol: 0.08, attack: 0.05 });
+  },
+  back: (o: Out) => sing(o, wood, [[C5, 0, 0.08, 0.24], [G4, 0.06, 0.12, 0.22]]),
+  flip: (o: Out) => {
+    hiss(o, { f: 2100, dur: 0.025, vol: 0.24, q: 1.6 });
+    tone(o, { f: 950, to: 760, dur: 0.04, vol: 0.22 });
+  },
   // Passos, na ordem das regiões: campo, deserto, neve, mata, vulcão. Depois estrada e água.
   step0: (o: Out) => hiss(o, { f: 850, dur: 0.07, vol: 0.13, q: 0.8 }),
   step1: (o: Out) => hiss(o, { type: 'highpass', f: 2600, dur: 0.09, vol: 0.06, attack: 0.015 }),
@@ -221,21 +149,141 @@ export const SOUNDS = {
     hiss(o, { type: 'lowpass', f: 1400, to: 180, dur: 0.55, vol: 0.55, q: 0.6 });
     tone(o, { f: 110, to: 42, dur: 0.4, vol: 0.45 });
   },
+  // Obra pronta: duas marteladas e a peça que assenta. A nota boa fica para a terra, que vem logo atrás.
   built: (o: Out) => {
-    tone(o, { f: 190, to: 110, dur: 0.08, vol: 0.4 });
-    [392, 523, 659].forEach((f, i) => tone(o, { f, dur: 0.2, vol: 0.2, delay: 0.07 + i * 0.07 }));
+    for (const delay of [0, 0.1]) {
+      tone(o, { f: 360, to: 210, dur: 0.07, vol: 0.38, delay });
+      hiss(o, { f: 1500, dur: 0.035, vol: 0.4, q: 1.4, delay });
+    }
+    sing(o, wood, [[G4, 0.2, 0.2, 0.24], [C5, 0.2, 0.3, 0.2]]);
   },
-  claim: (o: Out) => {
-    tone(o, { f: 420, to: 840, dur: 0.26, vol: 0.2, type: 'sine', attack: 0.03 });
-    hiss(o, { f: 900, to: 2600, dur: 0.28, vol: 0.13, attack: 0.05 });
+  // Terra tomada, o som mais importante do jogo: a bandeira crava, a cor corre e uma escada sobe. Área maior, escada mais alta.
+  claim: (o: Out, cells = 40) => {
+    const n = cells < 12 ? 2 : cells < 26 ? 3 : cells < 42 ? 4 : cells < 60 ? 5 : cells < 120 ? 6 : 8;
+    const end = 0.06 + n * 0.055;
+    tone(o, { f: 300, to: 110, dur: 0.18, vol: 0.4 });
+    tone(o, { f: 760, to: 420, dur: 0.05, vol: 0.24 });
+    hiss(o, { f: 700, to: 1500 + n * 380, dur: end + 0.16, vol: 0.1 + n * 0.008, q: 0.8, attack: end });
+    for (let i = 0; i < n; i++) wood({ ...o, at: o.at + 0.06 + i * 0.055 }, hz(STAIRS[i]), 0.1, 0.2 + i * 0.012);
+    // Chegou: o acorde abre em cima da última nota.
+    const top = STAIRS[n - 1];
+    sing(o, bell, [[top, end, 0.1 + n * 0.06, 0.13], [top === G5 || top === C6 ? E5 : C5, end, 0.1 + n * 0.05, 0.12]]);
+    if (n >= 6) sing(o, horn, [[C5, end, 0.35, 0.12], [G5, end, 0.35, 0.1]]);
+    if (n === 8) boom(o, end, 0.8);
   },
   lost: (o: Out) => [440, 370, 294].forEach((f, i) => tone(o, { f, dur: 0.22, vol: 0.22, delay: i * 0.1 })),
   coin: (o: Out) => {
     tone(o, { f: 1319, dur: 0.07, vol: 0.13, type: 'square', dull: 4200 });
     tone(o, { f: 1760, dur: 0.18, vol: 0.13, type: 'square', dull: 4200, delay: 0.06 });
   },
-  recruit: (o: Out) => voice(o, 'o', 210, 270, 0.14, 0.42),
+  // Soldado novo: tambor, um "hup" e uma nota. Um atrás do outro sobem a escala.
+  recruit: (o: Out, k = 0) => {
+    tone(o, { f: 420, to: 190, dur: 0.09, vol: 0.34 });
+    voice(o, 'o', 230, 300, 0.15, 0.4, 0.02);
+    sing(o, wood, [[STAIRS[k % 5] + 12, 0.05, 0.1, 0.16]]);
+  },
   upgrade: (o: Out) => [523, 659, 784, 1046].forEach((f, i) => tone(o, { f, dur: 0.3, vol: 0.2, delay: i * 0.08 })),
+  // Casa subiu de nível: marteladas, a casa cresce nota a nota e o BOOM assenta. `k` é o nível, de 2 a 5.
+  house: (o: Out, k = 2) => {
+    o = low(o, 0.85);
+    for (const delay of [0, 0.12, 0.24]) {
+      tone(o, { f: 400, to: 240, dur: 0.07, vol: 0.3, delay });
+      hiss(o, { f: 1400, dur: 0.035, vol: 0.3, q: 1.4, delay });
+    }
+    const at = 0.36;
+    const n = 2 + k;
+    for (let i = 0; i < n; i++) sing(o, wood, [[STAIRS[i], at + i * 0.075, 0.15, 0.22]]);
+    const end = at + n * 0.075;
+    sing(o, horn, [[C5, end, 0.35 + k * 0.08, 0.16], [G5, end, 0.35 + k * 0.08, 0.14], [E5, end, 0.35 + k * 0.08, 0.12]]);
+    sing(o, bell, [[STAIRS[n], end, 0.3, 0.13]]);
+    boom(o, end, 0.35 + k * 0.1);
+  },
+  // Muralha: três pedras pousam, cada uma mais alta, e o conjunto trava.
+  wallUp: (o: Out) => {
+    [0, 0.13, 0.26].forEach((delay, i) => {
+      tone(o, { f: 300 + i * 60, to: 170, dur: 0.12, vol: 0.36, delay });
+      hiss(o, { f: 1100 + i * 300, dur: 0.07, vol: 0.34, q: 0.9, delay });
+    });
+    sing(o, wood, [[G4, 0.4, 0.2, 0.24], [C5, 0.4, 0.3, 0.24], [E5, 0.48, 0.3, 0.2]]);
+  },
+  // Loja: gaveta, moedas no balcão e o sino.
+  buy: (o: Out) => {
+    hiss(o, { f: 1500, dur: 0.05, vol: 0.32, q: 1.2 });
+    hiss(o, { f: 2300, dur: 0.09, vol: 0.28, q: 0.9, delay: 0.08 });
+    for (let i = 0; i < 5; i++) ring(o, { f: 2300 + ((i * 7) % 5) * 260, ratio: 1.4, index: 0.4, fade: 0.05, dur: 0.12, vol: 0.09, delay: 0.14 + i * 0.045 });
+    sing(o, bell, [[C6, 0.2, 0.4, 0.16], [E6, 0.28, 0.5, 0.14]]);
+  },
+  /**
+   * Personagem ou roupa nova, por raridade: 0 comum a 4 lendário. A espera, os metais e a festa crescem com ela, e o lendário
+   * fecha com o nome do jogo: TER, ra, BOOM.
+   */
+  reveal: (o: Out, k = 0) => {
+    const wait = 0.14 + k * 0.13;
+    // Rufo que aperta.
+    const n = 3 + k * 3;
+    for (let i = 0; i < n; i++) hiss(o, { f: 1300 + i * 60, dur: 0.035, vol: 0.12 + (i / n) * 0.18, q: 1.2, delay: wait * Math.sqrt(i / n) });
+    const line: [number, number, number, number][] = [];
+    for (let i = 0; i < 2 + k; i++) line.push([STAIRS[2 + i], wait + i * 0.07, 0.2, 0.22]);
+    sing(o, wood, line);
+    const end = wait + (2 + k) * 0.07;
+    sing(o, bell, [[C5, end, 0.3 + k * 0.15, 0.14], [E5, end, 0.3 + k * 0.15, 0.13], [G5, end, 0.3 + k * 0.15, 0.12]]);
+    if (k >= 2) sing(o, horn, [[C5, end, 0.4 + k * 0.08, 0.14], [G5, end, 0.4 + k * 0.08, 0.12]]);
+    if (k >= 3) for (let i = 0; i < 6; i++) ring(o, { f: hz([C6, E6, G6][i % 3] + 12), ratio: 1.4, index: 0.4, fade: 0.08, dur: 0.3, vol: 0.05, delay: end + 0.15 + i * 0.09 });
+    if (k < 4) return;
+    const last = end + 0.62;
+    sing(o, horn, [[G4, last, 0.16, 0.2], [A4, last + 0.2, 0.16, 0.2], [C5, last + 0.44, 0.7, 0.2], [G5, last + 0.44, 0.7, 0.16], [C6, last + 0.44, 0.7, 0.12]]);
+    boom(o, last + 0.44, 0.9);
+  },
+  // Missão cumprida: um carimbo e três notas, longa, curta, longa. Diferente do prêmio da roda, que é uma subida só.
+  mission: (o: Out) => {
+    tone(o, { f: 420, to: 160, dur: 0.1, vol: 0.4 });
+    hiss(o, { f: 1200, dur: 0.05, vol: 0.32, q: 0.8 });
+    sing(o, wood, [[E5, 0.12, 0.2, 0.26], [D5, 0.32, 0.08, 0.2], [G5, 0.42, 0.4, 0.28]]);
+    sing(o, bell, [[G5, 0.42, 0.5, 0.12], [B5, 0.42, 0.5, 0.09], [E6, 0.5, 0.5, 0.08]]);
+  },
+  // Achados: cristal que tilinta, baú que abre, frasco que borbulha.
+  crystal: (o: Out) => sing(o, bell, [[C6, 0, 0.2, 0.13], [G6, 0.07, 0.2, 0.11], [E6, 0.14, 0.4, 0.13], [C6 + 12, 0.22, 0.5, 0.08]]),
+  treasure: (o: Out) => {
+    tone(o, { f: 300, to: 520, dur: 0.22, vol: 0.2, type: 'sawtooth', dull: 1500, shake: [24, 30] });
+    sing(o, horn, [[C5, 0.24, 0.12, 0.2], [E5, 0.36, 0.12, 0.2], [G5, 0.48, 0.5, 0.2], [C5, 0.48, 0.5, 0.14]]);
+    sing(o, bell, [[C6, 0.48, 0.4, 0.13], [E6, 0.56, 0.5, 0.1]]);
+  },
+  potion: (o: Out) => {
+    for (let i = 0; i < 4; i++) tone(o, { f: 380 + i * 90, to: 700 + i * 130, dur: 0.07, vol: 0.24, type: 'sine', delay: i * 0.075 });
+    sing(o, wood, [[E5, 0.32, 0.2, 0.2], [A5, 0.4, 0.4, 0.2]]);
+  },
+  /** Bicho grande ou chefe que virou amigo: o coral responde ao bicho, sem tambor nem pressa. */
+  friend: (o: Out) => {
+    o = low(o, 0.6);
+    sing(o, flute, [[E5, 0.1, 0.24, 0.2], [G5, 0.36, 0.24, 0.2], [C6, 0.62, 0.8, 0.22]]);
+    sing(o, horn, [[C5, 0.62, 0.8, 0.13], [G4, 0.62, 0.8, 0.13]]);
+    for (const n of o.lite ? [C5] : [C5, E5, G5]) voice(o, 'a', hz(n - 12), hz(n - 12), 1.1, 0.1, 0.62, 0.5);
+    sing(o, bell, [[E6, 0.8, 0.5, 0.08], [G6, 0.95, 0.5, 0.07]]);
+  },
+  // Chefe a caminho: passos de gigante, cada um mais perto, e uma trompa que sobe meio tom.
+  bossWarn: (o: Out) => {
+    o = low(o, 0.95);
+    [0, 0.55, 1.05, 1.45].forEach((delay, i) => {
+      tone(o, { f: 230, to: 46, dur: 0.5, vol: 0.34 + i * 0.07, delay });
+      tone(o, { f: 640, to: 240, dur: 0.1, vol: 0.2 + i * 0.05, delay });
+      crumbs({ ...o, at: o.at + delay }, [1500, 1200, 1700], 0.12 + i * 0.03);
+    });
+    sing(o, horn, [[0, 0.1, 0.8, 0.26], [A4, 0.1, 0.8, 0.12], [1, 1.05, 1.1, 0.3], [A4 + 1, 1.05, 1.1, 0.15]]);
+  },
+  // Levantou: o chão racha por baixo do rugido.
+  bossRise: (o: Out) => {
+    hiss(o, { type: 'lowpass', f: 1800, to: 150, dur: 1.5, vol: 0.5, q: 0.6, attack: 0.04 });
+    crackle(o, 0.5, o.lite ? 5 : 9, 0.5);
+    boom(o, 0, 0.9);
+  },
+  // Tombou: um instante no ar, e o corpo inteiro no chão.
+  bossFall: (o: Out) => {
+    tone(o, { f: 520, to: 180, dur: 0.42, vol: 0.2, type: 'sawtooth', dull: 1500, attack: 0.05 });
+    boom(o, 0.42, 1.1);
+    hiss(o, { f: 1300, to: 500, dur: 0.5, vol: 0.3, q: 0.7, delay: 0.42 });
+    tone(o, { f: 300, to: 70, dur: 0.4, vol: 0.3, delay: 0.78 });
+    if (!o.lite) crumbs({ ...o, at: o.at + 0.8 }, [1800, 1400, 1600, 1100], 0.22);
+  },
   dash: (o: Out) => {
     hiss(o, { f: 500, to: 2800, dur: 0.2, vol: 0.32, q: 1.1, attack: 0.03 });
     tone(o, { f: 180, to: 360, dur: 0.12, vol: 0.12, type: 'sine' });
@@ -305,11 +353,40 @@ export const SOUNDS = {
     tone(o, { f: 82, to: 120, dur: 0.48, vol: 0.2, attack: 0.05 });
   },
   // Desastre a caminho: duas subidas de sirene, claras no alto-falante do celular.
-  siren: (o: Out) =>
-    [0, 0.62].forEach((delay) => {
-      tone(o, { f: 440, to: 988, dur: 0.5, vol: 0.24, type: 'square', dull: 2200, attack: 0.05, delay });
-      tone(o, { f: 220, to: 494, dur: 0.5, vol: 0.14, attack: 0.05, delay });
-    }),
+  // Desastre a caminho: a mesma sirene curta, para dizer "perigo", e depois a voz de cada um, para saber qual sem olhar.
+  tsunamiWarn: (o: Out) => {
+    o = low(o, 0.75);
+    siren(o);
+    // Buzina de navio e água que sobe.
+    for (const [delay, dur] of [[0.5, 0.5], [1.1, 0.8]]) for (const n of [-2, 5]) tone(o, { f: hz(n), dur: dur + 0.15, hold: dur - 0.1, attack: 0.08, vol: 0.2, type: 'sawtooth', dull: 1500, delay });
+    hiss(o, { f: 500, to: 1300, dur: 1.4, vol: 0.2, q: 0.5, attack: 1, delay: 0.5 });
+  },
+  meteorosWarn: (o: Out) => {
+    siren(o);
+    // Três assobios que caem, cada um com a sua pancada.
+    [0.48, 0.86, 1.24].forEach((delay, i) => {
+      tone(o, { f: 2700 - i * 250, to: 620, dur: 0.36, hold: 0.24, attack: 0.03, vol: 0.13, type: 'sine', delay });
+      tone(o, { f: 520, to: 130, dur: 0.16, vol: 0.3, delay: delay + 0.36 });
+      hiss(o, { f: 900, dur: 0.1, vol: 0.24, q: 0.7, delay: delay + 0.36 });
+    });
+  },
+  tornadoWarn: (o: Out) => {
+    siren(o);
+    // Vento que gira: sobe e desce cada vez mais depressa.
+    let delay = 0.46;
+    for (let i = 0; i < 7; i++) {
+      const dur = 0.36 - i * 0.03;
+      hiss(o, { f: i % 2 ? 1700 : 520, to: i % 2 ? 520 : 1700, dur: dur + 0.12, vol: 0.32, q: 2.6, attack: 0.06, delay });
+      tone(o, { f: i % 2 ? 760 : 420, to: i % 2 ? 420 : 760, dur: dur + 0.08, vol: 0.09, type: 'sine', attack: 0.05, delay });
+      delay += dur;
+    }
+  },
+  nevascaWarn: (o: Out) => {
+    siren(o);
+    // Gelo: sinos desafinados que descem e um sopro fino que treme.
+    [E6, E6 - 1, B5, B5 - 1, G5, F5].forEach((n, i) => ring(o, { f: hz(n + 12), ratio: 3.5, index: 0.5, fade: 0.3, dur: 0.7, vol: 0.13, delay: 0.48 + i * 0.16 }));
+    for (let i = 0; i < 6; i++) hiss(o, { type: 'highpass', f: 4200, dur: 0.24, vol: 0.09, attack: 0.08, delay: 0.5 + i * 0.2 });
+  },
   // A onda que chega: água grossa que cresce e estoura.
   surge: (o: Out) => {
     hiss(o, { f: 420, to: 1500, dur: 2.2, vol: 0.4, q: 0.5, attack: 0.9 });
@@ -320,6 +397,24 @@ export const SOUNDS = {
     hiss(o, { f: 520, to: 1250, dur: 1.2, vol: 0.32, q: 1.5, attack: 0.5 });
     hiss(o, { f: 1250, to: 600, dur: 1.2, vol: 0.28, q: 1.5, attack: 0.4, delay: 1 });
   },
+  // Os outros três chegam: o céu rasga, o vento arranca, o gelo trinca.
+  skyfall: (o: Out) => {
+    o = low(o, 0.8);
+    hiss(o, { f: 3400, to: 420, dur: 1, vol: 0.34, q: 0.7, attack: 0.06 });
+    tone(o, { f: 2400, to: 300, dur: 0.9, vol: 0.12, type: 'sawtooth', dull: 3000 });
+    tone(o, { f: 150, to: 50, dur: 0.9, vol: 0.3, attack: 0.1 });
+  },
+  twist: (o: Out) => {
+    [0, 0.34, 0.62, 0.86].forEach((delay, i) => hiss(o, { f: i % 2 ? 1600 : 560, to: i % 2 ? 560 : 1600, dur: 0.44, vol: 0.4, q: 1.8, attack: 0.08, delay }));
+    tone(o, { f: 180, to: 90, dur: 1.2, vol: 0.28, type: 'sawtooth', dull: 900, attack: 0.2, shake: [9, 24] });
+  },
+  freeze: (o: Out) => {
+    hiss(o, { type: 'highpass', f: 2600, dur: 1, vol: 0.14, attack: 0.2 });
+    for (let i = 0; i < (o.lite ? 5 : 9); i++) ring(o, { f: 2900 - i * 210, ratio: 2.8, index: 0.9, fade: 0.05, dur: 0.16, vol: 0.14, delay: 0.1 + i * 0.07 });
+    tone(o, { f: 440, to: 220, dur: 0.6, vol: 0.12, attack: 0.1 });
+  },
+  // Pedra marcada perto de você: o assobio dura até ela cair.
+  whistle: (o: Out) => tone(o, { f: 2500, to: 560, dur: 1.25, hold: 1, attack: 0.15, vol: 0.09, type: 'sine' }),
   // Pedra do céu: assobio curto e pancada seca.
   impact: (o: Out) => {
     hiss(o, { f: 1300, to: 420, dur: 0.42, vol: 0.5, q: 0.7 });
@@ -350,38 +445,69 @@ export const SOUNDS = {
     hiss(o, { type: 'lowpass', f: 600, dur: 0.3, vol: 0.3, delay: 0.35 });
   },
   // O estrondo cabe em `AUDIO.fallSec` segundos: depois vêm o silêncio e a comemoração.
+  // Casa caindo: a madeira cede, três andares desabam um em cima do outro e a poeira baixa. Cabe em `AUDIO.fallSec` segundos:
+  // depois vêm o silêncio e a comemoração.
   houseDown: (o: Out) => {
-    hiss(o, { type: 'lowpass', f: 1500, to: 140, dur: AUDIO.fallSec, vol: 0.62, q: 0.6 });
+    crackle(o, 0.5, o.lite ? 4 : 7, 0.16);
+    hiss(o, { type: 'lowpass', f: 1700, to: 140, dur: AUDIO.fallSec, vol: 0.62, q: 0.6 });
     hiss(o, { f: 1500, to: 600, dur: 0.5, vol: 0.34, q: 0.7 });
-    [0, 0.14, 0.32, 0.52].forEach((delay, i) => {
-      tone(o, { f: 150 - i * 14, to: 50, dur: 0.28, vol: 0.36, delay });
-      tone(o, { f: 460 - i * 45, to: 260, dur: 0.1, vol: 0.2, delay });
-      hiss(o, { f: 1900 - i * 250, dur: 0.07, vol: 0.3, q: 1.1, delay });
+    [0.02, 0.17, 0.34, 0.54].forEach((delay, i) => {
+      tone(o, { f: 190 - i * 18, to: 46, dur: 0.3, vol: 0.34 + (i === 3 ? 0.14 : 0), delay });
+      tone(o, { f: 560 - i * 60, to: 240, dur: 0.12, vol: 0.24, delay });
+      hiss(o, { f: 1900 - i * 250, dur: 0.08, vol: 0.32, q: 1.1, delay });
     });
   },
   // O bando que derrubou grita junto, bate palma e um clarim responde.
+  // O bando que derrubou grita junto, bate palma e um clarim responde com o nome do jogo.
   cheer: (o: Out) => {
-    const crowd: [Vowel, number, number][] = [['e', 210, 0], ['a', 265, 0.05], ['e', 330, 0.03], ['a', 178, 0.09], ['e', 395, 0.12], ['o', 236, 0.07]];
-    for (const [v, f, delay] of crowd) {
-      voice(o, v, f, f * 1.34, 0.42, 0.15, delay);
-      voice(o, 'a', f * 1.3, f * 1.12, 0.62, 0.14, delay + 0.4);
-    }
-    for (let i = 0; i < 7; i++) hiss(o, { f: 1700 + (i % 3) * 260, dur: 0.035, vol: 0.16, q: 1.4, delay: 0.42 + i * 0.105 });
-    [523, 659, 784, 1046].forEach((f, i) => tone(o, { f, dur: i === 3 ? 0.6 : 0.16, vol: 0.13, type: 'square', dull: 2600, delay: 0.1 + i * 0.12 }));
+    crowd(o, 0, 1, 7);
+    sing(o, horn, [[G4, 0.1, 0.14, 0.2], [A4, 0.28, 0.14, 0.2], [E5, 0.46, 0.6, 0.2], [C5, 0.46, 0.6, 0.14]]);
+    boom(o, 0.46, 0.45);
   },
+  // Vitória: o tema do início em duas subidas, o BOOM no dó mais alto e o povo inteiro.
   win: (o: Out) => {
-    const m: [number, number, number][] = [[523, 0, 0.16], [523, 0.16, 0.16], [523, 0.32, 0.16], [698, 0.48, 0.42], [587, 0.92, 0.16], [698, 1.08, 0.16], [880, 1.24, 0.9]];
-    for (const [f, delay, dur] of m) {
-      tone(o, { f, dur: dur + 0.12, vol: 0.22, type: 'square', dull: 2400, delay });
-      tone(o, { f: f / 2, dur: dur + 0.12, vol: 0.18, delay });
-    }
-    hiss(o, { type: 'highpass', f: 5000, dur: 0.9, vol: 0.12, delay: 1.24 });
+    o = low(o, 0.72);
+    const tune: Line = [[G4, 0, 0.24, 0.24], [A4, 0.3, 0.24, 0.24], [E5, 0.6, 0.46, 0.27], [D5, 1.1, 0.1, 0.22], [D5, 1.24, 0.24, 0.24], [E5, 1.54, 0.24, 0.24], [G5, 1.84, 0.46, 0.27], [A5, 2.34, 0.1, 0.24], [B5, 2.47, 0.1, 0.25]];
+    sing(o, horn, tune);
+    sing(o, wood, tune, 12);
+    sing(o, horn, [[3, 0.6, 0.46, 0.12], [G4, 0.6, 0.46, 0.12], [-2, 1.84, 0.46, 0.12], [B4, 1.84, 0.46, 0.12]]);
+    boom(o, 0.6, 0.4);
+    boom(o, 1.84, 0.5);
+    const end = 2.62;
+    sing(o, horn, [[C6, end, 1.3, 0.22], [G5, end, 1.3, 0.16], [E5, end, 1.3, 0.16], [C5, end, 1.3, 0.16]]);
+    sing(o, bell, [[C6, end, 1.2, 0.14], [E6, end + 0.12, 1.1, 0.1], [G6, end + 0.24, 1, 0.09]]);
+    boom(o, end, 1);
+    crowd(o, end + 0.1, 0.8, o.lite ? 4 : 9);
   },
+  // Derrota: o mesmo tema em menor, devagar. Os dois últimos acordes abrem em maior: acabou esta, tem outra.
   lose: (o: Out) => {
-    const m: [number, number][] = [[440, 0], [415, 0.3], [392, 0.6], [330, 0.95]];
-    m.forEach(([f, delay], i) => tone(o, { f, to: i === 3 ? f * 0.94 : undefined, dur: i === 3 ? 1 : 0.34, vol: 0.24, type: 'sawtooth', dull: 1200, delay }));
+    o = low(o, 0.7);
+    const tune: Line = [[7, 0, 0.36, 0.2], [8, 0.42, 0.36, 0.2], [C5, 0.84, 0.72, 0.24], [B4, 1.62, 0.3, 0.2], [A4, 1.96, 0.7, 0.22], [G4, 2.9, 0.36, 0.2], [A4, 3.3, 0.3, 0.2], [C5, 3.66, 1, 0.24]];
+    sing(o, flute, tune);
+    sing(o, wood, tune);
+    // Cama: lá menor, fá, dó.
+    const pads: [number[], number, number][] = [[[0, 3, 7], 0, 1.4], [[-4, 0, 3], 1.5, 1.2], [[-2, 3, 7], 2.85, 1.7]];
+    for (const [chord, delay, len] of pads) for (const n of chord) tone(o, { f: hz(n + 12), dur: len + 0.35, hold: len - 0.3, attack: 0.25, vol: 0.05, type: 'sawtooth', dull: 1100, delay });
+    for (const delay of [0.84, 2.9]) tone(o, { f: 260, to: 70, dur: 0.4, vol: 0.26, delay });
+    sing(o, bell, [[G5, 3.8, 0.8, 0.07], [E6, 3.95, 0.8, 0.06]]);
+  },
+  // "Terra... BOOM!": toca uma vez, no primeiro toque na tela de início.
+  brand: (o: Out) => {
+    o = low(o, 0.75);
+    for (const by of [horn, wood]) sing(o, by, [[G4, 0, 0.15, 0.26], [A4, 0.22, 0.15, 0.28]]);
+    sing(o, wood, [[G4, 0, 0.15, 0.12], [A4, 0.22, 0.15, 0.12]], 12);
+    const end = 0.74;
+    sing(o, horn, [[C5, end, 0.85, 0.2], [G5, end, 0.85, 0.16], [E5, end, 0.85, 0.16], [3, end, 0.85, 0.16]]);
+    sing(o, bell, [[C6, end, 0.8, 0.12], [G6, end + 0.1, 0.8, 0.07]]);
+    boom(o, end, 1.1);
   },
 };
+
+/** Uma subida de sirene: "perigo", clara no alto-falante do celular. */
+function siren(o: Out): void {
+  tone(o, { f: 440, to: 988, dur: 0.42, vol: 0.26, type: 'square', dull: 2200, attack: 0.04 });
+  tone(o, { f: 220, to: 494, dur: 0.42, vol: 0.14, attack: 0.04 });
+}
 
 /** Uma voz por animal. `giant` fica mais grave e longa. */
 export function beastVoice(o: Out, id: SpeciesId, giant: boolean): void {

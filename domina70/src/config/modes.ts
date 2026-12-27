@@ -33,7 +33,7 @@ function quick(): Balance {
   c.post.incomeEverySec = 8;
   c.post.hp = 520;
   c.tower.costStone = 8;
-  c.throne.hp = [800, 1150, 1560, 2050, 2650];
+  c.throne.hp = [960, 1380, 1870, 2460, 3180];
   c.throne.costCoin = [15, 35, 70, 120];
   c.throne.coinEverySec = 5;
   c.works.elite.coin = [25, 50, 85, 130, 180];

@@ -77,6 +77,7 @@ Pedido de quem é dono do jogo: chegar a 9 ou 10 na loja, com vários agentes, c
 - **Vez justa:** todos soltavam poder no mesmo passo e o lugar 0 saía primeiro em 420 de 420 duelos. Quem disputa a mesma coisa no mesmo passo segue a ordem sorteada de `src/sim/turn.ts`, nunca `tick % n`.
 - **Rival parado à toa** caiu de 2,10% para 0,04% do tempo. `tools/fiscal.ts` procura quem parou.
 - **Medida, 160 partidas, mesmas sementes:** normal de 11:46 para 11:21 (relógio de 4,4% para 1,9%); rápida de 4:59 para 4:27.
+- **A rápida voltou a perto de 5 minutos** com a casa 20% mais forte só nela: 4:26 para 4:50 em 160 partidas nas mesmas sementes, 4 acabam pelo relógio (eram 2) e o lugar da pessoa cai antes de 2:30 em 4 (eram 11). Atrasar o cerco deu quase o mesmo tempo, com mais partidas no relógio.
 
 ### O relógio da partida em celular lento
 

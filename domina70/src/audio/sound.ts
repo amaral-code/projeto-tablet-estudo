@@ -122,8 +122,9 @@ export class Sound {
     const t = this.ctx.currentTime;
     this.effects.gain.setTargetAtTime(this.sound ? AUDIO.effects : 0, t, 0.05);
     this.musicBus.gain.setTargetAtTime(this.music ? AUDIO.music : 0, t, 0.15);
-    // Som e música desligados: o motor de som inteiro para, e a bateria agradece.
-    this.sleep(document.hidden);
+    // Som e música desligados: o motor de som inteiro para, e a bateria agradece. Espera o volume chegar a zero, senão estala.
+    if (this.sound || this.music) this.sleep(document.hidden);
+    else setTimeout(() => this.sleep(document.hidden), 500);
   }
 
   /** Aplicativo escondido fica mudo. */

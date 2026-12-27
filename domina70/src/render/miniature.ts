@@ -18,6 +18,9 @@ export class Miniature {
   /** 1 onde nenhum dono pinta: água e montanha. */
   private readonly still: Uint8Array;
   private readonly land: Float32Array;
+  /** O dono que cada célula tinha na última pintura, e quais linhas do mapa mudaram desde lá. */
+  private readonly seen: Int8Array;
+  private readonly stale: Uint8Array;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -37,6 +40,8 @@ export class Miniature {
     this.soil = new Uint32Array(this.px.length);
     this.still = new Uint8Array(this.px.length);
     this.land = new Float32Array(this.px.length);
+    this.seen = new Int8Array(w * h).fill(127);
+    this.stale = new Uint8Array(h);
     this.lay();
   }
 
@@ -78,16 +83,29 @@ export class Miniature {
     }
   }
 
+  /** Só refaz as linhas em que a terra mudou de dono: quase sempre, nenhuma. */
   paint(owner: Int8Array): void {
-    const { k, px, still, soil, land } = this;
+    const { k, px, still, soil, land, seen, stale } = this;
     const { w, h } = this.map;
-    let at = 0;
+    for (let y = 0, c = 0; y < h; y++) {
+      let changed = 0;
+      for (let x = 0; x < w; x++, c++) {
+        if (seen[c] === owner[c]) continue;
+        seen[c] = owner[c]!;
+        changed = 1;
+      }
+      stale[y] = changed;
+    }
     for (let y = 0; y < h * k; y++) {
       const qy = (y + 0.5) / k - 0.5;
       const y0 = Math.floor(qy);
+      const ra = Math.max(0, y0);
+      const rb = Math.min(h - 1, y0 + 1);
+      if (!stale[ra] && !stale[rb]) continue;
+      let at = y * w * k;
       const fy = qy - y0;
-      const ya = Math.max(0, y0) * w;
-      const yb = Math.min(h - 1, y0 + 1) * w;
+      const ya = ra * w;
+      const yb = rb * w;
       for (let x = 0; x < w * k; x++, at++) {
         if (still[at]) {
           px[at] = soil[at];

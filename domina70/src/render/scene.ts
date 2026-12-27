@@ -49,6 +49,7 @@ interface OrbView {
   base: Phaser.GameObjects.Image;
   item: Phaser.GameObjects.Image;
   sign: Phaser.GameObjects.Image | null;
+  seen: number;
 }
 interface UnitView {
   /** Vazios quando está longe da câmera. */
@@ -595,6 +596,7 @@ export class Stage extends Phaser.Scene {
 
   /** Fogo no chão. O de rival tem pontas para fora na borda, além da cor. */
   private drawFires(m: Match): void {
+    if (m.fires.length === 0 && this.flames.length === 0) return;
     const list = m.fires.filter((f) => this.onScreen(f.x, f.y, 1));
     while (this.flames.length > list.length) this.pool.give(this.flames.pop()!);
     while (this.flames.length < list.length) this.flames.push(this.pool.take('fire'));
@@ -652,18 +654,17 @@ export class Stage extends Phaser.Scene {
 
   /** Cristais e pontos de arma. Só existe desenho para o que está na tela. */
   private drawOrbs(m: Match): void {
-    const here = new Set<number>();
     for (const o of m.orbs) {
       if (!this.onScreen(o.x, o.y, 2)) continue;
-      here.add(o.id);
       const arm = o.kind === 'weapon';
       const box = o.kind === 'gift';
       const rare = o.kind === 'rare';
       let v = this.orbs.get(o.id);
       if (!v) {
-        v = { base: this.pool.take(arm ? 'pedestal' : box || rare ? 'shadow' : 'orbRing'), item: this.pool.take(arm ? `arm-${weaponIdOf(m.empires[Math.max(0, this.human)].hero)}` : box ? 'gift' : rare ? `rare-${o.item!}` : 'orb'), sign: arm ? this.pool.take('i-ad') : null };
+        v = { base: this.pool.take(arm ? 'pedestal' : box || rare ? 'shadow' : 'orbRing'), item: this.pool.take(arm ? `arm-${weaponIdOf(m.empires[Math.max(0, this.human)].hero)}` : box ? 'gift' : rare ? `rare-${o.item!}` : 'orb'), sign: arm ? this.pool.take('i-ad') : null, seen: 0 };
         this.orbs.set(o.id, v);
       }
+      v.seen = this.frameNo;
       const age = (m.tick - o.at) / TICK_RATE;
       const grow = Math.min(1, 0.2 + age * 2.4);
       // Sobe e desce bem devagar, cada um no seu tempo.
@@ -679,7 +680,7 @@ export class Stage extends Phaser.Scene {
       if (this.effectsOn && (this.frameNo + o.id * 17) % 70 === 0) this.fx.burst('spark', o.x + (Math.random() - 0.5) * 0.8, o.y - 0.9, 1, { speed: 0.3, up: 0.7, life: 0.9, from: 0.7, to: 0.1 });
     }
     for (const [id, v] of this.orbs) {
-      if (here.has(id)) continue;
+      if (v.seen === this.frameNo) continue;
       this.dropOrb(v);
       this.orbs.delete(id);
     }
@@ -1464,7 +1465,12 @@ export class Stage extends Phaser.Scene {
     const show = this.onScreen(x, y, 4);
     for (const l of d.leaves) l.setVisible(show);
     if (!show) return;
-    const near = m.units.some((u) => u.alive && u.owner !== NEUTRAL && (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) < DOOR.near * DOOR.near);
+    let near = false;
+    for (const u of m.units) {
+      if (!u.alive || u.owner === NEUTRAL || (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) >= DOOR.near * DOOR.near) continue;
+      near = true;
+      break;
+    }
     d.open = clamp(d.open + (near ? dt : -dt) * DOOR.perSec, 0, 1);
     const k = d.open * d.open * (3 - 2 * d.open);
     const frame = `leaf${m.empires[empire].wall}`;
@@ -1632,16 +1638,16 @@ export class Stage extends Phaser.Scene {
   // ------------------------------------------------------------ caçar ou domar
 
   private drawChoices(m: Match): void {
-    const open = new Set<number>();
+    let open: Set<number> | null = null;
     if (this.human >= 0) {
       for (const u of m.units) {
         // Chefe rendido é de quem chegar: os terrenos aparecem para todo mundo.
         if (!u.alive || u.owner !== NEUTRAL || u.mood !== 'weak' || (u.captor !== this.human && !isBoss(u))) continue;
-        open.add(u.id);
+        (open ??= new Set()).add(u.id);
         this.drawChoice(m, u);
       }
     }
-    for (const id of [...this.choices.keys()]) if (!open.has(id)) this.dropChoice(id);
+    if (this.choices.size > 0) for (const id of [...this.choices.keys()]) if (!open?.has(id)) this.dropChoice(id);
   }
 
   private drawChoice(m: Match, u: Unit): void {

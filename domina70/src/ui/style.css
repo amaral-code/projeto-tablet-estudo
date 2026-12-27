@@ -244,6 +244,9 @@ svg, .ico { display: block; }
 .hud:has(.combo-banner.on) .hint:not(.danger) { visibility: hidden; }
 .combo-banner .ico { width: 84px; height: 84px; }
 .combo-banner b { font: 400 42px/.95 var(--big); color: var(--gold); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; padding: 0 10px; }
+.combo-banner.storm b { color: #fff; }
+.combo-banner.storm span { background: var(--bad); color: #fff; }
+.combo-banner.storm.on { animation-duration: 4.2s; }
 .combo-banner span { max-width: 330px; margin-top: 3px; padding: 4px 14px; border-radius: 13px; background: var(--ink); color: var(--paper); font-size: 16px; font-weight: 800; }
 
 .relics.on { display: grid; justify-items: center; align-content: center; gap: 12px; padding: var(--top) 14px var(--bottom); background: rgba(42, 22, 54, .72); }

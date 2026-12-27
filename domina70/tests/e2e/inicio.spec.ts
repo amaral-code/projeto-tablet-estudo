@@ -28,6 +28,7 @@ for (const kept of [false, true]) test(`tela de início${kept ? ' com partida gu
   if (kept) {
     await page.evaluate(() => {
       const { app } = (window as any).domina;
+      app.save.matches ||= 2;
       app.start(3);
       app.keep();
       app.showTitle();
@@ -37,7 +38,7 @@ for (const kept of [false, true]) test(`tela de início${kept ? ' com partida gu
   for (const [w, h] of SIZES) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(120);
-    expect(await clash(page, ['.round', '.bottom p', '.play', '.fresh', '.shelf']), `${w}x${h}`).toEqual([]);
+    expect(await clash(page, ['.round', '.bottom p', '.play', '.bottom .fresh', '.bottom .quick', '.shelf']), `${w}x${h}`).toEqual([]);
     // O herói tem lugar entre a marca e os botões.
     const room = await page.evaluate(() => {
       const a = document.querySelector('.logo')!.getBoundingClientRect();
@@ -61,9 +62,10 @@ test('jogar apresenta os cinco rivais com a partida parada; o toque que fecha j�
   expect(await tick(page)).toBe(0);
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  await touch('touchStart', 195, 600);
+  const at = await page.evaluate(() => { const r = document.querySelector('.stick')!.getBoundingClientRect(); return { x: r.x, y: r.y }; });
+  await touch('touchStart', at.x, at.y);
   await expect(page.locator('.meet.on')).toHaveCount(0);
-  await touch('touchMove', 150, 650);
+  await touch('touchMove', at.x - 40, at.y + 40);
   await expect.poll(() => page.evaluate(() => (window as any).domina.app.controls.command.dx as number)).toBeLessThan(-0.3);
   await expect.poll(() => tick(page)).toBeGreaterThan(5);
   await touch('touchEnd');
@@ -121,6 +123,7 @@ test('consertos: dica muda de "sem preço" para "com preço" sem quebrar', async
 test('consertos: o fim da partida no mesmo passo do prêmio da roda ainda mostra o resultado', async ({ page }) => {
   await page.evaluate(() => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(3);
     const m = app.current.match;
     app.wheel.open({ why: 'storm', slices: [{ prize: 'cura', from: 0, to: 1, chance: 100 }], free: true, left: 1 });
@@ -135,6 +138,7 @@ test('consertos: o fim da partida no mesmo passo do prêmio da roda ainda mostra
 test('consertos: cartas que chegaram com o mapa aberto aparecem quando ele fecha', async ({ page }) => {
   await page.evaluate(() => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(5);
     const m = app.current.match;
     while (!m.empires[0].offer) app.current.advance(1 / 30, () => {});
@@ -149,6 +153,7 @@ test('consertos: cartas que chegaram com o mapa aberto aparecem quando ele fecha
 test('rede de proteção: partida que quebra a cada quadro é encerrada, paga e não prende ninguém', async ({ page }) => {
   await page.evaluate(() => {
     const { app, stage } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(3);
     app.current.match.tick = 200 * 30;
     const draw = stage.drawUnits;
@@ -169,6 +174,7 @@ test('rede de proteção: partida que quebra a cada quadro é encerrada, paga e 
 test('rede de proteção: um quadro ruim sozinho não derruba a partida', async ({ page }) => {
   await page.evaluate(() => {
     const { app, stage } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(3);
     const draw = stage.drawUnits;
     let n = 0;
@@ -190,6 +196,7 @@ for (const [what, spoil] of [
 ] as const) test(`partida guardada estragada (${what}) avisa e o jogo abre`, async ({ page }) => {
   await page.evaluate((spoil) => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(3);
     app.current.match.tick = 200 * 30;
     app.keep();
@@ -207,4 +214,46 @@ for (const [what, spoil] of [
   (page as any).errors.length = 0;
   await page.locator('.play').dispatchEvent('click');
   await expect.poll(() => tick(page), { timeout: 10_000 }).toBeGreaterThan(5);
+});
+
+test('partida rápida: abre com três rivais, conta sete minutos e continua rápida depois de fechar', async ({ page }) => {
+  await page.locator('.quick').click();
+  await expect(page.locator('.meet.on')).toContainText('3 rivais');
+  await expect(page.locator('.foes li')).toHaveCount(3);
+  await page.locator('.meet').dispatchEvent('pointerdown');
+  await page.waitForFunction(() => (window as any).domina.app.current.match.tick > 10);
+  await expect(page.locator('.race .lane:visible')).toHaveCount(4);
+  await expect(page.locator('.clock')).toHaveText(/^[67]:/);
+  await page.evaluate(() => {
+    const { app } = (window as any).domina;
+    for (let i = 0; i < 40; i++) app.current.advance(1, () => {});
+    app.keep();
+  });
+  await page.reload();
+  await page.locator('.go-on').dispatchEvent('click');
+  await page.waitForFunction(() => (window as any).domina.app.state === 'playing');
+  expect(await page.evaluate(() => (window as any).domina.app.current.plan.mode)).toBe('rapida');
+  expect(await page.evaluate(() => (window as any).domina.app.current.match.empires.length)).toBe(4);
+});
+
+test('primeira partida mostra só a madeira e avisa a novidade da próxima', async ({ page }) => {
+  await page.locator('.play').dispatchEvent('click');
+  await expect(page.locator('.meet .news')).toHaveCount(0);
+  await page.locator('.meet').dispatchEvent('pointerdown');
+  await expect(page.locator('.left .res:visible')).toHaveCount(1);
+  await page.evaluate(() => {
+    const { app } = (window as any).domina;
+    app.current.match.empires[0].stone = 3;
+  });
+  await expect(page.locator('.left .res:visible')).toHaveCount(2);
+  await page.evaluate(() => {
+    const { app } = (window as any).domina;
+    app.close({ won: false, cause: 'time', by: 1 });
+    app.finish();
+  });
+  await expect(page.locator('.result .news')).toContainText('Mercador');
+  // Na segunda, a novidade chega e é dita de novo; os rivais jogam pela mesma regra.
+  await page.locator('.result .cta').click();
+  await expect(page.locator('.meet .news')).toContainText('Novidade nesta partida');
+  expect(await page.evaluate(() => (window as any).domina.app.current.match.setup)).toMatchObject({ merchant: true, wheel: true, boss: false });
 });

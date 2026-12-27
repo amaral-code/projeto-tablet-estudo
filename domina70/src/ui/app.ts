@@ -14,15 +14,19 @@ import { Gallery, portraitTag } from '../render/art/atlas';
 import { powerOf } from '../config/powers';
 import { timeLeft } from '../sim/disasters';
 import { freeSpin, slices, type Need } from '../sim/wheel';
+import { missionRows, settleMissions } from '../game/missions';
 import { Wardrobe } from '../game/wardrobe';
 import { Vista } from '../render/art/vista';
 import { DemoAds } from './demo-ad';
 import { ShopScreen, type Tab } from './shop';
 import { GAME_NAME } from '../config/game';
+import { NEWS, type ModeId } from '../config/modes';
 import { DRAWING } from '../config/quality';
 import { MeetScreen } from './meet';
+import { missionList } from './missions';
 import { BALANCE } from '../config/balance';
 import { iconSvg, SYMBOLS } from '../render/art/icons';
+import { wareTag } from '../render/art/wares';
 import type { Engine } from '../render/engine';
 import type { Stage } from '../render/scene';
 import type { Metrics } from '../services/metrics';
@@ -258,8 +262,8 @@ export class App {
     window.addEventListener('voltar', (e) => {
       if (this.back()) e.preventDefault();
     });
-    this.result.onAgain = () => (this.outcome?.cause === 'throne' && !this.outcome.won ? this.rematch() : this.launch());
-    this.result.onFresh = () => this.launch();
+    this.result.onAgain = () => (this.outcome?.cause === 'throne' && !this.outcome.won ? this.rematch() : this.launch(this.session.plan.mode));
+    this.result.onFresh = () => this.launch(this.session.plan.mode);
     this.meet.onDone = () => {
       this.resume();
       this.thank();
@@ -439,12 +443,12 @@ export class App {
   /** O que foi preparado ainda serve? Trocar de herói ou de roupa na loja muda a partida. */
   private get fits(): boolean {
     if (!this.next || this.next === this.saved) return this.next !== null;
-    const { me, difficulty } = this.next.plan;
+    const { me, difficulty, nth } = this.next.plan;
     const mine = this.wardrobe.loadout;
-    return difficulty === this.level && me!.hero === mine.hero && me!.outfit === mine.outfit && me!.fast === mine.fast && me!.storms === mine.storms;
+    return difficulty === this.level && nth === this.save.matches && me!.hero === mine.hero && me!.outfit === mine.outfit && me!.fast === mine.fast && me!.storms === mine.storms;
   }
-  private planFor(seed: number): Plan {
-    const plan = planMatch(seed, this.level, this.wardrobe.loadout);
+  private planFor(seed: number, mode: ModeId = 'normal'): Plan {
+    const plan = { ...planMatch(seed, this.level, this.wardrobe.loadout, undefined, mode), nth: this.save.matches };
     return this.choiceSec ? { ...plan, choiceSec: this.choiceSec } : plan;
   }
 
@@ -458,11 +462,12 @@ export class App {
     const logo = `<h1 class="logo"><span>${GAME_NAME.word}</span><strong>${GAME_NAME.number}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
     const back = this.saved ? peek(this.saved.match, ME) : null;
     const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : t('goalLine', { goal: BALANCE.match.winShare * 100 });
-    const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><button class="lang fresh">${t('newMatch')}</button>` : `<button class="cta play">${t('play')}</button>`;
+    const quick = `<button class="cta quick" aria-label="${t('quickSay')}">${t('quick')}<small>${t('quickInfo')}</small></button>`;
+    const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><div class="go"><button class="lang fresh">${t('newMatch')}</button><button class="lang quick" aria-label="${t('quickSay')}">${t('quick')}</button></div>` : `<div class="go"><button class="cta play">${t('play')}</button>${quick}</div>`;
     const other = getLang() === 'pt' ? 'EN' : 'PT';
     const mineTag = this.account.mode === 'off' ? '' : `<button class="round to-account">${iconSvg('person')}<b>${t(this.account.inside ? 'accMineShort' : 'accOpen')}</b></button>`;
     const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t(this.notice)}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
-    this.face.innerHTML = `<nav><span><button class="round flip" aria-label="${t('langSwitch')}">${other}</button>${mineTag}</span><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button></nav>${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small></p>${cta}${this.shelf()}</div>`;
+    this.face.innerHTML = `<nav><span><button class="round flip" aria-label="${t('langSwitch')}">${other}</button>${mineTag}</span><span><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button><button class="round to-account to-missions">${iconSvg('goal')}<b>${t('missions')}</b></button></span></nav>${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small></p>${cta}${this.shelf()}</div>`;
     this.gallery.hang(this.face);
     if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
     this.title.classList.add('on');
@@ -471,8 +476,10 @@ export class App {
     (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => (this.saved ? this.goOn(this.saved) : this.launch());
     const fresh = this.title.querySelector<HTMLButtonElement>('.fresh');
     if (fresh) fresh.onclick = () => this.launch();
+    this.title.querySelector<HTMLButtonElement>('.quick')!.onclick = () => this.launch('rapida');
     (this.title.querySelector('.options') as HTMLButtonElement).onclick = () => this.showOptions();
-    const mine = this.title.querySelector<HTMLButtonElement>('.to-account');
+    (this.title.querySelector('.to-missions') as HTMLButtonElement).onclick = () => this.showMissions();
+    const mine = this.title.querySelector<HTMLButtonElement>('.to-account:not(.to-missions)');
     if (mine) mine.onclick = () => this.accounts.open();
     for (const b of this.title.querySelectorAll<HTMLButtonElement>('.shelf button')) {
       b.onclick = () => {
@@ -503,7 +510,7 @@ export class App {
     const cards: string[] = [];
     if (next) cards.push(`<button data-tab="heroes" data-hero="${next}" style="--r:${RARITY[HEROES[next].rarity].color}" aria-label="${heroName(next)}: ${HEROES[next].price}">${portraitTag(next, 0)}${goods(HEROES[next].price)}</button>`);
     if (look) cards.push(`<button data-tab="heroes" data-hero="${hero}" data-outfit="${look}" style="--r:${RARITY[RARITIES[look]].color}" aria-label="${outfitName(hero, look)}: ${w.price(hero, look)}">${portraitTag(hero, look)}${goods(w.price(hero, look))}</button>`);
-    cards.push(`<button data-tab="items" style="--r:${ITEMS[item].color}" aria-label="${itemName(item)}: ${ITEMS[item].price}">${iconSvg(`t-${item}`)}${goods(ITEMS[item].price)}</button>`);
+    cards.push(`<button data-tab="items" style="--r:${ITEMS[item].color}" aria-label="${itemName(item)}: ${ITEMS[item].price}">${wareTag(item)}${goods(ITEMS[item].price)}</button>`);
     if (w.packLeft.length) cards.push(`<button data-tab="offers" style="--r:${RARITY.lendario.color}" aria-label="${t('packTitle')}: ${w.packPrice}">${iconSvg('crown')}${goods(w.packPrice)}</button>`);
     return `<section class="shelf"><button class="open-shop"><b>${t('shopOpen')}</b><em>${iconSvg('coin')}${w.gold}</em></button><div>${cards.join('')}</div></section>`;
   }
@@ -523,13 +530,14 @@ export class App {
   /** Mesmo mapa e mesmos rivais, com outra sorte. */
   private rematch(): void {
     const { plan } = this.session;
-    this.start(undefined, { ...plan, seed: seedNow(), me: this.wardrobe.loadout });
+    this.start(undefined, { ...plan, seed: seedNow(), me: this.wardrobe.loadout, nth: this.save.matches });
   }
 
   /** O botão de jogar: apresenta os rivais com a partida parada, e o primeiro toque começa. */
-  private launch(): void {
-    // Mapa ainda não montado: a tela de carregar entra antes, senão o botão pareceria travado.
-    if (this.next && this.fits) this.start(undefined, undefined, true);
+  private launch(mode: ModeId = 'normal'): void {
+    // A preparada é sempre a normal. A rápida monta o mapa dela na hora, com a tela de carregar na frente.
+    if (mode !== 'normal') this.behind(() => this.start(undefined, this.planFor(seedNow(), mode), true));
+    else if (this.next && this.fits) this.start(undefined, undefined, true);
     else this.behind(() => this.start(undefined, undefined, true));
   }
   /** Faz um trabalho pesado com a tela de carregar na frente. */
@@ -556,7 +564,7 @@ export class App {
     const gold = old ? this.wardrobe.leave(old.match, ME) : 0;
     this.storage.saveMatch(null);
     if (old) {
-      this.report(false, 'left', old.match);
+      this.report(false, 'left', old);
       this.storage.save(this.save);
     }
     this.saved = null;
@@ -565,9 +573,9 @@ export class App {
     this.enter(session, false);
     if (meet) {
       this.freeze();
-      this.meet.open(session, ME);
+      this.meet.open(session, ME, newsText(session.plan.nth ?? -1));
     } else this.thank();
-    this.metrics.send('match_start', { nth: this.save.matches + 1, level: this.level, hero: this.wardrobe.loadout.hero });
+    this.metrics.send('match_start', { nth: this.save.matches + 1, mode: session.plan.mode ?? 'normal', level: this.level, hero: this.wardrobe.loadout.hero });
   }
   /** O ouro da partida que ficou para trás, dito quando a nova começa a andar. */
   private thank(): void {
@@ -616,7 +624,7 @@ export class App {
     this.pickAt = 0;
     this.tellAt = 0;
     this.sound.reset();
-    this.hud.open(m);
+    this.hud.open(m, session.plan.nth === 0);
     this.pickTool('axe');
     this.controls.command.power = false;
     this.controls.command.dash = false;
@@ -843,6 +851,15 @@ export class App {
     this.pauseBox.classList.add('on');
   }
 
+  private showMissions(rows = missionRows(this.save)): void {
+    const card = el('div', 'card', `<h2>${t('missions')}</h2><p class="hush">${t('missionsInfo')}</p>`);
+    const ok = el('button', 'cta', t('done'));
+    ok.onclick = () => this.pauseBox.classList.remove('on');
+    card.append(missionList(rows), ok);
+    this.pauseBox.replaceChildren(card);
+    this.pauseBox.classList.add('on');
+  }
+
   /** Antes de sair: o que fica guardado e, se desistir, o que se perde e o que se leva. */
   private askLeave(): void {
     const m = this.session.match;
@@ -864,9 +881,12 @@ export class App {
     (card.querySelector('.give-up') as HTMLButtonElement).onclick = () => {
       this.report(false, 'left');
       this.wardrobe.leave(m, ME);
+      const missions = settleMissions(this.save, m, ME, { finished: false, won: false });
       this.storage.saveMatch(null);
       this.storage.save(this.save);
       this.showTitle();
+      // Sair no meio também pode fechar missão: a pessoa vê o que ganhou.
+      if (missions.some((r) => r.done)) this.showMissions(missions.filter((r) => r.done));
     };
   }
 
@@ -1234,9 +1254,10 @@ export class App {
     if (u) this.metrics.send('animal_choice', { species: u.species, giant: u.giant, choice });
   }
 
-  private report(won: boolean, cause: string, m = this.session.match): void {
+  private report(won: boolean, cause: string, { match: m, plan } = this.session): void {
     const e = m.empires[ME];
     this.metrics.send('match_end', {
+      mode: plan.mode ?? 'normal',
       nth: this.save.matches + 1,
       sec: Math.round(m.tick / TICK_RATE),
       won,
@@ -1283,12 +1304,18 @@ export class App {
     const secret = this.save.wins >= FEAT_WINS ? this.unlock('vitorias') : [];
     this.save.best = Math.max(this.save.best, best);
     const gold = this.wardrobe.reward(m, ME, this.outcome!.won);
+    const missions = settleMissions(this.save, m, ME, { finished: true, won: this.outcome!.won });
     this.storage.save(this.save);
-    this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret);
+    this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, newsText(this.save.matches));
+    if (missions.some((r) => r.done)) this.sound.play('prize', { key: true });
   }
 }
 
 
+/** O que entra de novo na partida de número `nth` (0 é a primeira). */
+function newsText(nth: number): string {
+  return nth === NEWS.rares ? t('news1') : nth === NEWS.boss ? t('news2') : '';
+}
 function clock(sec: number): string {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 }

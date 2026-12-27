@@ -78,6 +78,7 @@ export class Hud {
   private readonly banner = el('div', 'combo-banner');
   private readonly map = el('canvas', 'minimap');
   private mini: Miniature | null = null;
+  private calm = false;
   private hintKey = '';
   private last: Record<string, string> = {};
   private slow = 0;
@@ -136,9 +137,15 @@ export class Hud {
     this.root.append(this.pins.root, this.race, row, this.banner, this.toasts, this.arsenal);
   }
 
-  open(m: Match): void {
+  /** `calm`: primeira partida da pessoa. Cada número só aparece quando passa a existir. */
+  open(m: Match, calm = false): void {
+    this.calm = calm;
+    for (const b of Object.values(this.res)) b.hidden = calm;
+    this.res.wood.hidden = false;
     this.mini = new Miniature(this.map, m.map, 3, EMPIRE_LOOKS);
     this.race.style.setProperty('--goal', `${m.cfg.match.winShare * 100}%`);
+    // Na partida rápida há menos impérios do que faixas.
+    this.bars.forEach((b, i) => (b.hidden = i >= m.empires.length));
     this.goal.textContent = t('ofGoal', { goal: Math.round(m.cfg.match.winShare * 100) });
     this.pauseButton.setAttribute('aria-label', t('pause'));
     for (const [id, b] of this.tools) b.setAttribute('aria-label', t(TOOL_TEXT[id]));
@@ -170,6 +177,12 @@ export class Hud {
     this.text('soldier', this.res.soldier, `${e.soldiers}/${soldierCap(m, me)}`);
     this.text('wolf', this.res.wolf, String(e.pets));
     this.res.wolf.hidden = e.pets === 0;
+    if (this.calm) {
+      if (e.stone > 0) this.res.stone.hidden = false;
+      if (e.food > 0) this.res.food.hidden = false;
+      if (e.coin > 0) this.res.coin.hidden = false;
+      if (e.posts > 1 || e.soldiers > 0) this.res.soldier.hidden = false;
+    }
     const pct = String(Math.floor(share(m, me) * 100));
     if (this.last.pct !== pct) {
       const up = Number(pct) > Number(this.last.pct ?? 0);

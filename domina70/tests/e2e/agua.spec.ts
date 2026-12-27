@@ -18,6 +18,7 @@ const shown = (page: Page) =>
 test('na água o herói senta e troca a arma pelo remo; em terra volta a ferramenta', async ({ page }) => {
   await page.evaluate(() => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(3);
     const m = app.current.match;
     const { w, h } = m.map;
@@ -51,6 +52,7 @@ test('na água o herói senta e troca a arma pelo remo; em terra volta a ferrame
 test('parar em cima da cama dorme, avisa o que faz e cura; andar levanta', async ({ page }) => {
   await page.evaluate(() => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(3);
     const m = app.current.match;
     const hero = m.byId.get(m.empires[0].heroId);

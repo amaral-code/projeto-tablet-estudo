@@ -9,6 +9,7 @@ import { t, type TextId } from '../i18n';
 import { heroName, itemName, itemText, outfitName, powerName, powerText, rarityName } from '../i18n/names';
 import { Gallery, portraitTag } from '../render/art/atlas';
 import { iconSvg, type IconId } from '../render/art/icons';
+import { heroesPicture, stormsPicture, wareTag } from '../render/art/wares';
 import type { RewardedAds } from '../services/ads';
 import type { Metrics } from '../services/metrics';
 import { el } from './hud';
@@ -31,6 +32,7 @@ export class ShopScreen {
   /** Chamado a cada compra, troca ou anúncio, para salvar. */
   onChange: () => void = () => {};
   private readonly gallery = new Gallery();
+  private readonly pictures = new Map<string, HTMLCanvasElement>();
   private tab: Tab = 'heroes';
   private hero: HeroId = 'novato';
   private outfit = 0;
@@ -63,6 +65,8 @@ export class ShopScreen {
     this.root.classList.remove('on');
     this.root.replaceChildren();
     this.gallery.clear();
+    for (const c of this.pictures.values()) c.width = 0;
+    this.pictures.clear();
     this.onClose();
   }
 
@@ -104,7 +108,7 @@ export class ShopScreen {
       .map((p, i) => `<button data-id="${p}" class="${p === this.power ? 'on' : ''}" aria-pressed="${p === this.power}" aria-label="${powerName(p)}">${iconSvg(`p-${powerOf(p).icon}`)}${i > 0 ? `<i>${iconSvg('orb')}</i>` : ''}</button>`)
       .join('');
     const percent = Math.round(RARITY[rarity].bonus * 100);
-    const bonus = `<p class="rank">${iconSvg('star')}<span>${percent ? t('rankBonus', { n: percent }) : t('rankNone')}</span></p>`;
+    const bonus = `<p class="perk">${iconSvg('star')}<span>${percent ? t('rankBonus', { n: percent }) : t('rankNone')}</span></p>`;
     stage.innerHTML = `
       <div class="figure">${portraitTag(hero, outfit)}</div>
       <div class="about">
@@ -185,7 +189,7 @@ export class ShopScreen {
     const list = el('ul', 'shop-items');
     for (const id of ITEM_IDS) {
       const { price, color } = ITEMS[id];
-      const li = el('li', '', `<span class="slot" style="--r:${color}">${iconSvg(`t-${id}`)}</span><span><b>${itemName(id)}</b>${itemText(id)}<em>${t('have', { n: w.count(id) })}</em></span>`);
+      const li = el('li', '', `<span class="slot" style="--r:${color}">${wareTag(id)}</span><span><b>${itemName(id)}</b>${itemText(id)}<em>${t('have', { n: w.count(id) })}</em></span>`);
       const b = this.price(price, () => w.buyItem(id), () => t('itemBought', { name: itemName(id) }), w.count(id) < ITEM_MAX);
       b.dataset.item = id;
       li.append(b);
@@ -198,6 +202,15 @@ export class ShopScreen {
 
   // ------------------------------------------------------------ pacotes
 
+  /** Quadro grande: pintado uma vez por visita, e a memória volta quando a loja fecha. */
+  private picture(id: string, paint: () => HTMLCanvasElement): HTMLCanvasElement {
+    const old = this.pictures.get(id);
+    if (old) return old;
+    const art = paint();
+    this.pictures.set(id, art);
+    return art;
+  }
+
   private offers(): HTMLElement[] {
     const { w } = this;
     const left = w.packLeft;
@@ -205,9 +218,10 @@ export class ShopScreen {
     const pack = el(
       'section',
       'offer pack',
-      `<div class="crowd">${(left.length ? left : PACK).map((id) => `<span style="--r:${RARITY[HEROES[id].rarity].color}">${portraitTag(id, 0)}</span>`).join('')}</div>
-      <h3>${t('packTitle')}</h3><p>${left.length === 0 ? t('packOwned') : t(left.length === PACK.length ? 'packText' : 'packLeft', { n: left.length, off })}</p>`,
+      `<h3>${t('packTitle')}</h3><p>${left.length === 0 ? t('packOwned') : t(left.length === PACK.length ? 'packText' : 'packLeft', { n: left.length, off })}</p>`,
     );
+    const faces = left.length ? left : PACK;
+    pack.prepend(this.picture(`pack-${faces.join()}`, () => heroesPicture(faces)));
     if (left.length) {
       const b = this.price(w.packPrice, () => w.buyPack(), () => t('packBought'));
       b.dataset.item = 'pack';
@@ -218,8 +232,9 @@ export class ShopScreen {
     const pass = el(
       'section',
       'offer pass',
-      `<div class="crowd">${DISASTER_IDS.map((id) => iconSvg(`d-${id}`)).join('')}</div><h3>${t('passTitle')}</h3><p>${t('passText')}</p>`,
+      `<h3>${t('passTitle')}</h3><p>${t('passText')}</p>`,
     );
+    pass.prepend(this.picture('pass', () => stormsPicture(DISASTER_IDS)));
     if (w.pass) pass.append(el('em', 'mine', t('owned')));
     else {
       const b = this.price(SHOP.passPrice, () => w.buyPass(), () => t('passBought'));
@@ -294,7 +309,7 @@ export class ShopScreen {
     const box = el(
       'section',
       'shop-ad',
-      `<div><b>${t(next === 'skin' ? 'adSkinTitle' : next === 'speed' ? 'adSpeedTitle' : 'adGoldTitle', { percent, gold: SHOP.adGold })}</b>
+      `${next === 'skin' ? portraitTag(SHOP.adSkin.hero, SHOP.adSkin.outfit) : ''}<div><b>${t(next === 'skin' ? 'adSkinTitle' : next === 'speed' ? 'adSpeedTitle' : 'adGoldTitle', { percent, gold: SHOP.adGold })}</b>
        <p>${next === 'skin' ? t('adSkinText') : next === 'speed' ? t('adSpeedText') : t('adSpeedOn', { percent })}</p>
        ${next === 'speed' ? `<div class="dots" role="img" aria-label="${done}/${SHOP.adsForSpeed}">${Array.from({ length: SHOP.adsForSpeed }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div>
        <button class="cta small watch">${t('watch')}</button>

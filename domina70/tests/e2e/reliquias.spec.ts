@@ -14,6 +14,7 @@ async function untilCards(page: Page, url = '/?teste', coin = 0): Promise<void> 
   await page.waitForSelector('.title.on');
   await page.evaluate((coin) => {
     const d = (window as any).domina;
+    d.app.save.matches ||= 2;
     d.app.start(5);
     d.app.current.match.empires[0].coin = coin;
     d.stage.speed = 12;

@@ -43,7 +43,7 @@ test('personagem comprado fica no inventário, desconta uma vez só, e é ele qu
   await expect(page.locator('.shop.on .card-hero')).toHaveCount(17);
   await page.locator('.shop [data-hero=lenhadora]').click();
   await expect(page.locator('.rarity')).toHaveText('Lendário');
-  await expect(page.locator('.rank')).toContainText('16%');
+  await expect(page.locator('.perk')).toContainText('20%');
   await page.locator('.shop-act .cta').dblclick();
   await expect(page.locator('.shop-act .cta')).toHaveText('Em uso');
   await expect(page.locator('.shop-top .gold')).toHaveText('350');
@@ -139,7 +139,7 @@ test('pacote cobra só pelos heróis que faltam, e o passe põe um desastre na m
   await page.locator('.aim-kinds [data-kind=tornado]').tap();
   const box = (await page.locator('.bigmap .sheet').boundingBox())!;
   await page.touchscreen.tap(box.x + box.width * 0.6, box.y + box.height * 0.6);
-  await expect(page.locator('.aim-mark.on.round')).toBeVisible();
+  await expect(page.locator('.aim-mark.on.disc')).toBeVisible();
   await page.locator('.fire').tap();
   await expect.poll(() => page.evaluate(() => (window as any).domina.app.current.match.disaster?.kind)).toBe('tornado');
   const d = await page.evaluate(() => {
@@ -164,12 +164,21 @@ test('secreto não tem preço: aparece só a sombra até a façanha, e ganhar a 
   await page.locator('.shop .back').click();
   await page.evaluate(() => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(3);
     app.close({ won: true, cause: 'share', by: 0 });
     app.finish();
   });
   await expect(page.locator('.secret-won')).toContainText('Personagem secreto liberado!');
   expect((await saved(page)).owned).toContain('robo-0');
+  // A colocação dos seis e os quatro números continuam inteiros, um embaixo do outro.
+  const shape = await page.evaluate(() => {
+    const card = document.querySelector('.result .card')!.getBoundingClientRect();
+    const rows = [...document.querySelectorAll('.rank li')].map((l) => l.getBoundingClientRect());
+    const cells = [...document.querySelectorAll('.stats p')].map((l) => l.getBoundingClientRect());
+    return { rows: rows.length, stacked: rows.every((r, i) => i === 0 || r.top >= rows[i - 1].bottom - 1), cells: cells.length, inside: [...rows, ...cells].every((r) => r.width > 0 && r.left >= card.left && r.right <= card.right) };
+  });
+  expect(shape).toEqual({ rows: 6, stacked: true, cells: 4, inside: true });
   await page.evaluate(() => (window as any).domina.app.result.onShop());
   await page.locator('.shop [data-hero=robo]').click();
   await expect(page.locator('.about h3')).not.toHaveText('???');
@@ -180,6 +189,7 @@ test('secreto não tem preço: aparece só a sombra até a façanha, e ganhar a 
 test('chefe secreto: aviso com direção, barra de vida, e domar libera o Rei Cogumelo', async ({ page }) => {
   await page.evaluate(() => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(7);
     const m = app.current.match;
     m.bossAt = m.tick + 1;
@@ -244,4 +254,29 @@ test('a loja cabe em todas as telas, sem botão pequeno nem coisa cortada', asyn
       expect(bad, `${w}x${h} ${tab}`).toEqual([]);
     }
   }
+});
+
+test('missão soma na partida, paga uma vez só, aparece no resultado e continua depois de fechar o jogo', async ({ page }) => {
+  await rich(page, { gold: 5 });
+  await page.locator('.to-missions').click();
+  await expect(page.locator('.pausebox .missions li')).toHaveCount(3);
+  await expect(page.locator('.pausebox .missions li').first()).toContainText('Termine 1 partida');
+  await page.locator('.pausebox .cta').click();
+  await page.evaluate(() => {
+    const { app } = (window as any).domina;
+    app.save.matches ||= 2;
+    app.start(3);
+    Object.assign(app.current.match.empires[0].stats, { postsBuilt: 41, tamed: 3 });
+    app.close({ won: false, cause: 'time', by: 0 });
+    app.finish();
+  });
+  await expect(page.locator('.result .missions .full')).toHaveCount(1);
+  await expect(page.locator('.result .missions .full')).toContainText('+30');
+  const earned = Number((await page.locator('.earned').textContent())!.replace(/\D/g, ''));
+  await again(page);
+  const save = await saved(page);
+  expect(save.gold).toBe(5 + earned + 30);
+  expect(save.missions.open).toEqual([{ id: 'postos', n: 41 }, { id: 'doma', n: 3 }, { id: 'poder', n: 0 }]);
+  await page.locator('.to-missions').click();
+  await expect(page.locator('.pausebox .missions li').first()).toContainText('41/60');
 });

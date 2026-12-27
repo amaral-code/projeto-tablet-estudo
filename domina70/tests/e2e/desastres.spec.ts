@@ -18,6 +18,7 @@ const wheel = (page: Page) => page.evaluate(() => ({ ...(window as any).domina.a
 async function warned(page: Page, seed: number): Promise<string> {
   return page.evaluate((seed) => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(seed);
     const m = app.current.match;
     const last: any[] = [];
@@ -69,6 +70,7 @@ test('a partida guardada no meio do desastre volta com ele no mesmo ponto', asyn
 test('roda: o herói cai, a volta de graça se apresenta, mostra as chances e entrega o que a regra sorteou', async ({ page }) => {
   await page.evaluate(() => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(5);
     const m = app.current.match;
     // Passa das cartas dos 60 segundos: aqui interessa só a roda.
@@ -125,6 +127,7 @@ test('roda: o herói cai, a volta de graça se apresenta, mostra as chances e en
 test('roda com anúncio: nunca abre sozinha, "agora não" e fechar o anúncio não gastam a volta', async ({ page }) => {
   await page.evaluate(() => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(5);
     const m = app.current.match;
     m.empires[0].spin.used = 1;
@@ -158,6 +161,7 @@ test('roda com anúncio: nunca abre sozinha, "agora não" e fechar o anúncio n�
 test('a roda cabe inteira em celular pequeno, com o "agora não" sempre à vista', async ({ page }) => {
   await page.evaluate(() => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(3);
     const e = app.current.match.empires[0];
     e.spin.used = 1;

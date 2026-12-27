@@ -16,6 +16,7 @@ async function begin(page: Page, seed = 21, sec = 80): Promise<void> {
   await page.evaluate(
     ([seed, sec]) => {
       const { app } = (window as any).domina;
+      app.save.matches ||= 2;
       app.start(seed);
       const m = app.current.match;
       while (m.tick < sec * 30) {

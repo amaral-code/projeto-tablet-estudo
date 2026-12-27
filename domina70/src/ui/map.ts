@@ -130,7 +130,7 @@ export class MapScreen {
       if (!at) return;
       const a = aimArea(m, kind, at);
       const [x0, y0, x1, y1] = a.radius ? [at.x - a.radius, at.y - a.radius, at.x + a.radius, at.y + a.radius] : a.box;
-      mark.classList.toggle('round', a.radius > 0);
+      mark.classList.toggle('disc', a.radius > 0);
       mark.style.left = `${(x0 / w) * 100}%`;
       mark.style.top = `${(y0 / h) * 100}%`;
       mark.style.width = `${((x1 - x0) / w) * 100}%`;

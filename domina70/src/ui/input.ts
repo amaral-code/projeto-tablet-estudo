@@ -3,8 +3,10 @@ import type { Command, Tool } from '../sim/types';
 
 const REACH = 56;
 const DEAD = 7;
+/** Folga em volta do analógico: o polegar que erra a borda ainda pega. Fora disto o toque não anda. */
+const GRAB = 96;
 
-/** Um dedo em qualquer lugar vira joystick. No computador o herói segue o mouse, e WASD ou setas também andam. */
+/** Analógico preso no canto de baixo: só anda quem começa o toque nele. No computador o herói segue o mouse, e WASD ou setas também andam. */
 export class Controls {
   readonly command: Command & { tool: Tool } = { dx: 0, dy: 0, tool: 'axe' };
   /** Avisa a tela quando a ferramenta muda pelo teclado. */
@@ -20,7 +22,15 @@ export class Controls {
   manual = false;
   /** Muda conforme o aparelho em uso, para a dica certa aparecer. */
   mode: 'touch' | 'mouse' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
-  enabled = false;
+  private on = false;
+  /** Partida correndo: o analógico aparece e os comandos valem. */
+  get enabled(): boolean {
+    return this.on;
+  }
+  set enabled(on: boolean) {
+    this.on = on;
+    this.show();
+  }
   private finger = -1;
   private baseX = 0;
   private baseY = 0;
@@ -34,26 +44,33 @@ export class Controls {
     private readonly hero: () => { x: number; y: number } | null,
   ) {
     this.ring = document.createElement('div');
-    this.ring.className = 'stick';
+    this.ring.className = 'stick fresh';
     this.knob = document.createElement('i');
     this.ring.append(this.knob);
     area.append(this.ring);
 
     area.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse') {
-        this.mode = 'mouse';
         this.aim(e);
         return;
       }
       this.mode = 'touch';
       this.mouse = null;
+      this.show();
       if (this.finger >= 0 || !this.enabled) return;
       e.preventDefault();
+      // O elemento tem tamanho zero: a caixa dele é o centro do analógico, onde quer que a tela o ponha.
+      const at = this.ring.getBoundingClientRect();
+      const dx = e.clientX - at.x;
+      const dy = e.clientY - at.y;
+      const corner = dx < 0 && dy > 0;
+      if (!corner && dx * dx + dy * dy > GRAB * GRAB) return;
       this.finger = e.pointerId;
-      this.baseX = e.clientX;
-      this.baseY = e.clientY;
+      this.baseX = at.x;
+      this.baseY = at.y;
+      this.ring.classList.add('held');
+      this.ring.classList.remove('fresh');
       this.push(e.clientX, e.clientY);
-      this.ring.classList.add('on');
     });
     window.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'mouse') this.aim(e);
@@ -131,11 +148,19 @@ export class Controls {
   release(): void {
     this.finger = -1;
     this.command.dx = this.command.dy = 0;
-    this.ring.classList.remove('on');
+    this.ring.classList.remove('held');
+    this.knob.style.transform = '';
+  }
+
+  private show(): void {
+    this.ring.classList.toggle('on', this.on && this.mode === 'touch');
   }
 
   private aim(e: PointerEvent): void {
-    this.mode = 'mouse';
+    if (this.mode !== 'mouse') {
+      this.mode = 'mouse';
+      this.show();
+    }
     this.mouse = { x: e.clientX, y: e.clientY };
   }
 
@@ -143,10 +168,8 @@ export class Controls {
     let dx = x - this.baseX;
     let dy = y - this.baseY;
     const d = Math.sqrt(dx * dx + dy * dy);
-    // A base acompanha o dedo que passou do limite, e virar fica imediato.
+    // A base não sai do lugar: o dedo pode passar da borda, e o botão para nela apontando para ele.
     if (d > REACH) {
-      this.baseX = x - (dx / d) * REACH;
-      this.baseY = y - (dy / d) * REACH;
       dx = (dx / d) * REACH;
       dy = (dy / d) * REACH;
     }
@@ -157,7 +180,6 @@ export class Controls {
       this.command.dx = dx * k;
       this.command.dy = dy * k;
     }
-    this.ring.style.transform = `translate(${this.baseX}px, ${this.baseY}px)`;
     this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
   }
 }

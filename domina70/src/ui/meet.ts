@@ -30,7 +30,7 @@ export class MeetScreen {
     return this.root.classList.contains('on');
   }
 
-  open(session: Session, me: number): void {
+  open(session: Session, me: number, news = ''): void {
     const { empires } = session.match;
     const face = (i: number) => {
       const look = EMPIRE_LOOKS[i];
@@ -39,7 +39,7 @@ export class MeetScreen {
     };
     const rivals = empires.filter((e) => e.id !== me).map((e) => face(e.id));
     this.root.innerHTML = `<ul class="mine">${face(me)}</ul><h2>${t('meetVs')}</h2><ul class="foes">${rivals.join('')}</ul>
-      <footer><p>${t('goalLine', { goal: BALANCE.match.winShare * 100 })}<small>${t('rivals', { n: rivals.length })}</small></p><span class="bar"><i style="animation-duration:${MEET_SEC}s"></i></span><em>${t('meetTap')}</em></footer>`;
+      <footer>${news ? `<p class="news"><b>${t('newsNow')}</b>${news}</p>` : ''}<p>${t('goalLine', { goal: BALANCE.match.winShare * 100 })}<small>${t('rivals', { n: rivals.length })}</small></p><span class="bar"><i style="animation-duration:${MEET_SEC}s"></i></span><em>${t('meetTap')}</em></footer>`;
     this.gallery.hang(this.root);
     this.root.classList.add('on');
     clearTimeout(this.timer);

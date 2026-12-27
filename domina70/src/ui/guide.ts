@@ -82,7 +82,8 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   // Chefe secreto por perto: primeiro bater com todo mundo, depois levar comida a quem se rendeu.
   const boss = bossUnit(m);
   if (boss && m.boss && (boss.x - hero.x) ** 2 + (boss.y - hero.y) ** 2 < BOSS_NEAR * BOSS_NEAR) {
-    if (boss.mood !== 'weak') return { text: 'hintBoss', icon: 'boss', at: null };
+    // Já bateu nele: entendeu. A dica sai da frente para dar para ver a luta.
+    if (boss.mood !== 'weak') return m.boss.hurt[empire] > 0 ? null : { text: 'hintBoss', icon: 'boss', at: null };
     const cost = tameCost(m, empire, boss);
     const left = cost - Math.floor(m.boss.tame[empire] * cost + 1e-6);
     return e.food >= left ? { text: 'hintBossTame', icon: 'heart', at: { x: boss.tameX, y: boss.tameY } } : { text: 'hintBossFood', icon: 'food', at: near(m.nodes.filter((n) => n.kind === 'food' && n.left > 0)), have: e.food, need: left };

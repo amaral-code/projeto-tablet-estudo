@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { AUDIO } from '../../src/config/audio';
 
 /** Mede o som sem alto-falante: cada um precisa existir, não estourar e acabar. Se é bonito, só ouvindo. */
 test('todo som toca, não estoura e termina', async ({ page }) => {
@@ -114,10 +115,12 @@ test('bater na base: o golpe da pessoa sempre soa com a ferramenta, e o da tropa
       play(id, o);
     };
     const hit = (hero: boolean) => sound.hear([{ type: 'hitSite', site: foe.id, by: 0, damage: 1, hero }], m, 0);
+    const from = performance.now();
     for (let k = 0; k < 40; k++) {
       hit(false);
       await new Promise((ok) => setTimeout(ok, 25));
     }
+    const sec = (performance.now() - from) / 1000;
     const band = heard.splice(0).filter((h) => h.id.startsWith('hit'));
     hit(true);
     const own = heard.splice(0);
@@ -125,11 +128,12 @@ test('bater na base: o golpe da pessoa sempre soa com a ferramenta, e o da tropa
     hit(false);
     foe.hp = foe.maxHp * 0.2;
     hit(false);
-    return { band, own, cracks: heard.map((h) => h.id).filter((id) => id.startsWith('crack')) };
+    return { band, sec, own, cracks: heard.map((h) => h.id).filter((id) => id.startsWith('crack')) };
   });
   expect(out.own.map((h) => h.id)).toEqual(['swing', 'hitWood']);
   expect(out.band.length).toBeGreaterThan(3);
-  expect(out.band.length).toBeLessThan(20);
+  // Pelo tempo que passou de verdade: numa máquina ocupada os 40 golpes levam mais de um segundo.
+  expect(out.band.length).toBeLessThanOrEqual(Math.ceil(out.sec / AUDIO.strikes.bandEverySec) + 1);
   expect(new Set(out.band.map((h) => h.pitch)).size).toBeGreaterThan(2);
   expect(Math.max(...out.band.map((h) => h.vol))).toBeLessThan(0.5);
   expect(out.cracks).toEqual(['crack1', 'crack3']);

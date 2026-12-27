@@ -3,6 +3,7 @@ import { ITEM_IDS, type ItemId } from '../config/items';
 import { t } from '../i18n';
 import { itemName, itemText } from '../i18n/names';
 import { iconSvg } from '../render/art/icons';
+import { wareTag } from '../render/art/wares';
 import { canStorm, canUse, nearestWild } from '../sim/items';
 import { heroOf } from '../sim/units';
 import type { Match } from '../sim/types';
@@ -49,7 +50,7 @@ export class BagScreen {
       if (n === 0) continue;
       // Isca sem animal por perto não serve para nada: diz antes de a pessoa tentar.
       const idle = id === 'isca' && !nearestWild(m, heroOf(m, me), m.cfg.items.baitRadius);
-      row(iconSvg(`t-${id}`), itemName(id), idle ? t('bagNoWild') : itemText(id), n, t('bagNow'), can && !idle, () => {
+      row(wareTag(id), itemName(id), idle ? t('bagNoWild') : itemText(id), n, t('bagNow'), can && !idle, () => {
         this.drop();
         this.onUse(id);
       }, id);

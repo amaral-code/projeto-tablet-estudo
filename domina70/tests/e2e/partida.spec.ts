@@ -1,11 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
+/** Onde está o analógico preso: o elemento tem tamanho zero, e a posição dele é o centro. */
+const stickAt = (page: Page) =>
+  page.evaluate(() => {
+    const r = document.querySelector('.stick')!.getBoundingClientRect();
+    return { x: r.x, y: r.y };
+  });
+
 /** Joga com toques de verdade. O bot de teste só sugere a direção; quem anda é o dedo. */
 async function playUntilEnd(page: Page, limitSec: number): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  await touch('touchStart', 195, 640);
+  const at = await stickAt(page);
+  await touch('touchStart', at.x, at.y);
   const t0 = Date.now();
   while (Date.now() - t0 < limitSec * 1000) {
     const s = await page.evaluate(() => {
@@ -21,7 +29,7 @@ async function playUntilEnd(page: Page, limitSec: number): Promise<void> {
       await touch('touchEnd');
       await page.locator('.fortune .go').dispatchEvent('click');
       await page.locator('.fortune .take').dispatchEvent('click', undefined, { timeout: 15_000 });
-      await touch('touchStart', 195, 640);
+      await touch('touchStart', at.x, at.y);
       continue;
     }
     if (s === 'cards') {
@@ -29,11 +37,11 @@ async function playUntilEnd(page: Page, limitSec: number): Promise<void> {
       await touch('touchEnd');
       await page.waitForTimeout(450);
       await page.locator('.relic').first().dispatchEvent('click');
-      await touch('touchStart', 195, 640);
+      await touch('touchStart', at.x, at.y);
       continue;
     }
     await page.evaluate((i) => ((window as any).domina.app.controls.command.tool = i), s.tool);
-    await touch('touchMove', 195 + s.dx * 56, 640 + s.dy * 56);
+    await touch('touchMove', at.x + s.dx * 56, at.y + s.dy * 56);
     await page.waitForTimeout(40);
   }
   throw new Error('a partida não terminou no limite do teste');
@@ -51,7 +59,7 @@ test.afterEach(async ({ page }) => {
   expect((page as any).errors).toEqual([]);
 });
 
-test('um toque começa a partida e o dedo move o herói', async ({ page }) => {
+test('um toque começa a partida, e só o analógico preso move o herói', async ({ page }) => {
   await page.locator('.play').dispatchEvent('click');
   await expect(page.locator('.hud.on')).toBeVisible();
   const where = () =>
@@ -62,8 +70,21 @@ test('um toque começa a partida e o dedo move o herói', async ({ page }) => {
     });
   const a = await where();
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: 600 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 150, y: 650 }] });
+  await expect(page.locator('.stick.on')).toHaveCount(1);
+  const at = await stickAt(page);
+  const push = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const command = () => page.evaluate(() => Math.hypot((window as any).domina.app.controls.command.dx, (window as any).domina.app.controls.command.dy));
+  // No meio da tela o dedo não anda, e o analógico não sai do lugar.
+  await push('touchStart', 230, 420);
+  await push('touchMove', 160, 470);
+  expect(await command()).toBe(0);
+  await push('touchEnd');
+  expect(await stickAt(page)).toEqual(at);
+  // Nele anda, mesmo com o dedo passando da borda, e ele continua parado.
+  await push('touchStart', at.x + 10, at.y);
+  await push('touchMove', at.x - 90, at.y + 40);
+  expect(await command()).toBeGreaterThan(0.95);
+  expect(await stickAt(page)).toEqual(at);
   // Máquina lenta dá menos passos por segundo: espera pelo que o jogo andou, não pelo relógio.
   const walked = async () => {
     const b = await where();
@@ -87,6 +108,7 @@ test('um toque começa a partida e o dedo move o herói', async ({ page }) => {
 test('partida acelerada chega à tela final e joga de novo', async ({ page }) => {
   await page.evaluate(() => {
     const d = (window as any).domina;
+    d.app.save.matches ||= 2;
     d.app.start(3);
     d.stage.speed = 30;
     d.pilot = new d.Bot(0, d.BOT_PROFILES.equilibrado, 'normal', 5);
@@ -159,6 +181,7 @@ test('loja: anúncio de demonstração veste o novato e tudo fica salvo', async 
   await page.waitForSelector('.title.on');
   const cast = await page.evaluate(() => {
     const d = (window as any).domina;
+    d.app.save.matches ||= 2;
     d.app.start(3);
     return d.app.current.match.empires[0];
   });
@@ -181,6 +204,7 @@ const saved = (page: Page) => page.evaluate(() => localStorage.getItem('domina70
 test('fechar o jogo à força no meio da partida e continuar de onde parou', async ({ page, context }) => {
   await page.evaluate(() => {
     const d = (window as any).domina;
+    d.app.save.matches ||= 2;
     d.app.start(6);
     // Dá o primeiro salvamento antes dos 60 segundos, quando as cartas parariam o jogo.
     d.stage.speed = 2;
@@ -209,6 +233,7 @@ test('fechar o jogo à força no meio da partida e continuar de onde parou', asy
 test('sair pede confirmação, diz o que se perde e paga o que já foi jogado', async ({ page }) => {
   await page.evaluate(() => {
     const d = (window as any).domina;
+    d.app.save.matches ||= 2;
     d.app.start(3);
     d.app.current.match.tick = 300 * 30;
   });
@@ -299,6 +324,7 @@ test('trocar de idioma e voltar da loja não refaz a partida preparada; a loja a
   expect(await world()).toBe(true);
   await page.evaluate(() => {
     const a = (window as any).domina.app;
+    a.save.matches ||= 2;
     a.start(3);
     a.close({ won: false, cause: 'throne', by: 1 });
     a.finish();
@@ -353,6 +379,7 @@ test('qualidade escolhida vale na hora, fica guardada e partida parada desenha a
 test('aparelho lento não vira câmera lenta: o relógio da partida acompanha o de verdade desde o primeiro segundo', async ({ page }) => {
   const rate = await page.evaluate(async () => {
     const { app } = (window as any).domina;
+    app.save.matches ||= 2;
     app.start(3);
     // Cada quadro leva uns 45 ms, como num celular fraco.
     let on = true;

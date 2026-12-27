@@ -2,6 +2,7 @@ import { TICK_RATE } from '../config/balance';
 import { EMPIRE_LOOKS } from '../config/empires';
 import type { HeroId } from '../config/heroes';
 import type { History } from '../game/history';
+import type { MissionRow } from '../game/missions';
 import { t } from '../i18n';
 import { heroName } from '../i18n/names';
 import { Gallery, portraitTag } from '../render/art/atlas';
@@ -9,6 +10,7 @@ import { iconSvg } from '../render/art/icons';
 import { Miniature } from '../render/miniature';
 import type { EndCause, Match } from '../sim/types';
 import { el, empireTag } from './hud';
+import { missionList } from './missions';
 
 export interface Outcome {
   won: boolean;
@@ -29,7 +31,7 @@ export class ResultScreen {
   private readonly gallery = new Gallery();
 
   /** `names`: apelido de cada império, com "Você" no lugar da pessoa. */
-  show(m: Match, names: readonly string[], history: History, me: number, out: Outcome, record: boolean, gold: number, secrets: readonly HeroId[] = []): void {
+  show(m: Match, names: readonly string[], history: History, me: number, out: Outcome, record: boolean, gold: number, secrets: readonly HeroId[] = [], missions: readonly MissionRow[] = [], news = ''): void {
     const e = m.empires[me];
     const best = Math.floor(e.bestShare * 100);
     const sec = Math.floor(m.tick / TICK_RATE);
@@ -65,6 +67,11 @@ export class ResultScreen {
     const side = el('div', 'side');
     side.append(el('ol', 'rank', rank), stats);
     mid.append(canvas, side);
+    // As que fecharam e, se sobrar lugar, a que ficou mais perto: a tela não vira lista.
+    const near = missions.filter((r) => !r.done).sort((a, b) => b.now / b.goal - a.now / a.goal);
+    const full = missions.filter((r) => r.done);
+    // Nas primeiras partidas, o que vem de novo na próxima vale mais do que a missão que ainda falta.
+    const shown = news ? full : [...full, ...near].slice(0, Math.max(2, full.length));
     const shop = el('button', 'plain', t('shopOpen'));
     shop.onclick = () => this.onShop();
     const links = el('div', 'links');
@@ -75,7 +82,7 @@ export class ResultScreen {
       links.append(fresh);
     }
     links.append(shop);
-    card.append(mid, el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), ...secrets.map((id) => el('p', 'secret-won', `<span>${portraitTag(id, 0)}</span><b>${heroName(id)}</b>${t('secretWon')}`)), again, links);
+    card.append(mid, el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), ...secrets.map((id) => el('p', 'secret-won', `<span>${portraitTag(id, 0)}</span><b>${heroName(id)}</b>${t('secretWon')}`)), ...(shown.length ? [missionList(shown)] : []), ...(news ? [el('p', 'news', `<b>${t('newsNext')}</b>${news}`)] : []), again, links);
     this.root.replaceChildren(card);
     this.root.classList.add('on');
     if (secrets.length) this.gallery.hang(this.root);

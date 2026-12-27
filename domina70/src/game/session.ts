@@ -1,6 +1,6 @@
 import { Bot } from '../ai/bot';
 import { TICK_RATE } from '../config/balance';
-import { BOT_PROFILES, type Difficulty } from '../config/bots';
+import { BOT_PROFILES, STYLE_IDS, type Difficulty, type StyleId } from '../config/bots';
 import { HERO_IDS, HEROES, isSecret, OUTFITS, type HeroId } from '../config/heroes';
 import { MODES, NEWS, type ModeId } from '../config/modes';
 import { NICKS } from '../config/nicks';
@@ -27,6 +27,8 @@ export interface Plan {
   /** Sorteia os heróis dos bots. A revanche repete este número para trazer os mesmos rivais. */
   castSeed: number;
   difficulty: Difficulty;
+  /** Nível em que os rivais foram sorteados. A revanche pode vir mais leve e ainda assim trazer os mesmos. */
+  castLevel?: Difficulty;
   /** Nulo na vitrine: só bots. */
   me: Loadout | null;
   empires: number;
@@ -52,6 +54,8 @@ export class Session {
   input: Command = STILL;
   /** Apelido de cada império. Sai da semente: continuar uma partida guardada não troca ninguém de nome. */
   readonly names: readonly string[];
+  /** Jeito de cada império; o da pessoa sobra e ninguém usa. Também sai da semente, e a revanche repete. */
+  readonly styles: readonly StyleId[];
   private debt = 0;
 
   constructor(readonly plan: Plan) {
@@ -60,7 +64,7 @@ export class Session {
       {
         mapSeed: plan.mapSeed,
         seed: plan.seed,
-        empires: cast(plan.castSeed, plan.me, plan.empires, plan.difficulty),
+        empires: cast(plan.castSeed, plan.me, plan.empires, plan.castLevel ?? plan.difficulty),
         choiceSec: plan.choiceSec,
         weapons: plan.me !== null && on('weapons'),
         wheel: plan.me !== null && on('wheel'),
@@ -70,7 +74,8 @@ export class Session {
       },
       MODES[plan.mode ?? 'normal'].cfg,
     );
-    this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES.equilibrado, plan.difficulty, plan.seed) : null));
+    this.styles = temper(plan.castSeed, plan.empires, plan.castLevel ?? plan.difficulty);
+    this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES[this.styles[e.id]], plan.difficulty, plan.seed) : null));
     this.history = new History(this.match);
     this.names = new Rng(plan.castSeed * 31 + 11).shuffle([...NICKS]).slice(0, this.match.empires.length);
   }
@@ -114,4 +119,10 @@ function cast(seed: number, me: Loadout | null, empires: number, difficulty: Dif
     if (me && i === 0) return { civ: 'egito' as const, bot: false, ...me };
     return { civ: 'egito' as const, bot: true, hero: pool[i % pool.length], outfit: rng.int(OUTFITS) };
   });
+}
+
+/** Um jeito diferente para cada rival. No fácil ninguém vem com pressa de atacar. */
+function temper(seed: number, empires: number, difficulty: Difficulty): StyleId[] {
+  const deck = new Rng(seed * 23 + 19).shuffle(STYLE_IDS.filter((id) => id !== 'ataque' || difficulty !== 'facil'));
+  return Array.from({ length: empires }, (_, i) => deck[i % deck.length]);
 }

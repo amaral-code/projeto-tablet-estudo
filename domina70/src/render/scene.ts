@@ -362,7 +362,7 @@ export class Stage extends Phaser.Scene {
     const { sea, inland } = coast(m.map);
     const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? WATER : terrain[y * w + x]);
     const put = (frame: string, x: number, y: number, scale = 1, depth = depthAt(y)) => {
-      this.scenery.add(frame, x, y, SCALE * scale, depth);
+      this.scenery.add(frame, x, y, SCALE * scale, depth, depth < -800 || frame.startsWith('shore'));
     };
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -402,7 +402,7 @@ export class Stage extends Phaser.Scene {
     this.lines.clear();
     this.sky.clear();
     this.barCount = 0;
-    this.scenery.update(this.cameras.main.worldView);
+    this.scenery.update(this.cameras.main.worldView, this.finale > 0.45);
     this.drawFires(m);
     this.wake.draw(this.lines, dt);
     this.drawUnits(m, alpha, dt);

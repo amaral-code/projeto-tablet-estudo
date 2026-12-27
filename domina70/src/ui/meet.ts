@@ -3,10 +3,11 @@ import { EMPIRE_LOOKS } from '../config/empires';
 import { MEET_SEC } from '../config/game';
 import type { Session } from '../game/session';
 import { t } from '../i18n';
-import { heroName } from '../i18n/names';
+import { heroName, levelName, styleName } from '../i18n/names';
 import { Gallery, portraitTag } from '../render/art/atlas';
 import { symbolSvg } from '../render/art/icons';
 import { el } from './hud';
+import './rivals.css';
 
 /** Quadro mais curto que isto já é jogo andando; e quanto esperar por ele, no máximo, em milissegundos. */
 const SMOOTH_MS = 70;
@@ -51,16 +52,19 @@ export class MeetScreen {
     return this.root.classList.contains('on');
   }
 
-  open(session: Session, me: number, news = ''): void {
+  /** `shift`: por que o automático mudou o nível, quando mudou. */
+  open(session: Session, me: number, news = '', shift: 'up' | 'down' | null = null): void {
     const { empires } = session.match;
     const face = (i: number) => {
       const look = EMPIRE_LOOKS[i];
       const mine = i === me;
-      return `<li class="${mine ? 'me' : ''}" style="--c:${look.color};--d:${look.dark};--l:${look.light};--i:${i}"><i>${symbolSvg(look.symbol)}</i>${portraitTag(empires[i].hero, empires[i].outfit, i)}<b>${mine ? t('you') : session.names[i]}</b><small>${heroName(empires[i].hero)}</small></li>`;
+      return `<li class="${mine ? 'me' : ''}" style="--c:${look.color};--d:${look.dark};--l:${look.light};--i:${i}"><i>${symbolSvg(look.symbol)}</i>${portraitTag(empires[i].hero, empires[i].outfit, i)}<b>${mine ? t('you') : session.names[i]}</b><small>${heroName(empires[i].hero)}</small>${mine ? '' : `<span class="way">${styleName(session.styles[i])}</span>`}</li>`;
     };
     const rivals = empires.filter((e) => e.id !== me).map((e) => face(e.id));
+    const level = levelName(session.plan.difficulty);
+    const say = shift ? t(shift === 'up' ? 'levelUp' : 'levelDown', { level: level.toLowerCase() }) : t('levelLine', { level: level.toLowerCase() });
     this.root.innerHTML = `<ul class="mine">${face(me)}</ul><h2>${t('meetVs')}</h2><ul class="foes">${rivals.join('')}</ul>
-      <footer>${news ? `<p class="news"><b>${t('newsNow')}</b>${news}</p>` : ''}<p>${t('goalLine', { goal: BALANCE.match.winShare * 100 })}<small>${t('rivals', { n: rivals.length })}</small></p><span class="bar"><i style="animation-duration:${MEET_SEC}s"></i></span><em>${t('meetTap')}</em></footer>`;
+      <footer>${news ? `<p class="news"><b>${t('newsNow')}</b>${news}</p>` : ''}<p>${t('goalLine', { goal: BALANCE.match.winShare * 100 })}<small>${t('rivals', { n: rivals.length })}</small><small class="level">${say}</small></p><span class="bar"><i style="animation-duration:${MEET_SEC}s"></i></span><em>${t('meetTap')}</em></footer>`;
     this.gallery.hang(this.root);
     this.root.classList.add('on');
     clearTimeout(this.timer);

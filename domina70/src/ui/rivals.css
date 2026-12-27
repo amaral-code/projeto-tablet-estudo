@@ -1,0 +1,36 @@
+/* Rivais: o jeito de cada um na apresentação, o nível escrito na tela e o balão durante a partida. */
+.meet .way { margin-top: 3px; padding: 2px 9px 0; border-radius: 9px; background: var(--ink); color: #fff; font: 400 15px/1.25 var(--big); white-space: nowrap; }
+.meet footer small.level { margin-top: 2px; font-weight: 800; color: var(--gold); }
+.title small.level { font-weight: 800; }
+
+.rivals-level small { grid-column: 1 / -1; padding: 2px 4px 0; font-size: 13px; line-height: 1.25; font-weight: 700; text-wrap: pretty; }
+
+.talk { position: absolute; inset: 0; pointer-events: none; }
+.say { position: absolute; left: 0; top: 0; width: 0; height: 0; visibility: hidden; opacity: 0; }
+.say.on { visibility: visible; opacity: 1; }
+.say svg { width: 28px; height: 28px; margin: -5px 0 -5px -8px; }
+.say b { position: absolute; left: 0; bottom: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 11px 3px 7px; border-radius: 15px; border: 2.5px solid var(--ink); background: var(--paper); color: var(--ink); font: 400 16px/1.2 var(--big); white-space: nowrap; }
+.say b::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 11px; height: 11px; margin-left: -6px; background: var(--paper); border: solid var(--ink); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) scale(.8); border-radius: 0 0 3px 0; }
+.say.on b { animation: say-in .16s ease-out; }
+@keyframes say-in { from { opacity: 0; } }
+
+/* A palavra a mais em cada rival pede um pouco de espaço: quem cede é o retrato da pessoa. */
+@media (orientation: portrait) {
+  .meet { gap: 2.4vh; }
+  .meet .mine .portrait { height: min(22vh, 220px); }
+}
+/* Celular baixo em pé. Deitado, a apresentação já é outra. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .meet .way { margin-top: 1px; font-size: 13px; padding: 1px 7px 0; }
+  .meet { gap: 1.6vh; }
+  .meet .mine .portrait { height: 15.5vh; }
+  .meet .foes .portrait { height: 9.6vh; }
+  .meet .foes li { padding-bottom: 4px; }
+  .meet footer { gap: 6px; }
+  /* A linha do nível cabe sem empurrar o herói da tela de início. */
+  .title .bottom p:not(.notice) { padding: 3px 14px; font-size: 14px; line-height: 1.12; }
+  .title .bottom p:not(.notice) small { font-size: 12px; line-height: 1.15; }
+}
+@media (max-height: 520px) {
+  .meet .way { margin-top: 1px; font-size: 13px; padding: 1px 7px 0; }
+}

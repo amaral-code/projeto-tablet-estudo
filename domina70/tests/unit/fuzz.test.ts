@@ -46,7 +46,8 @@ function broken(m: Match): string[] {
     const c = Math.floor(u.y) * w + Math.floor(u.x);
     // O chefe secreto anda por cima de tudo; rendido ou domado, tem de estar onde dá para chegar.
     const roams = isBoss(u) && u.owner === NEUTRAL && u.mood !== 'weak';
-    no(roams || m.paths.blocked[c] === 0 || (u.raft > 0 && m.paths.float[c] === 1), `unidade ${u.id} (${u.kind}, dono ${u.owner}) dentro de água, pedra ou muro`);
+    // Quem é recrutado com a enchente em cima da porta só sobe na jangada no passo seguinte.
+    no(roams || m.paths.blocked[c] === 0 || (m.paths.float[c] === 1 && (u.raft > 0 || m.tide[c] === 1)), `unidade ${u.id} (${u.kind}, dono ${u.owner}) dentro de água, pedra ou muro`);
     if (u.rider >= 0) no(m.byId.get(u.rider)?.mount === u.id, `animal ${u.id} com cavaleiro que não monta nele`);
   }
   for (const s of m.sites) no(s.hp <= s.maxHp && (s.owner === NEUTRAL) === (s.level === 0), `lugar ${s.id}: dono ${s.owner}, nível ${s.level}`);

@@ -332,7 +332,6 @@ export const pt = {
   loseThroneBy: 'Sua casa caiu para {name}',
   loseShare: '{name} dominou o mapa',
   loseTime: 'Fim do tempo: {place}º lugar',
-  best: 'sua melhor marca',
   record: 'novo recorde!',
   statTime: 'tempo',
   statPosts: 'postos',

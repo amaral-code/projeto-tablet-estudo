@@ -334,7 +334,6 @@ export const en: Record<TextId, string> = {
   loseThroneBy: 'Your house fell to {name}',
   loseShare: '{name} took the map',
   loseTime: "Time's up: place {place}",
-  best: 'your best mark',
   record: 'new record!',
   statTime: 'time',
   statPosts: 'outposts',

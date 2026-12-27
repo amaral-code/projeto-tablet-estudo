@@ -56,6 +56,7 @@ export function shareButton(m: Match, me: number, won: boolean, pct: number, don
   const way = shareWay();
   if (!way) return null;
   const b = el('button', 'share', `${iconSvg('share')}<b>${t('share')}</b>`);
+  b.setAttribute('aria-label', t('share'));
   b.onclick = async () => {
     if (b.disabled) return;
     b.disabled = true;
@@ -75,7 +76,10 @@ export function shareButton(m: Match, me: number, won: boolean, pct: number, don
       // Sem memória para a imagem: o botão diz, e a tela segue.
     }
     b.disabled = false;
+    // Na tela pequena o botão é só o desenho; a falha aparece escrita em qualquer tamanho.
+    b.classList.toggle('fail', !ok);
     b.querySelector('b')!.textContent = t(ok ? 'share' : 'shareFail');
+    b.setAttribute('aria-label', t(ok ? 'share' : 'shareFail'));
     if (ok) done(way);
   };
   return b;

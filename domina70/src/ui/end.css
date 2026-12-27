@@ -52,7 +52,7 @@
 }
 @media (max-width: 345px) and (orientation: portrait) {
   .feel { height: 84px; }
-  .share b { display: none; }
+  .share:not(.fail) b { display: none; }
   .result .card .best strong { font-size: 60px; }
   .result .card .cta { font-size: 27px; padding: 13px 20px 8px; }
 }
@@ -94,7 +94,7 @@
 }
 /* Celular mínimo deitado. */
 @media (orientation: landscape) and (max-width: 720px) {
-  .share b { display: none; }
+  .share:not(.fail) b { display: none; }
   .result .card.card { padding-inline: 12px; gap: 2px 14px; }
   .result .card .rank { gap: 0; }
   .result .card .rank li { font-size: 11px; line-height: 1.05; }

@@ -156,7 +156,7 @@ export class ShopScreen {
     }
 
     const grid = el('section', 'shop-grid');
-    out.push(collectionLine(w));
+    if (w.played) out.push(collectionLine(w));
     for (const { name, color, list } of GROUPS) {
       const part = el('div', `group${list.length > 2 ? ' wide' : ''}`, `<h4 style="--r:${color}">${name()}</h4>`);
       for (const id of list) part.append(this.card(id));

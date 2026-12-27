@@ -552,7 +552,7 @@ export class App {
     if (look) cards.push(`<button data-tab="heroes" data-hero="${hero}" data-outfit="${look}" style="--r:${RARITY[RARITIES[look]].color}" aria-label="${outfitName(hero, look)}: ${w.price(hero, look)}">${portraitTag(hero, look)}${goods(w.price(hero, look))}</button>`);
     cards.push(`<button data-tab="items" style="--r:${ITEMS[item].color}" aria-label="${itemName(item)}: ${ITEMS[item].price}">${wareTag(item)}${goods(ITEMS[item].price)}</button>`);
     if (w.packLeft.length) cards.push(`<button data-tab="offers" style="--r:${RARITY.lendario.color}" aria-label="${t('packTitle')}: ${w.packPrice}">${iconSvg('crown')}${goods(w.packPrice)}</button>`);
-    return `<section class="shelf"><button class="open-shop"><b>${t('shopOpen')}</b>${this.save.matches ? collectionChip(w) : ''}<em>${iconSvg('coin')}${w.gold}</em></button><div>${cards.join('')}</div></section>`;
+    return `<section class="shelf"><button class="open-shop"><b>${t('shopOpen')}</b>${w.played ? collectionChip(w) : ''}<em>${iconSvg('coin')}${w.gold}</em></button><div>${cards.join('')}</div></section>`;
   }
 
   /** Pergunta antes de contar. Não tampa o botão de jogar, e "Não" tem o mesmo tamanho de "Pode". */

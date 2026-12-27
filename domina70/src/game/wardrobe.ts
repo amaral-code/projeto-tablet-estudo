@@ -26,6 +26,10 @@ export class Wardrobe {
     }
   }
 
+  /** Já terminou uma partida: antes disso não se fala de coleção. */
+  get played(): boolean {
+    return this.save.matches > 0;
+  }
   get gold(): number {
     return this.save.gold;
   }

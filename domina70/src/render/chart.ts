@@ -139,34 +139,44 @@ export class Chart {
     this.ctx.putImageData(image, 0, 0);
   }
 
-  /** Picos nas serras, de cima para baixo, para o da frente tampar o de trás. */
+  /**
+   * Picos nas serras. Primeiro o contorno de todos, depois o miolo: as linhas de dentro somem e vizinhas viram uma serra só, e
+   * não uma fila de marcadores iguais. O meio da serra é mais alto que as pontas.
+   */
   private peaks(): void {
     const { k, m, ctx: c } = this;
     const { w, h, terrain, biome } = m.map;
     const rock = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && terrain[y * w + x] === MOUNTAIN;
-    c.lineJoin = 'round';
-    c.lineWidth = k * 0.34;
-    c.strokeStyle = INK;
-    for (let y = 0; y < h; y++) {
+    const tops: { x: number; y: number; s: number; biome: number }[] = [];
+    for (let y = 0; y < h; y += 2) {
       for (let x = 0; x < w; x++) {
-        if (!rock(x, y) || (x + (y % 4 < 2 ? 0 : 2)) % 3 !== 0 || y % 2 !== 0) continue;
-        const tall = 1.5 + ((x * 7 + y * 13) % 5) * 0.14;
-        const px = (x + 0.5) * k;
-        const py = (y + 1) * k;
-        const s = tall * k;
-        const tip = (from: number, to: number, fill: string) => {
-          c.beginPath();
-          c.moveTo(px + from * s, py);
-          c.lineTo(px, py - s * 1.15);
-          c.lineTo(px + to * s, py);
-          c.closePath();
-          c.fillStyle = fill;
-          c.fill();
-        };
-        tip(-0.72, 0.72, PEAK[biome[y * w + x]][0]);
-        c.stroke();
-        tip(-0.1, 0.62, PEAK[biome[y * w + x]][1]);
+        if (!rock(x, y) || (x + (y % 4 < 2 ? 0 : 2)) % 3 !== 0) continue;
+        let mass = 0;
+        for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (rock(x + i, y + j)) mass++;
+        tops.push({ x: (x + 0.5) * k, y: (y + 1) * k, s: (0.8 + mass * 0.07 + ((x * 7 + y * 13) % 5) * 0.1) * k, biome: biome[y * w + x] });
       }
+    }
+    const tip = (t: { x: number; y: number; s: number }, from: number, to: number) => {
+      c.beginPath();
+      c.moveTo(t.x + from * t.s, t.y);
+      c.lineTo(t.x, t.y - t.s * 1.15);
+      c.lineTo(t.x + to * t.s, t.y);
+      c.closePath();
+    };
+    c.lineJoin = 'round';
+    c.lineWidth = k * 0.62;
+    c.strokeStyle = INK;
+    for (const t of tops) {
+      tip(t, -0.78, 0.78);
+      c.stroke();
+    }
+    for (const t of tops) {
+      tip(t, -0.78, 0.78);
+      c.fillStyle = PEAK[t.biome][0];
+      c.fill();
+      tip(t, -0.12, 0.78);
+      c.fillStyle = PEAK[t.biome][1];
+      c.fill();
     }
   }
 

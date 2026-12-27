@@ -472,6 +472,8 @@ void main() {
     fill = mix(fill, main, mark * 0.34);
     // Beira escura, faixa cheia por dentro.
     fill = mix(fill, main, smoothstep(0.98, 0.60, edge) * 0.92);
+    // Fio claro logo depois da beira: lê como cerca pintada. Só a faixa azul e sinuosa parecia um riacho.
+    fill = mix(fill, light, smoothstep(0.21, 0.21 + aa, edge) * (1.0 - smoothstep(0.35 - aa, 0.35 + aa, edge)) * 0.8);
     fill = mix(dark, fill, smoothstep(0.21 - aa, 0.21 + aa, edge));
     // Frente da onda: tinta fresca.
     float fresh = 1.0 - dot(w, grow);

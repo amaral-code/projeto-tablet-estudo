@@ -870,47 +870,7 @@ export class Stage extends Phaser.Scene {
       const big = bulk(u);
       const frozen = m.tick < u.frozenUntil;
       if (!v) {
-        v = {
-          body: null,
-          shadow: null,
-          frame: '',
-          owner: -9,
-          walk: (u.id * 0.7) % 6,
-          born: 0,
-          flash: 0,
-          calm: 0,
-          lunge: 0,
-          lungeX: 0,
-          hop: 0,
-          whirl: 0,
-          rush: 0,
-          alpha: 1,
-          seen: 0,
-          x: u.x,
-          y: u.y,
-          tool: null,
-          tag: null,
-          badges: [],
-          foam: null,
-          stroke: 0,
-          ring: 0,
-          wince: null,
-          ouch: '',
-          pain: -9,
-          kick: 0,
-          kickX: 0,
-          kickY: 0,
-          heft: 0,
-          lit: false,
-          arc: null,
-          toil: false,
-          baseX: u.x,
-          baseY: u.y,
-          offX: 0,
-          offY: 0,
-          fixed: u.kind === 'hero' || boss,
-        };
-        this.units.set(u.id, v);
+        v = this.unitView(u, boss);
       }
       // O nome da peça só muda quando a unidade troca de dono: montar o texto a cada quadro era lixo.
       if (v.owner !== u.owner) {
@@ -1000,21 +960,7 @@ export class Stage extends Phaser.Scene {
       else body.clearTint();
       this.hurtFace(v, body, u.face < 0, v.pain > 0 && !nap, rows ? OAR_SINK : 0);
       const afloat = u.raft > 0;
-      // Jangada não é enfeite: aparece em toda qualidade.
-      if (afloat || u.kind === 'hero' || this.shadows === 2 || (this.shadows === 1 && u.kind !== 'soldier')) {
-        const under = afloat ? 'raft' : u.kind === 'hero' ? RING[u.owner] : 'shadow';
-        v.shadow = v.shadow ? this.pool.dress(v.shadow, under) : this.pool.take(under);
-      } else if (v.shadow) {
-        this.pool.give(v.shadow);
-        v.shadow = null;
-      }
-      if (v.shadow && afloat) v.shadow.setVisible(true).setPosition(x * CELL, (y + 0.12) * CELL).setScale(SCALE * (beast ? 1.25 * big : u.kind === 'hero' ? 1.05 : 0.85)).setDepth(depthAt(y + 0.12) - 0.3).setY((y + 0.12 - bob) * CELL);
-      else v.shadow
-        ?.setVisible(!seat && !nap)
-        .setPosition(x * CELL, (y + 0.12) * CELL)
-        .setScale(SCALE * pop * (u.kind === 'hero' ? 1.15 : beast ? 1.35 * big : 0.8) * (1 - hop * 0.4))
-        .setDepth(-4);
-
+      this.unitShade(u, v, x, y, bob, hop, pop, big, afloat, !seat && !nap);
       if (afloat) this.ripple(u, v, x, y, big, moving, dt);
       if (u.kind === 'hero') this.dressHero(m, u, v, x + kx, y - bob - hop - seat + ky, size, body.depth);
       if (rows) this.rowing(m, u, v, x, y - bob, size, body.depth, moving, alpha);
@@ -1023,38 +969,8 @@ export class Stage extends Phaser.Scene {
         v.tool?.setVisible(false);
         if (this.frameNo % 46 === 0) this.fx.burst('zed', x + 0.45, y - 0.9, 1, { speed: 0.12, up: 0.75, wind: 0.25, life: 1.9, from: 0.55, to: 1.15, level: true });
       }
-      if (u === me) {
-        const ring = rows ? 'haloRow' : 'halo';
-        this.halo = this.halo ? this.pool.dress(this.halo, ring) : this.pool.take(ring);
-        const h = this.atlas.need(ring);
-        this.halo
-          .setVisible(!nap)
-          .setPosition(body.x, body.y)
-          .setOrigin(u.face < 0 ? 1 - h.ox : h.ox, h.oy)
-          .setFlipX(u.face < 0)
-          .setAngle(body.angle)
-          .setScale(body.scaleX, body.scaleY)
-          .setDepth(body.depth - 0.02);
-        this.bar(x, y - (nap ? 1.75 : 2.12) - seat, 1.7, u.hp / u.maxHp, u.hp < u.maxHp * 0.35 ? 0xff5a4e : 0x57e07a, true, 1.5);
-      } else if (u.kind === 'hero') this.bar(x, y - 2 - seat, 1.1, u.hp / u.maxHp, 0xff6a5e, u.hp < u.maxHp);
-      if (u.evolved > 0 && this.onScreen(x, y)) {
-        v.tag ??= this.pool.take('star');
-        v.tag.setPosition(x * CELL, (y - 1.5 * big) * CELL).setDepth(TOP - 3).setScale(SCALE * (0.9 + u.evolved * 0.35));
-      }
-      const ward = u.owner === NEUTRAL ? u.wardUntil : Math.max(u.wardUntil, m.empires[u.owner].heartUntil);
-      if (m.tick < ward && this.onScreen(x, y)) this.bubble(u.kind === 'hero', x, y, big, (ward - m.tick) / TICK_RATE);
-      if (u.kind === 'soldier' && u.owner >= 0 && m.tick < m.empires[u.owner].feastUntil && (this.frameNo + u.id * 5) % 40 === 0 && this.onScreen(x, y)) {
-        this.fx.burst('ember', x, y - 0.9, 1, { speed: 0.4, up: 0.8, life: 0.6, from: 1.6, to: 0.2 });
-      }
-      if (u.kind === 'hero' && this.onScreen(x, y)) this.glow(m, u, x, y);
-      if (frozen && this.frameNo % 12 === 0 && this.onScreen(x, y)) this.fx.burst('flake', x, y - 0.6 * big, 1, { speed: 0.8, up: 0.3, life: 0.6, from: 1, to: 0.2 });
-      else if (u.owner === NEUTRAL && (u.giant || u.mood === 'angry')) this.bar(x, y - (boss ? 2.45 : 1.45) * big, boss ? 3 : u.giant ? 1.8 : 0.9, u.hp / u.maxHp, 0xffc21a, true);
-      if (weak && this.frameNo % 14 === 0 && this.onScreen(x, y)) {
-        this.fx.burst('spark', x + 0.3 * u.face, y - 1.35, 1, { speed: 0.5, up: 0.4, life: 0.6, from: 0.7, to: 0.1 });
-      }
-      if (u.kind === 'hero' && moving && !afloat && this.effectsOn && this.frameNo % 9 === 0 && u.owner === this.human) {
-        this.fx.burst('puff', x, y + 0.1, 1, { speed: 0.3, up: 0.2, life: 0.35, from: 0.4, to: 0.05 });
-      }
+      if (u.kind === 'hero') this.heroSigns(u, body, x, y, seat, rows, nap, u === me);
+      if (u.evolved > 0 || frozen || weak || u.kind !== 'beast' || u.owner === NEUTRAL || m.tick < u.wardUntil || m.tick < m.empires[u.owner].heartUntil) this.unitSigns(m, u, v, x, y, big, boss, frozen, weak, moving && !afloat);
     }
     if (this.units.size === alive) return;
     this.units.forEach((v, id) => {
@@ -1062,6 +978,109 @@ export class Stage extends Phaser.Scene {
       this.dropUnit(v);
       this.units.delete(id);
     });
+  }
+
+  private unitView(u: Unit, boss: boolean): UnitView {
+    const v: UnitView = {
+      body: null,
+      shadow: null,
+      frame: '',
+      owner: -9,
+      walk: (u.id * 0.7) % 6,
+      born: 0,
+      flash: 0,
+      calm: 0,
+      lunge: 0,
+      lungeX: 0,
+      hop: 0,
+      whirl: 0,
+      rush: 0,
+      alpha: 1,
+      seen: 0,
+      x: u.x,
+      y: u.y,
+      tool: null,
+      tag: null,
+      badges: [],
+      foam: null,
+      stroke: 0,
+      ring: 0,
+      wince: null,
+      ouch: '',
+      pain: -9,
+      kick: 0,
+      kickX: 0,
+      kickY: 0,
+      heft: 0,
+      lit: false,
+      arc: null,
+      toil: false,
+      baseX: u.x,
+      baseY: u.y,
+      offX: 0,
+      offY: 0,
+      fixed: u.kind === 'hero' || boss,
+    };
+    this.units.set(u.id, v);
+    return v;
+  }
+
+  /** Sombra, anel do herói ou jangada. */
+  private unitShade(u: Unit, v: UnitView, x: number, y: number, bob: number, hop: number, pop: number, big: number, afloat: boolean, show: boolean): void {
+    // Jangada não é enfeite: aparece em toda qualidade.
+    if (afloat || u.kind === 'hero' || this.shadows === 2 || (this.shadows === 1 && u.kind !== 'soldier')) {
+      const under = afloat ? 'raft' : u.kind === 'hero' ? RING[u.owner] : 'shadow';
+      v.shadow = v.shadow ? this.pool.dress(v.shadow, under) : this.pool.take(under);
+    } else if (v.shadow) {
+      this.pool.give(v.shadow);
+      v.shadow = null;
+    }
+    if (v.shadow && afloat) v.shadow.setVisible(true).setPosition(x * CELL, (y + 0.12) * CELL).setScale(SCALE * (u.kind === 'beast' ? 1.25 * big : u.kind === 'hero' ? 1.05 : 0.85)).setDepth(depthAt(y + 0.12) - 0.3).setY((y + 0.12 - bob) * CELL);
+    else v.shadow
+      ?.setVisible(show)
+      .setPosition(x * CELL, (y + 0.12) * CELL)
+      .setScale(SCALE * pop * (u.kind === 'hero' ? 1.15 : u.kind === 'beast' ? 1.35 * big : 0.8) * (1 - hop * 0.4))
+      .setDepth(-4);
+  }
+
+  /** Contorno de quem a pessoa controla, e a barra de vida de todo herói. */
+  private heroSigns(u: Unit, body: Phaser.GameObjects.Image, x: number, y: number, seat: number, rows: boolean, nap: boolean, mine: boolean): void {
+    if (mine) {
+      const ring = rows ? 'haloRow' : 'halo';
+      this.halo = this.halo ? this.pool.dress(this.halo, ring) : this.pool.take(ring);
+      const h = this.atlas.need(ring);
+      this.halo
+        .setVisible(!nap)
+        .setPosition(body.x, body.y)
+        .setOrigin(u.face < 0 ? 1 - h.ox : h.ox, h.oy)
+        .setFlipX(u.face < 0)
+        .setAngle(body.angle)
+        .setScale(body.scaleX, body.scaleY)
+        .setDepth(body.depth - 0.02);
+      this.bar(x, y - (nap ? 1.75 : 2.12) - seat, 1.7, u.hp / u.maxHp, u.hp < u.maxHp * 0.35 ? 0xff5a4e : 0x57e07a, true, 1.5);
+    } else this.bar(x, y - 2 - seat, 1.1, u.hp / u.maxHp, 0xff6a5e, u.hp < u.maxHp);
+  }
+
+  /** O que pendura no corpo: estrela, bolha, brasa, flocos e barras. À parte, para o laço das unidades ficar curto e rápido. */
+  private unitSigns(m: Match, u: Unit, v: UnitView, x: number, y: number, big: number, boss: boolean, frozen: boolean, weak: boolean, onFoot: boolean): void {
+    if (u.evolved > 0 && this.onScreen(x, y)) {
+      v.tag ??= this.pool.take('star');
+      v.tag.setPosition(x * CELL, (y - 1.5 * big) * CELL).setDepth(TOP - 3).setScale(SCALE * (0.9 + u.evolved * 0.35));
+    }
+    const ward = u.owner === NEUTRAL ? u.wardUntil : Math.max(u.wardUntil, m.empires[u.owner].heartUntil);
+    if (m.tick < ward && this.onScreen(x, y)) this.bubble(u.kind === 'hero', x, y, big, (ward - m.tick) / TICK_RATE);
+    if (u.kind === 'soldier' && u.owner >= 0 && m.tick < m.empires[u.owner].feastUntil && (this.frameNo + u.id * 5) % 40 === 0 && this.onScreen(x, y)) {
+      this.fx.burst('ember', x, y - 0.9, 1, { speed: 0.4, up: 0.8, life: 0.6, from: 1.6, to: 0.2 });
+    }
+    if (u.kind === 'hero' && this.onScreen(x, y)) this.glow(m, u, x, y);
+    if (frozen && this.frameNo % 12 === 0 && this.onScreen(x, y)) this.fx.burst('flake', x, y - 0.6 * big, 1, { speed: 0.8, up: 0.3, life: 0.6, from: 1, to: 0.2 });
+    else if (u.owner === NEUTRAL && (u.giant || u.mood === 'angry')) this.bar(x, y - (boss ? 2.45 : 1.45) * big, boss ? 3 : u.giant ? 1.8 : 0.9, u.hp / u.maxHp, 0xffc21a, true);
+    if (weak && this.frameNo % 14 === 0 && this.onScreen(x, y)) {
+      this.fx.burst('spark', x + 0.3 * u.face, y - 1.35, 1, { speed: 0.5, up: 0.4, life: 0.6, from: 0.7, to: 0.1 });
+    }
+    if (u.kind === 'hero' && onFoot && this.effectsOn && this.frameNo % 9 === 0 && u.owner === this.human) {
+      this.fx.burst('puff', x, y + 0.1, 1, { speed: 0.3, up: 0.2, life: 0.35, from: 0.4, to: 0.05 });
+    }
   }
 
   /** O rosto que aperta os olhos e abre a boca, colado no corpo: mesma pose, mesmo tamanho, mesma cor. */

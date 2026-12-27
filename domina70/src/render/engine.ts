@@ -44,7 +44,8 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
     disableContextMenu: true,
     audio: { noAudio: true },
     input: { keyboard: false, mouse: false, touch: false, gamepad: false },
-    scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr() },
+    // Quem vigia o tamanho é o `ResizeObserver` daqui de baixo. O Phaser media a página duas vezes por segundo, à toa e no meio do quadro.
+    scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr(), resizeInterval: 3_600_000 },
     // Sem isto o Phaser conta 16 ms por quadro nos primeiros 120 depois de abrir ou voltar, mesmo que o quadro leve 50:
     // em celular fraco a partida andava em câmera lenta por uns segundos.
     fps: { panicMax: 0 },

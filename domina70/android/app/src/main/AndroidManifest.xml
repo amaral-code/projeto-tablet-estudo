@@ -25,6 +25,17 @@
 
         </activity>
 
+        <!-- Empresta só a imagem do resultado, e só ao aplicativo que a pessoa escolher na hora de compartilhar. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.arquivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/arquivos" />
+        </provider>
+
         <!-- O navegador de dentro do aplicativo não manda estatística de uso ao Google: o jogo diz que nada sai do aparelho. -->
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
     </application>

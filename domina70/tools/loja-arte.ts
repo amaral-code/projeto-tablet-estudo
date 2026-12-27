@@ -5,7 +5,12 @@
 import { EMPIRE_LOOKS } from '../src/config/empires';
 import type { C } from '../src/render/art/brush';
 import { INK, SYMBOLS } from '../src/render/art/icons';
-import { drawSymbol, heroPart, type HeroPart } from '../src/render/art/people';
+import { beast } from '../src/render/art/beasts';
+import { golem } from '../src/render/art/bosses';
+import { bush, rock, tree } from '../src/render/art/nature';
+import { drawSymbol, hero as wholeHero, heroPart, soldier, type HeroPart } from '../src/render/art/people';
+import { flag, house, shadow } from '../src/render/art/pieces';
+import { meteor } from '../src/render/art/storms';
 
 export type IconId = 'heroi' | 'ilha' | 'numero';
 export type Layer = 'tudo' | 'fundo' | 'frente' | 'mono';
@@ -46,12 +51,25 @@ export const BACK: readonly (readonly [fill: string, path: string])[] = [
 
 const PARTS: readonly HeroPart[] = ['back', 'body', 'left', 'pads', 'head'];
 
-function hero(c: C, size: number, u: number, dx: number, dy: number, halo: boolean): void {
-  // O contorno claro separa o cabelo escuro do fundo quando o ícone fica do tamanho de uma unha.
+/**
+ * Rosto e bandeira juntos, num quadro de 108: quem é o herói e o que ele faz. O contorno claro em volta dos dois
+ * separa o cabelo escuro do fundo quando o ícone fica do tamanho de uma unha.
+ */
+function crest(c: C, size: number, zoom: number, halo: boolean): void {
+  const k = size / 108;
   const paint = (to: C) => {
     to.save();
-    to.translate(size * dx, size * dy);
-    to.scale(size * u, size * u);
+    to.scale(k, k);
+    to.translate(54, 54);
+    to.scale(zoom, zoom);
+    to.translate(-57, -54);
+    to.save();
+    to.translate(20.5, 6);
+    to.scale(1.02, 1.02);
+    flagOn(to, 116);
+    to.restore();
+    to.translate(41.5, 124);
+    to.scale(49, 49);
     for (const part of PARTS) heroPart(to, BLUE, 'novato', 0, part);
     to.restore();
   };
@@ -59,8 +77,8 @@ function hero(c: C, size: number, u: number, dx: number, dy: number, halo: boole
   const [body, b] = canvas(size, size);
   paint(b);
   const [ring, r] = canvas(size, size);
-  const w = size * 0.024;
-  for (let i = 0; i < 28; i++) r.drawImage(body, Math.cos((i / 28) * Math.PI * 2) * w, Math.sin((i / 28) * Math.PI * 2) * w);
+  const w = size * 0.027 * Math.sqrt(zoom);
+  for (let i = 0; i < 32; i++) r.drawImage(body, Math.cos((i / 32) * Math.PI * 2) * w, Math.sin((i / 32) * Math.PI * 2) * w);
   r.globalCompositeOperation = 'source-in';
   r.fillStyle = CREAM;
   r.fillRect(0, 0, size, size);
@@ -68,14 +86,14 @@ function hero(c: C, size: number, u: number, dx: number, dy: number, halo: boole
   c.drawImage(body, 0, 0);
 }
 
-function flagOn(c: C): void {
-  // Quadro de 108, mastro em (54, 78).
-  stroke(c, 'M50 80V20', INK, 9);
-  stroke(c, 'M50 79V21', '#C98A4B', 4);
+function flagOn(c: C, foot = 80): void {
+  // Quadro de 108, mastro em x = 50, do pé pedido até o alto.
+  stroke(c, `M50 ${foot}V20`, INK, 9);
+  stroke(c, `M50 ${foot - 1}V21`, '#C98A4B', 4);
   const cloth = 'M51 20C64 11 74 29 91 19L85 35 91 51C74 60 64 43 51 52Z';
   fill(c, cloth, BLUE.color);
   stroke(c, cloth, INK, 4.4);
-  drawSymbol(c, BLUE, 68, 35.5, 24, GOLD);
+  drawSymbol(c, BLUE, 69.5, 35.5, 27, GOLD);
 }
 
 function island(c: C): void {
@@ -133,10 +151,10 @@ export function icon(id: IconId, size: number, layer: Layer = 'tudo'): HTMLCanva
   };
   if (id === 'heroi') {
     if (layer === 'tudo' || layer === 'fundo') back();
-    if (layer === 'tudo') hero(c, size, 0.64, 0.485, 1.36, true);
-    if (layer === 'frente') hero(c, size, 0.385, 0.49, 1.045, true);
+    if (layer === 'tudo') crest(c, size, 0.93, true);
+    if (layer === 'frente') crest(c, size, 0.61, true);
     if (layer === 'mono') {
-      hero(c, size, 0.385, 0.49, 1.045, false);
+      crest(c, size, 0.61, false);
       // Um desenho de uma cor só: o que é escuro vira tinta e o rosto claro vira vazio.
       const px = c.getImageData(0, 0, size, size);
       const d = px.data;
@@ -250,6 +268,72 @@ export function compare(): HTMLCanvasElement {
   return el;
 }
 
-Object.assign(window, { arte: { icon, legacy, phone, compare, BACK } });
+/**
+ * Cena larga com o nome: serve de imagem de destaque na loja (1024 x 500) e de imagem de link na internet (1200 x 630).
+ * Só o nome aparece escrito, então vale para qualquer idioma.
+ */
+export function banner(w: number, h: number, name: string): HTMLCanvasElement {
+  const [el, c] = canvas(w, h);
+  const s = h / 500;
+  const W = w / s;
+  c.scale(s, s);
+  // A terra azul avança sobre a vermelha.
+  c.fillStyle = '#9ED06C';
+  c.fillRect(0, 0, W, 500);
+  const edge = `M${W * 0.72} -10C${W * 0.62} 70 ${W * 0.72} 130 ${W * 0.63} 210S${W * 0.7} 330 ${W * 0.61} 400 ${W * 0.64} 470 ${W * 0.6} 510`;
+  const marks = (color: string, look: (typeof EMPIRE_LOOKS)[number], clip: string) => {
+    c.save();
+    c.clip(new Path2D(clip));
+    c.globalAlpha = 0.8;
+    c.fillStyle = color;
+    c.fillRect(0, 0, W, 500);
+    c.globalAlpha = 0.5;
+    for (let y = 0; y < 7; y++) for (let x = 0; x < 18; x++) drawSymbol(c, look, x * 78 + (y % 2) * 39, y * 82 + 20, 34, look.color);
+    c.restore();
+  };
+  marks('#6E9BFF', BLUE, `${edge}H-10V-10Z`);
+  marks('#FF9C97', RED, `${edge}H${W + 10}V-10Z`);
+  stroke(c, edge, RED.dark, 22);
+  stroke(c, edge, BLUE.color, 15);
+  stroke(c, edge, CREAM, 6);
+  const at = (x: number, y: number, k: number, paint: () => void, dark = 0.5) => {
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    if (dark) {
+      c.save();
+      c.scale(dark, dark);
+      shadow(c);
+      c.restore();
+    }
+    paint();
+    c.restore();
+  };
+  at(W * 0.05, 150, 88, () => tree(c, 0, 0));
+  at(W * 0.95, 130, 92, () => tree(c, 0, 1));
+  at(W * 0.55, 120, 70, () => tree(c, 0, 0));
+  at(W * 0.035, 330, 74, () => bush(c, 0, 0));
+  at(W * 0.97, 440, 84, () => rock(c, 0, 0));
+  at(W * 0.92, 300, 74, () => house(c, RED, 2), 0);
+  at(W * 0.76, 452, 118, () => golem(c, 'colosso', null), 1.2);
+  for (const [x, y, k] of [[0.79, 62, 78], [0.69, 96, 46]] as const) at(W * x, y, k, () => meteor(c), 0);
+  at(W * 0.155, 420, 118, () => beast(c, 'dragao', BLUE), 0.9);
+  for (const [x, y] of [[0.335, 396], [0.545, 396], [0.5, 372]] as const) at(W * x, y, 72, () => soldier(c, BLUE), 0.4);
+  at(W * 0.3, 452, 100, () => flag(c, BLUE, 0, 0, 2.62, 1), 0.2);
+  at(W * 0.435, 478, 126, () => wholeHero(c, BLUE, 'novato', 0), 0.55);
+  // O nome, no alto, com o contorno das telas do jogo.
+  c.textAlign = 'center';
+  c.lineJoin = 'round';
+  c.font = '400 142px Lalezar';
+  const x = W * 0.36;
+  c.lineWidth = 30;
+  c.strokeStyle = INK;
+  c.strokeText(name, x, 148);
+  c.fillStyle = '#FFFFFF';
+  c.fillText(name, x, 148);
+  return el;
+}
+
+Object.assign(window, { arte: { banner, icon, legacy, phone, compare, BACK } });
 await document.fonts.load('72px Lalezar', '0123456789');
 document.title = 'pronto';

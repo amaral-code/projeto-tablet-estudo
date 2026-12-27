@@ -285,9 +285,12 @@ function choosePad(m: Match, e: Empire, hero: Unit): boolean {
     const boss = isBoss(w);
     // Chefe rendido é de quem chegar.
     if (!w.alive || w.owner !== NEUTRAL || w.mood !== 'weak' || (!boss && w.captor !== e.id)) continue;
-    const onHunt = (hero.x - w.huntX) * (hero.x - w.huntX) + (hero.y - w.huntY) * (hero.y - w.huntY) <= r2;
-    const onTame = (hero.x - w.tameX) * (hero.x - w.tameX) + (hero.y - w.tameY) * (hero.y - w.tameY) <= r2;
-    if (!onHunt && !onTame) continue;
+    const toHunt = (hero.x - w.huntX) * (hero.x - w.huntX) + (hero.y - w.huntY) * (hero.y - w.huntY);
+    const toTame = (hero.x - w.tameX) * (hero.x - w.tameX) + (hero.y - w.tameY) * (hero.y - w.tameY);
+    if (toHunt > r2 && toTame > r2) continue;
+    // Num canto apertado os dois círculos podem se tocar: vale o que está mais perto do pé, e na dúvida o animal vive.
+    const onHunt = toHunt < toTame;
+    const onTame = !onHunt;
     if (!armed(m, e, 100000 + w.id * 2 + (onTame ? 1 : 0))) return true;
     // Enquanto alguém caça ou paga a comida, o bicho não se recupera. Parado sem comida não segura ninguém no chão.
     const hold = () => (w.moodUntil = Math.max(w.moodUntil, m.tick + ticks(1.5)));

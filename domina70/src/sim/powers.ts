@@ -9,7 +9,7 @@ import { cooldownOf, wreckPower } from './mods';
 import { soldierCap } from './pads';
 import { NEUTRAL, type Cast, type Match, type Unit } from './types';
 import { inTurn } from './turn';
-import { heroOf, spawnUnit, ticks } from './units';
+import { heroOf, shield, spawnUnit, ticks } from './units';
 
 /** Oito direções prontas: nada de seno aqui, para todo aparelho chegar à mesma conta. */
 const AROUND = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]] as const;
@@ -104,10 +104,7 @@ function release(m: Match, grid: SpatialGrid, u: Unit, cast: Cast | null): void 
       e.hasteBy = c.amount;
       break;
     case 'shield':
-      for (const o of pack()) {
-        o.wardUntil = m.tick + ticks(c.durationSec);
-        o.ward = c.amount;
-      }
+      for (const o of pack()) shield(m, o, c.amount, c.durationSec);
       break;
     case 'call':
       for (let k = 0; k < c.amount && e.soldiers < soldierCap(m, e.id); k++) {

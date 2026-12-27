@@ -1,5 +1,5 @@
 import { ANCIENT, DESERT, FIELD, JUNGLE, LAVA, SNOW } from '../../config/biomes';
-import { NONE, curve, gleam, line, oval, poly, rod, type C, type Pt } from './brush';
+import { NONE, curve, gleam, line, oval, poly, rod, type C, type Pt, tone } from './brush';
 import { INK } from './icons';
 
 /** Árvore, pedra, moita, montanha e enfeite de cada região. O número da região vem de `config/biomes.ts`. */
@@ -232,21 +232,28 @@ export function twig(c: C): void {
 }
 
 const PEAKS: readonly (readonly [top: string, mid: string, low: string])[] = [
-  ['#7CC458', '#A98A6A', '#7C6249'],
+  ['#A7D86C', '#B9A28C', '#6E5A55'],
   ['#E09A64', '#C06C44', '#8F4A30'],
   ['#FFFFFF', '#A9C4DE', '#7596B8'],
-  ['#4FAE5C', '#6E8468', '#4C5F4A'],
+  ['#7FCB62', '#8C9A92', '#46525A'],
   ['#6E5A74', '#4C3B54', '#33263C'],
-  ['#8FA64E', '#B07A56', '#7E5140'],
+  ['#B4C65E', '#B98A6C', '#6F4A45'],
 ];
 /** Montanha que não se atravessa. Três formatos, seis climas. */
 export function mesa(c: C, biome: number, v: number): void {
   const [top, mid, low] = PEAKS[biome];
+  // Sombra larga no pé: separa a rocha do chão e das árvores, e diz "parede" de longe.
+  c.fillStyle = 'rgba(27,16,52,.34)';
+  c.beginPath();
+  c.ellipse(0.02, 0.39, v === 1 ? 0.9 : 0.97, 0.16, 0, 0, Math.PI * 2);
+  c.fill();
   const block = (pts: Pt[], shade: Pt[], cap: Pt[]) => {
     poly(c, pts, mid);
     poly(c, shade, low, 0);
     poly(c, pts, NONE);
     poly(c, cap, top);
+    // Beira clara no alto: a pedra ganha volume sem mais desenho.
+    line(c, [[cap[0][0] + 0.1, cap[0][1] - 0.02], [cap[1][0] + 0.03, cap[1][1] + 0.09], [cap[2][0] - 0.06, cap[2][1] + 0.09]], tone(top, 0.45), 0.05);
   };
   if (v === 0) {
     block([[-0.84, 0.42], [-0.7, -0.5], [0.66, -0.5], [0.86, 0.42]], [[-0.84, 0.42], [-0.7, -0.5], [-0.34, -0.5], [-0.42, 0.42]], [[-0.76, -0.4], [-0.5, -0.86], [0.42, -0.9], [0.74, -0.42], [0.3, -0.24], [-0.02, -0.34], [-0.32, -0.22]]);

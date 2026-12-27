@@ -20,11 +20,27 @@ export class MeetScreen {
   private timer = 0;
 
   constructor() {
-    const go = () => {
-      if (this.isOpen) this.close();
+    // O toque que fecha a apresentação já vale para andar, mas não aperta o botão que estava por baixo dela.
+    let used = -1;
+    const go = (e: Event) => {
+      const id = (e as PointerEvent).pointerId ?? -1;
+      used = this.isOpen ? id : -1;
+      if (!this.isOpen) return;
+      if (e.type === 'pointerdown' && (e.target as Element).closest?.('button')) e.stopPropagation();
+      this.close();
     };
+    window.addEventListener(
+      'click',
+      (e) => {
+        if (used < 0 || (e as PointerEvent).pointerId !== used) return;
+        used = -1;
+        e.stopPropagation();
+        e.preventDefault();
+      },
+      { capture: true },
+    );
     window.addEventListener('pointerdown', go, { capture: true });
-    window.addEventListener('keydown', (e) => !e.repeat && e.code !== 'Escape' && go(), { capture: true });
+    window.addEventListener('keydown', (e) => !e.repeat && e.code !== 'Escape' && go(e), { capture: true });
   }
 
   get isOpen(): boolean {

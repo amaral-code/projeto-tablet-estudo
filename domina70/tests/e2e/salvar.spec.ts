@@ -58,6 +58,25 @@ test('trocar a guardada por outra paga o ouro e conta as missões', async ({ pag
   expect(after.ids).not.toContain('postos');
 });
 
+test('com o menu já pronto, "Começar outra" é outra mesmo, e o ouro da antiga entra uma vez só', async ({ page }) => {
+  await keepOne(page);
+  // O menu prepara a guardada por baixo, para continuar num toque: era ela que voltava no lugar da nova.
+  await page.waitForFunction(() => (window as any).domina.app.next);
+  await page.locator('button.fresh').dispatchEvent('click');
+  await page.getByRole('button', { name: 'Começar outra' }).dispatchEvent('click');
+  await expect.poll(() => page.evaluate(() => (window as any).domina.app.state)).toBe('playing');
+  const now = () => page.evaluate(() => { const { app } = (window as any).domina; return { tick: app.current.match.tick as number, seed: app.current.plan.seed as number, gold: app.save.gold as number }; });
+  const a = await now();
+  expect(a.tick).toBeLessThan(200);
+  expect(a.seed).not.toBe(3);
+  await page.evaluate(() => { const { app } = (window as any).domina; app.keep(); app.showTitle(); });
+  await page.waitForFunction(() => (window as any).domina.app.next);
+  await page.evaluate(() => (window as any).domina.app.launch('normal', true));
+  await expect.poll(() => page.evaluate(() => (window as any).domina.app.state)).toBe('playing');
+  // A segunda mal começou: não paga de novo os 7 minutos da primeira.
+  expect((await now()).gold - a.gold).toBeLessThanOrEqual(1);
+});
+
 test('sem espaço no aparelho, a partida espera na memória e a pessoa fica sabendo', async ({ page }) => {
   await page.evaluate(() => {
     const real = Storage.prototype.setItem;

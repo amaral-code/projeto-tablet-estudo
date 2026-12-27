@@ -122,6 +122,10 @@ export function recountPosts(m: Match): void {
     if (s.owner === NEUTRAL || s.level === 0) continue;
     if (s.kind === 'post') m.empires[s.owner].posts++;
     const c = s.cy * w + s.cx;
-    building[c] = building[c - 1] = building[c + 1] = building[c - w] = building[c + w] = 1;
+    building[c - 1] ||= 1;
+    building[c + 1] ||= 1;
+    building[c - w] ||= 1;
+    building[c + w] ||= 1;
+    building[c] = 2;
   }
 }

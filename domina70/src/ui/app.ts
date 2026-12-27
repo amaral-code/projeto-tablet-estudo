@@ -278,7 +278,7 @@ export class App {
     });
     this.useSettings();
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Escape' || e.code === 'KeyP') this.back();
+      if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) this.back();
     });
     // Botão voltar do Android. Quem chama só minimiza o aplicativo quando não havia nada para fechar.
     window.addEventListener('voltar', (e) => {
@@ -329,7 +329,7 @@ export class App {
   /** Fecha o que estiver aberto por cima, ou pausa. Diz se havia o que fazer. */
   private back(): boolean {
     if (this.accounts.isOpen) this.accounts.back();
-    else if (this.shop.isOpen) this.shop.close();
+    else if (this.shop.isOpen) this.shop.back();
     else if (this.armory.isOpen) this.armory.back();
     else if (this.wheel.isOpen) this.wheel.back();
     else if (this.bigMap.isOpen) this.bigMap.close();
@@ -618,6 +618,8 @@ export class App {
   start(seed?: number, plan?: Plan, meet = false): void {
     // Começar outra encerra a que estava guardada, com o ouro do que já foi jogado.
     const old = this.saved ?? this.recall();
+    // O menu já tinha preparado a guardada para continuar: ela não pode voltar como se fosse a nova.
+    if (this.next === old) this.next = null;
     let gold = old ? this.wardrobe.leave(old.match, ME) : 0;
     this.storage.saveMatch(null);
     this.held = null;
@@ -686,7 +688,7 @@ export class App {
     this.tellAt = 0;
     this.sound.reset();
     this.talk.clear();
-    this.hud.open(m, session.plan.nth === 0);
+    this.hud.open(m, session.plan.nth === 0, (session.plan.nth ?? Infinity) < TRAIL_MATCHES);
     this.pickTool('axe');
     this.controls.command.power = false;
     this.controls.command.dash = false;
@@ -826,7 +828,7 @@ export class App {
     if (!e.spin.open) return;
     if (!heroOf(m, ME).alive) this.need = 'fallen';
     this.freeze();
-    this.wheel.open({ why: this.need, slices: slices(m), free: freeSpin(m, e), left: m.cfg.wheel.perMatch - e.spin.used });
+    this.wheel.open({ why: this.need, slices: slices(m), free: freeSpin(m, e), left: m.cfg.wheel.perMatch - e.spin.used, cfg: m.cfg.wheel });
   }
 
   private openMap(): void {
@@ -872,6 +874,8 @@ export class App {
 
   private resume(): void {
     if (!this.playing) return;
+    // Saiu do jogo com um anúncio ou painel aberto: a partida espera na pausa, e não andando sozinha.
+    if (document.hidden) return this.halt();
     this.pauseBox.classList.remove('on');
     this.stage.running = true;
     this.controls.enabled = true;
@@ -882,6 +886,9 @@ export class App {
   private pause(): void {
     // Partida decidida: a tela final já está a caminho.
     if (!this.playing || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
+    this.halt();
+  }
+  private halt(): void {
     this.meet.drop();
     this.stage.running = false;
     this.controls.enabled = false;
@@ -964,6 +971,7 @@ export class App {
     if (!this.playing) return;
     this.session.input = this.controls.read();
     this.hud.update(m, ME, dt);
+    this.hud.flow(this.stage.running, dt);
     this.hud.track(m, ME, (x, y) => this.stage.toScreen(x, y));
     this.talk.update(this.session, ME, (x, y) => this.stage.toScreen(x, y), this.stage.running ? dt : 0);
     this.hud.setBag(this.wardrobe.bag, m.empires[ME].storms);

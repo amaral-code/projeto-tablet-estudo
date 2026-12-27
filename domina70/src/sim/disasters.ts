@@ -229,7 +229,8 @@ export function frontOf(m: Match, d: Disaster): Float32Array {
   const { w, h } = m.map;
   f = new Float32Array(w * h).fill(9);
   const [x0, y0, x1, y1] = d.kind === 'tsunami' ? d.box : [d.x - d.radius - 1, d.y - d.radius - 1, d.x + d.radius + 1, d.y + d.radius + 1];
-  const houses = m.sites.filter((s) => s.throne);
+  // As casas do começo, mesmo as que já caíram: quem reabre a partida refaz esta conta e tem de dar igual.
+  const houses = m.map.thrones.map((i) => m.map.sites[i]);
   for (let y = Math.max(0, Math.floor(y0) - 2); y < Math.min(h, y1 + 2); y++) {
     for (let x = Math.max(0, Math.floor(x0) - 2); x < Math.min(w, x1 + 2); x++) {
       const rough = (valueNoise(d.seed, x * 0.24, y * 0.24) - 0.5) * 0.16;

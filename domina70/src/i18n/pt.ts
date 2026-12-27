@@ -273,6 +273,8 @@ export const pt = {
   rankNote: 'Vale contra o computador. Em partida entre pessoas, todos ficam iguais.',
   itemsInfo: 'Leve para a partida e use pela mochila, até {n} vezes em cada uma.',
   have: 'você tem {n}',
+  bagDown: 'Você caiu. Espere levantar para usar.',
+  halfQuick: ' (na partida rápida, +{n})',
   itemBought: '{name} na mochila!',
   packTitle: 'Todos os heróis',
   packText: 'Os {n} lendários da loja de uma vez, com {off}% de desconto.',

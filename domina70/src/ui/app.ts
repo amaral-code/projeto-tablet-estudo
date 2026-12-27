@@ -9,18 +9,20 @@ import { buzz, Sound } from '../audio/sound';
 import { SHOP } from '../config/shop';
 import { detectLang, getLang, setLang, t } from '../i18n';
 import { disasterName, heroName, itemName, outfitName, petName, powerName, powerText, rareName, rareText, relicName, relicText, speciesName, weaponName } from '../i18n/names';
-import { FEAT_WINS, HERO_IDS, HEROES, isSecret, OUTFITS, RARITIES, RARITY, type Feat, type HeroId } from '../config/heroes';
+import { FEAT_WINS, HEROES, RARITIES, RARITY, type Feat, type HeroId } from '../config/heroes';
 import { ITEM_IDS, ITEMS } from '../config/items';
 import { Gallery, portraitTag } from '../render/art/atlas';
 import { powerOf } from '../config/powers';
 import { timeLeft } from '../sim/disasters';
 import { freeSpin, slices, type Need } from '../sim/wheel';
+import { howFell } from '../game/fall';
+import { nextPrize } from '../game/goals';
 import { missionRows, settleMissions } from '../game/missions';
 import { Wardrobe } from '../game/wardrobe';
 import { Vista } from '../render/art/vista';
 import { DemoAds } from './demo-ad';
 import { ShopScreen, type Tab } from './shop';
-import { GAME_NAME } from '../config/game';
+import { brandHtml } from '../render/art/brand';
 import { STORE } from '../config/store';
 import { FIRST, NEWS, type ModeId } from '../config/modes';
 import { AUDIO } from '../config/audio';
@@ -28,8 +30,9 @@ import { FEEL } from '../config/feel';
 import { DRAWING } from '../config/quality';
 import { MeetScreen } from './meet';
 import { missionList } from './missions';
+import { collectionChip, nearLine } from './goals';
 import { BALANCE } from '../config/balance';
-import { iconSvg, SYMBOLS } from '../render/art/icons';
+import { iconSvg } from '../render/art/icons';
 import { wareTag } from '../render/art/wares';
 import type { Engine } from '../render/engine';
 import type { Stage } from '../render/scene';
@@ -294,11 +297,14 @@ export class App {
       this.resume();
       this.thank();
     };
-    this.result.onShop = () => {
+    const toShop = (hero?: HeroId, outfit?: number) => {
       this.result.hide();
       this.shop.onClose = () => this.showTitle();
-      this.shop.open();
+      this.shop.open('heroes', hero, outfit);
     };
+    this.result.onShop = () => toShop();
+    this.result.onPrize = toShop;
+    this.result.onShared = (way) => this.metrics.send('result_share', { way, won: this.outcome!.won });
     for (const box of [this.hud.pauseButton, this.hud.mapButton, this.hud.wheelButton, this.hud.bagButton, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root]) {
       // Toque em botão não vira joystick.
       box.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -498,9 +504,10 @@ export class App {
   /** Só o que está escrito por cima. Trocar de idioma ou fechar a loja não refaz o mapa do fundo. */
   private writeTitle(): void {
     const me = this.wardrobe.loadout;
-    const logo = `<h1 class="logo"><span>${GAME_NAME.word}</span><strong>${GAME_NAME.number}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
+    const logo = brandHtml();
     const back = this.saved ? peek(this.saved.match, ME) : null;
-    const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : t('goalLine', { goal: BALANCE.match.winShare * 100 });
+    // Quem volta já sabe a meta do mapa: no lugar dela vai o que está mais perto de ganhar, se houver.
+    const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : nearLine(this.save, this.wardrobe) || t('goalLine', { goal: BALANCE.match.winShare * 100 });
     const quick = `<button class="cta quick" aria-label="${t('quickSay')}">${t('quick')}<small>${t('quickInfo')}</small></button>`;
     const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><div class="go"><button class="lang fresh">${t('newMatch')}</button><button class="lang quick" aria-label="${t('quickSay')}">${t('quick')}</button></div>` : `<div class="go"><button class="cta play">${t('play')}</button>${quick}</div>`;
     const other = getLang() === 'pt' ? 'EN' : 'PT';
@@ -540,10 +547,8 @@ export class App {
   private shelf(): string {
     const w = this.wardrobe;
     const { hero } = w.loadout;
-    // O próximo personagem: o mais caro que o ouro já paga; sem ouro para nenhum, o mais barato.
-    const wanted = HERO_IDS.filter((id) => !w.has(id) && !isSecret(id)).sort((a, b) => HEROES[a].price - HEROES[b].price);
-    const next = wanted.filter((id) => HEROES[id].price <= w.gold).pop() ?? wanted[0];
-    const look = Array.from({ length: OUTFITS }, (_, i) => i).find((i) => !w.has(hero, i));
+    const next = w.nextHero;
+    const look = w.nextLook(hero);
     const item = ITEM_IDS[this.save.matches % ITEM_IDS.length];
     const goods = (n: number) => `<em>${iconSvg('coin')}${n}</em>`;
     const cards: string[] = [];
@@ -551,7 +556,7 @@ export class App {
     if (look) cards.push(`<button data-tab="heroes" data-hero="${hero}" data-outfit="${look}" style="--r:${RARITY[RARITIES[look]].color}" aria-label="${outfitName(hero, look)}: ${w.price(hero, look)}">${portraitTag(hero, look)}${goods(w.price(hero, look))}</button>`);
     cards.push(`<button data-tab="items" style="--r:${ITEMS[item].color}" aria-label="${itemName(item)}: ${ITEMS[item].price}">${wareTag(item)}${goods(ITEMS[item].price)}</button>`);
     if (w.packLeft.length) cards.push(`<button data-tab="offers" style="--r:${RARITY.lendario.color}" aria-label="${t('packTitle')}: ${w.packPrice}">${iconSvg('crown')}${goods(w.packPrice)}</button>`);
-    return `<section class="shelf"><button class="open-shop"><b>${t('shopOpen')}</b><em>${iconSvg('coin')}${w.gold}</em></button><div>${cards.join('')}</div></section>`;
+    return `<section class="shelf"><button class="open-shop"><b>${t('shopOpen')}</b>${w.played ? collectionChip(w) : ''}<em>${iconSvg('coin')}${w.gold}</em></button><div>${cards.join('')}</div></section>`;
   }
 
   /** Pergunta antes de contar. Não tampa o botão de jogar, e "Não" tem o mesmo tamanho de "Pode". */
@@ -1347,7 +1352,7 @@ export class App {
           if (e.by === ME) shiver(BUZZ.fell);
           if (e.by === ME) this.offerIn = FEEL.fall.offerSec;
           if (e.by === ME) this.hud.gain.hold(AUDIO.fallSec);
-          if (e.empire === ME) this.close({ won: false, cause: 'throne', by: e.by });
+          if (e.empire === ME) this.close({ won: false, cause: 'throne', by: e.by, fall: howFell(m, ME, e.by, events) });
           else if (e.by === ME) this.hud.toast(t('youTookThrone', { name: this.tag(e.empire) }), 'good');
           else this.hud.toast(t('empireFell', { name: this.tag(e.empire) }), 'info');
           break;
@@ -1410,6 +1415,7 @@ export class App {
     this.report(this.outcome!.won, this.outcome!.cause);
     const best = m.empires[ME].bestShare;
     const record = best > this.save.best;
+    const old = Math.floor(this.save.best * 100);
     this.save.matches++;
     if (this.outcome!.won) this.save.wins++;
     const secret = this.save.wins >= FEAT_WINS ? this.unlock('vitorias') : [];
@@ -1417,7 +1423,7 @@ export class App {
     const gold = this.wardrobe.reward(m, ME, this.outcome!.won);
     const missions = settleMissions(this.save, m, ME, { finished: true, won: this.outcome!.won });
     this.storage.save(this.save);
-    this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, newsText(this.save.matches));
+    this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold) });
     if (missions.some((r) => r.done)) this.sound.play('prize', { key: true });
   }
 }

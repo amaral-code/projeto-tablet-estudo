@@ -18,7 +18,7 @@ export interface Outfit {
   trim: string;
   cape: boolean;
 }
-export type Mood = 'bravo' | 'alegre' | 'calmo' | 'sono' | 'dor';
+export type Mood = 'bravo' | 'alegre' | 'calmo' | 'sono' | 'dor' | 'triste';
 export type FacePainter = (c: C, id: HeroId, skin: string, mood: Mood) => void;
 
 const GOLD = '#FFC21A';

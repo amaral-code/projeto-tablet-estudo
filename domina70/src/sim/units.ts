@@ -44,6 +44,11 @@ export function fighterOf(m: Match, u: { kind: UnitKind; species: SpeciesId; gia
 export function spawnUnit(m: Match, kind: UnitKind, owner: number, x: number, y: number, species: SpeciesId = 'lobo', giant = false): Unit {
   const c = kind === 'hero' ? m.cfg.hero : fighterOf(m, { kind, species, giant });
   const hp = kind === 'soldier' && owner >= 0 ? c.hp * (1 + (m.empires[owner]?.elite ?? 0) * m.cfg.works.elite.hp) : c.hp;
+  // Quem se alista nasce ao lado do posto ou do herói. Se ali é água, pedra ou muro, nasce onde o herói está.
+  if (kind !== 'hero' && owner >= 0 && m.paths?.blocked[Math.floor(y) * m.map.w + Math.floor(x)]) {
+    const hero = heroOf(m, owner);
+    if (hero.alive && !hero.raft) ({ x, y } = hero);
+  }
   const u: Unit = {
     id: m.nextUnitId++,
     kind,

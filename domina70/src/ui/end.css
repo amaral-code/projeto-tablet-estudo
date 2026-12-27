@@ -1,0 +1,123 @@
+/* Tela final: herói, porcentagem, próximo personagem e compartilhar. */
+.result h1 small { display: block; margin-top: 5px; font: 700 15px/1.2 var(--small); text-wrap: balance; }
+.result .card .best { gap: 10px; }
+.result .card .best strong { display: block; color: var(--you); }
+.result .card .best small { display: block; max-width: none; font-size: 15px; }
+.result .card .best small::first-letter { text-transform: uppercase; }
+.result .card .best .old { opacity: .75; font-size: 13.5px; }
+.score { white-space: nowrap; }
+
+.feel { position: relative; flex: none; height: 108px; }
+.feel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.glad { animation: glad-hop 1.5s ease-in-out infinite; }
+.glad .f-left { animation: glad-left 1.5s ease-in-out infinite; }
+.glad .f-right { animation: glad-right 1.5s ease-in-out infinite; }
+.glad .f-head { animation: glad-head 3s ease-in-out infinite; }
+/* Cabisbaixo: a cabeça desce uma vez e fica; o corpo só respira. */
+.low .f-head { transform: translateY(2%) rotate(9deg); animation: low-head .9s .5s ease-in-out backwards; }
+.low .f-body { animation: low-body 3.6s ease-in-out infinite; }
+@keyframes glad-hop { 0%, 55%, 100% { transform: none; } 26% { transform: translateY(-9%); } }
+@keyframes glad-left { 0%, 55%, 100% { transform: none; } 26% { transform: rotate(13deg); } }
+@keyframes glad-right { 0%, 55%, 100% { transform: none; } 26% { transform: rotate(-13deg); } }
+@keyframes glad-head { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes low-head { from { transform: none; } }
+@keyframes low-body { 50% { transform: scaleY(1.018); } }
+
+.share { flex: none; display: grid; justify-items: center; gap: 1px; min-width: 52px; min-height: 52px; padding: 4px 6px 3px; border: 3px solid var(--ink); border-radius: 15px; background: #fff; box-shadow: 0 3px 0 var(--ink); }
+.share .ico { width: 27px; height: 27px; }
+.share b { font-size: 12.5px; font-weight: 800; line-height: 1.1; }
+.share:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.share:disabled { opacity: .55; }
+
+.prize { width: 100%; display: grid; grid-template-columns: 50px minmax(0, 1fr); align-items: center; gap: 3px 9px; padding: 5px 11px 6px 7px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; text-align: left; }
+.prize span { grid-row: 1 / span 2; width: 50px; height: 56px; overflow: hidden; border-radius: 11px; background: #cfe4ff; }
+.prize .portrait { width: 62px; height: auto; margin: 1px 0 0 -6px; }
+.prize b { font-size: 15px; font-weight: 800; line-height: 1.15; }
+.prize i { position: relative; height: 21px; border: 3px solid var(--ink); border-radius: 11px; overflow: hidden; background: #efe2c2; font-style: normal; }
+.prize u { position: absolute; inset: 0; background: var(--gold); transform-origin: left; transform: scaleX(var(--to)); animation: prize-fill 1.3s .7s cubic-bezier(.3, .8, .4, 1) backwards; }
+.prize.ready { background: #dff5e4; }
+.prize.ready u { background: #6fd08a; }
+.prize small { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; gap: 2px; font: 800 12.5px/1 var(--small); }
+.prize small .ico { width: 15px; height: 15px; }
+@keyframes prize-fill { from { transform: scaleX(var(--from)); } }
+
+/* Tudo cabe em 844 de altura com duas missões cumpridas. Com mais coisa a tela rola, e jogar de novo fica sempre à mão. */
+@media (orientation: portrait) {
+  .result .card.card { gap: 8px; padding: 13px 16px 14px; }
+  .result .card h1 { font-size: 30px; }
+  .result .card .best strong { font-size: 74px; padding-top: 14px; }
+  .result .card .best strong span { font-size: 38px; }
+  .result .card .cta { position: sticky; bottom: 10px; z-index: 1; font-size: 34px; padding: 17px 40px 11px; }
+  .result .card .missions li b, .result .card .missions li b em { font-size: 14px; }
+}
+@media (max-width: 345px) and (orientation: portrait) {
+  .feel { height: 84px; }
+  .share:not(.fail) b { display: none; }
+  .result .card .best strong { font-size: 60px; }
+  .result .card .cta { font-size: 27px; padding: 13px 20px 8px; }
+}
+/* Deitada: mapa, lugares e o que se ganhou, um ao lado do outro; os números da partida viram uma linha só embaixo. */
+@media (orientation: landscape) {
+  .result .card.card { max-width: 780px; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 3px 18px; padding: 7px 16px 9px; }
+  .result .card .mid, .result .card .side { display: contents; }
+  .result .card h1 { grid-column: 2 / -1; grid-row: 1; }
+  .result .card .replay { grid-column: 1; grid-row: 1 / span 5; width: auto; max-height: none; }
+  .result .card .earned { grid-column: 3; grid-row: 2; }
+  .result .card .links { grid-column: 3; grid-row: 5; }
+  .result .card h1 { font-size: 24px; }
+  .result .card h1 { line-height: .92; }
+  .result .card h1 small { margin-top: 0; font-size: 13px; line-height: 1.15; }
+  .result .card .best { grid-column: 2; grid-row: 2; width: 100%; }
+  .result .card .best strong { font-size: 44px; padding-top: 8px; }
+  .result .card .best strong span { font-size: 24px; }
+  .result .card .best small { font-size: 13px; }
+  .result .card .best .old { font-size: 12px; }
+  .feel { height: 62px; }
+  .share { margin-left: auto; }
+  .result .card .prize { grid-column: 3; grid-row: 3; }
+  .result .card .cta { grid-column: 3; grid-row: 4; font-size: 26px; padding: 10px 14px 5px; }
+  .result .card .rank { grid-column: 2; grid-row: 3 / span 3; width: 100%; }
+  .result .card .rank { gap: 1px; }
+  .result .card .rank li { font-size: 12.5px; }
+  .result .card .stats { grid-column: 1 / -1; grid-row: 6; display: flex; justify-content: space-evenly; padding-top: 2px; }
+  .result .card .stats p { display: flex; align-items: baseline; gap: 5px; }
+  .result .card .stats b { font-size: 19px; }
+  .result .card .missions { grid-column: 1 / -1; grid-row: 7; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; }
+  .result .card .secret-won { grid-column: 1 / -1; grid-row: 6; justify-self: center; }
+  .result .card .secret-won span { height: 40px; overflow: hidden; }
+  .result .card:has(.secret-won) .stats { grid-row: 8; }
+  .result .card .news { grid-column: 1 / -1; grid-row: 9; padding: 4px 12px; font-size: 14px; }
+  .result .card .news b { display: inline; margin-right: 6px; }
+  .result .card:has(.best):has(.score) .replay { height: min(430px, calc(100vh - 150px)); }
+  .result .card:has(.missions):has(.score) .replay { height: min(430px, calc(100vh - 186px)); }
+  .result .card:has(.missions):has(.score):has(.news) .replay { height: min(430px, calc(100vh - 212px)); }
+}
+/* Celular mínimo deitado. */
+@media (orientation: landscape) and (max-width: 720px) {
+  .share:not(.fail) b { display: none; }
+  .result .card.card { padding-inline: 12px; gap: 2px 14px; }
+  .result .card .rank { gap: 0; }
+  .result .card .rank li { font-size: 11px; line-height: 1.05; }
+  .result .card .rank li span { font-size: 16px; }
+  .feel { height: 56px; }
+  .result .card .missions li { padding: 4px 9px 5px; }
+  .result .card .missions li b, .result .card .missions li b em { font-size: 13px; }
+  .result .card .prize b { font-size: 13.5px; }
+}
+/* Tela de computador: sobra altura, e o que é número volta a ser grande. */
+@media (orientation: landscape) and (min-height: 521px) {
+  .result .card.card { max-width: 1000px; grid-template-columns: auto minmax(0, 1.12fr) minmax(0, 1fr); gap: 9px 26px; padding: 16px 24px 20px; }
+  .result .card h1 { font-size: 32px; }
+  .result .card .best strong { font-size: 66px; padding-top: 12px; }
+  .result .card .best strong span { font-size: 34px; }
+  .result .card .best small { font-size: 15px; }
+  .feel { height: 104px; }
+  .result .card .rank { gap: 3px; }
+  .result .card .rank li { font-size: 14px; padding-block: 3px; }
+  .result .card h1 small { margin-top: 4px; font-size: 16px; }
+  .result .card .cta { font-size: 34px; padding: 18px 20px 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glad, .glad *, .low * { animation: none; }
+  .prize u { animation: none; }
+}

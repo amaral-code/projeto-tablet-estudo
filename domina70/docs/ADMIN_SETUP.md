@@ -14,8 +14,8 @@ Nada disto foi feito ainda. As partes marcadas com **você** pedem a sua conta; 
 Primeiro `teste`, depois `producao`. Na pasta `admin/`:
 
 ```bash
-npx wrangler d1 create domina-teste            # copie o id para os dois wrangler.*.jsonc
-npx wrangler d1 migrations apply domina-teste --remote -c wrangler.painel.jsonc --env teste
+npx wrangler d1 create terraboom-teste            # copie o id para os dois wrangler.*.jsonc
+npx wrangler d1 migrations apply terraboom-teste --remote -c wrangler.painel.jsonc --env teste
 npm run build
 npx wrangler deploy -c wrangler.painel.jsonc --env teste    # o painel vai primeiro: o coletor depende dele
 npx wrangler deploy -c wrangler.coletor.jsonc --env teste

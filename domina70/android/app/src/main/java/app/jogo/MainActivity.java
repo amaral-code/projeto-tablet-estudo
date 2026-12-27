@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TelaPlugin.class);
+        registerPlugin(EnviarPlugin.class);
         super.onCreate(savedInstanceState);
         // Voltar pausa a partida e fecha a loja; na tela inicial, minimiza. Nunca derruba a partida.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {

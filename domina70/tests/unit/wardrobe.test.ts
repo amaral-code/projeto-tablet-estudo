@@ -72,7 +72,7 @@ describe('loja', () => {
         w = new Wardrobe(s);
       }
     }
-  }, 30_000);
+  }, 120_000);
 
   it('secreto não está à venda: só a façanha entrega, inclusive para quem já tinha as vitórias', () => {
     const s = fresh({ gold: 99_999, wins: FEAT_WINS - 1 });

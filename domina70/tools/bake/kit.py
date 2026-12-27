@@ -1,4 +1,4 @@
-"""Estúdio de arte do Domina 70.
+"""Estúdio de arte do Terraboom.
 
 Uma câmera, uma luz e uma escala para todas as peças do jogo. Cada modelo é um arquivo em
 `models/` com uma função `build()` que devolve um `Model`. Unidades: 1 = 1 célula do mapa,

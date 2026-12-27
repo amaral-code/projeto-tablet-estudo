@@ -60,6 +60,23 @@ Pedido de quem é dono do jogo: chegar a 9 ou 10 na loja, com vários agentes, c
 - **Rei Dragão** tem asa e chifres só dele, e cara brava enquanto está solto.
 - **Tela de carregar com o nome do jogo**, em traço (`tools/letreiro.py`), porque a letra ainda não chegou nessa hora.
 
+### Motivo para voltar
+
+- **As missões não acabam.** São 32 temas. A primeira volta continua na ordem que ensina o jogo; depois a ordem é sorteada de novo a cada volta, com semente (`missionAt`), e o mesmo tema volta com outro número. Cada missão salva pode ter `turn`; sem ele é a primeira volta, e quem já jogava não perde nada. Pagam de 30 a 100, sem prazo.
+- **Missão só da partida completa** (`full`) diz isso no texto e sai da vaga, se estiver em zero, de quem acabou de jogar a rápida.
+- **Fim de partida:** o herói comemora ou fica cabisbaixo, a porcentagem nunca aparece em vermelho, uma frase conta como a casa caiu (`game/fall.ts`) e a barra mostra o próximo personagem.
+- **Compartilhar:** a imagem é feita no aparelho (`render/art/poster.ts`), sem nome da pessoa, e só sai dele pelo compartilhar do sistema ou baixando. No aplicativo, a página não tem compartilhar: quem abre a janela do Android é o `EnviarPlugin`, que empresta só essa imagem. Compila e foi conferido no pacote, mas nunca foi tocado num celular de verdade. Onde não funciona, não há botão. A contagem anônima ganhou `result_share` (de que jeito e se venceu), só com consentimento.
+- **Na tela de início**, a linha do que está mais perto de ganhar só promete o que é certo (`game/goals.ts`).
+- **Ficou de fora:** sequência diária, mapa do dia, patente e o selo "vitória sem ajudas", que precisa da aprovação da pessoa dona.
+
+### O jogo se chama Terraboom
+
+Escolha da pessoa dona do jogo em 27/12/2026, depois do estudo em `loja/nomes.md`. Trocado em tudo que uma pessoa lê: tela de carregar, tela de início, nome do aplicativo, imagens e textos da loja, política, e-mail do código e nomes dos servidores, que ainda não foram criados.
+
+- **A marca** é "Terra" sobre "boom", numa explosão azul, a cor de quem joga. Mora em `src/render/art/brand.ts`; o CSS de `.logo` usa as mesmas medidas.
+- **Não mudaram de propósito:** as chaves de salvamento (`domina70`, `domina80-...`), que guardam o progresso; a pasta `domina70/`; o endereço do aplicativo de teste (`app.domina80.teste`), para o novo instalar por cima do velho; e o da loja (`app.conquistadeilhas.jogo`), que não leva o nome para sobreviver a outra troca.
+- **Falta conferir** o nome no INPI e dentro da Google Play antes de publicar.
+
 ## Versão 0.11.0: partida rápida, novidades aos poucos e desenho novo (27/12/2026)
 
 Pedido de quem é dono do jogo: tirar os erros, avaliar com honestidade e melhorar os pontos negativos. Também: loja, chefe e tela de início mais bonitos, herói com braços e analógico preso.

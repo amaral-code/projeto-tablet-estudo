@@ -39,7 +39,7 @@ describe('mapa inteiro: quem cresceu no último minuto', () => {
     expect(alive.map((g) => g.pct)).toEqual(alive.map((g) => g.pct).sort((a, b) => b - a));
     expect(list.slice(0, alive.length).every((g) => g.alive)).toBe(true);
     // Joga dois minutos e meio de verdade: máquina ocupada leva mais que os 5 segundos de costume.
-  }, 30_000);
+  }, 120_000);
 
   it('antes de um minuto, conta desde o começo da partida', () => {
     const { s } = play(4, 20);

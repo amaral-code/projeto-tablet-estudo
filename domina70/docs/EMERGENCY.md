@@ -37,10 +37,10 @@ O coletor recusa o que foge do contrato, freia cada endereço e para de gravar n
 O D1 volta para qualquer minuto dos últimos 7 dias no plano grátis, 30 no pago:
 
 ```bash
-npx wrangler d1 time-travel info domina-producao --timestamp=2026-12-26T12:00:00Z
-npx wrangler d1 time-travel restore domina-producao --timestamp=2026-12-26T12:00:00Z
+npx wrangler d1 time-travel info terraboom-producao --timestamp=2026-12-26T12:00:00Z
+npx wrangler d1 time-travel restore terraboom-producao --timestamp=2026-12-26T12:00:00Z
 ```
 
-Antes de qualquer mudança no banco, guarde uma cópia: `npx wrangler d1 export domina-producao --remote --output copia.sql`. Para restaurar em outro banco: `npx wrangler d1 execute NOVO --remote --file copia.sql`.
+Antes de qualquer mudança no banco, guarde uma cópia: `npx wrangler d1 export terraboom-producao --remote --output copia.sql`. Para restaurar em outro banco: `npx wrangler d1 execute NOVO --remote --file copia.sql`.
 
 `node tools/ensaio-copia.mjs` treina esse caminho na máquina. Último ensaio: 26/12/2026, tudo igual. **Ainda não existe** cópia diária automática fora da Cloudflare: entra na etapa 2, junto com a publicação automática.

@@ -7,6 +7,7 @@ import type { C } from '../src/render/art/brush';
 import { INK, SYMBOLS } from '../src/render/art/icons';
 import { beast } from '../src/render/art/beasts';
 import { golem } from '../src/render/art/bosses';
+import { brand } from '../src/render/art/brand';
 import { bush, rock, tree } from '../src/render/art/nature';
 import { drawSymbol, hero as wholeHero, heroPart, soldier, type HeroPart } from '../src/render/art/people';
 import { flag, house, shadow } from '../src/render/art/pieces';
@@ -272,7 +273,7 @@ export function compare(): HTMLCanvasElement {
  * Cena larga com o nome: serve de imagem de destaque na loja (1024 x 500) e de imagem de link na internet (1200 x 630).
  * Só o nome aparece escrito, então vale para qualquer idioma.
  */
-export function banner(w: number, h: number, name: string): HTMLCanvasElement {
+export function banner(w: number, h: number): HTMLCanvasElement {
   const [el, c] = canvas(w, h);
   const s = h / 500;
   const W = w / s;
@@ -321,16 +322,7 @@ export function banner(w: number, h: number, name: string): HTMLCanvasElement {
   for (const [x, y] of [[0.335, 396], [0.545, 396], [0.5, 372]] as const) at(W * x, y, 72, () => soldier(c, BLUE), 0.4);
   at(W * 0.3, 452, 100, () => flag(c, BLUE, 0, 0, 2.62, 1), 0.2);
   at(W * 0.435, 478, 126, () => wholeHero(c, BLUE, 'novato', 0), 0.55);
-  // O nome, no alto, com o contorno das telas do jogo.
-  c.textAlign = 'center';
-  c.lineJoin = 'round';
-  c.font = '400 142px Lalezar';
-  const x = W * 0.36;
-  c.lineWidth = 30;
-  c.strokeStyle = INK;
-  c.strokeText(name, x, 148);
-  c.fillStyle = '#FFFFFF';
-  c.fillText(name, x, 148);
+  brand(c, W * 0.33, 14, 92);
   return el;
 }
 
@@ -388,5 +380,5 @@ export async function poster(shot: string, phrase: string, tint: number): Promis
 }
 
 Object.assign(window, { arte: { banner, poster, icon, legacy, phone, compare, BACK } });
-await document.fonts.load('72px Lalezar', '0123456789');
+await document.fonts.load('72px Lalezar', '0123456789Terraboom');
 document.title = 'pronto';

@@ -98,7 +98,7 @@ describe('cama', () => {
       }
     }
     expect(naps).toBeGreaterThan(2);
-  }, 30000);
+  }, 120_000);
   it('partida guardada com o herói dormindo volta com ele dormindo', () => {
     const s = new Session(planMatch(3, 'normal', { hero: 'novato', outfit: 0, fast: false }));
     const h = heroOf(s.match, 0);

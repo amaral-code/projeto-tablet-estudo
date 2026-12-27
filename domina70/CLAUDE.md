@@ -1,4 +1,4 @@
-# Domina 80
+# Terraboom
 
 Jogo de conquista de território para celular na vertical. TypeScript estrito, Phaser 4, Vite. Leia `docs/HEROIS_PLAN.md` para saber a etapa atual (o `docs/V3_PLAN.md` continua valendo onde ele não contradiz) e `docs/DECISIONS.md` antes de mudar uma decisão.
 
@@ -16,7 +16,10 @@ npm run check        # tipos + testes + build + tamanho, obrigatório antes de c
 npm run tamanho      # mede o jogo pronto e dá erro se passar do limite (docs/TAMANHO.md)
 node tools/perf.mjs --qualidade low --lotado 200   # precisa do build:teste; tempo por quadro, memória e abertura, com o processador 6x mais lento
 npx tsx tools/carga.ts --partidas 60     # quantas partidas cabem num servidor ao mesmo tempo, se um dia houver um
-npm run apk          # APK de teste em android/app/build/outputs/apk/release (precisa do SDK do Android; docs/APK.md)
+npm run apk          # APK de teste em android/app/build/outputs/apk/release (precisa do Node 24 e do SDK do Android; docs/APK.md)
+npm run loja         # pacote da Google Play; antes, uma vez, npm run loja:chave; depois, npm run loja:testar (docs/LOJA.md)
+node tools/loja-arte.mjs destaque    # refaz as imagens da loja; `capturas` refaz as telas, `icones` os ícones
+npm run test:pronto  # joga o build das pessoas, sem porta de teste
 
 cd admin             # painel: leia docs/ADMIN_PLAN.md antes
 npm run check        # tipos + testes do servidor + build
@@ -75,7 +78,10 @@ npm run check && npm run game && npm run test:e2e
 - Campo novo em `Match`, `Unit` ou `Bot` que muda durante a partida precisa entrar em `src/game/snapshot.ts`; o teste de guardar e continuar acusa. Se o formato mudar, suba `FORMAT`.
 - Há duas partidas (`src/config/modes.ts`): normal e rápida. Regra lê sempre `m.cfg`, nunca `BALANCE`, senão a rápida quebra. Mudou economia, casa ou cerco? Meça as duas (`npm run simulate -- --mode rapida --matches 320`): a rápida fica perto de 5 minutos.
 - Novidade grande entra em `NEWS`: não aparece na primeira partida. Teste de navegador que precisa dela põe `app.save.matches = 9` antes de `app.start`.
-- Missão é dado em `src/config/missions.ts`, sem prazo. Conta em `src/game/missions.ts`, com texto em PT e EN.
+- Missão é dado em `src/config/missions.ts`, sem prazo, com vários pares de número e ouro (`steps`): cada volta usa o seguinte. Conta em `src/game/missions.ts`, com texto em PT e EN; no texto, `|` separa um de mais de um.
+- O nome do jogo é Terraboom: `GAME_NAME` em `src/config/game.ts` e a marca em `src/render/art/brand.ts`. As chaves de salvamento (`domina70`, `domina80-...`) e a pasta não mudam de nome.
+- A versão da loja (`STORE` em `src/config/store.ts`) sai sem anúncio, sem conta e sem contagem. Ligar qualquer um deles pede mudar antes a política, os formulários e os textos de `loja/`.
+- Quem se alista nasce em chão livre: `spawnUnit` cuida disso quando o lugar pedido é água, pedra ou muro.
 - O analógico é preso (`src/ui/input.ts`): só o toque nele move o herói.
 - Personagem na tela de início e na loja é montado em peças (`heroPart` em `people.ts`); peça animada usa só `transform` e `opacity`. Imagem de item ou pacote fica em `src/render/art/wares.ts`.
 - Salvamento (`domina70`) só muda de versão com migração em `migrate` e teste. Nunca perca o que a pessoa ganhou.

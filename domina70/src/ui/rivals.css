@@ -19,8 +19,8 @@
   .meet { gap: 2.4vh; }
   .meet .mine .portrait { height: min(22vh, 220px); }
 }
-/* Celular mínimo em pé. Deitado, a apresentação já é outra. */
-@media (max-height: 620px) and (orientation: portrait) {
+/* Celular baixo em pé. Deitado, a apresentação já é outra. */
+@media (max-height: 700px) and (orientation: portrait) {
   .meet .way { margin-top: 1px; font-size: 13px; padding: 1px 7px 0; }
   .meet { gap: 1.6vh; }
   .meet .mine .portrait { height: 15.5vh; }
@@ -30,4 +30,7 @@
 }
 @media (max-height: 520px) {
   .meet .way { margin-top: 1px; font-size: 13px; padding: 1px 7px 0; }
+  /* A linha do nível cabe sem empurrar o herói da tela de início. */
+  .title .bottom p:not(.notice) { padding: 3px 14px; font-size: 14px; line-height: 1.12; }
+  .title .bottom p:not(.notice) small { font-size: 12px; line-height: 1.15; }
 }

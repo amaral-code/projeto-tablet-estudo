@@ -12,6 +12,8 @@
  *   --wheel 3               com --player: a pessoa gira a roda da sorte assim que ela abre, até tantas voltas
  *   --set relics.vampiro.part=0.15   número de relíquia
  *   --from 1000    primeira semente     --empires 6     --map 7 | random | oficiais     --player facil
+ *   --bots facil | normal | dificil   nível de todos     --player: nível de quem fica no lugar 0
+ *   --style terras   todos com o mesmo jeito; `equilibrado` é o piloto sem jeito nenhum
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -19,13 +21,14 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { TICK_RATE } from '../src/config/balance';
-import { BOT_PROFILES, type Difficulty } from '../src/config/bots';
+import { STYLE_IDS, type Difficulty } from '../src/config/bots';
 import { MODES, type ModeId } from '../src/config/modes';
 import { HERO_IDS } from '../src/config/heroes';
 import { powersOf } from '../src/config/powers';
 import { COMBOS, COMBO_IDS, RELIC_IDS, RELICS, type RelicId } from '../src/config/relics';
-import { Bot } from '../src/ai/bot';
 import { createMatch, step } from '../src/sim/match';
+import { rivalsOf, stylesOf } from './rivals';
+import { FOLLIES, FOLLY_NAMES, Watch, type Folly } from './watch';
 
 interface Job {
   mode: ModeId;
@@ -40,6 +43,8 @@ interface Job {
   /** Voltas na roda da sorte que o lugar da pessoa aproveita. */
   wheel: number;
   bots: Difficulty;
+  /** Vazio: um jeito para cada império, em sorteio próprio. */
+  style: string;
   set: string;
   /** Vazio: partida de verdade, com escolhas. */
   relics: '' | 'uma' | 'pares' | 'nenhuma';
@@ -108,6 +113,10 @@ interface Result {
   share: number;
   hero: string;
   heroes: string[];
+  /** Jeito de cada império, tempo bobo e tempo de vida somados, em meios segundos. */
+  styles?: string[];
+  folly?: Record<Folly, number>;
+  life?: number;
   /** Fatia do mapa que trocou de dono em cada minuto. */
   moved: number[];
   leadAt: number[];
@@ -155,7 +164,10 @@ function play(seed: number, job: Job): Result {
     // Troca de herói a cada volta completa pelos mapas, para mapa e herói não andarem juntos.
     empires: Array.from({ length: job.empires }, (_, i) => ({ civ: 'egito' as const, bot: !(job.player && i === 0), hero: HERO_IDS[(seed + Math.floor(seed / 8) + i) % HERO_IDS.length], gift: gift[i] })),
   }, cfg);
-  const bots = m.empires.map((e) => new Bot(e.id, BOT_PROFILES.equilibrado, e.id === 0 && job.player ? job.player : job.bots, seed));
+  const { bots } = rivalsOf(seed, job.empires, job.bots, job.style);
+  if (job.player) bots[0] = rivalsOf(seed, 1, job.player, stylesOf(seed, job.empires, job.style)[0]).bots[0];
+  const watch = new Watch(m);
+  const goals = bots.map((b) => b.goal);
   const r: Result = {
     relics: [], tradesByWare: {}, seed, sec: 0, cause: '', winner: 0, share: 0, hero: '', heroes: m.empires.map((e) => e.hero), moved: [], leadAt: [], neutralAt: [], armyAt: [],
     leadChanges: 0, firstFight: 0, firstPost: 0, firstFall: 0, neutralGone: 0, heroDeaths: 0, heroMinutes: 0, left: { wood: 0, stone: 0, food: 0, coin: 0 },
@@ -169,17 +181,23 @@ function play(seed: number, job: Job): Result {
   r.swept = r.presents = 0;
   r.prizes = [];
   r.learnAt = m.empires.map(() => []);
+  r.styles = stylesOf(seed, job.empires, job.style);
   const isle = [...m.map.land].flatMap((l, i) => (l > 1 ? [i] : []));
   let lead = -1;
   const last = m.owner.slice();
   const touched = new Set<number>();
   const minute = 60 * TICK_RATE;
-  const t0 = performance.now();
+  let spent = 0;
   while (!m.over) {
     if (job.armed && m.tick === 120 * TICK_RATE) m.empires[0].armed = true;
+    // O relógio só conta rivais e regras: as medidas daqui não entram.
+    const t0 = performance.now();
     const orders = bots.map((b) => b.command(m));
     if (job.wheel > 0 && m.empires[0].spin.open && m.empires[0].spin.used < job.wheel) orders[0] = { ...orders[0], spin: true };
     step(m, orders);
+    spent += performance.now() - t0;
+    bots.forEach((b, i) => (goals[i] = b.goal));
+    watch.look(m, orders, goals);
     const sec = m.tick / TICK_RATE;
     for (const ev of m.events) {
       if (ev.type === 'built' && !r.firstPost && ev.empire === 0) r.firstPost = sec;
@@ -228,7 +246,10 @@ function play(seed: number, job: Job): Result {
       r.armyAt.push(live.reduce((a, e) => a + e.soldiers + e.pets, 0) / live.length);
     }
   }
-  r.msPerTick = (performance.now() - t0) / m.tick;
+  r.msPerTick = spent / m.tick;
+  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+  r.folly = Object.fromEntries(FOLLIES.map((f) => [f, sum(watch.bad[f])])) as Record<Folly, number>;
+  r.life = sum(watch.life);
   r.sailors = abroad.size;
   const win = m.empires[m.over.winner];
   r.sec = m.tick / TICK_RATE;
@@ -303,8 +324,24 @@ function table(rs: Result[]): [string, string][] {
     ['Desastres por partida', avg(rs.map((r) => Object.values(r.storms ?? {}).reduce((a, b) => a + b, 0))).toFixed(1)],
     ['Postos que o desastre levou, presentes pegos', `${avg(rs.map((r) => r.swept ?? 0)).toFixed(0)}, ${avg(rs.map((r) => r.presents ?? 0)).toFixed(0)}`],
     ['Voltas na roda', avg(rs.map((r) => r.prizes?.length ?? 0)).toFixed(1)],
+    ...FOLLIES.map((f): [string, string] => {
+      const known = rs.filter((r) => r.folly);
+      return [`Tempo do herói: ${FOLLY_NAMES[f].toLowerCase()}`, known.length ? `${((known.reduce((a, r) => a + r.folly![f], 0) / known.reduce((a, r) => a + r.life!, 0)) * 100).toFixed(2)}%` : 'sem dados'];
+    }),
     ['Milissegundos por passo', avg(rs.map((r) => r.msPerTick)).toFixed(2)],
   ];
+}
+
+/** Vitórias e fim de cada jeito, com a margem do acaso: duas vezes o desvio de quem vencesse na sorte. */
+function styleTable(rs: Result[], empires: number): void {
+  if (!rs[0].styles) return;
+  const rows = STYLE_IDS.flatMap((id) => {
+    const seats = rs.flatMap((r) => r.styles!.flatMap((s, i) => (s === id ? [r.winner === i] : [])));
+    if (seats.length === 0) return [];
+    const fair = 1 / empires;
+    return [`${id} ${((seats.filter(Boolean).length / seats.length) * 100).toFixed(1)}% de ${seats.length} (±${(200 * Math.sqrt((fair * (1 - fair)) / seats.length)).toFixed(1)})`];
+  });
+  if (rows.length) console.log(`  vitórias por jeito: ${rows.join(', ')}`);
 }
 
 /** Vitórias por relíquia, por par ou, na partida de verdade, por quem terminou com ela. */
@@ -365,6 +402,7 @@ function report(rs: Result[], job: Job, before: Result[] | null): void {
   const by = new Map<string, { played: number; won: number }>();
   for (const r of rs) for (const h of r.heroes) by.set(h, { played: (by.get(h)?.played ?? 0) + 1, won: (by.get(h)?.won ?? 0) + (r.hero === h ? 1 : 0) });
   console.log(`\n  vitórias por herói (o justo é ${pct(1 / job.empires)}): ${HERO_IDS.filter((h) => by.has(h)).map((h) => `${h} ${pct(by.get(h)!.won / by.get(h)!.played)}`).join(', ')}`);
+  styleTable(rs, job.empires);
   relicTable(rs, job.relics);
   powerTable(rs);
   console.log(`  lugar 0: vence ${pct(rs.filter((r) => r.winner === 0).length / rs.length)}, perde a casa em ${pct(rs.filter((r) => r.playerOut > 0).length / rs.length)}`);
@@ -389,6 +427,7 @@ if (isMainThread) {
     mapSeed: map === 'random' || map === 'oficiais' ? null : Number(map),
     player: (arg('player', '') || null) as Difficulty | null,
     bots: arg('bots', 'normal') as Difficulty,
+    style: arg('style', ''),
     set: arg('set', ''),
     relics: arg('relics', '') as Job['relics'],
     armed: process.argv.includes('--armed'),

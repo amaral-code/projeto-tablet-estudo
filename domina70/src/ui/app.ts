@@ -20,7 +20,7 @@ import { Vista } from '../render/art/vista';
 import { DemoAds } from './demo-ad';
 import { ShopScreen, type Tab } from './shop';
 import { GAME_NAME } from '../config/game';
-import { NEWS, type ModeId } from '../config/modes';
+import { FIRST, NEWS, type ModeId } from '../config/modes';
 import { DRAWING } from '../config/quality';
 import { MeetScreen } from './meet';
 import { missionList } from './missions';
@@ -44,7 +44,7 @@ import type { Match, SimEvent, Tool, Unit } from '../sim/types';
 import { heroOf } from '../sim/units';
 import { asleep } from '../sim/bed';
 import type { TextId } from '../i18n';
-import { nextHint, type Hint } from './guide';
+import { nextHint, steady, type Hint } from './guide';
 import { el, empireTag, Hud } from './hud';
 import { Controls } from './input';
 import { ResultScreen, type Outcome } from './result';
@@ -67,6 +67,8 @@ const BAD_FRAMES = 5;
 const STORM_TEXT: Record<DisasterId, TextId> = { tsunami: 'stormTsunami', meteoros: 'stormMeteoros', tornado: 'stormTornado', nevasca: 'stormNevasca' };
 const SIDES: readonly TextId[] = ['sideTop', 'sideBottom', 'sideLeft', 'sideRight'];
 const LESSON_SEC = 20;
+/** Partidas em que o rastro no chão mostra o caminho até o próximo passo. */
+const TRAIL_MATCHES = 3;
 /** Quanto tempo parado no ponto abre a carta da arma, em segundos, e quanto precisa se afastar para ela voltar a abrir. */
 const ARM_STILL = 0.5;
 const ARM_AWAY = 2.6;
@@ -111,6 +113,8 @@ export class App {
   private startX = 0;
   private startY = 0;
   private hintIn = 0;
+  /** Segundos desde que a pessoa saiu da região do desastre. */
+  private safeSec = 0;
   private hint: Hint | null = null;
   /** Tela de carregar na frente: outro toque em jogar não monta outra partida. */
   private waiting = false;
@@ -428,7 +432,7 @@ export class App {
     // Primeiro o menu inteiro na tela e respondendo; depois o mapa e, noutra fatia, o desenho dele.
     for (let i = 0; i < 3; i++) await breath();
     if (turn !== this.scenes) return;
-    const s = this.saved ?? new Session(this.planFor(seedNow()));
+    const s = this.saved ?? new Session(this.planFor());
     await breath();
     if (turn !== this.scenes) return;
     try {
@@ -447,8 +451,10 @@ export class App {
     const mine = this.wardrobe.loadout;
     return difficulty === this.level && nth === this.save.matches && me!.hero === mine.hero && me!.outfit === mine.outfit && me!.fast === mine.fast && me!.storms === mine.storms;
   }
-  private planFor(seed: number, mode: ModeId = 'normal'): Plan {
-    const plan = { ...planMatch(seed, this.level, this.wardrobe.loadout, undefined, mode), nth: this.save.matches };
+  /** Sem semente pedida, a primeira partida da vida cai no começo escolhido a dedo, e as outras são sorteadas. */
+  private planFor(seed?: number, mode: ModeId = 'normal'): Plan {
+    const first = seed === undefined && this.save.matches === 0 ? FIRST[mode] : null;
+    const plan = { ...planMatch(first?.seed ?? seed ?? seedNow(), this.level, this.wardrobe.loadout, first?.map, mode), nth: this.save.matches };
     return this.choiceSec ? { ...plan, choiceSec: this.choiceSec } : plan;
   }
 
@@ -536,7 +542,7 @@ export class App {
   /** O botão de jogar: apresenta os rivais com a partida parada, e o primeiro toque começa. */
   private launch(mode: ModeId = 'normal'): void {
     // A preparada é sempre a normal. A rápida monta o mapa dela na hora, com a tela de carregar na frente.
-    if (mode !== 'normal') this.behind(() => this.start(undefined, this.planFor(seedNow(), mode), true));
+    if (mode !== 'normal') this.behind(() => this.start(undefined, this.planFor(undefined, mode), true));
     else if (this.next && this.fits) this.start(undefined, undefined, true);
     else this.behind(() => this.start(undefined, undefined, true));
   }
@@ -568,7 +574,7 @@ export class App {
       this.storage.save(this.save);
     }
     this.saved = null;
-    const session = !plan && seed === undefined && this.next && this.fits ? this.next : new Session(plan ?? this.planFor(seed ?? seedNow()));
+    const session = !plan && seed === undefined && this.next && this.fits ? this.next : new Session(plan ?? this.planFor(seed));
     this.leftGold = gold;
     this.enter(session, false);
     if (meet) {
@@ -939,7 +945,9 @@ export class App {
     if (this.hintIn <= 0) {
       this.hintIn = 0.3;
       this.explain(m);
-      this.hint = nextHint(m, ME, this.moved, this.controls.mode === 'touch', !this.save.auto, this.save.seen);
+      const next = nextHint(m, ME, this.moved, this.controls.mode === 'touch', !this.save.auto, this.save.seen);
+      this.safeSec = next?.danger ? 0 : this.safeSec + 0.3;
+      this.hint = steady(this.hint, next, m.disaster ? this.safeSec : Infinity);
       this.learn(m);
       this.hud.point(this.hint?.button ?? null);
       this.hud.setHint(this.hint);
@@ -950,6 +958,7 @@ export class App {
       }
     }
     this.stage.guide = this.hint?.at ?? null;
+    this.stage.teach = this.save.matches < TRAIL_MATCHES;
 
     if (!this.lastMinute && m.tick > (m.cfg.match.durationSec - 60) * TICK_RATE) {
       this.lastMinute = true;

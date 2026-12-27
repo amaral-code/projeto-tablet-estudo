@@ -83,6 +83,19 @@ Pedido de quem é dono do jogo: chegar a 9 ou 10 na loja, com vários agentes, c
 
 O Phaser alisa o tempo entre quadros com a média dos dez últimos. Quando os quadros ficavam longos, a partida andava devagar. Agora vale o tempo de verdade (`smoothStep: false`), e um quadro recupera até 0,2 segundo (`DRAWING.catchUpSec`).
 
+### Peso na luta e na conquista
+
+- Tudo em `src/config/feel.ts` e só no desenho: nenhuma regra, dano ou alcance depende disso, e nada balança a câmera.
+- **O placar espera** a porcentagem que voa chegar até ele. **As cartas de relíquia esperam** 2,4 segundos quando a pessoa derruba uma casa, para a queda ser vista.
+- **O bando se abre só no desenho**, com teto de 0,8 célula de onde o soldado vale de verdade.
+
+### Som que acompanha a partida
+
+- A música deixou de ser um laço de 20 segundos: estrofes, refrão, pontes e tema do chefe, em camadas, na ordem dada pela semente (`src/audio/music.ts`, melodias em `songs.ts`). Continua sem arquivo de áudio.
+- Som com nota entra em `TUNED` e não varia de tom. O que a pessoa faz usa `key: true` e passa na frente do resto.
+- As notas são marcadas com 0,3 segundo de folga, e até 1 segundo em aparelho que engasga. Tela de início sem toque por um minuto: a música some e o motor de som para.
+- O jogo soa cerca de 4,6 dB mais alto que antes, com os mesmos volumes gerais.
+
 ### O jogo se chama Terraboom
 
 Escolha da pessoa dona do jogo em 27/12/2026, depois do estudo em `loja/nomes.md`. Trocado em tudo que uma pessoa lê: tela de carregar, tela de início, nome do aplicativo, imagens e textos da loja, política, e-mail do código e nomes dos servidores, que ainda não foram criados.

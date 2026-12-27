@@ -102,6 +102,10 @@ Tempo de **processador** da linha principal por quadro, contado pelo sistema, no
 - **O minimapa** refaz só as linhas em que a terra mudou de dono.
 - **Próximo lugar para olhar:** guardar a partida (`keep`, a cada 15 s) leva uns 10 ms de uma vez, ou 60 ms num aparelho 6 vezes mais lento.
 
+## Versão 0.12.0, máquina livre
+
+`node tools/perf.mjs --qualidade low --lotado 200`, processador 6 vezes mais lento: 10,3 ms por quadro aos 8 minutos (pior de 20: 15,1) e **14,9 ms com 200 unidades (pior de 20: 22,1)**; antes eram 18,8 e 23,2. Abrir: 2,7 s. Imagens: 16,8 MB. Memória do código estável em 12 MB depois de cinco partidas. Falta medir em celular de verdade.
+
 ## Uma mudança de cada vez
 
 Todas com o processador 6 vezes mais lento. As linhas têm mapas e bases diferentes da primeira, porque as bases cresceram no meio do caminho.

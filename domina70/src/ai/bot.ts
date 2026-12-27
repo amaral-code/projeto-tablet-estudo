@@ -13,12 +13,14 @@ import { inside, refuge, timeLeft } from '../sim/disasters';
 import { shopPads, type ShopPad } from '../sim/merchant';
 import { soldierCost } from '../sim/mods';
 import { mountNear } from '../sim/move';
+import { onGuard } from '../sim/guard';
 import { missing } from '../sim/orbs';
 import { postCost, sitePad, soldierCap, spoils, tameCost } from '../sim/pads';
 import { canSwap, comboWith } from '../sim/relics';
 import { LIKES } from '../config/relics';
 import { Rng } from '../sim/rng';
 import { share } from '../sim/territory';
+import { beat } from '../sim/turn';
 import { heroOf, padOf } from '../sim/units';
 import { distracted, foeSiteNear, leaderOf, marked, openLand, weakest } from './habits';
 import { evolvable, ramSpots, roadTarget, worksNear } from '../sim/works';
@@ -93,6 +95,8 @@ const STEADY: ReadonlySet<GoalKind> = new Set(['idle', 'home', 'defend', 'flee']
 /** Poderes que servem quase a qualquer hora, e quanto o rival espera antes de gastar a recarga com um deles. */
 const EASY_POWERS: ReadonlySet<PowerKind> = new Set(['haste', 'chop', 'call', 'rally']);
 const SPARE_SEC = 5;
+/** De quantos em quantos passos, em média, o rival olha se um poder serve para agora. */
+const POWER_EVERY = 6;
 
 /**
  * Bot por valor: olha as opções, dá nota a cada uma e segue a melhor, com um pouco de variação.
@@ -177,7 +181,11 @@ export class Bot {
   private throwStorm(m: Match, e: Match['empires'][number], cmd: Command): void {
     if (!canStorm(m, e) || m.boss) return;
     let foe = -1;
-    for (const o of m.empires) if (o.alive && o.id !== e.id && (foe < 0 || o.cells > m.empires[foe].cells)) foe = o.id;
+    // Empate conta a partir do vizinho de número: começar sempre do 0 faria todos escolherem a pessoa.
+    for (let k = 1; k < m.empires.length; k++) {
+      const o = m.empires[(e.id + k) % m.empires.length];
+      if (o.alive && (foe < 0 || o.cells > m.empires[foe].cells)) foe = o.id;
+    }
     let best: Site | null = null;
     let bestV = 1;
     for (const s of m.sites) {
@@ -238,7 +246,8 @@ export class Bot {
     }
     cmd.tool = this.pickTool(m, hero);
     this.hurry(m, hero, cmd);
-    if (m.tick >= e.powerAt && m.tick % 8 === 0) {
+    // Cada um no seu passo. Se todos olhassem no mesmo, o assento mais baixo soltaria o poder primeiro em todo duelo.
+    if (m.tick >= e.powerAt && beat(m, this.empire, POWER_EVERY)) {
       // Olha os poderes que tem, cada vez a partir de um, e solta o primeiro que serve para agora. Os que ajudam
       // sempre, como correr, esperam uns segundos: a recarga é uma só, e o de luta pode ser preciso logo.
       const n = e.powers.length;
@@ -881,7 +890,8 @@ export class Bot {
         const near = this.strength(m, hero.x, hero.y, 5, true);
         const all = 2 + m.empires[this.empire].soldiers;
         const d2 = (s.x - hero.x) * (s.x - hero.x) + (s.y - hero.y) * (s.y - hero.y);
-        if (hero.raft === 0 && near < all * 0.55 && d2 < 64 && d2 > 36) {
+        // Bando de guarda na base só sai quando o herói sai: esperar por ele ali seria esperar para sempre.
+        if (hero.raft === 0 && near < all * 0.55 && d2 < 64 && d2 > 36 && !onGuard(m, m.empires[this.empire])) {
           // Só um pouco: bando preso do outro lado do rio não pode prender o herói junto.
           if (this.waitAt === 0) this.waitAt = m.tick;
           if (m.tick - this.waitAt < REACT.gatherBandSec * TICK_RATE) return { x: hero.x, y: hero.y, stop: 1 };

@@ -2,6 +2,7 @@ import { powersOf, type PowerId } from '../config/powers';
 import { inYard } from './base';
 import { drawRare, takeRare } from './items';
 import { RESOURCES, type Command, type Empire, type Match, type Orb } from './types';
+import { inTurn } from './turn';
 import { heroOf, ticks } from './units';
 
 /**
@@ -10,7 +11,9 @@ import { heroOf, ticks } from './units';
  */
 export function stepOrbs(m: Match, commands: readonly (Command | undefined)[]): void {
   const c = m.cfg.orbs;
-  for (const e of m.empires) {
+  // Dois heróis no mesmo cristal no mesmo passo: a vez muda, não é sempre do primeiro assento.
+  for (let k = 0; k < m.empires.length; k++) {
+    const e = inTurn(m, k);
     if (!e.alive) continue;
     const cmd = commands[e.id];
     const next = cmd?.use === undefined ? undefined : e.powers[cmd.use];

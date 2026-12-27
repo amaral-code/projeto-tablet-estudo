@@ -5,6 +5,7 @@ import { giantOf, isBoss } from '../config/species';
 import { surrender } from './combat';
 import { start, stormy } from './disasters';
 import { NEUTRAL, type Command, type Disaster, type Empire, type Match, type Orb, type Unit } from './types';
+import { inTurn } from './turn';
 import { heroOf, spawnUnit, ticks } from './units';
 
 /**
@@ -12,7 +13,8 @@ import { heroOf, spawnUnit, ticks } from './units';
  * mora fora da partida; aqui a regra só diz se dá para usar agora e quantos ainda cabem.
  */
 export function stepItems(m: Match, commands: readonly (Command | undefined)[]): void {
-  for (const e of m.empires) {
+  for (let k = 0; k < m.empires.length; k++) {
+    const e = inTurn(m, k);
     const cmd = commands[e.id];
     if (!e.alive || !cmd) continue;
     if (cmd.item) useItem(m, e, cmd.item);

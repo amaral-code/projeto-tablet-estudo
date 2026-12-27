@@ -8,6 +8,7 @@ import type { SpatialGrid } from './grid';
 import { cooldownOf, wreckPower } from './mods';
 import { soldierCap } from './pads';
 import { NEUTRAL, type Cast, type Match, type Unit } from './types';
+import { inTurn } from './turn';
 import { heroOf, spawnUnit, ticks } from './units';
 
 /** Oito direções prontas: nada de seno aqui, para todo aparelho chegar à mesma conta. */
@@ -36,7 +37,8 @@ export function usePower(m: Match, grid: SpatialGrid, u: Unit): void {
 
 /** Poderes mirados que chegaram na hora. */
 export function firePowers(m: Match, grid: SpatialGrid): void {
-  for (const e of m.empires) {
+  for (let k = 0; k < m.empires.length; k++) {
+    const e = inTurn(m, k);
     const cast = e.cast;
     if (!cast || m.tick < cast.at) continue;
     e.cast = null;

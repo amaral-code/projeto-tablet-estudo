@@ -887,7 +887,7 @@ export class Stage extends Phaser.Scene {
       const long = v.rush > 0 ? 1 + Math.sin((v.rush / RUSH_SEC) * Math.PI) * 0.16 : 1;
       // Ajudante ou animal de qualquer lado na frente do herói fica meio transparente, e o herói sai por cima dele.
       const wide = u.kind !== 'beast' ? 0.8 : boss ? 2.2 : u.giant ? 1.7 : 1.15;
-      const covers = me !== null && me.alive && u !== me && u.rider < 0 && (u.owner === this.human || u.kind === 'beast') && y > me.y - 0.1 && y - me.y < wide + 0.7 && Math.abs(x - me.x) < wide;
+      const covers = me !== null && me.alive && u !== me && u.rider < 0 && (u.owner === this.human || u.kind === 'beast') && y > me.y - 0.1 && y - me.y < wide + 0.7 && Math.abs(x - me.x) < wide || (boss && this.hides(m, x, y, wide));
       v.alpha += ((covers ? 0.55 : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
       body
         .setPosition((x + v.lungeX * push) * CELL, (y + 0.12 - bob - hop - seat) * CELL)
@@ -905,8 +905,8 @@ export class Stage extends Phaser.Scene {
       else body.clearTint();
       const afloat = u.raft > 0;
       // Jangada não é enfeite: aparece em toda qualidade.
-      if (afloat || this.shadows === 2 || (this.shadows === 1 && u.kind !== 'soldier')) {
-        const under = afloat ? 'raft' : 'shadow';
+      if (afloat || u.kind === 'hero' || this.shadows === 2 || (this.shadows === 1 && u.kind !== 'soldier')) {
+        const under = afloat ? 'raft' : u.kind === 'hero' ? RING[u.owner] : 'shadow';
         v.shadow = v.shadow ? this.pool.dress(v.shadow, under) : this.pool.take(under);
       } else if (v.shadow) {
         this.pool.give(v.shadow);
@@ -1015,6 +1015,14 @@ export class Stage extends Phaser.Scene {
     else if (beat === 5 && old > 0) this.fx.burst('flake', bx, by, 4, OAR_OUT);
   }
 
+  /** O chefe está na frente de algum herói, de quem for? */
+  private hides(m: Match, x: number, y: number, wide: number): boolean {
+    for (const e of m.empires) {
+      const h = m.byId.get(e.heroId);
+      if (h?.alive && y > h.y - 0.1 && y - h.y < wide + 0.7 && Math.abs(x - h.x) < wide) return true;
+    }
+    return false;
+  }
   /** Bolha do escudo: um círculo claro que some aos poucos no fim. */
   private bubble(hero: boolean, x: number, y: number, big: number, left: number): void {
     const k = Math.min(1, left * 2);
@@ -1492,7 +1500,8 @@ export class Stage extends Phaser.Scene {
     if (!v) {
       v = {
         pads: [this.pool.take('padHunt'), this.pool.take('padTame')],
-        icons: [this.pool.take('i-food'), this.pool.take('i-heart')],
+        // A terceira é a maçã ao lado do preço de domar: um número com menos na frente não dizia o que se gasta.
+        icons: [this.pool.take('i-food'), this.pool.take('i-heart'), this.pool.take('i-food')],
         labels: [new Label(this.pool), new Label(this.pool)],
       };
       this.choices.set(u.id, v);
@@ -1512,6 +1521,8 @@ export class Stage extends Phaser.Scene {
       v.labels[i].set(s.text, s.x * CELL, (s.y + 0.4) * CELL, 0.6, -2, 1, s.ok ? 0xffffff : 0xff8a7a);
       if (s.part > 0) this.ring(s.x, s.y, 0.9, s.part, s.color);
     });
+    v.labels[1].set(spots[1].text, (u.tameX - 0.2) * CELL, (u.tameY + 0.4) * CELL, 0.6, -2, 1, can ? 0xffffff : 0xff8a7a);
+    v.icons[2].setPosition((u.tameX + 0.42) * CELL, (u.tameY + 0.4) * CELL).setScale(SCALE * 0.56).setDepth(-2).setAlpha(can ? 1 : 0.8);
   }
 
   private dropChoice(id: number): void {
@@ -1991,6 +2002,8 @@ const WORK_ICON: Record<WorkKind, string> = { road: 'i-road', bridge: 'i-bridge'
 const ABOVE = 2.6;
 /** Nome das peças de quem rema e de quem dorme, prontos para não montar texto a cada quadro. */
 const ROW = Array.from({ length: 6 }, (_, i) => `row${i}`);
+/** Sombra com aro na cor do império, só dos heróis. */
+const RING = Array.from({ length: 6 }, (_, i) => `ring${i}`);
 const NAP = Array.from({ length: 6 }, (_, i) => `nap${i}`);
 const BED = Array.from({ length: 6 }, (_, i) => `bed${i}`);
 const BED_SIZE = 1.06;

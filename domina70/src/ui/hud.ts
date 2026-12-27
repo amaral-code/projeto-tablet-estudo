@@ -1,7 +1,9 @@
 import { EMPIRE_LOOKS, type EmpireLook } from '../config/empires';
 import { t } from '../i18n';
 import { powerOf, type PowerId } from '../config/powers';
+import type { BossId } from '../config/species';
 import { iconSvg, symbolSvg } from '../render/art/icons';
+import { bossIcon } from '../render/art/itemIcons';
 import { bossUnit } from '../sim/boss';
 import { glow } from '../sim/items';
 import { Miniature } from '../render/miniature';
@@ -260,7 +262,7 @@ export class Hud {
     }
     for (const o of m.orbs) if (o.kind === 'power') this.mini!.gem(o.x, o.y, '#8A5CF0');
     const beast = m.boss && (bossUnit(m) ?? (m.boss.unit < 0 ? m.boss : null));
-    if (beast) this.mini!.icon('boss', beast.x, beast.y, 13);
+    if (beast) this.mini!.icon(bossIcon(m.boss!.kind), beast.x, beast.y, 13);
     if (m.merchant) this.mini!.icon('merchant', m.merchant.x, m.merchant.y, 8);
     for (const o of m.orbs) {
       if (o.kind === 'weapon') this.mini!.icon('weapon', o.x, o.y, 10);
@@ -297,6 +299,10 @@ export class Hud {
     const weak = u?.mood === 'weak';
     const wait = b.unit < 0 ? Math.max(0, Math.ceil((b.from - m.tick) / TICK_RATE)) : 0;
     const say = `${speciesName(b.kind, true)}${b.unit < 0 ? ` ${t('bossSoon')} ${wait} s` : weak ? ` ${t('bossDown')}` : ''}`;
+    if (this.last.bossKind !== b.kind) {
+      this.last.bossKind = b.kind;
+      this.boss.firstElementChild!.outerHTML = iconSvg(bossIcon(b.kind));
+    }
     if (this.last.bossSay !== say) {
       this.last.bossSay = say;
       this.boss.querySelector('span')!.textContent = say;
@@ -347,8 +353,8 @@ export class Hud {
     this.shout(iconSvg(`d-${id}`, 6), `${disasterName(id)}!`, text, ` storm ${id}`);
   }
   /** Chefe secreto a caminho. */
-  alarm(big: string, small: string): void {
-    this.shout(iconSvg('boss', 6), big, small, ' storm boss');
+  alarm(kind: BossId, big: string, small: string): void {
+    this.shout(iconSvg(bossIcon(kind), 6), big, small, ' storm boss');
   }
   private shout(icon: string, big: string, small: string, kind: string): void {
     this.banner.innerHTML = `${icon}<b>${big}</b><span>${small}</span>`;
@@ -409,6 +415,8 @@ export class Hud {
     if ((this.toastKeys.get(key) ?? 0) > now) return;
     this.toastKeys.set(key, now + quietSec * 1000);
     const n = el('div', `toast ${kind}`, html);
+    // Frase comprida fica mais tempo: umas 14 letras por segundo, que é leitura de criança.
+    sec = Math.max(sec, 1.5 + n.textContent!.length / 14);
     n.style.animationDuration = `${sec}s`;
     this.toasts.append(n);
     while (this.toasts.children.length > 2) this.toasts.firstElementChild!.remove();

@@ -47,14 +47,23 @@ export interface MissionState {
 
 export interface Storage {
   load(): SaveData;
+  /** O registro não abriu: `copia` quando voltou a cópia da última vez, `nada` quando não havia cópia. */
+  lost?(): 'copia' | 'nada' | null;
+  /** Avisa quando outra aba deste navegador grava o progresso. */
+  watch?(changed: (data: SaveData) => void): void;
   save(data: SaveData): void;
   /** Partida guardada no meio, em texto. */
   loadMatch(): string | null;
-  saveMatch(text: string | null): void;
+  /** `false` quando não coube ou o navegador não deixa guardar. */
+  saveMatch(text: string | null): boolean;
 }
 
 const KEY = 'domina70';
 const MATCH = 'domina70-partida';
+/** O progresso como estava na última vez que o jogo abriu. Só serve se o principal estragar. */
+const COPY = 'domina70-copia';
+/** Registro que não abriu, guardado do jeito que estava. */
+const BAD = 'domina70-ruim';
 const EMPTY: SaveData = {
   v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, items: {},
   music: true, sound: true, vibrate: true, auto: true, seen: [], missions: { next: 0, open: [] },
@@ -102,14 +111,46 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
   };
 }
 
+/** Progresso escrito em texto, ou nada quando o texto está cortado ou não é um registro. */
+function read(text: string | null): SaveData | null {
+  if (!text) return null;
+  try {
+    const raw: unknown = JSON.parse(text);
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? migrate(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+let lost: 'copia' | 'nada' | null = null;
+
 export const localSave: Storage = {
+  lost: () => lost,
   load() {
+    lost = null;
     try {
-      const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-      return migrate(raw && typeof raw === 'object' ? raw : {});
+      const text = localStorage.getItem(KEY);
+      const now = read(text);
+      if (now) {
+        // Abriu bem: vira a cópia de segurança.
+        if (now.matches > 0 || now.gold > 0) localStorage.setItem(COPY, text!);
+        return now;
+      }
+      if (text === null) return migrate({});
+      // Estragado: nunca se grava por cima. Fica guardado à parte e volta a última cópia boa.
+      localStorage.setItem(BAD, text);
+      const old = read(localStorage.getItem(COPY));
+      lost = old ? 'copia' : 'nada';
+      return old ?? migrate({});
     } catch {
       return migrate({});
     }
+  },
+  watch(changed) {
+    addEventListener('storage', (e) => {
+      const data = e.key === KEY ? read(e.newValue) : null;
+      if (data) changed(data);
+    });
   },
   save(data) {
     try {
@@ -129,6 +170,7 @@ export const localSave: Storage = {
     try {
       if (text === null) localStorage.removeItem(MATCH);
       else localStorage.setItem(MATCH, text);
+      return true;
     } catch {
       // Faltou espaço: melhor sem partida guardada do que com uma antiga.
       try {
@@ -136,6 +178,7 @@ export const localSave: Storage = {
       } catch {
         // Navegador sem armazenamento.
       }
+      return false;
     }
   },
 };

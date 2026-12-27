@@ -441,6 +441,17 @@ export function shadow(c: C): void {
   c.fillStyle = 'rgba(42,22,54,.3)';
   c.fill();
 }
+/** Aro na cor do império embaixo do herói: diz de quem ele é, seja qual for a roupa. */
+export function heroRing(c: C, look: EmpireLook): void {
+  shadow(c);
+  for (const [color, w] of [[INK, 0.17], [look.color, 0.1], [look.light, 0.035]] as const) {
+    c.beginPath();
+    c.ellipse(0, 0, 0.54, 0.235, 0, 0, Math.PI * 2);
+    c.strokeStyle = color;
+    c.lineWidth = w;
+    c.stroke();
+  }
+}
 
 // ---------------------------------------------------------------- estrada, ponte, jangada e aríete
 

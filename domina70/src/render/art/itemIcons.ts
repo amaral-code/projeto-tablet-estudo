@@ -1,7 +1,8 @@
+import type { BossId } from '../../config/species';
 import type { ItemId, RareId } from '../../config/items';
 import type { Part } from './icons';
 
-export type ItemIconId = `t-${ItemId}` | `r-${RareId}` | 'bag' | 'boss' | 'lock' | 'star' | 'shop';
+export type ItemIconId = `t-${ItemId}` | `r-${RareId}` | 'bag' | 'boss' | 'boss-geleira' | 'boss-brasa' | 'lock' | 'star' | 'shop';
 
 /** Consumíveis da loja (`t-`), itens fortes do mapa (`r-`) e os botões que abrem tudo isso. Caixa de 24 x 24. */
 export const ITEM_ICONS: Record<ItemIconId, Part[]> = {
@@ -84,6 +85,22 @@ export const ITEM_ICONS: Record<ItemIconId, Part[]> = {
     ['#FFB02E', 'M5.8 10.4 10.6 12.4 9.8 14.8 6.2 14ZM18.2 10.4 13.4 12.4 14.2 14.8 17.8 14Z'],
     ['#2A1636', 'M7.4 17 16.6 17 15.4 20 8.6 20Z', 0],
   ],
+  // Rosto de gelo com coroa de cristais.
+  'boss-geleira': [
+    ['#7FD4F5', 'M3.4 10 3.8 3.6 7.6 6 9 1 12 5 15 1 16.4 6 20.2 3.6 20.6 10Z'],
+    ['#BDEBFA', 'M4 9.4C6 7.8 18 7.8 20 9.4L21.4 15 17 21.8 7 21.8 2.6 15Z'],
+    ['#FFFFFF', 'M5.4 10.4C8 9.4 11 9.4 12 9.6L9.6 11.6 5 13.6Z', 0],
+    ['#1D6FD0', 'M5.8 11.8 10.6 13.4 9.8 15.8 6.2 15.2ZM18.2 11.8 13.4 13.4 14.2 15.8 17.8 15.2Z'],
+    ['#2A1636', 'M8 18 16 18 14.6 20.4 9.4 20.4Z', 0],
+  ],
+  // Cabeça de dragão roxo, chifres e coroa.
+  'boss-brasa': [
+    ['#FF9A3C', 'M4.8 9.6C1.6 8.4 .8 4.8 2 1.8 3.4 4.4 5.6 5 7.6 6ZM19.2 9.6C22.4 8.4 23.2 4.8 22 1.8 20.6 4.4 18.4 5 16.4 6Z'],
+    ['#6A3FA6', 'M4 10.4C4.6 6 8 5 12 5 16 5 19.4 6 20 10.4 20.4 14 17.4 15.2 16.6 18.6 16 21.6 14 22.4 12 22.4 10 22.4 8 21.6 7.4 18.6 6.6 15.2 3.6 14 4 10.4Z'],
+    ['#FFC21A', 'M6.8 7.6 7 2.2 9.8 4.6 12 .8 14.2 4.6 17 2.2 17.2 7.6Z'],
+    ['#FFB02E', 'M6.4 10.4 10.6 12 9.8 14.2 6.8 13.4ZM17.6 10.4 13.4 12 14.2 14.2 17.2 13.4Z'],
+    ['#2A1636', 'M9.4 17.6A1 1 0 1 1 9.39 17.6ZM14.6 17.6A1 1 0 1 1 14.59 17.6ZM9.6 20.2 14.4 20.2 13.6 21.2 10.4 21.2Z', 0],
+  ],
   lock: [
     ['#C9D2E6', 'M6.4 11 6.4 8C6.4 .8 17.6 .8 17.6 8L17.6 11 14.8 11 14.8 8C14.8 4.4 9.2 4.4 9.2 8L9.2 11Z'],
     ['#FFC21A', 'M4 10.4 20 10.4 20 22 4 22Z'],
@@ -102,3 +119,6 @@ export const ITEM_ICONS: Record<ItemIconId, Part[]> = {
     ['#FFFFFF', 'M9.4 2.8 11.8 2.8 11.8 10.6C10.8 12 7.4 11.8 6.9 10ZM16.4 2.8 19 2.8 22 9.6C21.6 11.6 18 11.8 17.4 10Z', 0],
   ],
 };
+
+/** Cada chefe tem o próprio rosto na barra, no mapa e nas placas. */
+export const bossIcon = (kind: BossId): ItemIconId => (kind === 'colosso' ? 'boss' : `boss-${kind}`);

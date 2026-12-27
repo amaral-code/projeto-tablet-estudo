@@ -1,20 +1,19 @@
 package app.jogo;
 
 import android.os.Bundle;
-import android.view.WindowManager;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
-/** O jogo em tela cheia, sem a tela apagar no meio da partida. */
+/** O jogo em tela cheia. Quem segura a tela acesa durante a partida é o TelaPlugin. */
 public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(TelaPlugin.class);
         super.onCreate(savedInstanceState);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // Voltar pausa a partida e fecha a loja; na tela inicial, minimiza. Nunca derruba a partida.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override

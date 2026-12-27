@@ -84,7 +84,7 @@ export class Sound {
       if (!Ctx) return;
       this.build(new Ctx({ latencyHint: 'interactive' }));
     }
-    if (this.ctx!.state !== 'running' && !document.hidden) void this.ctx!.resume();
+    if (this.ctx!.state !== 'running' && !document.hidden && (this.sound || this.music)) void this.ctx!.resume();
   }
 
   private build(ctx: AudioContext): void {
@@ -122,12 +122,14 @@ export class Sound {
     const t = this.ctx.currentTime;
     this.effects.gain.setTargetAtTime(this.sound ? AUDIO.effects : 0, t, 0.05);
     this.musicBus.gain.setTargetAtTime(this.music ? AUDIO.music : 0, t, 0.15);
+    // Som e música desligados: o motor de som inteiro para, e a bateria agradece.
+    this.sleep(document.hidden);
   }
 
   /** Aplicativo escondido fica mudo. */
   sleep(hidden: boolean): void {
     if (!this.ctx) return;
-    if (hidden) void this.ctx.suspend();
+    if (hidden || !(this.sound || this.music)) void this.ctx.suspend();
     else void this.ctx.resume();
   }
 

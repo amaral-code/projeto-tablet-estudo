@@ -65,6 +65,7 @@ npm run check && npm run game && npm run test:e2e
 - O Phaser é montado só com as partes usadas (`src/render/motor/entrada.cjs`). Usou parte nova? Acrescente lá e rode a e2e, que joga o build de verdade.
 - A tela de carregamento (`#carga` em `index.html`, `src/ui/loading.ts`) só avança quando uma etapa termina de verdade.
 - Poder é dado em `src/config/powers.ts` (cinco por herói, o primeiro é o de nascença) e quem age é `src/sim/powers.ts`, pelo tipo. Poder novo pede desenho em `powerIcons.ts`, nome e uma frase curta em PT e EN; `tests/unit/rules.test.ts` cobra que ele tenha efeito. Alcance de empurrão fica até 2 células.
+- Cabem quatro poderes por vez no herói (`orbs.kit`), um por tecla de 1 a 4. No computador, `save.steer` diz se anda com teclado ou mouse, nunca com os dois (`tests/e2e/computador.spec.ts`).
 - Cristal e ponto de arma nascem por sorteio em `src/sim/orbs.ts`, em qualquer célula livre. Nunca use lista fixa de lugares. Arma de herói é só da pessoa contra o computador e nunca entra em partida entre pessoas.
 - Anel na água é sempre de `src/render/wake.ts` (lista fixa). Remada: desenho e som leem `move.raft.rowSec`; mudou um, mudou o outro.
 - Cama (`src/sim/bed.ts`): vale igual para pessoa e rival e fica fora de todo terreno. Terreno novo na base passa por `tests/unit/bed.test.ts`.

@@ -17,8 +17,11 @@ const ROWS: [Switch, TextId][] = [
   ['shake', 'effects'],
 ];
 
+/** Computador: tem ponteiro fino que passa por cima. Celular e tablet no dedo, não. */
+export const DESK = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 /** Lista de chaves liga e desliga. A mesma serve à pausa e à tela inicial. */
-export function settingsList(save: SaveData, onChange: (id: Switch | 'quality' | 'rivals') => void, count: { get: () => boolean; set: (on: boolean) => void } | null): HTMLElement {
+export function settingsList(save: SaveData, onChange: (id: Switch | 'quality' | 'rivals' | 'steer') => void, count: { get: () => boolean; set: (on: boolean) => void } | null): HTMLElement {
   const box = el('div', 'switches');
   const row = (id: string, text: TextId, get: () => boolean, flip: () => void) => {
     const b = el('button', `switch ${id}`, `<span>${t(text)}</span><i></i>`);
@@ -40,6 +43,23 @@ export function settingsList(save: SaveData, onChange: (id: Switch | 'quality' |
     });
   }
   box.append(levelPick(save, () => onChange('rivals')));
+  if (DESK) {
+    const walk = el('div', 'quality steer-pick', `<span>${t('optSteer')}</span>`);
+    walk.setAttribute('role', 'radiogroup');
+    walk.setAttribute('aria-label', t('optSteer'));
+    for (const [id, text] of [['keys', 'steerKeys'], ['mouse', 'steerMouse']] as const) {
+      const b = el('button', '', t(text));
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(save.steer === id));
+      b.onclick = () => {
+        save.steer = id;
+        for (const o of walk.querySelectorAll('button')) o.setAttribute('aria-checked', String(o === b));
+        onChange('steer');
+      };
+      walk.append(b);
+    }
+    box.append(walk);
+  }
   const pick = el('div', 'quality', `<span>${t('optQuality')}</span>`);
   pick.setAttribute('role', 'radiogroup');
   pick.setAttribute('aria-label', t('optQuality'));

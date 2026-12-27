@@ -93,7 +93,7 @@ describe('cristal de poder', () => {
     expect(m.orbs.some((k) => k.id === o.id)).toBe(false);
   });
 
-  it('dá só poderes do próprio herói, sem repetir, já prontos; com os cinco, só recarrega', () => {
+  it('dá só poderes do próprio herói, sem repetir, já prontos; cheio, com quatro, só recarrega', () => {
     const m = ready();
     const e = m.empires[0];
     const before = cooldownOf(m, e);
@@ -102,14 +102,15 @@ describe('cristal de poder', () => {
       const o = m.orbs.find((q) => q.kind === 'power')!;
       put(m, o.x, o.y);
       const got = run(m, 1).find((ev) => ev.type === 'orb' && ev.empire === 0);
-      expect(e.powers).toHaveLength(Math.min(5, k));
+      expect(e.powers).toHaveLength(Math.min(BALANCE.orbs.kit, k));
       expect(e.powerAt).toBeLessThanOrEqual(m.tick);
-      expect(got && 'power' in got ? got.power : undefined).toBe(k <= 5 ? e.power : null);
+      expect(got && 'power' in got ? got.power : undefined).toBe(k <= BALANCE.orbs.kit ? e.power : null);
     }
-    expect(new Set(e.powers)).toEqual(new Set(powersOf('novato')));
+    expect(new Set(e.powers).size).toBe(BALANCE.orbs.kit);
+    expect(e.powers.every((p) => powersOf('novato').includes(p))).toBe(true);
     // Mais poderes, recarga mais curta.
     e.power = e.powers[0];
-    expect(cooldownOf(m, e)).toBeCloseTo(before * (1 - 4 * BALANCE.orbs.faster));
+    expect(cooldownOf(m, e)).toBeCloseTo(before * (1 - 3 * BALANCE.orbs.faster));
   });
 
   it('trocar o poder do botão vale só entre os que já tem', () => {

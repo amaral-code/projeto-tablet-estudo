@@ -50,7 +50,7 @@ describe('música da partida', () => {
     for (const seed of [1, 2, 3, 99, 7952]) {
       const { parts } = conduct(seed, 960);
       const names = parts.map((p) => p.name.split('/')[0]);
-      expect(new Set(names).size).toBe(7);
+      expect(new Set(names).size).toBe(5);
       const seen = new Map<string, { at: number; way: string }>();
       for (const { at, name } of parts) {
         const [part, way] = name.split('/');

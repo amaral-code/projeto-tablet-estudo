@@ -88,7 +88,7 @@ export class Hud {
   /** Itens fortes ligados agora, com os segundos que restam. */
   private readonly buffs = el('div', 'buffs');
   /** Arrancada. Parado ao lado de um animal grande, vira sela. */
-  private readonly dash = el('button', 'tool dash', `<span></span><small>${'\u2423'}</small>`);
+  private readonly dash = el('button', 'tool dash', `<span></span><small>${t('keySpace')}</small>`);
   onDash: () => void = () => {};
   private readonly picks = el('div', 'picks');
   private readonly hint = el('div', 'hint');
@@ -171,7 +171,7 @@ export class Hud {
       this.onDash();
     });
     TOOLS.forEach((id, i) => {
-      const b = el('button', 'tool', `${iconSvg(id)}<small>${i + 1}</small>`);
+      const b = el('button', 'tool', `${iconSvg(id)}<small>${'ZXC'[i]}</small>`);
       // No toque, a troca vale na hora em que o dedo encosta: funciona com o outro dedo no direcional.
       b.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
@@ -418,12 +418,14 @@ export class Hud {
   private showPowers(now: PowerId, all: readonly PowerId[]): void {
     this.power.firstElementChild!.innerHTML = iconSvg(`p-${powerOf(now).icon}`);
     this.power.setAttribute('aria-label', t('usePower', { power: powerName(now) }));
+    // A tecla é da ordem em que o poder chegou: trocar o do botão grande não troca as teclas.
+    this.power.querySelector('small')!.textContent = String(all.indexOf(now) + 1);
     // No celular aparece só o próximo da roda de poderes: tocar troca, e tocar de novo passa para o seguinte.
     const next = (all.indexOf(now) + 1) % Math.max(1, all.length);
     this.spare.replaceChildren(
       ...all.flatMap((id, i) => {
         if (id === now) return [];
-        const b = el('button', i === next ? 'tool next' : 'tool', iconSvg(`p-${powerOf(id).icon}`));
+        const b = el('button', i === next ? 'tool next' : 'tool', `${iconSvg(`p-${powerOf(id).icon}`)}<small>${i + 1}</small>`);
         b.dataset.i = String(i);
         b.setAttribute('aria-label', t('usePower', { power: powerName(id) }));
         b.classList.toggle('heals', powerOf(id).kind === 'heal');

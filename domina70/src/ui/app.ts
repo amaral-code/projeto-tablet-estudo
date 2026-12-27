@@ -65,7 +65,7 @@ import type { Loading } from './loading';
 import { MapScreen } from './map';
 import { steps } from './pins';
 import { privacyCard } from './privacy';
-import { settingsList } from './settings';
+import { DESK, settingsList } from './settings';
 import { WeaponScreen } from './weapon';
 import { WheelScreen } from './wheel';
 
@@ -188,6 +188,15 @@ export class App {
       if (row % BAD_FRAMES !== 0 || !this.shown) return;
       this.rescue(this.playing ? this.session : null);
     };
+    // O computador tirou a placa de vídeo do jogo: sem isto a partida seguia andando numa tela branca.
+    engine.lost = () => {
+      this.keep();
+      if (this.playing && this.stage.running) this.halt();
+      loading.show();
+      loading.say(t('imageBack'));
+    };
+    engine.back = () => loading.hide();
+    engine.gone = () => loading.gone(this.saved || (this.playing && !this.held) ? t('imageSafe') : '');
     this.save = storage.load();
     setLang(this.save.lang ?? detectLang());
     this.wardrobe = new Wardrobe(this.save);
@@ -280,6 +289,7 @@ export class App {
       this.controls.command.power = true;
     };
     this.hud.onSpare = (i) => this.usePower(i);
+    this.controls.onSlot = (i) => i < this.session.match.empires[ME].powers.length && this.usePower(i);
     this.controls.onNext = () => {
       const e = this.session.match.empires[ME];
       this.controls.command.use = (e.powers.indexOf(e.power) + 1) % e.powers.length;
@@ -383,6 +393,7 @@ export class App {
     this.sound.lite = (this.save.quality === 'auto' ? firstGuess(nav.deviceMemory, nav.hardwareConcurrency) : this.save.quality) === 'low';
     this.sound.apply();
     this.controls.manual = !this.save.auto;
+    this.controls.steer = DESK ? this.save.steer : null;
     this.hud.setManual(!this.save.auto);
   }
   private settings(): HTMLElement {
@@ -541,10 +552,10 @@ export class App {
     this.title.classList.add('on');
     this.vista.show(me, this.face);
     if (!this.fits) void this.prepare(++this.scenes);
-    (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => (this.saved ? this.goOn(this.saved) : this.launch());
+    (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => this.askSteer(() => (this.saved ? this.goOn(this.saved) : this.launch()));
     const fresh = this.title.querySelector<HTMLButtonElement>('.fresh');
-    if (fresh) fresh.onclick = () => this.launch();
-    this.title.querySelector<HTMLButtonElement>('.quick')!.onclick = () => this.launch('rapida');
+    if (fresh) fresh.onclick = () => this.askSteer(() => this.launch());
+    this.title.querySelector<HTMLButtonElement>('.quick')!.onclick = () => this.askSteer(() => this.launch('rapida'));
     (this.title.querySelector('.options') as HTMLButtonElement).onclick = () => this.showOptions();
     (this.title.querySelector('.to-missions') as HTMLButtonElement).onclick = () => this.showMissions();
     const mine = this.title.querySelector<HTMLButtonElement>('.to-account:not(.to-missions)');
@@ -957,6 +968,23 @@ export class App {
     this.showPause();
   }
 
+  /** Só no computador e só uma vez: teclado ou mouse. Os dois juntos faziam o herói correr atrás do ponteiro sem querer. */
+  private askSteer(then: () => void): void {
+    if (!DESK || this.save.steer) return then();
+    const card = el('div', 'card steer', `<h2>${t('steerAsk')}</h2><div class="steer-pair"><button class="keys"><span class="caps"><i>W</i><i>A</i><i>S</i><i>D</i></span>${t('steerKeys')}<small>${t('steerKeysInfo')}</small></button><button class="mouse"><span class="mice"></span>${t('steerMouse')}<small>${t('steerMouseInfo')}</small></button></div><p class="hush">${t('steerNote')}</p>`);
+    for (const id of ['keys', 'mouse'] as const) {
+      card.querySelector<HTMLButtonElement>(`.${id}`)!.onclick = () => {
+        this.save.steer = id;
+        this.storage.save(this.save);
+        this.useSettings();
+        this.pauseBox.classList.remove('on');
+        then();
+      };
+    }
+    this.pauseBox.replaceChildren(card);
+    this.pauseBox.classList.add('on');
+  }
+
   private showPause(): void {
     // Continuar e sair primeiro: em celular pequeno ou deitado, sair ficava embaixo de todas as opções.
     const card = el('div', 'card', `<h2>${t('paused')}</h2><p class="hush so-far">${this.soFar()}</p><div class="arm-pair"><button class="cta resume">${t('resume')}</button><button class="lang quit" aria-label="${t('quit')}">${t('quitShort')}</button></div>`);
@@ -1096,7 +1124,7 @@ export class App {
     if (this.hintIn <= 0) {
       this.hintIn = 0.3;
       this.explain(m);
-      const next = nextHint(m, ME, this.moved, this.controls.mode === 'touch', !this.save.auto, this.save.seen);
+      const next = nextHint(m, ME, this.moved, this.controls.mode === 'touch' || (this.controls.steer === 'keys' && 'keys'), !this.save.auto, this.save.seen);
       this.safeSec = next?.danger ? 0 : this.safeSec + 0.3;
       this.hint = steady(this.hint, next, m.disaster ? this.safeSec : Infinity);
       this.learn(m);

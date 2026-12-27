@@ -563,7 +563,7 @@ export class Bot {
     this.considerWorks(m, e, far, cost, consider);
     this.considerShop(m, hero, far, consider);
     // Cristal de poder: vale o desvio enquanto faltar poder.
-    const lacks = missing(e).length;
+    const lacks = missing(m, e).length;
     if (lacks > 0) {
       for (const o of m.orbs) {
         const d = far(o.x, o.y);

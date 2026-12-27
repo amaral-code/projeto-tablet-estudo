@@ -11,6 +11,16 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Versão 0.12.1: primeiro teste da pessoa dona do jogo no computador (27/12/2026)
+
+- **Torre de canto não prende mais ninguém.** Ela subia em cima do herói, empurrava para o muro, e o muro devolvia. Acontecia nos 16 mapas. Agora quem fica dentro de uma obra sai para a célula livre mais perto, o dono para dentro da muralha (`stepAside` em `sim/base.ts`, `tests/unit/stuck.test.ts`). Vale também para partida guardada com o herói já preso.
+- **Tela branca era a placa de vídeo largando o jogo**, não a pausa. A partida agora é guardada e para, a tela diz que a imagem está voltando, e depois de 4 segundos um toque abre a página de novo. O motivo de a placa cair não foi visto no computador da pessoa.
+- **Computador: teclado ou mouse, nunca os dois.** Pergunta uma vez, antes da primeira partida, e troca nas opções. No mouse, WASD não anda. No teclado, o mouse fica livre. Ponteiro em cima de botão nunca puxa o herói.
+- **Quatro poderes por vez, um por tecla, de 1 a 4** (`orbs.kit`). Cada herói continua com cinco na lista; cheio, o cristal só recarrega. A tecla é da ordem em que o poder chegou. As ferramentas manuais passaram para Z, X e C.
+- **Atalho do navegador não é comando:** letra com Ctrl, Alt ou Command é ignorada.
+- **Música:** saíram a ponte quase vazia e a estrofe de chama e resposta. A pessoa disse que há partes chatas sem dizer quais; esta foi a escolha.
+- **Mesmas sementes, antes e depois de tudo isto:** rápida (120 partidas) 4:49 para 4:51, fim pelo relógio 2% para 1%; normal (32) 11:00 para 12:17, relógio 3% nos dois. A base é a da 0.11.1.
+
 ## Versão 0.12.0: a empresa inteira olha o jogo (27/12/2026)
 
 Pedido de quem é dono do jogo: chegar a 9 ou 10 na loja, com vários agentes, cada um com uma obrigação. Trinta funções: seis fizeram, vinte e quatro avaliaram sem poder mexer no código. O que cada uma achou virou uma lista só, e cada conserto foi conferido por captura ou teste.

@@ -290,6 +290,8 @@ export const BALANCE = {
     clear: 1.9,
     apart: 9,
     hero: 6,
+    /** Quantos poderes cabem no herói de uma vez: no computador, um por tecla, de 1 a 4. */
+    kit: 4,
     /** Cada poder a mais faz todos voltarem mais rápido. */
     faster: 0.05,
     /** Pontos de arma: só para a pessoa e só contra o computador. */

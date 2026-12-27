@@ -15,7 +15,14 @@ export interface Engine {
   idle: () => void;
   /** Um quadro deu erro. `row` conta quantos seguidos. */
   broke: (row: number) => void;
+  /** A placa de vídeo largou o jogo; voltou; ou passou do tempo de esperar e só abrindo a página de novo. */
+  lost: () => void;
+  back: () => void;
+  gone: () => void;
 }
+
+/** Quanto esperar a placa de vídeo voltar sozinha, em milissegundos. */
+const WAIT_GPU = 4000;
 
 /** Liga o Phaser num elemento da página, com nitidez de tela retina e tamanho sempre igual ao da janela. */
 export async function startEngine(parent: HTMLElement, looks: readonly EmpireLook[]): Promise<Engine> {
@@ -84,7 +91,20 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
     cap: () => 60,
     idle: () => {},
     broke: () => {},
+    lost: () => {},
+    back: () => {},
+    gone: () => {},
   };
+  let waiting = 0;
+  game.events.on('contextlost', () => {
+    clearTimeout(waiting);
+    waiting = window.setTimeout(() => engine.gone(), WAIT_GPU);
+    engine.lost();
+  });
+  game.renderer.on('restorewebgl', () => {
+    clearTimeout(waiting);
+    engine.back();
+  });
 
   // O limite de quadros do Phaser alterna intervalos curtos e longos, e o jogo parece tremer. Este só conta quadros inteiros da tela.
   const { loop } = game;

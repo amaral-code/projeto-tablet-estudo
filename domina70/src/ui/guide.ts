@@ -67,7 +67,7 @@ export function steady(shown: Hint | null, next: Hint | null, safeSec: number): 
  * O próximo passo que ensina o jogo: uma dica curta e uma seta, uma coisa por vez.
  * Olha o que a pessoa já fez, então quem descobre sozinho nunca vê a dica.
  */
-export function nextHint(m: Match, empire: number, moved: boolean, touch: boolean, manual: boolean, known: readonly string[] = []): Hint | null {
+export function nextHint(m: Match, empire: number, moved: boolean, touch: boolean | 'keys', manual: boolean, known: readonly string[] = []): Hint | null {
   const e = m.empires[empire];
   const hero = heroOf(m, empire);
   if (!e.alive || !hero.alive) return null;
@@ -93,7 +93,7 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   };
   const node = (kind: ResourceKind) => near(m.nodes.filter((n) => n.kind === kind && n.left > 0));
 
-  if (!moved) return { text: touch ? 'hintMoveTouch' : 'hintMoveMouse', icon: 'hammer', at: null };
+  if (!moved) return { text: touch === 'keys' ? 'hintMoveKeys' : touch ? 'hintMoveTouch' : 'hintMoveMouse', icon: 'hammer', at: null };
 
   // Chefe secreto por perto: primeiro bater com todo mundo, depois levar comida a quem se rendeu.
   const boss = bossUnit(m);

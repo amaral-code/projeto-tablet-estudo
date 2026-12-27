@@ -30,6 +30,8 @@ export interface SaveData {
   vibrate: boolean;
   /** Ferramenta automática. Desligada, voltam os três botões. */
   auto: boolean;
+  /** No computador: anda com o teclado ou atrás do mouse. Nulo até a pessoa escolher. */
+  steer: 'keys' | 'mouse' | null;
   /** Explicações curtas que já apareceram: cada uma só uma vez na vida. */
   seen: string[];
   /** Missões abertas e qual é a próxima da fila. Ficam no aparelho; o ouro que elas pagam entra no progresso. */
@@ -68,7 +70,7 @@ const COPY = 'domina70-copia';
 const BAD = 'domina70-ruim';
 const EMPTY: SaveData = {
   v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, items: {},
-  music: true, sound: true, vibrate: true, auto: true, seen: [], missions: { next: 0, open: [] },
+  music: true, sound: true, vibrate: true, auto: true, steer: null, seen: [], missions: { next: 0, open: [] },
   rivals: 'auto', form: { at: 'normal', run: 0 },
 };
 
@@ -108,6 +110,7 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     sound: raw.sound !== false,
     vibrate: raw.vibrate !== false,
     auto: raw.auto !== false,
+    steer: raw.steer === 'keys' || raw.steer === 'mouse' ? raw.steer : null,
     seen: words(raw.seen, []),
     missions: cleanMissions(raw.missions, count),
     rivals: LEVELS.find((l) => l === raw.rivals) ?? 'auto',

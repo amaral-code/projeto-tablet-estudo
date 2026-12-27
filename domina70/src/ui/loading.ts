@@ -32,6 +32,15 @@ export class Loading {
     this.box.classList.add('fim');
     this.away = window.setTimeout(() => (this.box.hidden = true), FADE);
   }
+  /** A imagem não voltou sozinha: um toque abre a página de novo. */
+  gone(note: string): void {
+    this.fail();
+    this.say(t('imageGone'));
+    const small = this.box.querySelector('small')!;
+    small.textContent = note;
+    // O aviso de demora só aparece depois de 20 s; este é para ler já.
+    small.style.cssText = 'animation: none; opacity: 1';
+  }
   /** O jogo não abriu: em vez de tela vazia, diz isso e deixa tentar de novo. */
   fail(): void {
     this.box.classList.remove('fim');

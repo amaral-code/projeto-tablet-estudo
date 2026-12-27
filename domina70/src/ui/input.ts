@@ -6,7 +6,7 @@ const DEAD = 7;
 /** Folga em volta do analógico: o polegar que erra a borda ainda pega. Fora disto o toque não anda. */
 const GRAB = 96;
 
-/** Analógico preso no canto de baixo: só anda quem começa o toque nele. No computador o herói segue o mouse, e WASD ou setas também andam. */
+/** Analógico preso no canto de baixo: só anda quem começa o toque nele. No computador a pessoa escolhe: teclado ou mouse, nunca os dois. */
 export class Controls {
   readonly command: Command & { tool: Tool } = { dx: 0, dy: 0, tool: 'axe' };
   /** Avisa a tela quando a ferramenta muda pelo teclado. */
@@ -14,11 +14,15 @@ export class Controls {
   /** Tecla E: usa o poder. Espaço: arrancada. Shift não, porque cinco toques abrem um aviso do Windows. */
   onPower: () => void = () => {};
   onDash: () => void = () => {};
+  /** Teclas 1 a 4: usam cada poder direto, sem levar o mouse até o botão. */
+  onSlot: (i: number) => void = () => {};
   /** Tecla R: põe o próximo poder no botão. Tecla M: abre o mapa inteiro. */
   onNext: () => void = () => {};
   onMap: () => void = () => {};
   onBag: () => void = () => {};
-  /** Com a ferramenta automática os números não fazem nada. */
+  /** O que a pessoa escolheu para andar no computador. Sem escolha, os dois valem. */
+  steer: 'keys' | 'mouse' | null = null;
+  /** Com a ferramenta automática Z, X, C e Q não fazem nada. */
   manual = false;
   /** Muda conforme o aparelho em uso, para a dica certa aparecer. */
   mode: 'touch' | 'mouse' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
@@ -100,7 +104,14 @@ export class Controls {
       this.mouse = null;
     });
     window.addEventListener('keydown', (e) => {
-      const slot = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+      // Atalho do navegador ou do sistema, como Ctrl+Shift+S: a letra não é do jogo.
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        this.keys.clear();
+        return;
+      }
+      const slot = ['KeyZ', 'KeyX', 'KeyC'].indexOf(e.code);
+      const power = ['1', '2', '3', '4'].indexOf(e.code.replace(/^(Digit|Numpad)/, ''));
+      if (this.enabled && !e.repeat && power >= 0) this.onSlot(power);
       if (this.enabled && this.manual && !e.repeat && (slot >= 0 || e.code === 'KeyQ')) {
         this.command.tool = TOOLS[slot >= 0 ? slot : (TOOLS.indexOf(this.command.tool) + 1) % TOOLS.length];
         this.onTool(this.command.tool);
@@ -133,7 +144,7 @@ export class Controls {
     }
     let kx = 0;
     let ky = 0;
-    for (const k of this.keys) {
+    if (this.steer !== 'mouse') for (const k of this.keys) {
       kx += KEYS[k][0];
       ky += KEYS[k][1];
     }
@@ -143,7 +154,7 @@ export class Controls {
       this.command.dy = ky / d;
     } else if (this.finger < 0) {
       this.command.dx = this.command.dy = 0;
-      const h = this.mouse ? this.hero() : null;
+      const h = this.mouse && this.steer !== 'keys' ? this.hero() : null;
       if (h && this.mouse) {
         const dx = this.mouse.x - h.x;
         const dy = this.mouse.y - h.y;
@@ -174,7 +185,8 @@ export class Controls {
       this.mode = 'mouse';
       this.show();
     }
-    this.mouse = { x: e.clientX, y: e.clientY };
+    // Em cima de um botão o ponteiro é para clicar: o herói para, em vez de correr para o canto da tela.
+    this.mouse = (e.target as Element | null)?.closest?.('button') ? null : { x: e.clientX, y: e.clientY };
   }
 
   private push(x: number, y: number): void {

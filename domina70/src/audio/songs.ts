@@ -38,12 +38,6 @@ const VERSES: readonly Page[] = [
            g5.3 e5.3 c5.2 d5.3 e5.5  g5.3 d5.3 b4.2 c5.3 d5.5  a5.3 f5.3 c5.2 d5.3 f5.5  g5.6 d5.6 r.4`,
   },
   {
-    // Vigia: uma voz chama embaixo e outra responde em cima.
-    chords: 'Am Em F C Dm Am G Em',
-    tune: `a4.2 b4.2 c5.4 r.8  r.8 g5.2 e5.2 b4.4  a4.2 c5.2 f5.4 r.8  r.8 g5.2 e5.2 c5.4
-           d5.2 e5.2 f5.4 r.4 d5.4  c5.4 a4.4 e5.8  d5.2 b4.2 g4.4 d5.2 b4.2 g4.4  e4.4 g4.4 b4.8`,
-  },
-  {
     // Marcha.
     chords: 'Am G Am C F G Am Em',
     tune: `a4.3 a4.3 e5.2 d5.3 c5.5  b4.3 b4.3 d5.2 c5.3 b4.5  a4.3 a4.3 e5.2 g5.3 e5.5  d5.3 c5.3 e5.2 g5.8
@@ -58,16 +52,12 @@ const CHORUS: Page = {
          c5.3 d5.3 a5.6 g5.2 e5.2  f5.3 e5.3 c5.6 a4.4  b4.3 c5.3 d5.4 b4.2 g4.4  a4.3 a4.3 a4.10`,
 };
 
-/** Pontes: notas compridas, e uma quase vazia para o ouvido descansar. */
+/** Ponte: notas compridas. A quase vazia e a estrofe de chama e resposta saíram: quem jogou achou chatas. */
 const BRIDGES: readonly Page[] = [
   {
     chords: 'Dm G C F Dm Am G Em',
     tune: `d5.6 f5.6 e5.4  d5.8 b4.8  c5.6 e5.6 d5.4  c5.8 a4.8
            a4.6 d5.6 f5.4  e5.10 c5.6  b4.6 d5.6 b4.4  e5.12 r.4`,
-  },
-  {
-    chords: 'Am Am F F Dm Dm Em Em',
-    tune: `r.8 e5.8  r.16  r.8 c5.8  r.16  r.8 f5.4 d5.4  r.16  r.8 b4.8  r.16`,
   },
 ];
 

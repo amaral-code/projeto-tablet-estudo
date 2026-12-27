@@ -106,7 +106,7 @@ function give(m: Match, e: Empire, prize: PrizeId): void {
       }
       break;
     case 'poder': {
-      const left = missing(e);
+      const left = missing(m, e);
       if (left.length > 0) {
         const p = left[m.rng.int(left.length)];
         e.powers.push(p);

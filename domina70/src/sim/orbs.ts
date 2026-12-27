@@ -74,14 +74,14 @@ export function weaponAt(m: Match, x: number, y: number, reach = m.cfg.orbs.weap
   return m.orbs.find((o) => o.kind === 'weapon' && (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) <= reach * reach) ?? null;
 }
 
-/** Os poderes que este império ainda não achou. */
-export function missing(e: Empire): PowerId[] {
-  return powersOf(e.hero).filter((p) => !e.powers.includes(p));
+/** Os poderes que este império ainda pode achar. Com o herói cheio, nenhum. */
+export function missing(m: Match, e: Empire): PowerId[] {
+  return e.powers.length >= m.cfg.orbs.kit ? [] : powersOf(e.hero).filter((p) => !e.powers.includes(p));
 }
 
-/** Um poder novo do próprio herói, sorteado, já pronto para usar. Quem tem os cinco ganha a recarga na hora. */
+/** Um poder novo do próprio herói, sorteado, já pronto para usar. Quem está cheio ganha a recarga na hora. */
 function learn(m: Match, e: Empire, at: { x: number; y: number }): void {
-  const left = missing(e);
+  const left = missing(m, e);
   const power = left.length > 0 ? left[m.rng.int(left.length)] : null;
   if (power) {
     e.powers.push(power);

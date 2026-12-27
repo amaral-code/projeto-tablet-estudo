@@ -1,6 +1,6 @@
 import { grant } from './relics';
 import { recountPosts } from './territory';
-import { NEUTRAL, type Empire, type Good, type Match, type Site, type Wall } from './types';
+import { NEUTRAL, type Empire, type Good, type Match, type Site, type Unit, type Wall } from './types';
 
 /**
  * A base: casa com níveis, muralha em volta e uma porta sempre aberta no lado de baixo.
@@ -84,6 +84,34 @@ function missing(m: Match, empire: number): number {
   return (c.side * 2 + 1) * 2 + (c.up + c.down - 1) * 2 - (c.doorHalf * 2 + 1) - have;
 }
 
+/**
+ * Põe quem ficou dentro de uma obra na célula livre mais perto. `house` e `inside`: na muralha, de que lado dela tem de sair.
+ * `from`: a construção de que é preciso tomar distância. Devolve se achou lugar.
+ */
+export function stepAside(m: Match, u: Unit, house: Site | null, inside: boolean, from?: { x: number; y: number; r: number }): boolean {
+  let best = Infinity;
+  let bx = u.x;
+  let by = u.y;
+  for (let dy = -3; dy <= 3; dy++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      const x = Math.floor(u.x) + dx;
+      const y = Math.floor(u.y) + dy;
+      if (!m.paths.walkable(x + 0.5, y + 0.5) || (house && inYard(m.cfg.wall, house, x, y) !== inside)) continue;
+      if (from && (x + 0.5 - from.x) * (x + 0.5 - from.x) + (y + 0.5 - from.y) * (y + 0.5 - from.y) < from.r * from.r) continue;
+      const d = dx * dx + dy * dy;
+      if (d < best) {
+        best = d;
+        bx = x + 0.5;
+        by = y + 0.5;
+      }
+    }
+  }
+  if (best === Infinity) return false;
+  u.x = u.px = bx;
+  u.y = u.py = by;
+  return true;
+}
+
 /** Ergue, reforça ou conserta a muralha inteira. */
 export function raiseWall(m: Match, empire: number, level: number, door: number): void {
   const e = m.empires[empire];
@@ -111,25 +139,7 @@ export function raiseWall(m: Match, empire: number, level: number, door: number)
   // Quem estava em cima da obra sai para o lado: dono para dentro, visita para fora.
   for (const u of m.units) {
     if (!u.alive || !m.paths.blocked[Math.floor(u.y) * m.map.w + Math.floor(u.x)]) continue;
-    const inside = u.owner === empire;
-    let best = Infinity;
-    let bx = u.x;
-    let by = u.y;
-    for (let dy = -3; dy <= 3; dy++) {
-      for (let dx = -3; dx <= 3; dx++) {
-        const x = Math.floor(u.x) + dx;
-        const y = Math.floor(u.y) + dy;
-        if (!m.paths.walkable(x + 0.5, y + 0.5) || inYard(c, s, x, y) !== inside) continue;
-        const d = dx * dx + dy * dy;
-        if (d < best) {
-          best = d;
-          bx = x + 0.5;
-          by = y + 0.5;
-        }
-      }
-    }
-    u.x = u.px = bx;
-    u.y = u.py = by;
+    stepAside(m, u, s, u.owner === empire);
   }
   m.events.push({ type: 'wall', empire, level, door, x: s.x, y: s.y });
 }

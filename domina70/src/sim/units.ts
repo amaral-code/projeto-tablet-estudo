@@ -2,7 +2,7 @@ import { TICK_RATE } from '../config/balance';
 import { CIVS } from '../config/civs';
 import { growthOf, isBoss, SPECIES, type SpeciesId } from '../config/species';
 import type { SpatialGrid } from './grid';
-import { wallInReach, hitWall } from './base';
+import { hitWall, stepAside, wallInReach } from './base';
 import { asleep, stepNap } from './bed';
 import { guardSpots, onGuard } from './guard';
 import { bossUnit, truce } from './boss';
@@ -160,7 +160,20 @@ export function settle(m: Match, u: Unit): void {
   if (u.sail) u.raft = m.paths.float[Math.floor(u.y) * m.map.w + Math.floor(u.x)] ? 2 : 0;
 }
 
+/** Empurrado pela construção para o muro e pelo muro de volta para ela, ninguém sairia mais: a torre de canto sobe com gente em cima. */
+const WEDGED = 0.75;
+
 function collide(m: Match, u: Unit): void {
+  walls(m, u);
+  const near = m.siteNear[Math.floor(u.y) * m.map.w + Math.floor(u.x)];
+  if (near < 0 || m.sites[near].owner === NEUTRAL) return;
+  const s = m.sites[near];
+  const r = m.cfg.building.solidRadius + u.radius;
+  if ((u.x - s.x) * (u.x - s.x) + (u.y - s.y) * (u.y - s.y) >= r * r * WEDGED * WEDGED) return;
+  stepAside(m, u, s.kind === 'corner' ? m.sites[s.base] : null, u.owner === s.owner, { x: s.x, y: s.y, r });
+}
+
+function walls(m: Match, u: Unit): void {
   const { w, h } = m.map;
   const { blocked, float } = m.paths;
   u.x = Math.min(w - 0.5, Math.max(0.5, u.x));

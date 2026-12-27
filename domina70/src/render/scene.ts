@@ -17,6 +17,7 @@ import { comboOn, furious, has } from '../sim/relics';
 import { RELICS } from '../config/relics';
 import { AUDIO } from '../config/audio';
 import { SWEEP } from '../config/weapons';
+import { STORE } from '../config/store';
 import { LAND, MOUNTAIN, NEUTRAL, WATER, type Match, type ResourceKind, type ResourceNode, type SimEvent, type Site, type Unit } from '../sim/types';
 import { heroOf, ownerAt, ticks } from '../sim/units';
 import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
@@ -39,7 +40,7 @@ const BOSS_VIEW = 9;
 const DOOR = { side: 0.2, near: 3.6, perSec: 3.4 };
 const TOP = 1e6;
 
-/** Cristal (anel e gema) ou ponto de arma (pedra, arma e plaquinha do anúncio). */
+/** Cristal (anel e gema) ou ponto de arma (pedra, arma e plaquinha do anúncio, que some na versão da loja). */
 interface OrbView {
   base: Phaser.GameObjects.Image;
   item: Phaser.GameObjects.Image;
@@ -610,7 +611,7 @@ export class Stage extends Phaser.Scene {
       const rare = o.kind === 'rare';
       let v = this.orbs.get(o.id);
       if (!v) {
-        v = { base: this.pool.take(arm ? 'pedestal' : box || rare ? 'shadow' : 'orbRing'), item: this.pool.take(arm ? `arm-${weaponIdOf(m.empires[Math.max(0, this.human)].hero)}` : box ? 'gift' : rare ? `rare-${o.item!}` : 'orb'), sign: arm ? this.pool.take('i-ad') : null };
+        v = { base: this.pool.take(arm ? 'pedestal' : box || rare ? 'shadow' : 'orbRing'), item: this.pool.take(arm ? `arm-${weaponIdOf(m.empires[Math.max(0, this.human)].hero)}` : box ? 'gift' : rare ? `rare-${o.item!}` : 'orb'), sign: arm && !STORE ? this.pool.take('i-ad') : null };
         this.orbs.set(o.id, v);
       }
       const age = (m.tick - o.at) / TICK_RATE;

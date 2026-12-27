@@ -6,6 +6,7 @@ import { el } from './hud';
 /** Lugar onde o anúncio de verdade vai entrar no aplicativo. Diz na tela que é demonstração e fecha quando a pessoa quiser. */
 export class DemoAds implements RewardedAds {
   readonly demo = true;
+  readonly none = false;
   constructor(private readonly root: HTMLElement) {}
 
   show(): Promise<boolean> {

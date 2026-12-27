@@ -46,7 +46,7 @@ export class Account {
     private readonly url: string | undefined = import.meta.env.VITE_CONTA_URL,
     readonly googleId: string | undefined = import.meta.env.VITE_GOOGLE_CLIENT_ID,
     /** Versão de teste: mostra a tela, com as duas entradas marcadas como ainda não ligadas. */
-    private readonly preview = !!import.meta.env.VITE_CONTA_PREVIA,
+    private readonly preview = !!import.meta.env.VITE_CONTA_PREVIA && !import.meta.env.VITE_LOJA,
     private readonly store: Pick<globalThis.Storage, 'getItem' | 'setItem'> | null = safeStorage(),
     private readonly send: typeof fetch = (...a) => fetch(...a),
   ) {

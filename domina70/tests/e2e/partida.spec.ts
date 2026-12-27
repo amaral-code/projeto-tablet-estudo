@@ -389,19 +389,25 @@ test('aparelho lento não vira câmera lenta: o relógio da partida acompanha o 
     const { app } = (window as any).domina;
     app.save.matches ||= 2;
     app.start(3);
-    // Cada quadro leva uns 45 ms, como num celular fraco.
+    // Cada quadro leva uns 45 ms, como num celular fraco. Com a máquina dos testes cheia, bem mais: por isso a conta usa
+    // os quadros que saíram de verdade, e só travada acima de 0,2 s pode ficar de fora do relógio.
     let on = true;
-    const slow = () => {
+    let last = 0;
+    let due = 0;
+    const slow = (now: number) => {
+      if (last) due += Math.min(now - last, 200);
+      last = now;
       const t = performance.now();
       while (performance.now() - t < 45);
       if (on) requestAnimationFrame(slow);
     };
     requestAnimationFrame(slow);
     await new Promise((ok) => setTimeout(ok, 600));
-    const from = [performance.now(), app.current.match.tick];
+    const from = app.current.match.tick;
+    due = 0;
     await new Promise((ok) => setTimeout(ok, 2500));
     on = false;
-    return ((app.current.match.tick - from[1]) / 30) * 1000 / (performance.now() - from[0]);
+    return ((app.current.match.tick - from) / 30) * 1000 / due;
   });
   expect(rate).toBeGreaterThan(0.8);
   expect(rate).toBeLessThan(1.15);

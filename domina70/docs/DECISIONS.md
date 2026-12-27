@@ -69,6 +69,19 @@ Pedido de quem é dono do jogo: chegar a 9 ou 10 na loja, com vários agentes, c
 - **Na tela de início**, a linha do que está mais perto de ganhar só promete o que é certo (`game/goals.ts`).
 - **Ficou de fora:** sequência diária, mapa do dia, patente e o selo "vitória sem ajudas", que precisa da aprovação da pessoa dona.
 
+### Rivais com jeito próprio e três níveis
+
+- **Sete jeitos:** Conquista, Fortaleza, Bichos, Ataque, Emboscada, Vingança e Ilhas (`src/config/bots.ts`, `src/ai/habits.ts`). O jeito aparece na apresentação. Todos se juntam contra quem dispara na frente, seja pessoa ou rival, recuam quando perdem e largam ponto impossível.
+- **Três níveis**, escolhidos nas opções. No automático: três partidas fáceis, sobe com 2 vitórias seguidas, desce com 1 derrota no difícil ou 2 no normal (`LADDER`). Jeito e nível só mudam a decisão: nenhum recurso, força, visão ou velocidade a mais, e há teste disso. No fácil ninguém procura briga com a pessoa nos primeiros 150 segundos, a não ser que ela comece.
+- **Balão:** até três palavras, só de quem está na tela, no máximo um a cada 20 segundos. É o personagem falando: nada que pareça gente digitando.
+- **Vez justa:** todos soltavam poder no mesmo passo e o lugar 0 saía primeiro em 420 de 420 duelos. Quem disputa a mesma coisa no mesmo passo segue a ordem sorteada de `src/sim/turn.ts`, nunca `tick % n`.
+- **Rival parado à toa** caiu de 2,10% para 0,04% do tempo. `tools/fiscal.ts` procura quem parou.
+- **Medida, 160 partidas, mesmas sementes:** normal de 11:46 para 11:21 (relógio de 4,4% para 1,9%); rápida de 4:59 para 4:27.
+
+### O relógio da partida em celular lento
+
+O Phaser alisa o tempo entre quadros com a média dos dez últimos. Quando os quadros ficavam longos, a partida andava devagar. Agora vale o tempo de verdade (`smoothStep: false`), e um quadro recupera até 0,2 segundo (`DRAWING.catchUpSec`).
+
 ### O jogo se chama Terraboom
 
 Escolha da pessoa dona do jogo em 27/12/2026, depois do estudo em `loja/nomes.md`. Trocado em tudo que uma pessoa lê: tela de carregar, tela de início, nome do aplicativo, imagens e textos da loja, política, e-mail do código e nomes dos servidores, que ainda não foram criados.

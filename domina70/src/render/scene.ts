@@ -3,7 +3,7 @@ import { ANCIENT, FIELD, LAVA, SNOW } from '../config/biomes';
 import type { EmpireLook } from '../config/empires';
 import { BALANCE, TICK_RATE } from '../config/balance';
 import { powerOf, type PowerIcon, type PowerId, type PowerKind } from '../config/powers';
-import type { Quality } from '../config/quality';
+import { DRAWING, type Quality } from '../config/quality';
 import { GIANT, isBoss, type BossId } from '../config/species';
 import { ITEMS, RARES } from '../config/items';
 import { weaponIdOf } from '../config/weapons';
@@ -400,7 +400,7 @@ export class Stage extends Phaser.Scene {
     // Domar passa em câmera lenta por um instante.
     this.slowLeft = Math.max(0, this.slowLeft - dt);
     const pace = (this.slowLeft > 0 ? 0.3 : 1) * this.speed;
-    const alpha = this.running ? s.advance(dt * pace, (ev) => this.react(ev)) : 1;
+    const alpha = this.running ? s.advance(Math.min(deltaMs / 1000, DRAWING.catchUpSec) * pace, (ev) => this.react(ev)) : 1;
 
     const m = s.match;
     this.lines.clear();

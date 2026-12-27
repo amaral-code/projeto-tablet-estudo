@@ -82,6 +82,7 @@ npm run check && npm run game && npm run test:e2e
 - O nome do jogo é Terraboom: `GAME_NAME` em `src/config/game.ts` e a marca em `src/render/art/brand.ts`. As chaves de salvamento (`domina70`, `domina80-...`) e a pasta não mudam de nome.
 - A versão da loja (`STORE` em `src/config/store.ts`) sai sem anúncio, sem conta e sem contagem. Ligar qualquer um deles pede mudar antes a política, os formulários e os textos de `loja/`.
 - Quem se alista nasce em chão livre: `spawnUnit` cuida disso quando o lugar pedido é água, pedra ou muro.
+- Jeito e nível dos rivais (`src/config/bots.ts`, `src/ai/habits.ts`) só mudam decisão, nunca recurso ou força. Disputa no mesmo passo segue `inTurn`/`beat` de `src/sim/turn.ts`, nunca a ordem dos lugares nem `tick % n`. Mexeu nos rivais? Rode `tools/fiscal.ts`, que acha quem ficou parado.
 - O analógico é preso (`src/ui/input.ts`): só o toque nele move o herói.
 - Personagem na tela de início e na loja é montado em peças (`heroPart` em `people.ts`); peça animada usa só `transform` e `opacity`. Imagem de item ou pacote fica em `src/render/art/wares.ts`.
 - Salvamento (`domina70`) só muda de versão com migração em `migrate` e teste. Nunca perca o que a pessoa ganhou.

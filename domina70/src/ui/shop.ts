@@ -94,7 +94,7 @@ export class ShopScreen {
     }
     const body = this.tab === 'heroes' ? this.heroes() : this.tab === 'items' ? this.items() : this.offers();
     const kept = this.root.scrollTop;
-    this.root.replaceChildren(top, tabs, ...body, this.adCard());
+    this.root.replaceChildren(top, tabs, ...body, ...(this.ads.none ? [] : [this.adCard()]));
     this.root.scrollTop = kept;
     this.gallery.hang(this.root);
   }
@@ -106,7 +106,7 @@ export class ShopScreen {
     const { rarity, feat } = HEROES[hero];
     // Secreto que ainda não foi ganho: só a sombra e a façanha.
     const veiled = feat !== undefined && !w.has(hero);
-    const stage = el('section', `shop-stage${veiled ? ' veiled' : ''}`);
+    const stage = el('section', `shop-stage${veiled ? ' veiled' : rarity === 'lendario' ? ' legend' : ''}`);
     stage.style.setProperty('--r', RARITY[rarity].color);
     if (powerOf(this.power).hero !== hero) this.power = powersOf(hero)[0];
     const kit = powersOf(hero)

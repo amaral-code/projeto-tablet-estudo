@@ -9,5 +9,16 @@ export type AdEnd = 'seen' | 'closed' | 'none';
 export interface RewardedAds {
   /** Demonstração não rende dinheiro e aparece com esse nome para quem joga. */
   readonly demo: boolean;
+  /** Esta versão não tem anúncio: o que ele daria na partida vem de graça, e a loja não oferece nenhum. */
+  readonly none: boolean;
   show(): Promise<AdEnd>;
+}
+
+/** Versão da loja de aplicativos enquanto não houver anúncio de verdade: nada aparece e nada se espera. */
+export class NoAds implements RewardedAds {
+  readonly demo = false;
+  readonly none = true;
+  show(): Promise<AdEnd> {
+    return Promise.resolve('seen');
+  }
 }

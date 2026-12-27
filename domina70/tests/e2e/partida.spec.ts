@@ -7,6 +7,14 @@ const stickAt = (page: Page) =>
     return { x: r.x, y: r.y };
   });
 
+/** Toca em Jogar e fecha a apresentação dos rivais: o primeiro toque é só dela, nunca do botão que está por baixo. */
+async function enter(page: Page): Promise<void> {
+  await page.locator('.play').dispatchEvent('click');
+  await expect(page.locator('.meet.on')).toBeVisible();
+  await page.mouse.click(195, 420);
+  await expect(page.locator('.meet.on')).toHaveCount(0);
+}
+
 /** Joga com toques de verdade. O bot de teste só sugere a direção; quem anda é o dedo. */
 async function playUntilEnd(page: Page, limitSec: number): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
@@ -129,7 +137,7 @@ test('partida acelerada chega à tela final e joga de novo', async ({ page }) =>
 });
 
 test('pausar para o relógio e continuar volta', async ({ page }) => {
-  await page.locator('.play').dispatchEvent('click');
+  await enter(page);
   await page.locator('.pause').click();
   await expect(page.locator('.pausebox.on')).toBeVisible();
   const tick = () => page.evaluate(() => (window as any).domina.app.current.match.tick);
@@ -189,7 +197,7 @@ test('loja: anúncio de demonstração veste o novato e tudo fica salvo', async 
 });
 
 test('botão de poder solta o poder e entra em recarga', async ({ page }) => {
-  await page.locator('.play').dispatchEvent('click');
+  await enter(page);
   await page.evaluate(() => ((window as any).domina.app.current.match.empires[0].powerAt = 0));
   await expect(page.locator('.power.ready')).toBeVisible();
   await page.locator('.power').dispatchEvent('pointerdown');
@@ -270,7 +278,7 @@ test('fechar bem na hora em que a partida acaba não perde o ouro', async ({ pag
 });
 
 test('dois botões por padrão; o modo manual traz de volta as três ferramentas', async ({ page }) => {
-  await page.locator('.play').dispatchEvent('click');
+  await enter(page);
   await expect(page.locator('.arsenal .tool:visible')).toHaveCount(2);
   await page.locator('.dash').dispatchEvent('pointerdown');
   await expect.poll(() => page.evaluate(() => (window as any).domina.app.current.match.empires[0].stats.dashes)).toBe(1);

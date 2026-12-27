@@ -169,6 +169,17 @@ describe('coletor', () => {
     await small.stop();
   });
 
+  it('sinal de jogando tem teto por vez, e sem freio em produção nada entra', async () => {
+    const small = await startStack({ origins: GAME, collector: { MAX_PULSES: '3' } });
+    const w = await small.mf.getWorker('coletor');
+    for (let i = 0; i < 8; i++) await w.fetch('https://c.exemplo/p', { method: 'POST', headers: { origin: GAME } });
+    await expect.poll(() => small.db.prepare('SELECT MAX(n) AS n FROM pulses').first('n')).toBe(3);
+    await small.stop();
+    const open = await startStack({ origins: GAME, collector: { FREIO: '1' }, noLimits: true });
+    expect((await (await open.mf.getWorker('coletor')).fetch('https://c.exemplo/p', { method: 'POST', headers: { origin: GAME } })).status).toBe(503);
+    await open.stop();
+  });
+
   it('erro que impede de abrir deixa o painel vermelho e agrupa os iguais', async () => {
     const e = (line: number) => event('error', { kind: 'boot', fatal: true, message: 'TypeError: x', where: `abre (index-Ab12Cd34.js:${line}:9)` });
     await post('/e', batch(e(10), e(11)));

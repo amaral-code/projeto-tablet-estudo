@@ -16,6 +16,14 @@ describe('primeira partida da vida', () => {
     }
   });
 
+  it.each(['normal', 'rapida'] as const)('parado no começo, ninguém gasta nada sem querer (%s)', (mode) => {
+    const s = new Session({ ...planMatch(7, 'facil', { ...me }, MODES[mode].maps[0], mode), nth: 0 });
+    const e = s.match.empires[0];
+    const had = [e.wood, e.food];
+    s.advance(2, () => {});
+    expect([e.wood, e.food, e.soldiers]).toEqual([...had, 0]);
+  });
+
   it('da segunda em diante nada disso vale', () => {
     const { match: m } = new Session({ ...planMatch(7, 'facil', { ...me }, MODES.normal.maps[0]), nth: 1 });
     expect(m.empires.every((e) => e.wood === 0 && e.food === 0)).toBe(true);

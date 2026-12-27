@@ -1,3 +1,4 @@
+import { newId } from './compat';
 import { dayOf, MAX_BATCH, PULSE_SEC, scrub, type EventData, type EventName, type Platform, type WireBatch, type WireEvent } from './events';
 
 declare const __APP_VERSION__: string;
@@ -76,7 +77,7 @@ export class Metrics {
 
   send<N extends EventName>(name: N, data: EventData<N> = {}): void {
     if (!this.available || !this.kept.ok) return;
-    this.kept.queue.push({ id: crypto.randomUUID(), name, at: this.now(), data });
+    this.kept.queue.push({ id: newId(), name, at: this.now(), data });
     // Sem internet por muito tempo: ficam os 100 mais novos.
     if (this.kept.queue.length > MAX_BATCH) this.kept.queue.splice(0, this.kept.queue.length - MAX_BATCH);
     this.persist();

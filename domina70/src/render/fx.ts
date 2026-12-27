@@ -3,7 +3,8 @@ import { ART, type Atlas, type Frame } from './art/atlas';
 import { CELL } from './ground';
 
 export const SCALE = CELL / ART;
-export const pageKey = (i: number): string => `folha${i}`;
+const PAGE_KEY = 'folha';
+export const pageKey = (i: number): string => `${PAGE_KEY}${i}`;
 const TOP = 1e6;
 /** Imagens livres que continuam na lista de desenho, para as que vão e voltam o tempo todo. O resto sai dela. */
 const SPARE = 40;
@@ -34,10 +35,20 @@ export class Pool {
   private wear(img: Phaser.GameObjects.Image, frame: string): Frame {
     const f = this.atlas.need(frame);
     const key = pageKey(f.page);
-    if (img.texture.key !== key) img.setTexture(key, frame);
+    // Compara a folha em si, não o nome dela: depois de `renew` há folha nova com nome antigo.
+    if (img.texture !== this.scene.textures.get(key)) img.setTexture(key, frame);
     // Mesmo com o nome igual: a peça pode ter sido devolvida e pintada em outro canto da folha.
     else img.setFrame(frame);
     return f;
+  }
+  /** Folhas novas entre uma partida e outra. Quem continua na tela veste de novo a mesma peça; as livres somem. */
+  renew(): void {
+    for (const img of this.free) img.destroy();
+    this.free.length = 0;
+    const held = this.scene.children.list.filter((o): o is Phaser.GameObjects.Image => o.type === 'Image' && (o as Phaser.GameObjects.Image).texture.key.startsWith(PAGE_KEY));
+    const worn = held.map((img) => img.frame.name);
+    this.atlas.renew();
+    held.forEach((img, i) => this.wear(img, worn[i]));
   }
   give(img: Phaser.GameObjects.Image): void {
     img.setActive(false).setVisible(false);

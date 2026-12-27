@@ -18,10 +18,12 @@ import { comboOn, furious, has } from '../sim/relics';
 import { RELICS } from '../config/relics';
 import { AUDIO } from '../config/audio';
 import { SWEEP } from '../config/weapons';
+import { STORE } from '../config/store';
 import { LAND, MOUNTAIN, NEUTRAL, WATER, type Good, type Match, type ResourceKind, type ResourceNode, type SimEvent, type Site, type Unit } from '../sim/types';
 import { heroOf, ownerAt, ticks } from '../sim/units';
 import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
-import { worksNear, type WorkKind } from '../sim/works';
+import { HEROES } from '../config/heroes';
+import { HOME_WORKS, worksNear, type WorkKind } from '../sim/works';
 import { ART, Atlas } from './art/atlas';
 import { nickPlate } from './art/pieces';
 import { Blows } from './blow';
@@ -31,7 +33,7 @@ import { Effects, Label, pageKey, Pool, SCALE } from './fx';
 import { canvasTexture, CELL, Ground, patchTexture } from './ground';
 import { Scenery, type Prop } from './scenery';
 import { Storm } from './storm';
-import { Trail } from './trail';
+import { SAFE, Trail } from './trail';
 import { Wake } from './wake';
 import { ICE, MAGMA, SEA, waterKinds } from '../sim/water';
 import { coast } from './coast';
@@ -43,8 +45,10 @@ const BOSS_VIEW = 9;
 /** A folha da porta aberta fica quase de lado; a porta abre quando alguém chega a esta distância. */
 const DOOR = { side: 0.2, near: 3.6, perSec: 3.4 };
 const TOP = 1e6;
+/** Altura do preço por cima da cabeça do herói que está pagando, em células: logo acima da barra de vida. */
+const PRICE_UP = 2.7;
 
-/** Cristal (anel e gema) ou ponto de arma (pedra, arma e plaquinha do anúncio). */
+/** Cristal (anel e gema) ou ponto de arma (pedra, arma e plaquinha do anúncio, que some na versão da loja). */
 interface OrbView {
   base: Phaser.GameObjects.Image;
   item: Phaser.GameObjects.Image;
@@ -133,6 +137,9 @@ interface PadLook {
   can: boolean;
   full?: boolean;
   size: number;
+  /** O que se paga. Vai ao lado do preço quando a pessoa está em cima do terreno. */
+  pay: Good;
+  /** O mesmo, sempre à vista: para terrenos em que o ícone grande é outra coisa. */
   good?: Good;
 }
 interface ChoiceView {
@@ -227,7 +234,7 @@ export class Stage extends Phaser.Scene {
   onEvents: (events: readonly StageEvent[]) => void = () => {};
   onFrame: (dt: number) => void = () => {};
   /** Alvo da seta de ajuda, em células. */
-  guide: { x: number; y: number; tint?: number } | null = null;
+  guide: { x: number; y: number; flee?: boolean } | null = null;
   /** Primeiras partidas: além da seta, um rastro no chão que contorna os obstáculos até ela. */
   teach = false;
   private trail!: Trail;
@@ -254,6 +261,7 @@ export class Stage extends Phaser.Scene {
       page: (i, canvas) => canvasTexture(this, pageKey(i), canvas),
       frame: (name, f) => this.textures.get(pageKey(f.page)).add(name, 0, f.x, f.y, f.w, f.h),
       drop: (name, f) => this.textures.get(pageKey(f.page)).remove(name),
+      shut: (i) => this.textures.remove(pageKey(i)),
       patch: (i, part, x, y) => patchTexture(this, pageKey(i), part, x, y),
     });
     this.pool = new Pool(this, this.atlas);
@@ -280,6 +288,7 @@ export class Stage extends Phaser.Scene {
   /** Troca de partida. `human` é o império da pessoa, ou -1 na vitrine da tela inicial. */
   open(session: Session, human: number): void {
     this.close();
+    if (this.atlas.size > PAGES_KEPT) this.pool.renew();
     this.session = session;
     this.human = human;
     const m = session.match;
@@ -397,7 +406,7 @@ export class Stage extends Phaser.Scene {
     const { sea, inland } = coast(m.map);
     const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? WATER : terrain[y * w + x]);
     const put = (frame: string, x: number, y: number, scale = 1, depth = depthAt(y)) => {
-      this.scenery.add(frame, x, y, SCALE * scale, depth);
+      this.scenery.add(frame, x, y, SCALE * scale, depth, depth < -800 || frame.startsWith('shore'));
     };
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -437,7 +446,7 @@ export class Stage extends Phaser.Scene {
     this.lines.clear();
     this.sky.clear();
     this.barCount = 0;
-    this.scenery.update(this.cameras.main.worldView);
+    this.scenery.update(this.cameras.main.worldView, this.finale > 0.45);
     this.drawFires(m);
     this.wake.draw(this.lines, dt);
     this.drawUnits(m, alpha, dt);
@@ -661,7 +670,7 @@ export class Stage extends Phaser.Scene {
       const rare = o.kind === 'rare';
       let v = this.orbs.get(o.id);
       if (!v) {
-        v = { base: this.pool.take(arm ? 'pedestal' : box || rare ? 'shadow' : 'orbRing'), item: this.pool.take(arm ? `arm-${weaponIdOf(m.empires[Math.max(0, this.human)].hero)}` : box ? 'gift' : rare ? `rare-${o.item!}` : 'orb'), sign: arm ? this.pool.take('i-ad') : null, seen: 0 };
+        v = { base: this.pool.take(arm ? 'pedestal' : box || rare ? 'shadow' : 'orbRing'), item: this.pool.take(arm ? `arm-${weaponIdOf(m.empires[Math.max(0, this.human)].hero)}` : box ? 'gift' : rare ? `rare-${o.item!}` : 'orb'), sign: arm && !STORE ? this.pool.take('i-ad') : null, seen: 0 };
         this.orbs.set(o.id, v);
       }
       v.seen = this.frameNo;
@@ -732,7 +741,7 @@ export class Stage extends Phaser.Scene {
       if (!this.onScreen(p.x, p.y, 2)) continue;
       const progress = e.works[`shop-${p.ware}`] ?? 0;
       const left = Math.max(0, p.cost - Math.floor(progress * p.cost + 1e-6));
-      this.drawPad(`m${p.ware}`, { x: p.x, y: p.y, icon: wareIcon(p), text: String(left), progress, can: e.coin >= left, size: 0.92, good: 'coin' });
+      this.drawPad(`m${p.ware}`, { x: p.x, y: p.y, icon: wareIcon(p), text: String(left), progress, can: e.coin >= left, size: 0.92, good: 'coin', pay: 'coin' });
     }
   }
 
@@ -877,6 +886,11 @@ export class Stage extends Phaser.Scene {
         v.owner = u.owner;
         v.frame = !beast ? `${u.kind}${u.owner}` : u.owner === NEUTRAL ? `wild-${u.species}` : `beast${u.owner}-${u.species}`;
         v.ouch = `ai-${v.frame}`;
+      }
+      if (u.kind === 'soldier') {
+        const top = m.empires[u.owner].elite > 0;
+        v.frame = (top ? ELITE : SOLDIER)[u.owner];
+        v.ouch = (top ? ELITE_OUCH : SOLDIER_OUCH)[u.owner];
       }
       const nap = u.kind === 'hero' && asleep(m, u);
       const rows = u.kind === 'hero' && u.raft > 0;
@@ -1072,7 +1086,13 @@ export class Stage extends Phaser.Scene {
     if (u.kind === 'soldier' && u.owner >= 0 && m.tick < m.empires[u.owner].feastUntil && (this.frameNo + u.id * 5) % 40 === 0 && this.onScreen(x, y)) {
       this.fx.burst('ember', x, y - 0.9, 1, { speed: 0.4, up: 0.8, life: 0.6, from: 1.6, to: 0.2 });
     }
-    if (u.kind === 'hero' && this.onScreen(x, y)) this.glow(m, u, x, y);
+    if (u.kind === 'hero' && this.onScreen(x, y)) {
+      this.glow(m, u, x, y);
+      // Personagem lendário solta uma estrelinha de vez em quando: dá para reconhecer de longe.
+      if (u.alive && (this.frameNo + u.id * 7) % 48 === 0 && HEROES[m.empires[u.owner].hero].rarity === 'lendario') {
+        this.fx.burst('star', x + ((this.frameNo * 7 + u.id) % 9) / 10 - 0.4, y - 1.2, 1, { speed: 0.35, up: 0.7, life: 0.9, from: 0.75, to: 0.1 });
+      }
+    }
     if (frozen && this.frameNo % 12 === 0 && this.onScreen(x, y)) this.fx.burst('flake', x, y - 0.6 * big, 1, { speed: 0.8, up: 0.3, life: 0.6, from: 1, to: 0.2 });
     else if (u.owner === NEUTRAL && (u.giant || u.mood === 'angry')) this.bar(x, y - (boss ? 2.45 : 1.45) * big, boss ? 3 : u.giant ? 1.8 : 0.9, u.hp / u.maxHp, 0xffc21a, true);
     if (weak && this.frameNo % 14 === 0 && this.onScreen(x, y)) {
@@ -1530,6 +1550,7 @@ export class Stage extends Phaser.Scene {
           full,
           size: pad.kind === 'post' ? 1 : 0.82,
           good: full || (pad.kind !== 'recruit' && pad.kind !== 'corner') ? undefined : kind,
+          pay: kind,
         });
       }
       let plan = false;
@@ -1546,6 +1567,7 @@ export class Stage extends Phaser.Scene {
           can: e[p.good] >= left,
           size: 0.86,
           good: p.good,
+          pay: p.good,
         });
       }
       this.drawWorks(m);
@@ -1568,13 +1590,13 @@ export class Stage extends Phaser.Scene {
     const doors = new Set<number>();
     for (const w of worksNear(m, this.human, h.x, h.y, WORK_VIEW)) {
       const progress = e.works[w.key] ?? 0;
-      if ((w.kind === 'feast' || w.kind === 'evolve') && !payable(e, w.good, w.cost, progress)) continue;
+      if (HOME_WORKS.has(w.kind) && !payable(e, w.good, w.cost, progress)) continue;
       const left = leftOf(w.cost, progress);
       const can = e[w.good] >= left;
       const d = Math.abs(w.x - h.x) + Math.abs(w.y - h.y);
       if (w.kind === 'road' && (d > 6 || (!can && progress === 0))) continue;
       if (w.kind === 'bridge') doors.add(w.id >> 1);
-      this.drawPad(`w${w.key}${w.id}`, { x: w.x, y: w.y, icon: WORK_ICON[w.kind], text: String(left), progress, can, size: 0.78, good: w.good });
+      this.drawPad(`w${w.key}${w.id}`, { x: w.x, y: w.y, icon: WORK_ICON[w.kind], text: String(left), progress, can, size: 0.78, good: w.good, pay: w.good });
     }
     // Sombra tracejada de onde a ponte vai ficar.
     this.lines.lineStyle(CELL * 0.08, 0xfff8e7, 0.7);
@@ -1621,8 +1643,11 @@ export class Stage extends Phaser.Scene {
       v = { pad: this.pool.take('pad'), icon: this.pool.take(p.icon), good: null, cost: new Label(this.pool), seen: 0 };
       this.pads.set(key, v);
     }
-    if (p.good && !v.good) v.good = this.pool.take(`i-${p.good}`);
-    else if (!p.good && v.good) {
+    // Com a pessoa em cima, o corpo dela e a tropa tapam o preço: ele sobe para cima da cabeça, junto do que se paga.
+    const head = !p.full && this.standing(p.x, p.y);
+    const good = p.good ?? (head ? p.pay : undefined);
+    if (good && !v.good) v.good = this.pool.take(`i-${good}`);
+    else if (!good && v.good) {
       this.pool.give(v.good);
       v.good = null;
     }
@@ -1634,10 +1659,14 @@ export class Stage extends Phaser.Scene {
     const lift = p.can ? (1 + Math.sin(this.clock * 2.6)) * 0.02 : 0;
     v.icon.setPosition(p.x * CELL, (p.y - 0.2 - lift) * CELL).setScale(SCALE * p.size).setDepth(-3).setAlpha(p.full ? 0.5 : 1);
     const shift = v.good ? 0.17 : 0;
-    v.good?.setPosition((p.x - 0.15 * p.text.length - 0.12) * CELL, (p.y + 0.37) * CELL).setScale(SCALE * 0.5).setDepth(-2);
-    v.cost.set(p.text, (p.x + shift) * CELL, (p.y + 0.39) * CELL, (p.full ? 0.5 : 0.62) * p.size, -2, 1, p.full || p.can || p.progress > 0 ? 0xffffff : 0xffd9c9);
+    const x = head ? this.feet!.x : p.x;
+    const y = head ? this.feet!.y - PRICE_UP : p.y + 0.39;
+    const big = head ? 1.3 : 1;
+    const deep = head ? TOP - 5 : -2;
+    v.good?.setPosition((x - (0.15 * p.text.length + 0.12) * big) * CELL, (y - 0.02) * CELL).setScale(SCALE * 0.5 * big).setDepth(deep);
+    v.cost.set(p.text, (x + shift * big) * CELL, y * CELL, head ? 0.78 : (p.full ? 0.5 : 0.62) * p.size, deep, 1, p.full || p.can || p.progress > 0 ? 0xffffff : 0xffd9c9);
     // Quem conta é o pé, e o corpo tapa o desenho: a borda acende quando a pessoa está mesmo dentro.
-    if (!p.full && this.standing(p.x, p.y)) this.ring(p.x, p.y, 1.06 * p.size, 1, 0xfff8e7);
+    if (head) this.ring(p.x, p.y, 1.06 * p.size, 1, 0xfff8e7);
     if (p.progress > 0) this.ring(p.x, p.y, 0.92 * p.size, p.progress, 0x2f5bea);
   }
 
@@ -1710,9 +1739,9 @@ export class Stage extends Phaser.Scene {
   // ------------------------------------------------------------ setas
 
   private drawMarkers(m: Match): void {
-    const want: { x: number; y: number; tint: number }[] = [];
+    const want: { x: number; y: number; tint: number; size?: number }[] = [];
     const me = this.human >= 0 ? heroOf(m, this.human) : null;
-    if (this.guide) want.push({ x: this.guide.x, y: this.guide.y, tint: this.guide.tint ?? 0xffffff });
+    if (this.guide) want.push({ x: this.guide.x, y: this.guide.y, tint: this.guide.flee ? SAFE : 0xffffff, size: this.guide.flee ? 1.7 : 1 });
     if (this.human >= 0) {
       let alerts = 0;
       for (const s of m.sites) {
@@ -1736,7 +1765,7 @@ export class Stage extends Phaser.Scene {
       const near = me ? clamp((Math.hypot(w.x - me.x, w.y - me.y) - 1.2) / 0.8, 0, 1) : 1;
       img.setDepth(TOP + 20).setTint(w.tint).setAlpha(near);
       if (wx > v.x + pad && wx < v.right - pad && wy > v.y + head && wy < v.bottom - pad) {
-        img.setRotation(0).setPosition(wx, wy - (1.05 + bounce) * CELL).setScale(SCALE);
+        img.setRotation(0).setPosition(wx, wy - (1.05 + bounce) * CELL).setScale(SCALE * (w.size ?? 1));
         return;
       }
       const cx = v.centerX;
@@ -1750,7 +1779,7 @@ export class Stage extends Phaser.Scene {
       img
         .setRotation(a - Math.PI / 2)
         .setPosition(cx + dx * k - Math.cos(a) * bounce * CELL, cy + dy * k - Math.sin(a) * bounce * CELL)
-        .setScale(SCALE * 1.05);
+        .setScale(SCALE * 1.05 * (w.size ?? 1));
     });
   }
 
@@ -1909,6 +1938,14 @@ export class Stage extends Phaser.Scene {
           }
           if (this.onScreen(e.x, e.y)) this.fx.burst('ember', e.x, e.y - 0.6, 20, { speed: 3, up: 2, gravity: 2, life: 0.9, from: 1.8, to: 0.3 });
           break;
+        case 'elite':
+          for (const u of m.units) {
+            if (u.owner !== e.empire || u.kind !== 'soldier' || !u.alive || !this.onScreen(u.x, u.y)) continue;
+            const v = this.units.get(u.id);
+            if (v) v.hop = 0.35 + (u.id % 5) * 0.05;
+            this.fx.burst('spark', u.x, u.y - 0.6, 4, { speed: 2.2, up: 1.8, life: 0.7, from: 1, to: 0.1 });
+          }
+          break;
         case 'evolve': {
           const v = this.units.get(e.unit);
           if (v) {
@@ -1925,6 +1962,7 @@ export class Stage extends Phaser.Scene {
           this.pulses.push({ x: e.x, y: e.y, r: e.radius, age: 0, color: p.color });
           this.fx.burst(p.piece, e.x, e.y - 0.5, p.count, { speed: Math.min(7, 1.6 + e.radius * 1.3), up: 1.6, gravity: 3, life: 0.7, from: 1.5, to: 0.2 });
           this.lungeTo(m.empires[e.empire].heroId, e.x + 1);
+          if (what.kind === 'heal' && mine(e.empire)) this.fx.number(`+${what.amount}`, e.x, e.y - 2.4, 'i-heart', 0.95, 0xa8f08a);
           if (what.wreck) {
             this.fx.dust(e.x, e.y, true);
             this.shake(0.5);
@@ -2234,7 +2272,7 @@ function bulk(u: Unit): number {
 const BOSS_SEAT: Record<BossId, number> = { colosso: 1.75, geleira: 1.8, brasa: 0.92 };
 const BOSS_LIGHT: Record<BossId, number> = { colosso: 0xffb02e, geleira: 0x8fdcff, brasa: 0xff7a2b };
 const WORK_VIEW = 9;
-const WORK_ICON: Record<WorkKind, string> = { road: 'i-road', bridge: 'i-bridge', ram: 'i-ram', feast: 'i-feast', evolve: 'i-evolve' };
+const WORK_ICON: Record<WorkKind, string> = { road: 'i-road', bridge: 'i-bridge', ram: 'i-ram', feast: 'i-feast', evolve: 'i-evolve', elite: 'i-elite' };
 /** Quanto dura o corpo esticado da arrancada. */
 /** Quantas casas para baixo o seu herói continua desenhado por cima do que estiver na frente. */
 const ABOVE = 2.6;
@@ -2242,6 +2280,12 @@ const ABOVE = 2.6;
 const ROW = Array.from({ length: 6 }, (_, i) => `row${i}`);
 /** Sombra com aro na cor do império, só dos heróis. */
 const RING = Array.from({ length: 6 }, (_, i) => `ring${i}`);
+const SOLDIER = Array.from({ length: 6 }, (_, i) => `soldier${i}`);
+const ELITE = Array.from({ length: 6 }, (_, i) => `elite${i}`);
+const SOLDIER_OUCH = SOLDIER.map((k) => `ai-${k}`);
+const ELITE_OUCH = ELITE.map((k) => `ai-${k}`);
+/** Passou disto ao abrir uma partida, as folhas de desenho começam de novo. Cada uma são 4 MB na placa de vídeo. */
+const PAGES_KEPT = 3;
 const NAP = Array.from({ length: 6 }, (_, i) => `nap${i}`);
 const BED = Array.from({ length: 6 }, (_, i) => `bed${i}`);
 const BED_SIZE = 1.06;

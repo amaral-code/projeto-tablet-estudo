@@ -472,6 +472,8 @@ void main() {
     fill = mix(fill, main, mark * 0.34);
     // Beira escura, faixa cheia por dentro.
     fill = mix(fill, main, smoothstep(0.98, 0.60, edge) * 0.92);
+    // Fio claro logo depois da beira: lê como cerca pintada. Só a faixa azul e sinuosa parecia um riacho.
+    fill = mix(fill, light, smoothstep(0.21, 0.21 + aa, edge) * (1.0 - smoothstep(0.35 - aa, 0.35 + aa, edge)) * 0.8);
     fill = mix(dark, fill, smoothstep(0.21 - aa, 0.21 + aa, edge));
     // Frente da onda: tinta fresca.
     float fresh = 1.0 - dot(w, grow);
@@ -587,7 +589,9 @@ void main() {
     if (uStorm.z > 0.0 && (uStorm.y <= 0.0 || past < 0.0)) {
       float in2 = smoothstep(0.46, 0.54, zone.g);
       float band = step(0.5, fract((p.x + p.y) / 1.9 - uTime * 0.22));
-      color = mix(color, uStormColor, in2 * uStorm.z * (0.18 + 0.36 * band));
+      // Uma listra clara e uma escura: assim o aviso azul aparece também sobre o mar e sobre o território azul.
+      vec3 warn = band > 0.5 ? mix(color, mix(uStormColor, vec3(1.0), 0.28), 0.56) : color * vec3(0.80, 0.76, 0.82);
+      color = mix(color, warn, in2 * uStorm.z);
       float rim = abs(zone.g - 0.5);
       color = mix(color, vec3(0.165, 0.086, 0.212), smoothstep(0.34, 0.28, rim) * uStorm.z * step(0.02, zone.g));
       color = mix(color, uStormColor, smoothstep(0.22, 0.17, rim) * uStorm.z);

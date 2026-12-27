@@ -1,7 +1,7 @@
 export const pt = {
   play: 'Jogar',
   quick: 'Rápida',
-  quickInfo: '5 minutos',
+  quickInfo: 'uns 5 min',
   quickSay: 'Partida rápida, uns 5 minutos',
   newsNow: 'Novidade nesta partida',
   newsNext: 'Na próxima partida',
@@ -143,6 +143,8 @@ export const pt = {
   workRam: '<b>Aríete</b>: bate sozinho na muralha até abrir um buraco',
   workFeast: '<b>Banquete</b>: o bando bate 30% mais forte por 20 segundos',
   workEvolve: '<b>Evoluir</b>: o seu animal mais forte ganha mais vida e força',
+  workElite: '<b>Treinar a tropa</b>: soldados batem mais forte e aguentam mais, até o fim',
+  eliteOn: 'Tropa nível {n}! Bate mais forte e aguenta mais',
   feastOn: 'Banquete! O bando está mais forte por {sec} s',
   evolved: '{name} evoluiu!',
   noTarget: 'Nenhum alvo por perto: o poder continua guardado',
@@ -249,6 +251,7 @@ export const pt = {
 
   relicTitle: 'Escolha uma relíquia',
   relicSub: 'Vale até o fim da partida',
+  relicFirst: 'Toque em uma: você fica mais forte até o fim',
   relicMakes: 'Forma {combo}',
   relicSwap: 'Trocar as três',
   relicSwapNeed: 'Trocar as três custa {n} moedas',
@@ -384,6 +387,17 @@ export const pt = {
   accEraseInfo: 'A cópia guardada some para sempre. O que está neste aparelho continua nele.',
   accKeep: 'Não, voltar',
   noWebgl: 'Este navegador não abre o jogo: falta WebGL. Atualize o navegador ou tente outro.',
+  // Versão da loja de aplicativos: sem anúncio e com a política de privacidade dentro do jogo.
+  weaponTake: 'Pegar a arma',
+  wheelGo: 'Girar a roda',
+  privacy: 'Privacidade',
+  privacyKeep: 'O que você ganha, as suas opções e a partida pela metade ficam guardados só neste aparelho.',
+  privacySend: 'O jogo não pede nome, e-mail nem cadastro. Não envia nada para nós nem para ninguém, e não tem anúncio nem compra com dinheiro.',
+  privacyAsk: 'Ele usa a vibração, que você desliga nas opções. Não lê fotos, contatos, microfone nem lugar.',
+  privacyErase: 'Para apagar tudo, limpe os dados do jogo nas configurações do aparelho ou desinstale.',
+  privacyKids: 'Isso vale para qualquer idade.',
+  privacyContact: 'Dúvidas: {mail}',
+  privacyFull: 'Texto completo: {url}',
   // Festa da luta e da conquista
   gainLand: '+terreno!',
 } as const;

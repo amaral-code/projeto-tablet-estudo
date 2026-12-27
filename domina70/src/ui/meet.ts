@@ -8,9 +8,9 @@ import { Gallery, portraitTag } from '../render/art/atlas';
 import { symbolSvg } from '../render/art/icons';
 import { el } from './hud';
 
-/** Quadro mais curto que isto já é jogo andando; e quantos quadros esperar, no máximo, por ele. */
+/** Quadro mais curto que isto já é jogo andando; e quanto esperar por ele, no máximo, em milissegundos. */
 const SMOOTH_MS = 70;
-const MAX_WAIT = 25;
+const MAX_WAIT = 1200;
 
 /**
  * Apresentação dos rivais, entre o botão de jogar e o primeiro passo. A partida espera parada enquanto o mapa é
@@ -65,15 +65,16 @@ export class MeetScreen {
     this.root.classList.add('on');
     clearTimeout(this.timer);
     this.root.classList.remove('go');
-    this.settle(performance.now(), 0);
+    const now = performance.now();
+    this.settle(now, now + MAX_WAIT);
   }
 
   /** Em celular lento o mapa ainda está sendo desenhado por trás: os segundos só contam quando os quadros já andam. */
-  private settle(last: number, n: number): void {
+  private settle(last: number, until: number): void {
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame((now) => {
       if (!this.isOpen) return;
-      if (now - last > SMOOTH_MS && n < MAX_WAIT) return this.settle(now, n + 1);
+      if (now - last > SMOOTH_MS && now < until) return this.settle(now, until);
       this.root.classList.add('go');
       this.timer = window.setTimeout(() => this.close(), MEET_SEC * 1000);
     });

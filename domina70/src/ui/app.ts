@@ -3,6 +3,7 @@ import { EASY_MATCHES } from '../config/bots';
 import type { DisasterId } from '../config/disasters';
 import { EMPIRE_LOOKS, PHASE1 } from '../config/empires';
 import { planMatch, Session, type Plan } from '../game/session';
+import { keepAwake } from '../services/awake';
 import { pack, peek, salvage, unpack } from '../game/snapshot';
 import { buzz, Sound } from '../audio/sound';
 import { SHOP } from '../config/shop';
@@ -20,6 +21,7 @@ import { Vista } from '../render/art/vista';
 import { DemoAds } from './demo-ad';
 import { ShopScreen, type Tab } from './shop';
 import { GAME_NAME } from '../config/game';
+import { STORE } from '../config/store';
 import { FIRST, NEWS, type ModeId } from '../config/modes';
 import { AUDIO } from '../config/audio';
 import { FEEL } from '../config/feel';
@@ -31,6 +33,7 @@ import { iconSvg, SYMBOLS } from '../render/art/icons';
 import { wareTag } from '../render/art/wares';
 import type { Engine } from '../render/engine';
 import type { Stage } from '../render/scene';
+import { NoAds, type RewardedAds } from '../services/ads';
 import type { Metrics } from '../services/metrics';
 import type { Account } from '../services/account';
 import { progressOf } from '../services/progress';
@@ -55,6 +58,7 @@ import { BagScreen } from './bag';
 import type { Loading } from './loading';
 import { MapScreen } from './map';
 import { steps } from './pins';
+import { privacyCard } from './privacy';
 import { settingsList } from './settings';
 import { WeaponScreen } from './weapon';
 import { WheelScreen } from './wheel';
@@ -77,7 +81,7 @@ const ARM_STILL = 0.5;
 const ARM_AWAY = 2.6;
 /** A que distância o mercador parado vira aviso, em células. */
 const MERCHANT_NEAR = 16;
-const WORK_TEXT: Record<WorkKind, TextId> = { road: 'workRoad', bridge: 'workBridge', ram: 'workRam', feast: 'workFeast', evolve: 'workEvolve' };
+const WORK_TEXT: Record<WorkKind, TextId> = { road: 'workRoad', bridge: 'workBridge', ram: 'workRam', feast: 'workFeast', evolve: 'workEvolve', elite: 'workElite' };
 /** Vibração de cada momento, em milissegundos. */
 const BUZZ = { hurt: 18, built: 25, lost: [40, 50, 40], down: [90, 60, 90], power: 30, win: [60, 50, 60, 50, 160], lose: 220, dash: 12, strike: 9, crack: 24, fell: [70, 40, 30] };
 
@@ -174,10 +178,10 @@ export class App {
     this.save = storage.load();
     setLang(this.save.lang ?? detectLang());
     this.wardrobe = new Wardrobe(this.save);
-    const ads = new DemoAds(root);
+    const ads = STORE ? new NoAds() : new DemoAds(root);
     this.shop = new ShopScreen(this.wardrobe, ads, metrics);
     this.armory = new WeaponScreen(ads);
-    this.armory.onDone = (got) => this.armed(got, ads.demo);
+    this.armory.onDone = (got) => this.armed(got, ads);
     this.wheel = new WheelScreen(ads);
     this.wheel.onTurn = (ad) => {
       this.metrics.send('wheel_offer', { why: this.need, free: !ad, got: true });
@@ -193,7 +197,7 @@ export class App {
     };
     this.wheel.onClose = (won) => {
       const e = this.session.match.empires[ME];
-      if (!won) this.metrics.send('wheel_offer', { why: this.need, free: freeSpin(this.session.match, e), got: false });
+      if (!won) this.metrics.send('wheel_offer', { why: this.need, free: ads.none || freeSpin(this.session.match, e), got: false });
       this.resume();
     };
     this.bigMap.onClose = () => this.resume();
@@ -419,6 +423,7 @@ export class App {
   /** Um cenário pintado, parado e leve. A partida que vem é montada atrás dele, sem ser desenhada. */
   private showTitle(): void {
     this.playing = false;
+    keepAwake(false);
     this.controls.enabled = false;
     this.hud.root.classList.remove('on');
     this.pauseBox.classList.remove('on');
@@ -439,12 +444,19 @@ export class App {
   /** Mostra ou esconde o mapa por trás das telas. Escondido, ele nem é desenhado. */
   private reveal(on: boolean): void {
     this.shown = on;
+    this.livelyAt = performance.now();
     document.body.classList.toggle('ready', on);
   }
+  private livelyAt = 0;
   /** Quadros por segundo que a tela de agora pede. */
   private get fps(): number {
     if (!this.shown || this.shop.isOpen) return 0;
-    return this.playing && this.stage.running ? 60 : DRAWING.menuFps;
+    const now = performance.now();
+    if (this.playing && this.stage.running) {
+      this.livelyAt = now;
+      return 60;
+    }
+    return now - this.livelyAt < DRAWING.restAfterMs ? DRAWING.menuFps : DRAWING.restFps;
   }
 
   /** A partida que o botão de jogar abre: a guardada ou uma nova com o herói escolhido. */
@@ -797,12 +809,12 @@ export class App {
     this.armory.open(e.hero);
     this.teach('hintWeapon');
   }
-  private armed(got: boolean, demo: boolean): void {
+  private armed(got: boolean, ads: RewardedAds): void {
     const m = this.session.match;
     const { hero } = m.empires[ME];
     this.metrics.send('weapon_offer', { hero, got });
     if (got) {
-      this.metrics.send('ad_complete', { demo, reward: 'weapon' });
+      if (!ads.none) this.metrics.send('ad_complete', { demo: ads.demo, reward: 'weapon' });
       this.armOwed = true;
       this.controls.command.arm = true;
     } else {
@@ -911,6 +923,11 @@ export class App {
     const ok = el('button', 'cta', t('done'));
     ok.onclick = () => this.pauseBox.classList.remove('on');
     card.append(this.settings(), ok);
+    if (STORE) {
+      const read = el('button', 'plain to-privacy', t('privacy'));
+      read.onclick = () => this.pauseBox.replaceChildren(privacyCard(() => this.showOptions()));
+      card.append(read);
+    }
     this.pauseBox.replaceChildren(card);
     this.pauseBox.classList.add('on');
   }
@@ -962,7 +979,9 @@ export class App {
 
   private frame(dt: number): void {
     const m = this.session.match;
-    this.sound.frame(this.playing ? m : null, ME);
+    const going = this.playing && this.stage.running;
+    this.sound.frame(going ? m : null, ME);
+    keepAwake(going);
     if (!this.playing) return;
     this.session.input = this.controls.read();
     this.hud.update(m, ME, dt);
@@ -977,6 +996,7 @@ export class App {
 
     if (m.wave) {
       this.stage.guide = null;
+      this.hud.setHint(null);
       if (this.endIn < 0) return;
     }
     if (this.endIn >= 0) {
@@ -1024,8 +1044,9 @@ export class App {
         this.metrics.send('tutorial_step', { step: this.hint.text });
       }
     }
-    this.stage.guide = this.hint?.at ?? null;
-    this.stage.teach = this.save.matches < TRAIL_MATCHES;
+    const flee = this.hint?.danger === true;
+    this.stage.guide = this.hint?.at ? { ...this.hint.at, flee } : null;
+    this.stage.teach = flee || this.save.matches < TRAIL_MATCHES;
 
     if (!this.lastMinute && m.tick > (m.cfg.match.durationSec - 60) * TICK_RATE) {
       this.lastMinute = true;
@@ -1270,6 +1291,9 @@ export class App {
           break;
         case 'feast':
           if (e.empire === ME) this.hud.toast(t('feastOn', { sec: m.cfg.works.feast.lastSec }), 'good');
+          break;
+        case 'elite':
+          if (e.empire === ME) this.hud.toast(t('eliteOn', { n: e.level }), 'good');
           break;
         case 'evolve':
           if (e.empire === ME) this.hud.toast(t('evolved', { name: `<b>${petName(e.unit)}</b>` }), 'good');

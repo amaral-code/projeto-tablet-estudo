@@ -11,6 +11,55 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Versão 0.12.0: a empresa inteira olha o jogo (27/12/2026)
+
+Pedido de quem é dono do jogo: chegar a 9 ou 10 na loja, com vários agentes, cada um com uma obrigação. Trinta funções: seis fizeram, vinte e quatro avaliaram sem poder mexer no código. O que cada uma achou virou uma lista só, e cada conserto foi conferido por captura ou teste.
+
+### Primeira partida
+
+- **Mais mansa, para todos** (`gentle`): começa com madeira para o primeiro posto, comida para dois soldados e nenhum bicho gigante a menos de 26 células de uma casa. Os rivais ganham o mesmo. Da segunda em diante nada disso vale.
+- **Ninguém nasce em cima de terreno.** O herói começava parado no de recrutar e gastava a comida antes do primeiro toque.
+- **Dica que ensina some sozinha** depois de 20 segundos na tela, somados. Ficava até a pessoa fazer, e quem não queria fazer lia a mesma frase a partida toda.
+- **Primeira carta:** a tela diz o que fazer ("Toque em uma: você fica mais forte até o fim").
+
+### Placar e luta
+
+- **Lugar na disputa** embaixo da porcentagem, no lugar da meta depois de 15 segundos. A porcentagem anda devagar no meio da partida; o lugar muda e a pessoa sente que avançou.
+- **Preço em cima da cabeça** de quem está pagando, junto do que se paga, e o aro do terreno acende. O corpo do herói tapava o número.
+- **Caiu:** contagem grande e viva até voltar, e quem derrubou.
+- **Cura pronta com vida baixa:** o botão brilha devagar, e ao usar sobe "+55" com um coração.
+- **Pausa:** Continuar e Sair no alto, sempre à vista. As opções vêm depois.
+- **Desastre:** com o herói dentro da área, a placa some (tapava o rosto dele) e a saída vira uma trilha verde no chão. As listras são uma clara e uma escura, para o aviso azul aparecer sobre o mar.
+- **Estrada só a partir do quarto posto.** Antes disso gastava a madeira do próximo.
+
+### Tropa de elite: a moeda ganha um segundo destino
+
+- **Problema medido:** sobravam perto de 930 moedas no fim, porque só a casa e a muralha pediam moeda.
+- **Escolha:** um terreno novo no pátio, a partir do segundo nível da casa, com cinco níveis. Cada um deixa os soldados de agora e os próximos com 7% a mais de dano e 10% a mais de vida. A moeda vira pergunta: casa mais forte ou tropa mais forte? Rival briguento treina antes; rival construtor sobe a casa primeiro.
+- **Aparece no corpo:** capacete e escudo dourados, e uma estrela com o nível no contador de soldados.
+
+### Anúncio, medidas e segurança do progresso
+
+- **"Não tinha anúncio" não é "fechou antes"** (`AdEnd`). Quando a rede não entrega, a tela diz isso, sem culpar ninguém.
+- **De onde a pessoa veio** (`?de=tiktok`, `reels`, `shorts`, `amigo` ou `loja`): só uma palavra desta lista, só com consentimento. Serve para saber qual vídeo traz gente que fica.
+- **Partida guardada por versão mais velha** que não tem uma peça que a regra de hoje espera é descartada antes de abrir, e o ouro dela é pago. Abrir quebrada seria pior.
+- **Celular parado em versão antiga** (iOS 15, WebView anterior ao 99) abria o título e "Jogar" não respondia. O que faltava agora vem com o jogo (`services/compat.ts`).
+
+### Bateria e memória
+
+- **Parado, quase não desenha.** Quatro segundos depois de pausar, escolher carta ou acabar, o mapa atrás passa de 30 para 2 quadros por segundo. Nada muda ali.
+- **A tela do Android só fica acesa à força com a partida andando** (`TelaPlugin`, `services/awake.ts`). Antes, quem largava o celular na pausa voltava sem bateria.
+- **As folhas de desenho recomeçam entre partidas** quando passam de três. Depois de várias partidas eram sete folhas (28 MB) para um jogo que usa três.
+- **Partida guardada menor:** trechos iguais do mapa viram "tantas vezes este valor", e a história guarda de quanto em quanto o tempo anda. Formato 8: a guardada na versão anterior é paga em ouro e não abre.
+- **Som e música desligados** param o motor de som inteiro.
+
+### Desenho
+
+- **Território:** cor do dono limpa em qualquer chão, e um fio claro por dentro da beira, para ela não parecer rio.
+- **Lenhadora, Gladiador e Arqueira** ganharam machado, escudo e arco nas costas: em sombra os três eram iguais.
+- **Rei Dragão** tem asa e chifres só dele, e cara brava enquanto está solto.
+- **Tela de carregar com o nome do jogo**, em traço (`tools/letreiro.py`), porque a letra ainda não chegou nessa hora.
+
 ## Versão 0.11.0: partida rápida, novidades aos poucos e desenho novo (27/12/2026)
 
 Pedido de quem é dono do jogo: tirar os erros, avaliar com honestidade e melhorar os pontos negativos. Também: loja, chefe e tela de início mais bonitos, herói com braços e analógico preso.

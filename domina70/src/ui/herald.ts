@@ -13,6 +13,7 @@ export class Herald {
   constructor() {
     this.root.className = 'herald';
     this.root.append(this.title, this.text);
+    this.root.setAttribute('aria-live', 'polite');
     this.root.addEventListener('animationend', (e) => {
       if (e.target === this.root) this.root.classList.remove('on');
     });

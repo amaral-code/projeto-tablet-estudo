@@ -26,6 +26,9 @@ export const DRAWING = {
   maxDpr: 2,
   /** Quadros por segundo no menu, na pausa e no resultado: ali nada pede pressa. */
   menuFps: 30,
+  /** Parado há alguns segundos na pausa, na carta ou no resultado: nada muda atrás da tela, então quase não desenha. É bateria. */
+  restFps: 2,
+  restAfterMs: 4000,
   /** Folga ao contar o tempo entre quadros, para casar com telas de 60, 90 e 120 Hz sem pular quadro. */
   slackMs: 6,
   /** Médias que fazem o automático descer: abaixo de 42 quadros sai da alta, abaixo de 33 sai da média. */

@@ -3,7 +3,7 @@ import { FEEL } from '../config/feel';
 
 /** "-3" no contador da tropa: soma quem caiu há pouco, para a briga cheia mostrar um número só. */
 export class Loss {
-  readonly root = document.createElement('em');
+  readonly root = document.createElement('strong');
   private count = 0;
   private left = 0;
 

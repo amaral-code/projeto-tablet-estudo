@@ -7,19 +7,22 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#1C8AB2" />
+    <link rel="icon" type="image/png" href="./icone-32.png" />
+    <link rel="apple-touch-icon" href="./icone-180.png" />
     <meta name="description" content="Dezessete personagens com poder, chefe secreto, relíquias que se combinam e animais gigantes para domar. Tome 80% do mapa em até 16 minutos." />
     <style>
       /* Tela de carregar: aparece antes do código do jogo chegar. Cada parte pronta pinta um pedaço da ilha de azul. */
       #carga { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 14px; background: radial-gradient(circle at 50% 42%, #5cc4e6, #1c8ab2 62%); color: #fff8e7; transition: opacity .35s; }
       #carga.fim { opacity: 0; pointer-events: none; }
       #carga[hidden] { display: none; }
-      #carga svg { width: min(72vw, 48vh, 330px); overflow: visible; }
+      #carga svg { width: min(72vw, 44vh, 330px); overflow: visible; }
       #carga .t { fill: var(--f); stroke: #2a1636; stroke-width: 3; transition: fill .45s; }
       #carga[data-p='1'] .t1, #carga[data-p='2'] :is(.t1, .t2), #carga[data-p='3'] :is(.t1, .t2, .t3), #carga[data-p='4'] :is(.t1, .t2, .t3, .t4), #carga[data-p='5'] .t { fill: #2f5bea; }
+      #carga .nome path { stroke: #2a1636; stroke-width: 34; stroke-linejoin: round; paint-order: stroke; }
       #carga .pano { transform-origin: 122px 40px; animation: pano 1.9s ease-in-out infinite; }
       #carga .onda { transform-origin: 120px 108px; animation: onda 2.6s ease-out infinite; }
       #carga .onda + .onda { animation-delay: -1.3s; }
-      #carga b { font: 400 30px/1 Lalezar, 'Arial Black', sans-serif; padding-top: 6px; }
+      #carga b { font: 800 22px/1.2 system-ui, sans-serif; text-align: center; }
       #carga .barra { box-sizing: border-box; width: 218px; height: 28px; border: 4px solid #2a1636; border-radius: 13px; background: #f0d59a; overflow: hidden; }
       #carga .barra i { display: block; height: 100%; width: 100%; background: #ffc21a; transform-origin: 0 50%; transform: scaleX(.06); transition: transform .5s ease-out; }
       #carga[data-p='0'] .barra i { animation: chega 6s ease-out forwards; }
@@ -39,7 +42,12 @@
   <body>
     <div id="app"><div id="stage"></div></div>
     <div id="carga" data-p="0" role="status">
-      <svg viewBox="0 0 240 176" aria-hidden="true">
+      <svg viewBox="0 -84 240 260" aria-hidden="true">
+        <!-- Letreiro em traço, feito por tools/letreiro.py: a letra do jogo ainda não chegou neste momento. -->
+        <g class="nome" transform="translate(2 -22) rotate(-3) scale(0.257)">
+          <path d="M120 -58Q120 -34 111 -21Q102 -8 87 -4Q73 0 50 0H10V-114H50Q73 -114 88 -110Q103 -105 112 -93Q120 -81 120 -58ZM81 -58Q81 -69 80 -75Q78 -81 74 -85Q68 -92 54 -92Q51 -92 46 -91V-25Q49 -24 57 -24Q64 -24 70 -25Q75 -26 77 -27Q79 -30 80 -40Q81 -50 81 -58ZM131 -44Q131 -58 133 -68Q136 -78 139 -82Q144 -87 156 -91Q168 -94 179 -94Q205 -94 216 -83Q227 -72 227 -48Q227 -22 215 -10Q203 3 178 3Q154 3 142 -9Q131 -20 131 -44ZM192 -46Q192 -56 191 -61Q190 -66 187 -69Q184 -71 179 -71Q171 -71 169 -70Q168 -68 167 -61Q166 -54 166 -46Q166 -32 168 -26Q171 -21 179 -21Q187 -21 189 -26Q192 -32 192 -46ZM387 -48V0H353V-45V-56Q353 -63 351 -65Q350 -66 345 -66L342 -66Q336 -66 330 -63Q331 -59 331 -48V0H296V-45V-57Q296 -63 295 -65Q293 -66 288 -66L286 -66Q280 -66 274 -63V0H240V-92H268L271 -77Q278 -86 287 -90Q295 -94 304 -94Q311 -94 318 -92Q325 -90 327 -86Q329 -84 329 -79Q336 -87 344 -90Q352 -94 360 -94Q368 -94 374 -92Q381 -90 384 -86Q387 -81 387 -48ZM404 -119Q404 -125 409 -130Q414 -135 421 -135Q427 -135 432 -130Q437 -125 437 -119Q437 -113 432 -108Q427 -103 421 -103Q414 -103 409 -108Q404 -113 404 -119ZM403 -92H438V0H403ZM547 -48V0H513V-48V-56Q513 -63 512 -64Q510 -66 505 -66Q502 -66 500 -66Q495 -66 489 -63V0H455V-92H482L486 -77Q501 -94 521 -94Q528 -94 534 -92Q540 -90 544 -86Q545 -84 546 -75Q547 -66 547 -48ZM618 0 615 -13Q605 2 589 2Q576 2 567 -5Q559 -13 559 -26Q559 -35 564 -41Q568 -47 577 -50Q588 -53 612 -53Q612 -67 610 -67Q609 -68 604 -68Q601 -68 595 -68Q585 -67 569 -66Q567 -76 566 -89Q577 -91 588 -92Q600 -94 609 -94Q625 -94 633 -89Q641 -83 644 -75Q646 -66 646 -53L646 -24L646 0ZM612 -22V-37H610Q595 -37 594 -35Q593 -34 592 -32Q592 -30 592 -28Q592 -24 594 -22Q596 -20 601 -20Q606 -20 612 -22Z" fill="#fff8e7" />
+          <path d="M799 -31Q799 -15 785 -6Q771 2 750 2Q730 2 717 -5Q704 -12 704 -27Q704 -35 710 -43Q716 -51 727 -56Q718 -62 713 -70Q708 -78 708 -85Q708 -100 720 -108Q733 -115 752 -115Q794 -115 794 -88Q794 -75 775 -63Q787 -57 793 -50Q799 -42 799 -31ZM741 -85Q741 -80 745 -77Q749 -73 757 -70Q766 -77 766 -84Q766 -90 763 -93Q759 -96 752 -96Q746 -96 744 -93Q741 -91 741 -85ZM764 -29Q764 -34 760 -38Q756 -41 747 -46Q742 -42 739 -38Q736 -34 736 -29Q736 -23 741 -20Q745 -17 751 -17Q756 -17 760 -20Q764 -23 764 -29ZM913 -56Q913 -33 907 -20Q901 -7 890 -2Q878 3 862 3Q838 3 825 -10Q812 -23 812 -54Q812 -85 825 -100Q837 -115 862 -115Q878 -115 889 -111Q900 -107 907 -94Q913 -81 913 -56ZM879 -56Q879 -73 875 -82Q872 -90 862 -90Q855 -90 852 -88Q850 -86 849 -76Q848 -66 848 -55Q848 -38 851 -30Q855 -23 863 -23Q873 -23 876 -31Q879 -39 879 -56Z" fill="#ffc21a" />
+        </g>
         <ellipse class="onda" cx="120" cy="112" rx="116" ry="58" fill="none" stroke="#d6f6ee" stroke-width="4" />
         <ellipse class="onda" cx="120" cy="112" rx="116" ry="58" fill="none" stroke="#d6f6ee" stroke-width="4" />
         <path d="M16 116c0-30 36-54 104-54s106 24 106 54-40 52-106 52S16 146 16 116z" fill="#2a1636" />
@@ -60,7 +68,7 @@
       </svg>
       <b>Carregando</b>
       <div class="barra"><i></i></div>
-      <small>Está demorando. Confira a internet e abra de novo.</small>
+      <small>Está demorando. Confira a internet e abra de novo. Se continuar assim, atualize o Chrome e o celular.</small>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

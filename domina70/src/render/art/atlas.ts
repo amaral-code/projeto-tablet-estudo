@@ -56,6 +56,8 @@ export interface AtlasSink {
   page(i: number, canvas: HTMLCanvasElement): void;
   frame(name: string, f: Frame): void;
   drop(name: string, f: Frame): void;
+  /** A folha inteira sai da placa de vídeo. */
+  shut(i: number): void;
   /** Leva para a placa só um canto da folha: `part` tem o tamanho exato do que mudou. A folha inteira são 4 MB. */
   patch(i: number, part: HTMLCanvasElement, x: number, y: number): void;
 }
@@ -131,7 +133,7 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
       },
     },
   ];
-  for (const id of ['wood', 'stone', 'food', 'coin', 'soldier', 'wolf', 'heart', 'tower', 'skull', 'hammer', 'axe', 'house', 'wall', 'door', 'road', 'bridge', 'ram', 'feast', 'evolve', 'ad'] satisfies IconId[]) {
+  for (const id of ['wood', 'stone', 'food', 'coin', 'soldier', 'wolf', 'heart', 'tower', 'skull', 'hammer', 'axe', 'house', 'wall', 'door', 'road', 'bridge', 'ram', 'feast', 'evolve', 'elite', 'ad'] satisfies IconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
   for (const id of Object.keys(POWER_ICONS).filter((k) => k.startsWith('p-')) as PowerIconId[]) {
@@ -193,7 +195,9 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
       { name: `bed${i}`, box: [-0.98, -1.2, 0.98, 0.98], paint: (c) => bed(c, look) },
       { name: `ring${i}`, box: [-0.66, -0.36, 0.66, 0.36], paint: (c) => P.heroRing(c, look) },
       { name: `soldier${i}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look) },
-      { name: `ai-soldier${i}`, box: SOLDIER_FACE, paint: (c) => soldier(c, look, true) },
+      { name: `elite${i}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look, true) },
+      { name: `ai-soldier${i}`, box: SOLDIER_FACE, paint: (c) => soldier(c, look, false, true) },
+      { name: `ai-elite${i}`, box: SOLDIER_FACE, paint: (c) => soldier(c, look, true, true) },
       { name: `ai-hero${i}`, box: HERO_FACE, paint: (c) => heroOuch(c, look, cast()[i].hero, cast()[i].outfit) },
       { name: `post${i}`, box: [-1, -1.75, 1.4, 0.45], paint: (c) => P.post(c, look) },
       { name: `tower${i}`, box: [-1.05, -2.7, 1.1, 0.5], paint: (c) => P.tower(c, look) },
@@ -297,6 +301,17 @@ export class Atlas {
     this.frames.delete(name);
     this.sink.drop(name, f);
     this.free.push(f.room);
+  }
+  /**
+   * Joga fora todas as folhas. Entre uma partida e outra sobram peças de regiões e bichos que não voltam, e buracos que ninguém
+   * preenche: depois de algumas partidas eram sete folhas para um jogo que usa três. Quem usa uma peça pede de novo.
+   */
+  renew(): void {
+    for (const [name, f] of this.frames) this.sink.drop(name, f);
+    this.frames.clear();
+    this.free.length = 0;
+    this.pages.forEach((_, i) => this.sink.shut(i));
+    this.pages.length = 0;
   }
   /** Veste os heróis da partida: quem já estava pintado é repintado no mesmo lugar. */
   dress(cast: readonly Dressed[]): void {

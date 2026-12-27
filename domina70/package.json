@@ -12,7 +12,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
+    "test:pronto": "playwright test --config playwright.pronto.config.ts --trace off",
     "apk": "VITE_CONTA_PREVIA=1 vite build && cap sync android && cd android && ./gradlew assembleRelease",
+    "loja": "node tools/loja.mjs",
+    "loja:chave": "node tools/loja-chave.mjs",
+    "loja:testar": "node tools/loja-testar.mjs",
     "simulate": "rolldown tools/simulate.ts --platform node --format esm --file out/simulate.mjs --log-level silent && node out/simulate.mjs",
     "tamanho": "node tools/tamanho.mjs",
     "check": "npm run typecheck && npm run test && npm run build && node tools/tamanho.mjs"
@@ -22,7 +26,7 @@
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.1",
-    "@capacitor/cli": "^8.7.2",
+    "@capacitor/cli": "^9.2.1",
     "@capacitor/core": "^9.2.1",
     "@fontsource-variable/cairo": "6.0.0",
     "@fontsource/lalezar": "6.0.0",

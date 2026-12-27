@@ -4,6 +4,10 @@
   "webDir": "dist",
   "backgroundColor": "#1C8AB2",
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "minWebViewVersion": 99
+  },
+  "server": {
+    "errorPath": "velho.html"
   }
 }

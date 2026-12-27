@@ -27,6 +27,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: node tools/tamanho.mjs
 
   navegador:
     runs-on: ubuntu-latest
@@ -41,6 +42,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build:teste
       - run: npm run test:e2e
+      - run: npm run test:pronto
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -67,3 +69,20 @@ jobs:
         working-directory: domina70/admin
       - run: npm run game && npm run test:e2e
         working-directory: domina70/admin
+
+  conta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            domina70/package-lock.json
+            domina70/conta/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: domina70/conta
+      - run: npm run check
+        working-directory: domina70/conta

@@ -236,16 +236,17 @@ test('partida rápida: abre com três rivais, conta sete minutos e continua ráp
   expect(await page.evaluate(() => (window as any).domina.app.current.match.empires.length)).toBe(4);
 });
 
-test('primeira partida mostra só a madeira e avisa a novidade da próxima', async ({ page }) => {
+test('primeira partida mostra só o que já se tem e avisa a novidade da próxima', async ({ page }) => {
   await page.locator('.play').dispatchEvent('click');
   await expect(page.locator('.meet .news')).toHaveCount(0);
   await page.locator('.meet').dispatchEvent('pointerdown');
-  await expect(page.locator('.left .res:visible')).toHaveCount(1);
+  // Começa com a madeira do primeiro posto e a comida de dois soldados. Pedra e moeda aparecem quando existirem.
+  await expect(page.locator('.left .res:visible')).toHaveCount(2);
   await page.evaluate(() => {
     const { app } = (window as any).domina;
     app.current.match.empires[0].stone = 3;
   });
-  await expect(page.locator('.left .res:visible')).toHaveCount(2);
+  await expect(page.locator('.left .res:visible')).toHaveCount(3);
   await page.evaluate(() => {
     const { app } = (window as any).domina;
     app.close({ won: false, cause: 'time', by: 1 });

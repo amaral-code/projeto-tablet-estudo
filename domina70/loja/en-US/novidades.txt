@@ -1,0 +1,5 @@
+First version on the store.
+• Take 80% of the map against computer rivals
+• Full match, or a quick one of about 5 minutes
+• 17 characters, beasts to tame, disasters and secret bosses
+• Plays offline

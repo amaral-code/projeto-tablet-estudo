@@ -2,6 +2,15 @@
 
 Rascunho técnico para o advogado revisar antes das lojas. Descreve o que o programa faz hoje.
 
+## Versão da Google Play
+
+- **Não envia nada.** `npm run loja` fecha o pacote sem endereço de servidor: a contagem anônima e a conta, descritas abaixo, ficam desligadas. Não há anúncio nem compra.
+- **O texto público** está em `loja/politica-de-privacidade.html`, em português e inglês, com nome, data e contato por preencher. Um resumo dele aparece no jogo, em Opções, Privacidade.
+- **As respostas dos formulários** estão em `loja/formularios.md`.
+- **Ligou contagem, conta, ranking ou anúncio na versão da loja?** Mude antes a política, o resumo dentro do jogo e a segurança dos dados.
+
+O resto desta página vale para a versão web de teste, quando os servidores forem ligados.
+
 ## Contagem anônima
 
 - **Só com permissão.** Antes do "Pode", o jogo não envia nada. Dá para desligar na pausa, e o que estava guardado no aparelho é apagado.

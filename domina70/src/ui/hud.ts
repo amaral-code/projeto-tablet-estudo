@@ -101,6 +101,8 @@ export class Hud {
   private readonly fallen = el('div', 'fallen', `<span></span><b></b>`);
   /** Terra nova: a festa em cima do posto e a porcentagem que voa até o placar. */
   readonly gain = new Gain();
+  /** Nível da tropa de elite, numa estrela em cima do contador de soldados. */
+  private readonly elite = el('em', '');
   private readonly map = el('canvas', 'minimap');
   private mini: Miniature | null = null;
   private calm = false;
@@ -128,6 +130,7 @@ export class Hud {
     const box = (id: ResId) => el('div', `res ${id}`, `${iconSvg(id)}<b>0</b>`);
     this.res = { wood: box('wood'), stone: box('stone'), food: box('food'), coin: box('coin'), soldier: box('soldier'), wolf: box('wolf') };
     this.res.soldier.append(this.loss.root);
+    this.res.soldier.append(this.elite);
     const left = el('div', 'left');
     left.append(this.res.wood, this.res.stone, this.res.food, this.res.coin, this.res.soldier, this.res.wolf, this.relics);
     const right = el('div', 'right');
@@ -186,6 +189,8 @@ export class Hud {
       this.high = innerHeight;
     });
     this.banner.addEventListener('animationend', () => this.banner.classList.remove('on'));
+    // Leitor de tela: a dica e os avisos são lidos quando mudam, sem cortar o que já está sendo dito.
+    for (const e of [this.hint, this.toasts]) e.setAttribute('aria-live', 'polite');
     this.root.append(this.pins.root, this.race, row, this.banner, this.fallen, this.toasts, this.arsenal, this.gain.root);
   }
 
@@ -299,6 +304,11 @@ export class Hud {
     this.turn('dashWait', this.dash, cool / m.cfg.move.dash.coolSec);
     this.dash.classList.toggle('ready', cool === 0 && !h0.raft);
     this.res.soldier.classList.toggle('fed', m.tick < e.feastUntil);
+    if (this.last.elite !== String(e.elite)) {
+      this.last.elite = String(e.elite);
+      this.res.soldier.classList.toggle('trained', e.elite > 0);
+      this.elite.innerHTML = e.elite > 0 ? `${iconSvg('star')}<i>${e.elite}</i>` : '';
+    }
     this.showRelics(m, e.relics, e.charge.chanceAt);
     if (this.wheelButton.hidden === e.spin.open) this.wheelButton.hidden = !e.spin.open;
     const d = m.disaster;

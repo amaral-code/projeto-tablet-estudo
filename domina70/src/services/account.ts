@@ -1,3 +1,4 @@
+import { giveUp, newId } from './compat';
 import { cleanProgress, mergeProgress, progressOf, sameProgress, START, type Progress } from './progress';
 
 /** O que fica no aparelho. Nunca o e-mail inteiro. */
@@ -46,7 +47,7 @@ export class Account {
     private readonly url: string | undefined = import.meta.env.VITE_CONTA_URL,
     readonly googleId: string | undefined = import.meta.env.VITE_GOOGLE_CLIENT_ID,
     /** Versão de teste: mostra a tela, com as duas entradas marcadas como ainda não ligadas. */
-    private readonly preview = !!import.meta.env.VITE_CONTA_PREVIA,
+    private readonly preview = !!import.meta.env.VITE_CONTA_PREVIA && !import.meta.env.VITE_LOJA,
     private readonly store: Pick<globalThis.Storage, 'getItem' | 'setItem'> | null = safeStorage(),
     private readonly send: typeof fetch = (...a) => fetch(...a),
   ) {
@@ -178,7 +179,7 @@ export class Account {
           continue;
         }
         pull = false;
-        k.pending = { op: crypto.randomUUID(), save: p.get() };
+        k.pending = { op: newId(), save: p.get() };
         this.persist();
       }
       const sent = k.pending;
@@ -235,7 +236,7 @@ export class Account {
         body: body && JSON.stringify(body),
         referrerPolicy: 'no-referrer',
         credentials: 'omit',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: giveUp(TIMEOUT_MS),
       });
       const text = await r.text();
       return { status: r.status, data: text ? JSON.parse(text) : null };

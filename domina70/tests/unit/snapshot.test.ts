@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TICK_RATE } from '../../src/config/balance';
 import { MAPS } from '../../src/config/empires';
 import { planMatch, Session } from '../../src/game/session';
-import { pack, unpack } from '../../src/game/snapshot';
+import { pack, salvage, unpack } from '../../src/game/snapshot';
 import { migrate } from '../../src/services/storage';
 import { fingerprint } from '../../src/sim/match';
 import { grant } from '../../src/sim/relics';
@@ -39,9 +39,23 @@ describe('guardar e continuar a partida', () => {
     go(back, 60);
     expect(back.match.tick).toBe((at + 60) * TICK_RATE);
     expect(fingerprint(back.match)).toBe(fingerprint(whole.match));
-    expect(back.history.cell).toEqual(whole.history.cell);
-    // Cabe folgado no espaço que o navegador dá (5 MB).
-    expect(text.length).toBeLessThan(1_200_000);
+    for (const k of ['tick', 'cell', 'owner'] as const) expect(back.history[k]).toEqual(whole.history[k]);
+    // Cabe folgado no espaço que o navegador dá (5 MB), e gravar no meio da partida não engasga.
+    expect(text.length).toBeLessThan(450_000);
+  });
+
+  it.each([
+    ['empires', 'heartUntil'],
+    ['empires', 'spin'],
+    ['units', 'wardUntil'],
+    ['sites', 'richUntil'],
+  ])('guardada antes de existir %s.%s: não abre quebrada, e o ouro dela ainda se lê', (list, field) => {
+    const s = new Session(planMatch(4, 'normal', null, MAPS[0]));
+    go(s, 5);
+    const old = JSON.parse(pack(s));
+    for (const x of old.plain[list]) delete x[field];
+    expect(unpack(JSON.stringify(old))).toBeNull();
+    expect(salvage(JSON.stringify(old), 0)?.tick).toBe(s.match.tick);
   });
 
   it('texto estragado ou de outro formato não derruba o jogo', () => {
@@ -51,6 +65,12 @@ describe('guardar e continuar a partida', () => {
     expect(unpack(text.slice(0, -40))).toBeNull();
     expect(unpack(text.replace('"units":', '"unidades":'))).toBeNull();
     expect(unpack(text)).not.toBeNull();
+    // Mapa guardado com pedaço a menos ou a mais.
+    for (const change of [(t: string) => t.slice(0, -8), (t: string) => t + t]) {
+      const d = JSON.parse(text);
+      d.cells.owner = change(d.cells.owner);
+      expect(unpack(JSON.stringify(d))).toBeNull();
+    }
   });
 });
 

@@ -19,12 +19,14 @@ export default {
 
     // O IP só serve de chave para frear excesso, na memória. Não é gravado nem registrado.
     const ip = request.headers.get('cf-connecting-ip') ?? 'sem-ip';
-    if (env.LIMIT && !(await env.LIMIT.limit({ key: ip })).success) return answer(429);
+    if (env.FREIO === '1' && !(env.LIMIT && env.LIMIT_PULSE)) return answer(503);
+    const brake = pathname === '/p' ? env.LIMIT_PULSE : env.LIMIT;
+    if (brake && !(await brake.limit({ key: ip })).success) return answer(429);
 
     const now = Date.now();
     if (pathname === '/p') {
       const slot = Math.floor(now / PULSE_SLOT_MS);
-      ctx.waitUntil(env.DB.prepare('INSERT INTO pulses VALUES (?, 1) ON CONFLICT DO UPDATE SET n = n + 1').bind(slot).run());
+      ctx.waitUntil(env.DB.prepare('INSERT INTO pulses VALUES (?, 1) ON CONFLICT DO UPDATE SET n = n + 1 WHERE n < ?').bind(slot, Number(env.MAX_PULSES ?? 1000)).run());
       return answer(204);
     }
 

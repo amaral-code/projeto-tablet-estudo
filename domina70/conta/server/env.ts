@@ -11,6 +11,8 @@ export interface Env {
   MAIL_FROM: string;
   /** Teto de e-mails por dia: um ataque não vira conta para pagar. */
   MAX_MAILS_DAY: string;
+  /** "1": sem os freios ligados, ninguém entra. Vale em produção, para um esquecimento não abrir a porta. */
+  FREIO?: string;
   /** Segredos. */
   HASH_KEY?: string;
   MAIL_KEY?: string;

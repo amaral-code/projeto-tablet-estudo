@@ -8,7 +8,7 @@ export type Stat = 'damage' | 'speed' | 'cooldown' | 'heal' | 'cost';
 /** Em quem vale. `band` é o bando (soldados e animais) e `all` soma o herói. */
 export type Who = 'hero' | 'soldier' | 'beast' | 'band' | 'all' | 'tower';
 /** Quando vale. Sem isto, sempre. */
-export type When = 'run' | 'perk' | 'road' | 'mounted' | 'feast' | 'evolved' | 'home' | 'wounded' | 'learned' | 'rank' | 'might';
+export type When = 'run' | 'perk' | 'road' | 'mounted' | 'feast' | 'evolved' | 'elite' | 'home' | 'wounded' | 'learned' | 'rank' | 'might';
 
 export interface Mod {
   stat: Stat;
@@ -33,6 +33,7 @@ export function commonMods(c: Balance, perk: number): Mod[] {
     { stat: 'speed', who: 'all', add: c.move.road, when: 'road' },
     { stat: 'speed', who: 'hero', add: c.move.mount.bonus, when: 'mounted' },
     { stat: 'damage', who: 'beast', add: c.works.evolve.damage, when: 'evolved' },
+    { stat: 'damage', who: 'soldier', add: c.works.elite.damage, when: 'elite' },
     { stat: 'damage', who: 'band', add: c.works.feast.bonus, when: 'feast' },
     { stat: 'cooldown', who: 'hero', add: -c.orbs.faster, when: 'learned' },
     { stat: 'damage', who: 'all', add: 1, when: 'rank' },

@@ -38,7 +38,7 @@ export class RelicScreen {
     this.openedAt = performance.now();
     const list = el('div', 'relic-list');
     this.cards.forEach((id, i) => list.append(this.card(e, id, i)));
-    const head = el('header', '', `<h2>${t('relicTitle')}</h2><p>${t('relicSub')}</p>`);
+    const head = el('header', '', `<h2>${t('relicTitle')}</h2><p>${t(e.relics.length > 0 ? 'relicSub' : 'relicFirst')}</p>`);
     this.bar = el('div', 'relic-time', '<i></i>');
     this.swapButton = null;
     const parts: HTMLElement[] = [head, this.bar, list];

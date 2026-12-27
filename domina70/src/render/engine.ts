@@ -96,7 +96,11 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
   loop.step = (time: number) => {
     const fps = Math.min(engine.cap(), QUALITY[level].fps);
     if (fps <= 0) return engine.idle();
-    if (time - last < 1000 / fps - DRAWING.slackMs) return;
+    if (time - last < 1000 / fps - DRAWING.slackMs) {
+      // Quase sem desenhar, a música ainda precisa de alguém que marque o compasso.
+      if (fps <= DRAWING.restFps) engine.idle();
+      return;
+    }
     // Só quadro de partida andando conta para o ajuste: menu e pausa são lentos de propósito.
     if (auto && stage.adapt && stage.running && fps > DRAWING.menuFps && pace.frame(time - last)) use(pace.level);
     last = time;

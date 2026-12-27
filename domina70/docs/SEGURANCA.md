@@ -7,7 +7,7 @@ Revisão feita na versão 0.8.0, lendo o código do jogo, da conta (`conta/`), d
 - Nenhuma chave, senha ou certificado no código nem no histórico. `npm audit`: zero falhas conhecidas no jogo, na conta e no painel.
 - A conta não guarda e-mail, nome nem IP: só marcas embaralhadas com chave secreta. Código de 6 números com 5 tentativas, validade de 10 minutos e uso único.
 - O painel confere a assinatura do Cloudflare Access, o aplicativo e o e-mail em **cada** pedido, até de imagem. Faltou configuração: ninguém entra.
-- O coletor recusa o que não está no contrato dos eventos, com tamanho máximo, freio por endereço e teto por dia.
+- O coletor recusa o que não está no contrato dos eventos, com tamanho máximo, freio por endereço e teto por dia. O sinal de "estou jogando" tem freio e teto próprios.
 - Todo comando de banco usa valores separados do texto. O e-mail digitado entra na tela como texto, nunca como marcação.
 
 ## O que foi corrigido
@@ -19,6 +19,8 @@ Revisão feita na versão 0.8.0, lendo o código do jogo, da conta (`conta/`), d
 | Depuração do aplicativo só na versão de teste | na versão de loja, qualquer um com um cabo abriria o jogo por dentro | `capacitor.config.json` |
 | Android: sem compartilhador de arquivos, sem tráfego aberto, sem tela emprestada | portas que o jogo não usa | `AndroidManifest.xml` |
 | Pedir código por e-mail tem freio próprio (3 por minuto por endereço) | uma pessoa só gastaria o teto de e-mails do dia de todo mundo | `conta/server/conta.ts`, `wrangler.jsonc` |
+| Um terço dos e-mails do dia fica guardado para quem já tem conta | endereços inventados gastavam o teto e ninguém mais entrava | `conta/server/conta.ts` |
+| Em produção, servidor sem os freios ligados não atende | esquecer de ligar deixava a porta aberta sem ninguém ver | `conta.ts`, `admin/server/collector.ts` |
 | No máximo 10 aparelhos por conta | entrada esquecida em aparelho antigo valia para sempre | `conta/server/conta.ts` |
 | Salvamento mexido à mão volta para dentro do limite | um número absurdo fazia a conta recusar todo envio dali em diante | `src/services/storage.ts` |
 | Chaves de assinatura e do Google barradas no repositório | proteção contra descuido | `.gitignore` |
@@ -30,7 +32,7 @@ Revisão feita na versão 0.8.0, lendo o código do jogo, da conta (`conta/`), d
 
 1. **O repositório é público.** Qualquer um lê e copia o código do jogo inteiro, e os dois primeiros envios mostram o e-mail de quem enviou. Tornar privado tira do ar a página que o mesmo repositório publica (o projeto do tablet), então o caminho limpo é um repositório privado só para o jogo.
 2. Ligar a verificação em duas etapas no GitHub, no Google e no Cloudflare.
-3. Guardar a chave de assinatura do aplicativo em dois lugares. Perdida, o jogo não recebe mais atualização na loja.
+3. Guardar a chave de envio do aplicativo em dois lugares. Perdida, a Google troca a pedido, desde que a Assinatura de apps do Google Play esteja ligada (`docs/LOJA.md`).
 
 ## O que é preciso saber
 

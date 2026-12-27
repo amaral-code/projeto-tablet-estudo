@@ -30,7 +30,7 @@ export class WeaponScreen {
       `<div class="arm-pic" style="--c:${spec.color}"><i></i></div>
       <div class="arm-say"><small>${t('weaponTitle')}</small><h2>${weaponName(hero)}</h2>
       <ul>${weaponPerks(hero).map((p) => `<li>${p}</li>`).join('')}</ul></div>
-      <div class="arm-pair"><button class="cta watch">${iconSvg('ad')}<span>${t('weaponWatch')}</span></button><button class="lang no">${t('weaponNo')}</button></div>
+      <div class="arm-pair"><button class="cta watch">${this.ads.none ? iconSvg('weapon') : iconSvg('ad')}<span>${t(this.ads.none ? 'weaponTake' : 'weaponWatch')}</span></button><button class="lang no">${t('weaponNo')}</button></div>
       <p>${t('weaponNote')}${this.ads.demo ? ` <b>${t('adDemo')}</b>` : ''}</p>`,
     );
     card.querySelector('.arm-pic')!.append(picture(hero, 170));

@@ -13,7 +13,7 @@ export type IconId =
   | 'wood' | 'stone' | 'food' | 'coin' | 'soldier' | 'wolf' | 'hammer' | 'heart' | 'crown' | 'tower' | 'skull' | 'clock'
   | 'axe' | 'sword' | 'bow' | 'house' | 'wall' | 'door' | 'goal'
   | 'mail' | 'gear' | 'person'
-  | 'dash' | 'saddle' | 'bed' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve'
+  | 'dash' | 'saddle' | 'bed' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve' | 'elite'
   | PowerIconId
   | RelicIconId
   | StormIconId
@@ -86,6 +86,12 @@ export const ICONS: Record<IconId, Part[]> = {
     ['#F0A060', 'M6.6 11.4C7 8.6 9.6 7.2 11.8 7.4 9.8 8.6 8.2 10.4 8 12.8Z', 0],
   ],
   // Pata com seta para cima.
+  // A mesma seta de evoluir, agora em cima do escudo da tropa.
+  elite: [
+    ['#1FA35B', 'M12 1.2 19.4 8.4 15.4 8.4 15.4 12 8.6 12 8.6 8.4 4.6 8.4Z'],
+    ['#FFC21A', 'M4.4 13.6C7.4 13.6 10 13 12 11.8 14 13 16.6 13.6 19.6 13.6 19.800 18.4 16.6 21.4 12 23 7.400 21.4 4.200 18.4 4.400 13.6Z'],
+    ['#2F5BEA', 'M7.200 15.6C9 15.500 10.600 15.100 12 14.400 13.400 15.100 15 15.500 16.800 15.600 16.600 18 14.800 19.600 12 20.600 9.200 19.600 7.400 18 7.200 15.600Z', 0],
+  ],
   evolve: [
     ['#1FA35B', 'M12 1.4 19.4 9 15.4 9 15.4 13 8.6 13 8.6 9 4.6 9Z'],
     ['#A97BE0', 'M12 14.4C15.6 14.4 17.8 17.4 17.6 20 17.4 22.6 14.6 22.4 12 22.2 9.4 22.4 6.6 22.6 6.4 20 6.2 17.4 8.4 14.4 12 14.4Z'],

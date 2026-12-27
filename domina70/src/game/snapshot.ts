@@ -4,13 +4,26 @@ import type { Match } from '../sim/types';
 import { Session, type Plan } from './session';
 
 /** Muda quando o formato muda. Partida guardada em outro formato é descartada. */
-const FORMAT = 7;
+const FORMAT = 8;
 
 type Grid = Int8Array | Int16Array | Uint8Array | Uint16Array | Int32Array;
 /** Listas por célula que mudam durante a partida. O resto do mapa nasce de novo da semente. */
 const CELLS = ['owner', 'claim', 'nodeAt', 'nearBlocked', 'wallAt', 'road', 'tide'] as const;
 const PATHS = ['blocked', 'float', 'building'] as const;
 const PLAIN = ['tick', 'walls', 'bridges', 'rams', 'sites', 'nodes', 'units', 'empires', 'nextUnitId', 'wildRespawns', 'fires', 'orbs', 'orbNext', 'merchant', 'disaster', 'storm', 'boss', 'bossAt', 'wave'] as const;
+
+/** Listas de peças iguais entre si: a primeira conta a forma de todas. */
+const PIECES = ['empires', 'units', 'sites', 'nodes'] as const;
+
+/**
+ * O que foi guardado tem tudo que esta versão espera? Campo novo nas regras, sem mudar `FORMAT`, abriria a partida com conta
+ * quebrada (`undefined` vira `NaN`) e ninguém ficaria sabendo. Aqui ela é recusada, e o ouro dela é pago.
+ */
+function covers(now: unknown, kept: unknown): boolean {
+  if (now === undefined || now === null || typeof now !== 'object' || Array.isArray(now)) return kept !== undefined || now === undefined;
+  if (!kept || typeof kept !== 'object') return false;
+  return Object.entries(now).every(([k, v]) => v === undefined || covers(v, (kept as Record<string, unknown>)[k]));
+}
 
 interface Packed {
   format: number;
@@ -34,8 +47,8 @@ export interface Peek {
 export function pack(s: Session): string {
   const m = s.match;
   const cells: Record<string, string> = {};
-  for (const k of CELLS) cells[k] = toText(m[k]);
-  for (const k of PATHS) cells[k] = toText(m.paths[k]);
+  for (const k of CELLS) cells[k] = toText(squeeze(m[k]));
+  for (const k of PATHS) cells[k] = toText(squeeze(m.paths[k]));
   const plain: Record<string, unknown> = {};
   for (const k of PLAIN) plain[k] = m[k];
   const h = s.history;
@@ -47,7 +60,7 @@ export function pack(s: Session): string {
     cells,
     plain,
     bots: s.bots.map((b) => b?.dump() ?? null),
-    history: { start: toText(h.start), tick: toText(Int32Array.from(h.tick)), cell: toText(Uint16Array.from(h.cell)), owner: toText(Int8Array.from(h.owner)), last: h.lastTick },
+    history: { start: toText(h.start), tick: toText(gaps(h.tick)), cell: toText(Uint16Array.from(h.cell)), owner: toText(Int8Array.from(h.owner)), last: h.lastTick },
   };
   return JSON.stringify(data);
 }
@@ -60,6 +73,7 @@ export function unpack(text: string): Session | null {
     const s = new Session(d.plan);
     const m = s.match;
     if (d.map !== mapPrint(m)) return null;
+    for (const k of PIECES) if (!covers(m[k][0], (d.plain[k] as object[])[0])) return null;
     for (const k of CELLS) fill(m[k], d.cells[k]);
     for (const k of PATHS) fill(m.paths[k], d.cells[k]);
     for (const k of PLAIN) {
@@ -74,7 +88,7 @@ export function unpack(text: string): Session | null {
     d.bots.forEach((b, i) => b && s.bots[i]?.recall(b));
     const h = s.history;
     h.start = new Int8Array(bytes(d.history.start).buffer);
-    h.tick = [...new Int32Array(bytes(d.history.tick).buffer)];
+    h.tick = ungap(bytes(d.history.tick));
     h.cell = [...new Uint16Array(bytes(d.history.cell).buffer)];
     h.owner = [...new Int8Array(bytes(d.history.owner).buffer)];
     h.lastTick = d.history.last;
@@ -110,6 +124,49 @@ export function peek(m: Match, me: number): Peek {
   return { sec: Math.floor(m.tick / TICK_RATE), pct: Math.floor((m.empires[me].cells / m.map.conquerable) * 100) };
 }
 
+/**
+ * O mapa é quase todo de trechos iguais: guarda "tantas vezes este valor" em vez de célula por célula. São 216 mil letras a
+ * menos em cada gravação, e a partida é gravada com o jogo andando.
+ */
+function squeeze(a: Grid): Uint8Array {
+  const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+  const wide = a.BYTES_PER_ELEMENT;
+  const out: number[] = [];
+  for (let i = 0; i < a.length; ) {
+    let n = 1;
+    while (n < 255 && i + n < a.length && a[i + n] === a[i]) n++;
+    out.push(n);
+    for (let k = 0; k < wide; k++) out.push(b[i * wide + k]);
+    i += n;
+  }
+  return Uint8Array.from(out);
+}
+/** Lista que só cresce: guarda de quanto em quanto ela anda. Quase sempre cabe numa letra, em vez de quatro. */
+function gaps(list: readonly number[]): Uint8Array {
+  const out: number[] = [];
+  let last = 0;
+  for (const v of list) {
+    let d = v - last;
+    last = v;
+    for (; d > 127; d >>= 7) out.push((d & 127) | 128);
+    out.push(d);
+  }
+  return Uint8Array.from(out);
+}
+function ungap(b: Uint8Array): number[] {
+  const out: number[] = [];
+  let last = 0;
+  let d = 0;
+  let shift = 0;
+  for (const v of b) {
+    d |= (v & 127) << shift;
+    shift += 7;
+    if (v > 127) continue;
+    out.push((last += d));
+    d = shift = 0;
+  }
+  return out;
+}
 function toText(a: Grid): string {
   const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
   let s = '';
@@ -126,6 +183,14 @@ function bytes(text: string): Uint8Array<ArrayBuffer> {
 }
 function fill(into: Int8Array | Int16Array | Uint8Array, text: string): void {
   const b = bytes(text);
-  if (b.byteLength !== into.byteLength) throw new Error('tamanho diferente');
-  new Uint8Array(into.buffer, into.byteOffset, into.byteLength).set(b);
+  const wide = into.BYTES_PER_ELEMENT;
+  const out = new Uint8Array(into.byteLength);
+  let at = 0;
+  for (let i = 0; i < b.length; i += 1 + wide) {
+    const end = at + b[i] * wide;
+    if (end > out.length || i + wide >= b.length) throw new Error('tamanho diferente');
+    for (; at < end; at++) out[at] = b[i + 1 + (at % wide)];
+  }
+  if (at !== out.length) throw new Error('tamanho diferente');
+  new Uint8Array(into.buffer, into.byteOffset, into.byteLength).set(out);
 }

@@ -399,6 +399,8 @@ svg, .ico { display: block; }
 /* O cenário pintado: céu e raios em CSS, nuvens que passam devagar e a terra num desenho só. */
 .vista { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(#2f97da, #7fd0f0 24%, #ffe9b8 46%); }
 .vista > * { position: absolute; display: block; }
+/* Sem vão entre o título e os botões (tela dividida, dobrável quase quadrado): fica só a paisagem. */
+.vista.tight .cast > :not(.boat, .gull, .smoke, .glint) { display: none; }
 .vista > i { left: 50%; top: 22%; width: 190vmax; height: 190vmax; margin: -95vmax 0 0 -95vmax; background: repeating-conic-gradient(rgba(255, 255, 255, .17) 0 8deg, transparent 8deg 18deg); -webkit-mask: radial-gradient(closest-side, #000 12%, transparent 62%); mask: radial-gradient(closest-side, #000 12%, transparent 62%); }
 .land { inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .3s; }
 .done .land { opacity: 1; }

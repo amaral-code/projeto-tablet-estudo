@@ -257,3 +257,15 @@ test('primeira partida mostra só a madeira e avisa a novidade da próxima', asy
   await expect(page.locator('.meet .news')).toContainText('Novidade nesta partida');
   expect(await page.evaluate(() => (window as any).domina.app.current.match.setup)).toMatchObject({ merchant: true, wheel: true, boss: false });
 });
+
+test('janelas estranhas (tela dividida, dobrável, relógio) abrem a tela de início sem erro', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  for (const [w, h] of [[520, 420], [600, 600], [480, 400], [717, 512], [360, 380], [280, 653]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.reload();
+    await expect(page.locator('.vista.done'), `${w}x${h}`).toBeAttached();
+    await expect(page.locator('.bottom .play'), `${w}x${h}`).toBeInViewport();
+  }
+  expect(errors).toEqual([]);
+});

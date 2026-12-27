@@ -86,6 +86,7 @@ export class Vista {
     this.clear();
     people(this.cast, spot, k, me);
     for (const cloud of this.clouds) puffs(cloud, k);
+    this.root.classList.toggle('tight', gap.to - gap.from < TIGHT);
     this.root.classList.add('done');
   }
 }
@@ -135,6 +136,9 @@ interface Gap {
   to: number;
 }
 
+/** Vão, em pontos, abaixo do qual o herói não cabe entre o título e os botões. */
+const TIGHT = 90;
+
 /** Onde o herói pisa, o tamanho de uma unidade de desenho e a linha do mar. */
 interface Spot {
   tall: boolean;
@@ -145,7 +149,8 @@ interface Spot {
 }
 
 function spotOf(w: number, h: number, { tall, from, to }: Gap): Spot {
-  const room = to - from;
+  // Janela pequena quase quadrada (tela dividida, celular dobrável): sem vão, o desenho fica do tamanho mínimo em vez de quebrar.
+  const room = Math.max(TIGHT, to - from);
   const u = tall ? Math.min(w * 0.31, room / 2.12) : Math.min(h * 0.27, w * 0.125, room / 2.3);
   const x = tall ? w * 0.5 : from + room * 0.47;
   const y = tall ? to - u * 0.14 : h * 0.9;

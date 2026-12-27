@@ -1,6 +1,6 @@
 # APK de teste
 
-Serve para testar em celular de verdade. Não é publicação: não passa por loja, não precisa de conta e a assinatura é a de teste, que o próprio Android gera.
+Serve para testar em celular de verdade. Não é publicação: não passa por loja, não precisa de conta e a assinatura é a de teste, que o próprio Android gera. O pacote para a Google Play é outro: `npm run loja`, em `docs/LOJA.md`.
 
 **O que já foi conferido:** a assinatura, as permissões (internet e vibração) e o jogo de dentro do arquivo, que abre e joga no navegador sem erro e sem pedir nada para fora. **O que não foi:** abrir em um Android. O virtual aceitou a instalação, mas nunca terminou de ligar sem aceleração. O primeiro celular é o teste de verdade.
 
@@ -14,6 +14,8 @@ Serve para testar em celular de verdade. Não é publicação: não passa por lo
 6. Terminou de instalar? Volte na mesma configuração e desligue a permissão da fonte.
 
 Para tirar: segure o ícone e toque em **Desinstalar**. Isso apaga o progresso daquele celular.
+
+**O Android vai exigir desenvolvedor identificado.** Desde 30/09/2026 isso já vale no Brasil para as lojas que aderiram; instalar o arquivo direto, como aqui, ainda funciona. Em 2027 a regra deve valer para mais casos. Publicar pela Google Play já resolve, porque ela registra o aplicativo. [Página oficial](https://developer.android.com/developer-verification), lida em 27/12/2026.
 
 iPhone não instala APK. Nele, por enquanto, o teste é pelo link no navegador.
 
@@ -41,4 +43,6 @@ Anote o modelo do celular e quanta memória ele tem (Configurações, Sobre o te
 
 ## Gerar de novo
 
-`npm run apk`, com o SDK do Android 36 instalado e `ANDROID_HOME` apontando para ele. O arquivo sai em `android/app/build/outputs/apk/release/app-release.apk`: enxuto e fechado como o da loja, mas ainda com a assinatura de teste.
+`npm run apk`, com o SDK do Android 36 instalado e `ANDROID_HOME` apontando para ele. O arquivo sai em `android/app/build/outputs/apk/release/app-release.apk`: enxuto e fechado como o da loja, mas ainda com a assinatura de teste. O nome é "Domina 80 (teste)" e o identificador, `app.domina80.teste`, é diferente do da loja: os dois podem ficar no mesmo celular.
+
+Os ícones saem de `node tools/loja-arte.mjs icones`.

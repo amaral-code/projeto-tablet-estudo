@@ -13,6 +13,7 @@ import { iconSvg, type IconId } from '../render/art/icons';
 import { heroesPicture, stormsPicture, wareTag } from '../render/art/wares';
 import type { RewardedAds } from '../services/ads';
 import type { Metrics } from '../services/metrics';
+import { collectionLine } from './goals';
 import { el } from './hud';
 
 export type Tab = 'heroes' | 'items' | 'offers';
@@ -155,6 +156,7 @@ export class ShopScreen {
     }
 
     const grid = el('section', 'shop-grid');
+    out.push(collectionLine(w));
     for (const { name, color, list } of GROUPS) {
       const part = el('div', `group${list.length > 2 ? ' wide' : ''}`, `<h4 style="--r:${color}">${name()}</h4>`);
       for (const id of list) part.append(this.card(id));

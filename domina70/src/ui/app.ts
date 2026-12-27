@@ -16,7 +16,7 @@ import { powerOf } from '../config/powers';
 import { timeLeft } from '../sim/disasters';
 import { freeSpin, slices, type Need } from '../sim/wheel';
 import { howFell } from '../game/fall';
-import { nearest, nextPrize } from '../game/goals';
+import { nextPrize } from '../game/goals';
 import { missionRows, settleMissions } from '../game/missions';
 import { Wardrobe } from '../game/wardrobe';
 import { Vista } from '../render/art/vista';
@@ -27,8 +27,8 @@ import { STORE } from '../config/store';
 import { FIRST, NEWS, type ModeId } from '../config/modes';
 import { DRAWING } from '../config/quality';
 import { MeetScreen } from './meet';
-import { missionList, missionText } from './missions';
-import { nearText } from '../i18n/goals';
+import { missionList } from './missions';
+import { collectionChip, nearLine } from './goals';
 import { BALANCE } from '../config/balance';
 import { iconSvg, SYMBOLS } from '../render/art/icons';
 import { wareTag } from '../render/art/wares';
@@ -503,8 +503,7 @@ export class App {
     const logo = `<h1 class="logo"><span>${GAME_NAME.word}</span><strong>${GAME_NAME.number}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
     const back = this.saved ? peek(this.saved.match, ME) : null;
     // Quem volta já sabe a meta do mapa: no lugar dela vai o que está mais perto de ganhar, se houver.
-    const near = back ? null : nearest(this.save, this.wardrobe);
-    const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : near ? `<b class="near">${nearText(near, near.kind === 'mission' ? missionText(near.row) : '')}</b>` : t('goalLine', { goal: BALANCE.match.winShare * 100 });
+    const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : nearLine(this.save, this.wardrobe) || t('goalLine', { goal: BALANCE.match.winShare * 100 });
     const quick = `<button class="cta quick" aria-label="${t('quickSay')}">${t('quick')}<small>${t('quickInfo')}</small></button>`;
     const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><div class="go"><button class="lang fresh">${t('newMatch')}</button><button class="lang quick" aria-label="${t('quickSay')}">${t('quick')}</button></div>` : `<div class="go"><button class="cta play">${t('play')}</button>${quick}</div>`;
     const other = getLang() === 'pt' ? 'EN' : 'PT';
@@ -553,7 +552,7 @@ export class App {
     if (look) cards.push(`<button data-tab="heroes" data-hero="${hero}" data-outfit="${look}" style="--r:${RARITY[RARITIES[look]].color}" aria-label="${outfitName(hero, look)}: ${w.price(hero, look)}">${portraitTag(hero, look)}${goods(w.price(hero, look))}</button>`);
     cards.push(`<button data-tab="items" style="--r:${ITEMS[item].color}" aria-label="${itemName(item)}: ${ITEMS[item].price}">${wareTag(item)}${goods(ITEMS[item].price)}</button>`);
     if (w.packLeft.length) cards.push(`<button data-tab="offers" style="--r:${RARITY.lendario.color}" aria-label="${t('packTitle')}: ${w.packPrice}">${iconSvg('crown')}${goods(w.packPrice)}</button>`);
-    return `<section class="shelf"><button class="open-shop"><b>${t('shopOpen')}</b><em>${iconSvg('coin')}${w.gold}</em></button><div>${cards.join('')}</div></section>`;
+    return `<section class="shelf"><button class="open-shop"><b>${t('shopOpen')}</b>${this.save.matches ? collectionChip(w) : ''}<em>${iconSvg('coin')}${w.gold}</em></button><div>${cards.join('')}</div></section>`;
   }
 
   /** Pergunta antes de contar. Não tampa o botão de jogar, e "Não" tem o mesmo tamanho de "Pode". */

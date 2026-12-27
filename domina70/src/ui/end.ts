@@ -6,7 +6,7 @@ import { prizeText } from '../i18n/goals';
 import { disasterName, speciesName } from '../i18n/names';
 import { feelingDoll } from '../render/art/feeling';
 import { portraitTag } from '../render/art/atlas';
-import { iconSvg } from '../render/art/icons';
+import { iconSvg, type IconId } from '../render/art/icons';
 import { resultPoster } from '../render/art/poster';
 import { TICK_RATE } from '../config/balance';
 import { GAME_NAME } from '../config/game';
@@ -62,7 +62,9 @@ export function shareButton(m: Match, me: number, won: boolean, pct: number, don
     const e = m.empires[me];
     const sec = Math.floor(m.tick / TICK_RATE);
     const main = t(won ? 'shareWon' : 'shareLost', { n: pct });
-    const notes = [['clock', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`], ['house', String(e.stats.thronesTaken)], ['wolf', String(e.stats.tamed)]] as const;
+    const notes: [IconId, string][] = [['clock', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`]];
+    if (e.stats.thronesTaken) notes.push(['house', String(e.stats.thronesTaken)]);
+    if (e.stats.tamed) notes.push(['wolf', String(e.stats.tamed)]);
     const name = `${GAME_NAME.word}${GAME_NAME.number}`;
     let ok = false;
     try {

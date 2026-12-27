@@ -3,8 +3,9 @@
 .result .card .best { gap: 10px; }
 .result .card .best strong { display: block; color: var(--you); }
 .result .card .best small { display: block; max-width: none; font-size: 15px; }
+.result .card .best small::first-letter { text-transform: uppercase; }
 .result .card .best .old { opacity: .75; font-size: 13.5px; }
-.score { min-width: 0; }
+.score { white-space: nowrap; }
 
 .feel { position: relative; flex: none; height: 108px; }
 .feel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -22,7 +23,7 @@
 @keyframes low-head { from { transform: none; } }
 @keyframes low-body { 50% { transform: scaleY(1.018); } }
 
-.share { display: grid; justify-items: center; gap: 1px; min-width: 52px; min-height: 52px; padding: 4px 6px 3px; border: 3px solid var(--ink); border-radius: 15px; background: #fff; box-shadow: 0 3px 0 var(--ink); }
+.share { flex: none; display: grid; justify-items: center; gap: 1px; min-width: 52px; min-height: 52px; padding: 4px 6px 3px; border: 3px solid var(--ink); border-radius: 15px; background: #fff; box-shadow: 0 3px 0 var(--ink); }
 .share .ico { width: 27px; height: 27px; }
 .share b { font-size: 12.5px; font-weight: 800; line-height: 1.1; }
 .share:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
@@ -57,10 +58,16 @@
 }
 /* Deitada: mapa, lugares e o que se ganhou, um ao lado do outro; os números da partida viram uma linha só embaixo. */
 @media (orientation: landscape) {
-  .result .card.card { gap: 3px 18px; padding: 7px 16px 9px; }
-  .result h1 { font-size: 24px; }
-  .result h1 small { display: inline; margin: 0 0 0 10px; }
-  .result .card .best { grid-row: 2; }
+  .result .card.card { max-width: 780px; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 3px 18px; padding: 7px 16px 9px; }
+  .result .card .mid, .result .card .side { display: contents; }
+  .result .card h1 { grid-column: 2 / -1; grid-row: 1; }
+  .result .card .replay { grid-column: 1; grid-row: 1 / span 5; width: auto; max-height: none; }
+  .result .card .earned { grid-column: 3; grid-row: 2; }
+  .result .card .links { grid-column: 3; grid-row: 5; }
+  .result .card h1 { font-size: 24px; }
+  .result .card h1 { line-height: .92; }
+  .result .card h1 small { margin-top: 0; font-size: 13px; line-height: 1.15; }
+  .result .card .best { grid-column: 2; grid-row: 2; width: 100%; }
   .result .card .best strong { font-size: 44px; padding-top: 8px; }
   .result .card .best strong span { font-size: 24px; }
   .result .card .best small { font-size: 13px; }
@@ -68,28 +75,46 @@
   .feel { height: 62px; }
   .share { margin-left: auto; }
   .result .card .prize { grid-column: 3; grid-row: 3; }
-  .result .card .cta { padding: 10px 14px 5px; }
-  .result .card .rank { grid-row: 3 / span 3; }
+  .result .card .cta { grid-column: 3; grid-row: 4; font-size: 26px; padding: 10px 14px 5px; }
+  .result .card .rank { grid-column: 2; grid-row: 3 / span 3; width: 100%; }
+  .result .card .rank { gap: 1px; }
   .result .card .rank li { font-size: 12.5px; }
   .result .card .stats { grid-column: 1 / -1; grid-row: 6; display: flex; justify-content: space-evenly; padding-top: 2px; }
   .result .card .stats p { display: flex; align-items: baseline; gap: 5px; }
   .result .card .stats b { font-size: 19px; }
-  .result .card .missions { grid-row: 7; }
-  .result .card .secret-won { grid-column: 1 / -1; grid-row: 8; justify-self: center; }
-  .result .card .news { grid-row: 9; }
+  .result .card .missions { grid-column: 1 / -1; grid-row: 7; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; }
+  .result .card .secret-won { grid-column: 1 / -1; grid-row: 6; justify-self: center; }
+  .result .card .secret-won span { height: 40px; overflow: hidden; }
+  .result .card:has(.secret-won) .stats { grid-row: 8; }
+  .result .card .news { grid-column: 1 / -1; grid-row: 9; padding: 4px 12px; font-size: 14px; }
+  .result .card .news b { display: inline; margin-right: 6px; }
   .result .card:has(.best):has(.score) .replay { height: min(430px, calc(100vh - 150px)); }
   .result .card:has(.missions):has(.score) .replay { height: min(430px, calc(100vh - 186px)); }
   .result .card:has(.missions):has(.score):has(.news) .replay { height: min(430px, calc(100vh - 212px)); }
 }
+/* Celular mínimo deitado. */
+@media (orientation: landscape) and (max-width: 720px) {
+  .share b { display: none; }
+  .result .card.card { padding-inline: 12px; gap: 2px 14px; }
+  .result .card .rank { gap: 0; }
+  .result .card .rank li { font-size: 11px; line-height: 1.05; }
+  .result .card .rank li span { font-size: 16px; }
+  .feel { height: 56px; }
+  .result .card .missions li { padding: 4px 9px 5px; }
+  .result .card .missions li b, .result .card .missions li b em { font-size: 13px; }
+  .result .card .prize b { font-size: 13.5px; }
+}
 /* Tela de computador: sobra altura, e o que é número volta a ser grande. */
-@media (orientation: landscape) and (min-height: 600px) {
-  .result .card.card { max-width: 900px; gap: 9px 26px; padding: 16px 24px 20px; }
-  .result h1 { font-size: 32px; }
+@media (orientation: landscape) and (min-height: 521px) {
+  .result .card.card { max-width: 1000px; grid-template-columns: auto minmax(0, 1.12fr) minmax(0, 1fr); gap: 9px 26px; padding: 16px 24px 20px; }
+  .result .card h1 { font-size: 32px; }
   .result .card .best strong { font-size: 66px; padding-top: 12px; }
   .result .card .best strong span { font-size: 34px; }
   .result .card .best small { font-size: 15px; }
   .feel { height: 104px; }
+  .result .card .rank { gap: 3px; }
   .result .card .rank li { font-size: 14px; padding-block: 3px; }
+  .result .card h1 small { margin-top: 4px; font-size: 16px; }
   .result .card .cta { font-size: 34px; padding: 18px 20px 11px; }
 }
 @media (prefers-reduced-motion: reduce) {

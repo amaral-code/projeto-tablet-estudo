@@ -15,7 +15,7 @@ const GOLD = '#FFC21A';
 export interface PosterText {
   /** Frase grande, com a porcentagem dentro. */
   main: string;
-  /** Linha menor: tempo de partida e o que mais houver. */
+  /** Linha menor: tempo de partida e o que houve de bom. */
   notes: readonly (readonly [IconId, string])[];
   /** Convite no rodapé. */
   dare: string;
@@ -28,7 +28,7 @@ export function resultPoster(m: Match, me: number, won: boolean, text: PosterTex
   canvas.height = H;
   const c = canvas.getContext('2d')!;
   backdrop(c, won);
-  logo(c, W / 2, 150);
+  logo(c, W / 2, 176);
   map(c, m, me);
   // O herói na frente do mapa, com um chão para pisar.
   c.save();
@@ -91,7 +91,7 @@ function logo(c: C, x: number, y: number): void {
     c.restore();
     big(c, text, at, 0, 150, fill, 30);
   }
-  c.translate(left + word + 34 + number + 12, -108);
+  c.translate(left + word + 34 + number + 14, -92);
   c.rotate(0.2);
   c.scale(2.7, 2.7);
   c.translate(-12, -12);
@@ -118,7 +118,7 @@ function map(c: C, m: Match, me: number): void {
   const wide = Math.min(620, (high * small.width) / small.height);
   const tall = (wide * small.height) / small.width;
   const x = 70;
-  const y = 240 + (high - tall) / 2;
+  const y = 250 + (high - tall) / 2;
   c.save();
   c.translate(x + wide / 2, y + tall / 2);
   c.rotate(-0.025);

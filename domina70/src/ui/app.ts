@@ -42,7 +42,7 @@ import { canArm, weaponAt } from '../sim/orbs';
 import { share } from '../sim/territory';
 import { worksNear, type WorkKind } from '../sim/works';
 import { wear } from '../sim/wear';
-import type { Match, SimEvent, Tool, Unit } from '../sim/types';
+import { NEUTRAL, type Match, type SimEvent, type Tool, type Unit } from '../sim/types';
 import { heroOf } from '../sim/units';
 import { asleep } from '../sim/bed';
 import type { TextId } from '../i18n';
@@ -70,6 +70,7 @@ const BAD_FRAMES = 5;
 const STORM_TEXT: Record<DisasterId, TextId> = { tsunami: 'stormTsunami', meteoros: 'stormMeteoros', tornado: 'stormTornado', nevasca: 'stormNevasca' };
 const SIDES: readonly TextId[] = ['sideTop', 'sideBottom', 'sideLeft', 'sideRight'];
 const LESSON_SEC = 20;
+const LESSONS: readonly TextId[] = ['hintDash', 'hintRide', 'hintPower', 'hintOrb', 'hintWeapon', 'hintBed', 'hintDoor', 'hintHouse'];
 /** Partidas em que o rastro no chão mostra o caminho até o próximo passo. */
 const TRAIL_MATCHES = 3;
 /** Quanto tempo parado no ponto abre a carta da arma, em segundos, e quanto precisa se afastar para ela voltar a abrir. */
@@ -130,7 +131,8 @@ export class App {
   private pickAt = 0;
   private tellAt = 0;
   /** Segundos que a dica de botão já ficou na tela. */
-  private lesson = 0;
+  /** Quanto tempo cada dica já ficou na tela nesta partida: quem não quis segui-la não fica preso nela. */
+  private readonly lesson = new Map<TextId, number>();
   /** Partida guardada, já aberta e conferida. */
   private saved: Session | null = null;
   readonly sound = new Sound();
@@ -672,6 +674,7 @@ export class App {
     this.endIn = -1;
     this.outcome = null;
     this.warned = 0;
+    this.lesson.clear();
     this.lastMinute = going && m.tick > (m.cfg.match.durationSec - 60) * TICK_RATE;
     this.siege = going && m.tick > m.cfg.match.siegeFromSec * TICK_RATE;
     this.keepIn = KEEP_EVERY;
@@ -841,7 +844,8 @@ export class App {
     const dx = x - h.x;
     const dy = y - h.y;
     const side: TextId = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'toLeft' : 'toRight') : dy < 0 ? 'toTop' : 'toBottom';
-    return t('placeOf', { side: t(side), n: steps(x, y, h) });
+    const n = Math.max(1, steps(x, y, h));
+    return n === 1 ? t('placeOne', { side: t(side) }) : t('placeOf', { side: t(side), n });
   }
   /** Façanha cumprida: o personagem secreto entra no inventário na hora. */
   private unlock(kind: Feat): HeroId[] {
@@ -887,13 +891,13 @@ export class App {
   }
 
   private showPause(): void {
-    const card = el('div', 'card', `<h2>${t('paused')}</h2><button class="cta resume">${t('resume')}</button>`);
-    const quit = el('button', 'plain quit', t('quit'));
+    // Continuar e sair primeiro: em celular pequeno ou deitado, sair ficava embaixo de todas as opções.
+    const card = el('div', 'card', `<h2>${t('paused')}</h2><div class="arm-pair"><button class="cta resume">${t('resume')}</button><button class="lang quit" aria-label="${t('quit')}">${t('quitShort')}</button></div>`);
+    const quit = card.querySelector<HTMLButtonElement>('.quit')!;
     const mine = this.session.match.empires[ME].relics;
     const { powers } = this.session.match.empires[ME];
     const note = (icon: string, name: string, text: string) => `<li>${icon}<span><b>${name}</b> ${text}</span></li>`;
-    card.append(el('ul', 'relic-notes', powers.map((p) => note(iconSvg(`p-${powerOf(p).icon}`), powerName(p), powerText(p))).join('') + mine.map((r) => note(iconSvg(`r-${r}`), relicName(r), relicText(r))).join('')));
-    card.append(this.settings(), quit);
+    card.append(this.settings(), el('ul', 'relic-notes', powers.map((p) => note(iconSvg(`p-${powerOf(p).icon}`), powerName(p), powerText(p))).join('') + mine.map((r) => note(iconSvg(`r-${r}`), relicName(r), relicText(r))).join('')));
     this.pauseBox.replaceChildren(card);
     this.pauseBox.classList.add('on');
     (card.querySelector('.resume') as HTMLButtonElement).onclick = () => this.resume();
@@ -977,6 +981,7 @@ export class App {
 
     if (m.wave) {
       this.stage.guide = null;
+      this.hud.setHint(null);
       if (this.endIn < 0) return;
     }
     if (this.endIn >= 0) {
@@ -1020,8 +1025,9 @@ export class App {
         this.metrics.send('tutorial_step', { step: this.hint.text });
       }
     }
-    this.stage.guide = this.hint?.at ?? null;
-    this.stage.teach = this.save.matches < TRAIL_MATCHES;
+    const flee = this.hint?.danger === true;
+    this.stage.guide = this.hint?.at ? { ...this.hint.at, flee } : null;
+    this.stage.teach = flee || this.save.matches < TRAIL_MATCHES;
 
     if (!this.lastMinute && m.tick > (m.cfg.match.durationSec - 60) * TICK_RATE) {
       this.lastMinute = true;
@@ -1046,12 +1052,10 @@ export class App {
   private learn(m: Match): void {
     const s = m.empires[ME].stats;
     const text = this.hint?.text;
-    if (text === 'hintDash' || text === 'hintRide' || text === 'hintPower' || text === 'hintOrb' || text === 'hintWeapon' || text === 'hintBed') this.lesson += 0.3;
-    else this.lesson = 0;
+    if (text && LESSONS.includes(text)) this.lesson.set(text, (this.lesson.get(text) ?? 0) + 0.3);
     const used: [TextId, number][] = [['hintDash', s.dashes], ['hintRide', s.rides], ['hintPower', s.powers], ['hintOrb', m.empires[ME].powers.length - 1], ['hintBed', asleep(m, heroOf(m, ME)) ? 1 : 0]];
-    const done = used.find(([id, times]) => times > 0 && !this.save.seen.includes(id))?.[0] ?? (this.lesson > LESSON_SEC ? text : null);
-    if (!done) return;
-    this.lesson = 0;
+    const done = used.find(([id, times]) => times > 0 && !this.save.seen.includes(id))?.[0] ?? (text && (this.lesson.get(text) ?? 0) > LESSON_SEC ? text : null);
+    if (!done || this.save.seen.includes(done)) return;
     this.save.seen.push(done);
     this.storage.save(this.save);
   }
@@ -1271,9 +1275,11 @@ export class App {
         case 'down':
           if (e.empire === ME && e.kind === 'hero') shiver(BUZZ.down);
           if (e.empire === ME && e.kind === 'hero') {
-            // Quem derrubou, e o que fazer da próxima vez quando a pessoa foi sozinha.
+            // Quem derrubou, e o que fazer da próxima vez quando a pessoa foi sozinha. Quanto falta para voltar é com o relógio do meio.
             const alone = m.empires[ME].soldiers + m.empires[ME].pets < 3;
-            this.hud.toast(e.by < 0 || e.by === ME ? t('heroDown', { sec: m.cfg.hero.respawnSec }) : t(alone ? 'heroDownAlone' : 'heroDownBy', { name: this.tag(e.by), sec: m.cfg.hero.respawnSec }), 'bad', 'caiu', 0, 4);
+            const foe = m.byId.get(e.foe);
+            const wild = foe?.kind === 'beast' && foe.owner === NEUTRAL ? speciesName(foe.species, foe.giant) : null;
+            this.hud.toast(wild ? t('heroDownWild', { name: wild }) : e.by < 0 || e.by === ME ? t('heroDown') : t(alone ? 'heroDownAlone' : 'heroDownBy', { name: this.tag(e.by) }), 'bad', 'caiu', 0, 4);
           }
           break;
         case 'hitSite': {

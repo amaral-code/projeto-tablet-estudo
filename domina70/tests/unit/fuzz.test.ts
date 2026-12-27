@@ -54,9 +54,12 @@ function broken(m: Match): string[] {
 }
 
 describe('partidas ao acaso não quebram as regras', () => {
+  let turns = 0;
+  let arms = 0;
   it.each([0, 1, 2, 3, 4, 5, 6, 7])('mapa oficial %i, com dedo nervoso', { timeout: 60_000 }, (k) => {
     const rng = new Rng(900 + k);
-    const m = createMatch({ mapSeed: MAPS[k % MAPS.length], seed: 50 + k, empires: HERO_IDS.slice(0, 6).map((_, i) => ({ civ: 'egito', bot: true, hero: HERO_IDS[(i + k * 2) % HERO_IDS.length], storms: i < 2 ? 1 : 0 })) });
+    // O primeiro é uma pessoa, com roda da sorte, arma de herói e cartas na mão dela: os rivais não têm nada disso.
+    const m = createMatch({ mapSeed: MAPS[k % MAPS.length], seed: 50 + k, weapons: true, wheel: true, empires: HERO_IDS.slice(0, 6).map((_, i) => ({ civ: 'egito', bot: i > 0, hero: HERO_IDS[(i + k * 2) % HERO_IDS.length], storms: i < 2 ? 1 : 0 })) });
     const bots = m.empires.map((e) => new Bot(e.id, BOT_PROFILES.equilibrado, 'normal', 50 + k));
     // Dois impérios apertam tudo sem pensar: direção que muda, arrancada, poder e ferramenta a qualquer hora.
     const mad: Command[] = [{ dx: 0, dy: 0 }, { dx: 0, dy: 0 }];
@@ -69,6 +72,11 @@ describe('partidas ao acaso não quebram as regras', () => {
         c.dash = rng.chance(0.08);
         c.power = rng.chance(0.05);
         c.tool = (['axe', 'sword', 'bow'] as const)[rng.int(3)];
+        c.use = rng.chance(0.02) ? rng.int(6) : undefined;
+        c.pick = rng.chance(0.03) ? rng.int(4) : undefined;
+        c.swap = rng.chance(0.004);
+        c.arm = rng.chance(0.2);
+        c.spin = rng.chance(0.02);
         // Consumível e desastre também, em qualquer lugar, até fora do mapa.
         c.item = rng.chance(0.01) ? ITEM_IDS[rng.int(ITEM_IDS.length)] : undefined;
         c.storm = rng.chance(0.003) ? { kind: DISASTER_IDS[rng.int(DISASTER_IDS.length)], x: rng.range(-9, m.map.w + 9), y: rng.range(-9, m.map.h + 9) } : undefined;
@@ -76,10 +84,19 @@ describe('partidas ao acaso não quebram as regras', () => {
       // Metade do tempo o apertador segue o bot, para também chegar longe na partida.
       step(m, bots.map((b, i) => {
         const cmd = b.command(m);
-        return i < 2 && (t >> 8) % 2 === i ? mad[i] : cmd;
+        if (i < 2 && (t >> 8) % 2 === i) return mad[i];
+        // A pessoa também gira, escolhe carta e pega a arma enquanto joga direito.
+        return i === 0 ? { ...cmd, spin: mad[0].spin, arm: mad[0].arm, pick: cmd.pick ?? mad[0].pick } : cmd;
       }));
       if (t % 15 === 0) bad.push(...broken(m));
     }
     expect(bad).toEqual([]);
+    turns += m.empires[0].spin.used;
+    arms += Number(m.empires[0].armed);
+  });
+
+  it('a roda e a arma de herói passaram mesmo por aqui', () => {
+    expect(turns).toBeGreaterThan(0);
+    expect(arms).toBeGreaterThan(0);
   });
 });

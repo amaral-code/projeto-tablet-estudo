@@ -53,9 +53,12 @@ export class WeaponScreen {
   private async watch(): Promise<void> {
     if (this.watching) return;
     this.watching = true;
-    const seen = await this.ads.show().catch(() => false);
+    const end = await this.ads.show().catch(() => 'none' as const);
     this.watching = false;
-    if (this.isOpen) this.close(seen);
+    if (!this.isOpen) return;
+    // Sem anúncio para mostrar, a carta fica: a arma não se perde por falta de internet.
+    if (end === 'none') this.root.querySelector('.card > p')!.textContent = t('adNone');
+    else this.close(end === 'seen');
   }
   private close(got: boolean): void {
     this.root.classList.remove('on');

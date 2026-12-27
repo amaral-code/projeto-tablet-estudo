@@ -17,7 +17,8 @@ const one = <const T extends readonly string[]>(...of: T) => ({ is: 'one', of })
 const text = (max: number) => ({ is: 'text', max }) as const;
 
 export const EVENTS = {
-  first_open: {},
+  /** `from`: de que vídeo ou link a pessoa veio, só pela palavra que o próprio link traz em `?de=`. */
+  first_open: { from: one('tiktok', 'reels', 'shorts', 'amigo', 'loja', 'outro') },
   /** `newDay`: primeira visita do dia. `since`: dias desde a primeira visita. */
   session_start: { newDay: flag, since: int(3650) },
   /** Segundos na tela desde o último `session_end`: a soma dá o tempo de jogo. */

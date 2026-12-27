@@ -1,3 +1,4 @@
+import { newId } from './compat';
 import { dayOf, MAX_BATCH, PULSE_SEC, scrub, type EventData, type EventName, type Platform, type WireBatch, type WireEvent } from './events';
 
 declare const __APP_VERSION__: string;
@@ -76,7 +77,7 @@ export class Metrics {
 
   send<N extends EventName>(name: N, data: EventData<N> = {}): void {
     if (!this.available || !this.kept.ok) return;
-    this.kept.queue.push({ id: crypto.randomUUID(), name, at: this.now(), data });
+    this.kept.queue.push({ id: newId(), name, at: this.now(), data });
     // Sem internet por muito tempo: ficam os 100 mais novos.
     if (this.kept.queue.length > MAX_BATCH) this.kept.queue.splice(0, this.kept.queue.length - MAX_BATCH);
     this.persist();
@@ -99,7 +100,7 @@ export class Metrics {
     const today = dayOf(this.now());
     if (!this.kept.first) {
       this.kept.first = today;
-      this.send('first_open');
+      this.send('first_open', { from: cameFrom(globalThis.location?.search ?? '') });
     }
     const since = Math.max(0, Math.round((Date.parse(today) - Date.parse(this.kept.first)) / 86_400_000));
     this.send('session_start', { newDay: this.kept.last !== today, since });
@@ -202,4 +203,11 @@ function platform(): Platform {
   if (/Android/i.test(ua)) return 'android';
   // iPad novo se apresenta como Mac, mas tem tela de toque.
   return /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : 'computador';
+}
+
+const ORIGINS = ['tiktok', 'reels', 'shorts', 'amigo', 'loja'] as const;
+/** Palavra de `?de=` no link que a pessoa abriu. Qualquer coisa fora da lista vira `outro`: nada digitado por alguém sai do aparelho. */
+export function cameFrom(search: string): (typeof ORIGINS)[number] | 'outro' {
+  const said = new URLSearchParams(search).get('de')?.toLowerCase();
+  return ORIGINS.find((o) => o === said) ?? 'outro';
 }

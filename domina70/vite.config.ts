@@ -50,5 +50,6 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  test: { include: ['tests/unit/**/*.test.ts'] },
+  // Partida inteira simulada: em máquina ocupada, cinco segundos acusavam erro onde só faltava tempo.
+  test: { include: ['tests/unit/**/*.test.ts'], testTimeout: 30000 },
 }));

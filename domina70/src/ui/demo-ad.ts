@@ -1,6 +1,6 @@
 import { SHOP } from '../config/shop';
 import { t } from '../i18n';
-import type { RewardedAds } from '../services/ads';
+import type { AdEnd, RewardedAds } from '../services/ads';
 import { el } from './hud';
 
 /** Lugar onde o anúncio de verdade vai entrar no aplicativo. Diz na tela que é demonstração e fecha quando a pessoa quiser. */
@@ -9,7 +9,7 @@ export class DemoAds implements RewardedAds {
   readonly none = false;
   constructor(private readonly root: HTMLElement) {}
 
-  show(): Promise<boolean> {
+  show(): Promise<AdEnd> {
     return new Promise((done) => {
       const box = el(
         'div',
@@ -25,7 +25,7 @@ export class DemoAds implements RewardedAds {
       const end = (ok: boolean) => {
         clearInterval(timer);
         box.remove();
-        done(ok);
+        done(ok ? 'seen' : 'closed');
       };
       const tick = () => {
         const s = seen();

@@ -100,10 +100,11 @@ export class WheelScreen {
     if (this.step !== 'ask') return;
     this.step = 'busy';
     const free = this.view.free || this.ads.none;
-    const seen = free || (await this.ads.show().catch(() => false));
+    const end = free ? 'seen' : await this.ads.show().catch(() => 'none' as const);
     if (!this.isOpen) return;
-    if (!seen) {
-      // Desistiu do anúncio: a volta continua à espera.
+    if (end !== 'seen') {
+      // Desistiu do anúncio, ou não havia nenhum: a volta continua à espera.
+      this.card.querySelector('small')!.textContent = t(end === 'none' ? 'adNone' : 'adClosed');
       this.step = 'ask';
       return;
     }

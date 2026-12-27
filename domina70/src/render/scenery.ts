@@ -15,6 +15,8 @@ export interface Prop {
   y: number;
   scale: number;
   depth: number;
+  /** Miudeza: de longe vira pontinho e some. */
+  trim: boolean;
   img: Phaser.GameObjects.Image | null;
 }
 
@@ -31,19 +33,22 @@ export class Scenery {
   /** O que o desastre fez com cada célula: enfeite de chão debaixo d'água não aparece. */
   private tide: Uint8Array = new Uint8Array(0);
 
+  private bare = false;
+
   constructor(private readonly pool: Pool) {}
 
   open(w: number, h: number, tide: Uint8Array): void {
     this.w = w;
     this.tide = tide;
+    this.bare = false;
     this.cols = Math.ceil(w / SIDE);
     this.rows = Math.ceil(h / SIDE);
     this.blocks = Array.from({ length: this.cols * this.rows }, () => []);
     this.shown = new Uint8Array(this.cols * this.rows);
   }
 
-  add(frame: string, x: number, y: number, scale: number, depth: number): Prop {
-    const p: Prop = { frame, x, y, scale, depth, img: null };
+  add(frame: string, x: number, y: number, scale: number, depth: number, trim = false): Prop {
+    const p: Prop = { frame, x, y, scale, depth, trim, img: null };
     const col = Math.min(this.cols - 1, Math.max(0, Math.floor(x / SIDE)));
     const row = Math.min(this.rows - 1, Math.max(0, Math.floor(y / SIDE)));
     const b = row * this.cols + col;
@@ -58,8 +63,16 @@ export class Scenery {
   }
 
   private show(p: Prop): void {
+    if (this.bare && p.trim) return;
     p.img = this.pool.take(p.frame).setPosition(p.x * CELL, p.y * CELL).setScale(p.scale).setDepth(p.depth);
     if (p.depth < FLAT && this.tide[Math.floor(p.y) * this.w + Math.floor(p.x)]) p.img.setVisible(false);
+  }
+  private toggle(p: Prop, on: boolean): void {
+    if (on) this.show(p);
+    else if (p.img) {
+      this.pool.give(p.img);
+      p.img = null;
+    }
   }
   /** A água ou o gelo cobriu ou soltou estas células. */
   soak(cells: readonly number[]): void {
@@ -72,7 +85,13 @@ export class Scenery {
   }
 
   /** Mostra os blocos que a câmera alcança e solta os outros. Só trabalha quando algum entra ou sai. */
-  update(view: Phaser.Geom.Rectangle): void {
+  update(view: Phaser.Geom.Rectangle, far: boolean): void {
+    if (far !== this.bare) {
+      this.bare = far;
+      this.blocks.forEach((list, b) => {
+        if (this.shown[b]) for (const p of list) if (p.trim) this.toggle(p, !far);
+      });
+    }
     const x0 = Math.floor((view.x / CELL - MARGIN) / SIDE);
     const x1 = Math.floor((view.right / CELL + MARGIN) / SIDE);
     const y0 = Math.floor((view.y / CELL - MARGIN) / SIDE);
@@ -86,11 +105,7 @@ export class Scenery {
           if (near === this.shown[b] || near !== k) continue;
           this.shown[b] = near;
           for (const p of this.blocks[b]) {
-            if (near) this.show(p);
-            else if (p.img) {
-              this.pool.give(p.img);
-              p.img = null;
-            }
+            this.toggle(p, near === 1);
           }
         }
       }

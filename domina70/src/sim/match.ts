@@ -130,7 +130,8 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
 
   // Quem começa em qual trono muda a cada partida, mesmo com o mapa igual.
   const seats = rng.shuffle(map.thrones.slice());
-  setup.empires.forEach((e, id) => m.empires.push(newEmpire(id, e, seats[id], cfg.start)));
+  const start = setup.gentle ? { ...cfg.start, ...cfg.gentle.start } : cfg.start;
+  setup.empires.forEach((e, id) => m.empires.push(newEmpire(id, e, seats[id], start)));
   for (const e of m.empires) {
     const s = m.sites[e.throneSite];
     s.owner = e.id;
@@ -141,11 +142,20 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     s.hp = s.maxHp;
     claimAround(m, s);
     const p = padOf(m, s);
-    e.heroId = spawnUnit(m, 'hero', e.id, p.x, p.y + 0.9).id;
+    // Fora do terreno de recrutar: quem começava com comida gastava tudo antes de tocar na tela.
+    e.heroId = spawnUnit(m, 'hero', e.id, p.x, p.y + 1.4).id;
   }
   recountPosts(m);
   const small = map.dens.filter((d) => !d.giant && !d.isle).slice(0, Math.round(n * cfg.beast.perEmpire));
-  for (const d of [...small, ...map.dens.filter((k) => k.giant || k.isle)]) spawnUnit(m, 'beast', NEUTRAL, d.x, d.y, d.species, d.giant);
+  // Primeira partida da vida: nenhum gigante mora perto de casa nenhuma.
+  const far = cfg.gentle.giantFar * cfg.gentle.giantFar;
+  const tame = (d: { x: number; y: number }) =>
+    setup.gentle === true &&
+    m.empires.some((e) => {
+      const h = m.sites[e.throneSite];
+      return (h.x - d.x) * (h.x - d.x) + (h.y - d.y) * (h.y - d.y) < far;
+    });
+  for (const d of [...small, ...map.dens.filter((k) => k.isle || (k.giant && !tame(k)))]) spawnUnit(m, 'beast', NEUTRAL, d.x, d.y, d.species, d.giant);
   grids.set(m, new SpatialGrid(map.w, map.h));
   return m;
 }
@@ -384,7 +394,7 @@ export function eliminate(m: Match, loser: number, by: number, throne: Site): vo
       continue;
     }
     if (u.alive) {
-      m.events.push({ type: 'down', unit: u.id, kind: u.kind, empire: loser, by, x: u.x, y: u.y, returns: false });
+      m.events.push({ type: 'down', unit: u.id, kind: u.kind, empire: loser, by, foe: -1, x: u.x, y: u.y, returns: false });
     }
     u.alive = false;
     u.reviveAt = 0;

@@ -91,7 +91,8 @@ describe('dicas da primeira partida', () => {
   it('na beira do desastre o aviso de perigo segura até a pessoa ficar fora de verdade', () => {
     const flee: Hint = { text: 'fleeTsunami', icon: 'd-tsunami', at: null, danger: true };
     const grow: Hint = { text: 'hintGrow', icon: 'wood', at: null };
-    expect(steady(flee, grow, 0.3)).toBe(flee);
+    // O texto segura, mas a trilha some: a salvo, ela levaria para fora do lugar seguro.
+    expect(steady({ ...flee, at: { x: 3, y: 4 } }, grow, 0.3)).toEqual({ ...flee, at: null });
     expect(steady(flee, grow, 2.1)).toBe(grow);
     expect(steady(grow, flee, 0)).toBe(flee);
     expect(steady(flee, null, Infinity)).toBeNull();

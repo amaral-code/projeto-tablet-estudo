@@ -26,7 +26,7 @@ import { distracted, foeSiteNear, leaderOf, marked, openLand, weakest } from './
 import { evolvable, ramSpots, roadTarget, worksNear } from '../sim/works';
 import { NEUTRAL, RESOURCES, WARES, type Command, type Match, type ResourceKind, type Site, type Tool, type Unit } from '../sim/types';
 
-const GOALS = ['idle', 'gather', 'build', 'tower', 'recruit', 'wolf', 'attack', 'defend', 'home', 'base', 'corner', 'shop', 'orb', 'boss', 'flee', 'road', 'bridge', 'ram', 'feast', 'evolve'] as const;
+const GOALS = ['idle', 'gather', 'build', 'tower', 'recruit', 'wolf', 'attack', 'defend', 'home', 'base', 'corner', 'shop', 'orb', 'boss', 'flee', 'road', 'bridge', 'ram', 'feast', 'evolve', 'elite'] as const;
 type GoalKind = (typeof GOALS)[number];
 
 interface Goal {
@@ -312,6 +312,8 @@ export class Bot {
         return e.soldiers + e.recruit;
       case 'base':
         return this.basePad(m, g.id)?.progress ?? 0;
+      case 'elite':
+        return e.elite * 1000 + (e.works.elite ?? 0);
       case 'wolf': {
         const w = m.byId.get(g.id);
         return w ? w.hunt + w.tame + (m.boss?.tame[this.empire] ?? 0) : 0;

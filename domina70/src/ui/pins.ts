@@ -9,8 +9,10 @@ import { el } from './hud';
 
 /** Até que distância o item forte ganha placa, em passos. Longe demais seria só mais uma coisa na tela. */
 const RARE_NEAR = 30;
+/** Desastre mais longe que isto fica só no mapinha, com o tempo que falta. */
+const STORM_NEAR = 40;
 /** Espaço que os botões e o placar ocupam em volta, em pixels: a placa nunca fica debaixo deles. */
-const EDGE = { side: 46, top: 196, bottom: 118 };
+const EDGE = { side: 46, top: 150, bottom: 118 };
 const EDGE_LOW = { side: 74, top: 92, bottom: 74 };
 
 type PinId = 'storm' | 'boss' | 'rare';
@@ -21,6 +23,8 @@ interface Pin {
   text: HTMLElement;
   last: string;
   drawn: string;
+  /** Metade da largura da frase, para ela nunca sair da tela. */
+  half: number;
 }
 
 /** De onde a câmera olha: onde um ponto do mapa cai na tela, em pixels de CSS. */
@@ -33,6 +37,7 @@ export type ToScreen = (x: number, y: number) => { x: number; y: number };
 export class Pins {
   readonly root = el('div', 'signs');
   private readonly pins: Record<PinId, Pin>;
+  private low = 0;
 
   constructor() {
     const make = (id: PinId): Pin => {
@@ -42,19 +47,21 @@ export class Pins {
       const text = el('b', '');
       box.append(arrow, icon, text);
       this.root.append(box);
-      return { box, icon, arrow, text, last: '', drawn: '' };
+      return { box, icon, arrow, text, last: '', drawn: '', half: 0 };
     };
     this.pins = { rare: make('rare'), storm: make('storm'), boss: make('boss') };
   }
 
-  update(m: Match, hero: Unit, to: ToScreen, wide: number, high: number): void {
+  update(m: Match, hero: Unit, to: ToScreen, wide: number, high: number, low: number): void {
+    this.low = low;
     const d = m.disaster;
     if (d) {
       const wait = Math.ceil((d.from - m.tick) / TICK_RATE);
       // A onda não tem um centro: a placa aponta para a parte mais perto dela.
       const x = d.kind === 'tsunami' ? Math.min(d.box[2] - 1, Math.max(d.box[0] + 1, hero.x)) : d.x;
       const y = d.kind === 'tsunami' ? Math.min(d.box[3] - 1, Math.max(d.box[1] + 1, hero.y)) : d.y;
-      this.place('storm', `d-${d.kind}`, x, y, wait > 0 ? wait : null, hero, to, wide, high, inside(m, d, hero.x, hero.y));
+      if (steps(x, y, hero) > STORM_NEAR) this.hide('storm');
+      else this.place('storm', `d-${d.kind}`, x, y, wait > 0 ? wait : null, hero, to, wide, high, inside(m, d, hero.x, hero.y));
     } else this.hide('storm');
 
     const b = m.boss;
@@ -83,12 +90,13 @@ export class Pins {
       p.last = say;
       p.text.textContent = [wait === null ? '' : `${wait} s`, within ? '' : t('pinSteps', { n: far })].filter(Boolean).join(' · ');
       p.box.classList.toggle('soon', wait !== null);
+      p.half = 0;
     }
     const edge = high < 520 ? EDGE_LOW : EDGE;
     const at = to(x, y);
     const left = edge.side;
     const right = wide - edge.side;
-    const top = edge.top;
+    const top = high < 520 ? edge.top : Math.max(edge.top, this.low + 38);
     const bottom = high - edge.bottom;
     // A elipse foge dos cantos, onde ficam os botões.
     const cx = (left + right) / 2;
@@ -99,13 +107,17 @@ export class Pins {
     const dy = at.y - cy;
     const out = Math.sqrt((dx / rx) * (dx / rx) + (dy / ry) * (dy / ry));
     const off = out > 1;
+    // O chefe é grande: com um pedaço dele à vista, a placa só repetiria.
+    if (id === 'boss' && wait === null && at.x > 0 && at.x < wide && at.y > -30 && at.y < high) return this.hide(id);
     // Já dá para ver o chefe ou o item: a placa só taparia. Lugar que ainda vai acontecer continua marcado.
     if (!off && wait === null && id !== 'storm') return this.hide(id);
     const px = off ? cx + dx / out : at.x;
     const py = off ? cy + dy / out : at.y - 34;
     p.box.classList.add('on');
+    p.half ||= p.text.offsetWidth / 2;
     // O nome fica do lado contrário ao da seta.
     p.box.classList.toggle('up', !off || dy / out > ry * 0.35);
+    p.text.style.marginLeft = `${Math.round(Math.max(0, p.half + 6 - px) - Math.max(0, px + p.half + 6 - wide))}px`;
     p.box.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
     p.arrow.style.transform = `rotate(${off ? Math.atan2(dy, dx) : Math.PI / 2}rad)`;
   }

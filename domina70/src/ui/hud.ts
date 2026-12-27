@@ -36,6 +36,16 @@ export function empireTag(id: number, name: string): string {
   return `<b class="tag" style="--c:${l.color};--d:${l.dark}">${symbolSvg(l.symbol)}${name}</b>`;
 }
 
+type ToastKind = 'good' | 'bad' | 'info';
+/** Aviso ruim passa na frente de ganho, e ganho na frente de notícia. */
+const RANK: Record<ToastKind, number> = { info: 0, good: 1, bad: 2 };
+/** Todo aviso fica pelo menos isto na tela, e espera no máximo isto na fila, em segundos. */
+const TOAST_MIN = 1.3;
+const TOAST_WAIT = 4;
+/** Quanto a frase da dica fica para quem já jogou algumas partidas, e quanto dura a frase da meta. */
+const HINT_SEC = 5;
+const GOAL_SEC = 15;
+
 /** Placar da partida: porcentagem grande, corrida até a meta, recursos, tempo, minimapa, dica e avisos. */
 export class Hud {
   readonly root = el('div', 'hud');
@@ -84,7 +94,19 @@ export class Hud {
   private hintKey = '';
   private last: Record<string, string> = {};
   private slow = 0;
+  private readonly middle = el('div', 'middle');
+  /** Chefe, itens ligados e dica: em pé ficam embaixo dos recursos; deitado, embaixo da porcentagem. */
+  private readonly below = el('div', 'below');
+  /** Até onde o placar do meio desce agora: as placas ficam abaixo disto. */
+  private low = 150;
   private toastKeys = new Map<string, number>();
+  /** Um aviso por vez: o da tela, e os que esperam a vez. */
+  /** O aviso da vez e os que esperam, em segundos de partida andando: com cartas ou mapa abertos o relógio deles para. */
+  private now: { box: HTMLElement; rank: number; age: number; life: number } | null = null;
+  private queue: { html: string; kind: ToastKind; sec: number; rank: number; left: number }[] = [];
+  /** Quem já conhece o jogo lê a frase da dica uma vez; depois fica só o desenho com a conta. */
+  private brief = false;
+  private hintTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(looks: readonly EmpireLook[]) {
     const box = (id: ResId) => el('div', `res ${id}`, `${iconSvg(id)}<b>0</b>`);
@@ -93,11 +115,14 @@ export class Hud {
     left.append(this.res.wood, this.res.stone, this.res.food, this.res.coin, this.res.soldier, this.res.wolf, this.relics);
     const right = el('div', 'right');
     this.mapButton.append(this.map, el('i', '', iconSvg('map')), this.alert);
-    right.append(this.clock, this.mapButton);
-    const middle = el('div', 'middle');
-    middle.append(this.pct, this.goal, this.boss, this.buffs, this.hint);
+    // Relógio e pausa são uma peça só: menos coisa no canto, e o alvo do dedo fica maior.
+    this.pauseButton.append(this.clock);
+    right.append(this.pauseButton, this.mapButton);
+    const { middle } = this;
+    middle.append(this.pct, this.goal);
+    this.below.append(this.boss, this.buffs, this.hint);
     const row = el('div', 'row');
-    row.append(left, middle, right);
+    row.append(left, middle, this.below, right);
     for (const l of looks) {
       const b = el('i', 'lane', symbolSvg(l.symbol));
       b.style.setProperty('--c', l.color);
@@ -106,7 +131,7 @@ export class Hud {
       this.race.append(b);
     }
     this.race.append(el('u', 'finish', iconSvg('crown')));
-    right.append(this.pauseButton, this.bagButton, this.wheelButton);
+    right.append(this.bagButton, this.wheelButton);
     this.wheelButton.hidden = this.bagButton.hidden = true;
     this.power.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
@@ -139,9 +164,15 @@ export class Hud {
     this.root.append(this.pins.root, this.race, row, this.banner, this.toasts, this.arsenal);
   }
 
-  /** `calm`: primeira partida da pessoa. Cada número só aparece quando passa a existir. */
-  open(m: Match, calm = false): void {
+  /**
+   * `calm`: primeira partida da pessoa. Cada número só aparece quando passa a existir.
+   * `learn`: primeiras partidas, em que a frase da dica e o desenho do mapa ficam o tempo todo.
+   */
+  open(m: Match, calm = false, learn = true): void {
     this.calm = calm;
+    this.brief = !learn;
+    this.root.classList.toggle('learn', learn);
+    this.clearToasts();
     for (const b of Object.values(this.res)) b.hidden = calm;
     this.res.wood.hidden = false;
     this.mini = new Miniature(this.map, m.map, 3, EMPIRE_LOOKS);
@@ -156,7 +187,6 @@ export class Hud {
     this.bagButton.setAttribute('aria-label', t('bag'));
     this.pins.clear();
     this.alert.className = 'storm-tag';
-    this.toasts.replaceChildren();
     this.toastKeys.clear();
     this.hint.className = 'hint';
     this.hintKey = '';
@@ -200,6 +230,8 @@ export class Hud {
       this.clock.classList.toggle('late', s <= 60);
     }
 
+    // A coroa na barra já diz a meta: a frase é só para o começo.
+    this.goal.classList.toggle('off', this.brief && m.tick > GOAL_SEC * TICK_RATE);
     const kit = `${e.power}:${e.powers.join()}`;
     if (this.last.kit !== kit) {
       this.last.kit = kit;
@@ -244,6 +276,7 @@ export class Hud {
     this.slow -= dt;
     if (this.slow > 0) return;
     this.slow = 0.25;
+    this.low = Math.max(this.middle.getBoundingClientRect().bottom, this.below.getBoundingClientRect().bottom);
     // A faixa da pessoa começa à esquerda, os outros vêm do maior para o menor.
     const order = m.empires.filter((o) => o.id !== me).sort((a, b) => b.cells - a.cells);
     this.bars[me].style.order = '0';
@@ -284,7 +317,7 @@ export class Hud {
   }
   /** As placas andam a cada quadro, junto da câmera. */
   track(m: Match, me: number, to: ToScreen): void {
-    this.pins.update(m, heroOf(m, me), to, innerWidth, innerHeight);
+    this.pins.update(m, heroOf(m, me), to, innerWidth, innerHeight, this.low);
   }
 
   private showBoss(m: Match): void {
@@ -319,10 +352,12 @@ export class Hud {
   private showPowers(now: PowerId, all: readonly PowerId[]): void {
     this.power.firstElementChild!.innerHTML = iconSvg(`p-${powerOf(now).icon}`);
     this.power.setAttribute('aria-label', t('usePower', { power: powerName(now) }));
+    // No celular aparece só o próximo da roda de poderes: tocar troca, e tocar de novo passa para o seguinte.
+    const next = (all.indexOf(now) + 1) % Math.max(1, all.length);
     this.spare.replaceChildren(
       ...all.flatMap((id, i) => {
         if (id === now) return [];
-        const b = el('button', 'tool', iconSvg(`p-${powerOf(id).icon}`));
+        const b = el('button', i === next ? 'tool next' : 'tool', iconSvg(`p-${powerOf(id).icon}`));
         b.dataset.i = String(i);
         b.setAttribute('aria-label', t('usePower', { power: powerName(id) }));
         return [b];
@@ -402,6 +437,10 @@ export class Hud {
         this.hint.classList.add('on');
         this.hint.classList.toggle('danger', h.danger === true);
         replay(this.hint, 'pop');
+        this.hint.classList.remove('short');
+        clearTimeout(this.hintTimer);
+        // Perigo e escolha com hora marcada ficam inteiros.
+        if (this.brief && !h.danger && h.text !== 'hintChoose') this.hintTimer = setTimeout(() => this.hint.classList.add('short'), HINT_SEC * 1000);
       } else this.hint.classList.remove('on');
       this.last.hint = '';
     }
@@ -410,17 +449,48 @@ export class Hud {
   }
 
   /** Aviso curto. A mesma chave não repete antes de alguns segundos. */
-  toast(html: string, kind: 'good' | 'bad' | 'info', key = html, quietSec = 0, sec = 2.6): void {
+  toast(html: string, kind: ToastKind, key = html, quietSec = 0, sec = 2.6): void {
     const now = performance.now();
     if ((this.toastKeys.get(key) ?? 0) > now) return;
     this.toastKeys.set(key, now + quietSec * 1000);
-    const n = el('div', `toast ${kind}`, html);
+    const rank = RANK[kind];
+    const on = this.now;
+    // O mais importante passa na frente; o resto espera a vez, e quem esperou demais já não é novidade.
+    if (on && (rank < on.rank || on.age < TOAST_MIN)) {
+      // Notícia grave não espera a frase de antes acabar: só o tempo mínimo dela.
+      if (rank > on.rank) on.life = Math.min(on.life, TOAST_MIN);
+      this.queue = [...this.queue, { html, kind, sec, rank, left: TOAST_WAIT }].sort((a, b) => b.rank - a.rank).slice(0, 2);
+      return;
+    }
+    this.say(html, kind, sec, rank);
+  }
+  private say(html: string, kind: ToastKind, sec: number, rank: number): void {
+    const box = el('div', `toast ${kind}`, html);
     // Frase comprida fica mais tempo: umas 14 letras por segundo, que é leitura de criança.
-    sec = Math.max(sec, 1.5 + n.textContent!.length / 14);
-    n.style.animationDuration = `${sec}s`;
-    this.toasts.append(n);
-    while (this.toasts.children.length > 2) this.toasts.firstElementChild!.remove();
-    setTimeout(() => n.remove(), sec * 1000);
+    sec = Math.max(sec, 1.5 + box.textContent!.length / 14);
+    box.style.animationDuration = `${sec}s`;
+    this.toasts.replaceChildren(box);
+    this.now = { box, rank, age: 0, life: sec };
+  }
+  /** Passa o tempo dos avisos. Parada a partida, eles esperam quem está lendo outra coisa. */
+  flow(running: boolean, dt: number): void {
+    this.root.classList.toggle('still', !running);
+    if (!running) return;
+    for (const q of this.queue) q.left -= dt;
+    if (this.now && (this.now.age += dt) >= this.now.life) this.follow();
+  }
+  /** Acabou o aviso da vez: entra o próximo da fila que ainda for notícia. */
+  private follow(): void {
+    this.now = null;
+    this.toasts.replaceChildren();
+    this.queue = this.queue.filter((q) => q.left > 0);
+    const q = this.queue.shift();
+    if (q) this.say(q.html, q.kind, q.sec, q.rank);
+  }
+  private clearToasts(): void {
+    this.now = null;
+    this.queue = [];
+    this.toasts.replaceChildren();
   }
 
   private text(key: string, box: HTMLElement, value: string): void {

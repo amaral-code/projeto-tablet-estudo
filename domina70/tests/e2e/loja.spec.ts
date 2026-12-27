@@ -189,7 +189,8 @@ test('secreto não tem preço: aparece só a sombra até a façanha, e ganhar a 
 test('chefe secreto: aviso com direção, barra de vida, e domar libera o Rei Cogumelo', async ({ page }) => {
   await page.evaluate(() => {
     const { app } = (window as any).domina;
-    app.save.matches ||= 2;
+    // O chefe só entra a partir da quarta partida da pessoa.
+    app.save.matches = 5;
     app.start(7);
     const m = app.current.match;
     m.bossAt = m.tick + 1;

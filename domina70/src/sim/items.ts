@@ -5,7 +5,7 @@ import { giantOf, isBoss } from '../config/species';
 import { surrender } from './combat';
 import { start, stormy } from './disasters';
 import { NEUTRAL, type Command, type Disaster, type Empire, type Match, type Orb, type Unit } from './types';
-import { heroOf, spawnUnit, ticks } from './units';
+import { heroOf, shield, spawnUnit, ticks } from './units';
 
 /**
  * O que se gasta de uma vez: consumível comprado na loja, item forte achado no mapa e desastre guardado. O inventário
@@ -64,10 +64,7 @@ function join(m: Match, e: Empire, hero: Unit, side: number): void {
 }
 
 function ward(m: Match, units: Unit[], part: number, sec: number): void {
-  for (const u of units) {
-    u.wardUntil = m.tick + ticks(sec);
-    u.ward = part;
-  }
+  for (const u of units) shield(m, u, part, sec);
 }
 
 /** O animal que a isca pega: nunca um chefe. */

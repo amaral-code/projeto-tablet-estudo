@@ -635,8 +635,12 @@ function advance(m: Match, u: Unit, path: number[]): { x: number; y: number } | 
 export function stepWild(m: Match, u: Unit): void {
   const c = m.cfg.beast;
   if (u.sail) {
-    // A enchente pegou: boia parado até a água baixar.
-    move(m, u, 0, 0);
+    // A enchente pegou: boia parado até a água baixar. Se é água de sempre, nada para casa.
+    const dx = u.homeX - u.x;
+    const dy = u.homeY - u.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (m.disaster || d < 0.3) move(m, u, 0, 0);
+    else move(m, u, (dx / d) * c.calmSpeed, (dy / d) * c.calmSpeed);
     u.sail = u.raft > 0;
     return;
   }
@@ -680,6 +684,13 @@ export function stepWild(m: Match, u: Unit): void {
   const d = Math.sqrt(dx * dx + dy * dy);
   if (d < 0.15) move(m, u, 0, 0);
   else move(m, u, (dx / d) * c.calmSpeed, (dy / d) * c.calmSpeed);
+}
+
+/** Escudo por um tempo. Dois ao mesmo tempo não somam nem pioram: vale o mais forte e o que dura mais. */
+export function shield(m: Match, u: Unit, part: number, sec: number): void {
+  const on = m.tick < u.wardUntil;
+  u.ward = on ? Math.max(u.ward, part) : part;
+  u.wardUntil = Math.max(on ? u.wardUntil : 0, m.tick + ticks(sec));
 }
 
 /** Afasta quem está encostado, para o bando não virar um ponto só. */

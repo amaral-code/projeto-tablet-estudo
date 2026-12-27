@@ -123,6 +123,8 @@ export function finishWork(m: Match, e: Empire, w: Work): void {
       e.stats.roads++;
       const cells = (m.paths.find(s.x, s.y + 1.2, to.x, to.y + 1.2) ?? []).filter((k) => !m.road[k]);
       for (const k of cells) m.road[k] = 1;
+      // Outra estrada já fazia este caminho todo: ninguém paga por nada.
+      if (cells.length === 0) e.wood += c.road.wood;
       m.events.push({ type: 'road', empire: e.id, site: s.id, cells });
       return;
     }

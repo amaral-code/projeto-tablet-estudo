@@ -140,6 +140,8 @@ export function knockOut(m: Match, u: Unit, by: number): void {
   u.path = null;
   u.target = -1;
   u.targetSite = -1;
+  // O escudo acaba aqui, e não na volta: o que a roda dá a quem está caído ainda vale quando levanta.
+  u.wardUntil = -1;
   const e = m.empires[u.owner];
   let returns = false;
   if (u.kind === 'hero') {
@@ -173,6 +175,42 @@ export function surrender(m: Match, wolf: Unit, by: Unit): void {
   wolf.captor = by.owner;
   wolf.hunt = 0;
   wolf.tame = 0;
+  placeChoice(m, wolf, by);
+  m.events.push({ type: 'weak', unit: wolf.id, empire: by.owner });
+}
+
+/** Dezesseis direções prontas: as regras não calculam seno, que muda de aparelho para aparelho. */
+const AROUND: readonly (readonly [number, number])[] = [
+  [-1, 0], [1, 0], [0, 1], [0, -1], [-0.707, 0.707], [0.707, 0.707], [-0.707, -0.707], [0.707, -0.707],
+  [-0.924, 0.383], [0.924, 0.383], [-0.924, -0.383], [0.924, -0.383], [-0.383, 0.924], [0.383, 0.924], [-0.383, -0.924], [0.383, -0.924],
+];
+const apart = (ax: number, ay: number, bx: number, by: number): number => (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
+
+/** O herói cabe parado aqui, na mesma terra, sem pedra, árvore nem construção no lugar? */
+function room(m: Match, land: number, x: number, y: number): boolean {
+  if (!m.paths.walkable(x, y) || (land > 0 && m.paths.landAt(x, y) !== land)) return false;
+  const { w } = m.map;
+  const cx = Math.floor(x);
+  const cy = Math.floor(y);
+  const r = m.cfg.hero.radius;
+  for (let ny = cy - 1; ny <= cy + 1; ny++) {
+    for (let nx = cx - 1; nx <= cx + 1; nx++) {
+      const k = ny * w + nx;
+      if (m.paths.blocked[k] && apart(x, y, Math.min(nx + 1, Math.max(nx, x)), Math.min(ny + 1, Math.max(ny, y))) < r * r) return false;
+      const node = m.nodeAt[k];
+      if (node >= 0 && m.nodes[node].left > 0 && apart(x, y, m.nodes[node].x, m.nodes[node].y) < (r + m.cfg.nodes.radius) * (r + m.cfg.nodes.radius)) return false;
+    }
+  }
+  const wide = m.cfg.building.solidRadius + r;
+  return !m.sites.some((s) => s.owner !== NEUTRAL && apart(x, y, s.x, s.y) < wide * wide);
+}
+
+/** Onde ficam os terrenos de caçar e de domar em volta do animal rendido. */
+function placeChoice(m: Match, wolf: Unit, by: Unit): void {
+  const c = m.cfg.beast;
+  // Do lado do animal, mesmo que o golpe tenha vindo do outro lado da água.
+  const land = m.paths.landAt(wolf.x, wolf.y) || m.paths.landAt(by.x, by.y);
+  const gap = 4.1 * c.choiceRadius * c.choiceRadius;
   let dx = wolf.x - by.x;
   let dy = wolf.y - by.y;
   const d = Math.sqrt(dx * dx + dy * dy);
@@ -202,14 +240,28 @@ export function surrender(m: Match, wolf: Unit, by: Unit): void {
     const along = x * dx + y * dy;
     const mx = -(x - along * dx) + along * dx;
     const my = -(y - along * dy) + along * dy;
-    const ok = m.paths.walkable(wolf.x + x * o, wolf.y + y * o) && m.paths.walkable(wolf.x + mx * o, wolf.y + my * o);
     wolf.huntX = wolf.x + x * o;
     wolf.huntY = wolf.y + y * o;
     wolf.tameX = wolf.x + mx * o;
     wolf.tameY = wolf.y + my * o;
-    if (ok) break;
+    if (apart(wolf.huntX, wolf.huntY, wolf.tameX, wolf.tameY) >= gap && room(m, land, wolf.huntX, wolf.huntY) && room(m, land, wolf.tameX, wolf.tameY)) return;
   }
-  m.events.push({ type: 'weak', unit: wolf.id, empire: by.owner });
+  // Apertado entre pedra, água e árvore: procura em volta o par de lugares em que se consegue pisar, bem separados.
+  const spots: [number, number][] = [];
+  for (const k of [1, 1.4, 1.9]) for (const [x, y] of AROUND) if (room(m, land, wolf.x + x * o * k, wolf.y + y * o * k)) spots.push([wolf.x + x * o * k, wolf.y + y * o * k]);
+  let best = 0;
+  for (let i = 0; i < spots.length; i++) {
+    for (let j = i + 1; j < spots.length; j++) {
+      const [a, b] = [spots[i], spots[j]];
+      // Longe um do outro até a conta do lado a lado; daí em diante vale o que vier primeiro, que é o mais perto do animal.
+      const far = Math.min(4 * o * o, apart(a[0], a[1], b[0], b[1]));
+      if (far <= best) continue;
+      best = far;
+      const [hunt, tame] = a[0] <= b[0] ? [a, b] : [b, a];
+      [wolf.huntX, wolf.huntY] = hunt;
+      [wolf.tameX, wolf.tameY] = tame;
+    }
+  }
 }
 
 /** Toda construção alheia pode cair: posto, torre e casa. */

@@ -25,6 +25,11 @@ export class MapScreen {
 
   constructor() {
     this.root.setAttribute('role', 'dialog');
+    // Tocar fora do mapa fecha. Mirando um desastre, não: seria fácil perder a mira sem querer.
+    this.root.addEventListener('click', (e) => {
+      const at = e.target as HTMLElement;
+      if (!this.root.classList.contains('aim') && (at === this.root || at.classList.contains('map-frame'))) this.close();
+    });
   }
 
   get isOpen(): boolean {
@@ -94,7 +99,6 @@ export class MapScreen {
     const top = el('header', '', `<h2>${t(aim ? 'aimTitle' : 'mapTitle')}</h2><button class="map-close" aria-label="${t('close')}">×</button>`);
     top.querySelector('button')!.onclick = () => this.close();
     const side = aim ? this.aimer(s, sheet) : el('aside', '', `<p>${t('mapGrow')}</p><ol>${rows}</ol><ul>${key.map(([i, n]) => `<li>${i}${n}</li>`).join('')}</ul>`);
-    // Tocar fora do quadro também fecha.
     const frame = el('div', 'map-frame');
     frame.append(sheet);
     this.root.replaceChildren(top, frame, side);

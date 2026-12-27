@@ -88,6 +88,9 @@ export class ResultScreen {
     if (secrets.length) this.gallery.hang(this.root);
     this.play(m, history, canvas);
     again.focus({ preventScroll: true });
+    // Espaço também é a arrancada: quem ainda estava jogando não pode pular o resultado sem ver.
+    const born = performance.now();
+    card.addEventListener('keydown', (e) => (e.repeat || performance.now() - born < 700) && ['Space', 'Enter'].includes(e.code) && e.preventDefault(), true);
   }
 
   hide(): void {

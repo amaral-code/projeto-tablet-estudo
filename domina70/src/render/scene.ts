@@ -27,6 +27,7 @@ import { Effects, Label, pageKey, Pool, SCALE } from './fx';
 import { canvasTexture, CELL, Ground, patchTexture } from './ground';
 import { Scenery, type Prop } from './scenery';
 import { Storm } from './storm';
+import { Trail } from './trail';
 import { Wake } from './wake';
 import { ICE, MAGMA, SEA, waterKinds } from '../sim/water';
 import { coast } from './coast';
@@ -189,6 +190,9 @@ export class Stage extends Phaser.Scene {
   onFrame: (dt: number) => void = () => {};
   /** Alvo da seta de ajuda, em células. */
   guide: { x: number; y: number; tint?: number } | null = null;
+  /** Primeiras partidas: além da seta, um rastro no chão que contorna os obstáculos até ela. */
+  teach = false;
+  private trail!: Trail;
   /** Poeira, neve e fagulhas. */
   effectsOn = true;
   private shadows: 0 | 1 | 2 = 2;
@@ -215,6 +219,7 @@ export class Stage extends Phaser.Scene {
       patch: (i, part, x, y) => patchTexture(this, pageKey(i), part, x, y),
     });
     this.pool = new Pool(this, this.atlas);
+    this.trail = new Trail(this.pool, matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.fx = new Effects(this.pool);
     this.scenery = new Scenery(this.pool);
     this.lines = this.add.graphics().setDepth(-5);
@@ -290,6 +295,7 @@ export class Stage extends Phaser.Scene {
     this.scenery.clear();
     this.faded = [];
     for (const img of this.markers) this.pool.give(img);
+    this.trail?.clear();
     this.roads.clear();
     for (const r of this.rams.values()) this.pool.give(r.img);
     this.rams.clear();
@@ -406,6 +412,7 @@ export class Stage extends Phaser.Scene {
     this.drawPads(m);
     this.drawChoices(m);
     this.drawMarkers(m);
+    this.trail.update(m, this.teach && this.running && this.human >= 0 ? heroOf(m, this.human) : null, this.guide, this.clock, dt);
     this.storm.draw(m, alpha, dt, this.clock, this.cameras.main.worldView, this.effectsOn);
     this.drawPulses(dt);
     this.drawBolts(dt);

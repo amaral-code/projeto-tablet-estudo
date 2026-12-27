@@ -2,7 +2,6 @@
  * Pinta os materiais da Google Play com os desenhos do próprio jogo. Quem abre esta página e guarda os arquivos é
  * `node tools/loja-arte.mjs`. Nada daqui entra no jogo.
  */
-import { feelingPose } from '../src/render/art/feeling';
 import { EMPIRE_LOOKS } from '../src/config/empires';
 import type { C } from '../src/render/art/brush';
 import { INK, SYMBOLS } from '../src/render/art/icons';
@@ -13,6 +12,7 @@ import { bush, rock, tree } from '../src/render/art/nature';
 import { drawSymbol, hero as wholeHero, heroPart, soldier, type HeroPart } from '../src/render/art/people';
 import { flag, house, shadow } from '../src/render/art/pieces';
 import { meteor } from '../src/render/art/storms';
+import { weapon } from '../src/render/art/weapons';
 
 export type IconId = 'heroi' | 'ilha' | 'numero';
 export type Layer = 'tudo' | 'fundo' | 'frente' | 'mono';
@@ -327,30 +327,192 @@ export function banner(w: number, h: number): HTMLCanvasElement {
   return el;
 }
 
-/** Foto de perfil das redes. Elas cortam em círculo: tudo que importa fica dentro dele. `name`: com a marca embaixo. */
-export function profile(name: boolean): HTMLCanvasElement {
+/** Sorteio com semente: o mesmo desenho sempre. */
+function dice(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Foto de perfil das redes. Elas cortam em círculo: tudo que importa fica dentro dele. */
+export function profile(): HTMLCanvasElement {
   const S = 1080;
   const [out, c] = canvas(S, S);
-  const sky = c.createRadialGradient(S / 2, 430, 60, S / 2, 430, 760);
-  sky.addColorStop(0, '#FFE27A');
-  sky.addColorStop(1, '#FF8A2B');
-  c.fillStyle = sky;
-  c.fillRect(0, 0, S, S);
-  c.fillStyle = 'rgba(255,255,255,.2)';
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
+  const X = 540;
+  const Y = 455;
+  const rnd = dice(7);
+  const glow = (to: C, x: number, y: number, r: number, stops: [number, string][]) => {
+    const g = to.createRadialGradient(x, y, 0, x, y, r);
+    for (const [at, color] of stops) g.addColorStop(at, color);
+    to.fillStyle = g;
+    to.fillRect(0, 0, S, S);
+  };
+  // Noite roxa em volta: é ela que faz a explosão brilhar.
+  glow(c, X, Y, 800, [[0, '#FF9A2E'], [0.42, '#C2307E'], [0.7, '#4B1F8F'], [1, '#1B1150']]);
+  c.save();
+  c.translate(X, Y);
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2 + 0.07;
+    const w = 0.06 + rnd() * 0.07;
+    const g = c.createRadialGradient(0, 0, 200, 0, 0, 800);
+    g.addColorStop(0, 'rgba(255,214,110,.6)');
+    g.addColorStop(1, 'rgba(255,120,120,0)');
+    c.fillStyle = g;
     c.beginPath();
-    c.moveTo(S / 2, 430);
-    c.lineTo(S / 2 + Math.cos(a) * 1200, 430 + Math.sin(a) * 1200);
-    c.lineTo(S / 2 + Math.cos(a + 0.22) * 1200, 430 + Math.sin(a + 0.22) * 1200);
+    c.moveTo(0, 0);
+    c.lineTo(Math.cos(a - w) * 900, Math.sin(a - w) * 900);
+    c.lineTo(Math.cos(a + w) * 900, Math.sin(a + w) * 900);
     c.fill();
   }
-  c.save();
-  c.translate(S / 2, name ? 955 : 1130);
-  c.scale(name ? 455 : 530, name ? 455 : 530);
-  feelingPose(c, 'novato', 0, true);
+  // A explosão: línguas de fogo desiguais, da cor escura para a clara.
+  const blast = (r: number, inner: number, n: number, color: string, line: number, turn: number) => {
+    c.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const a = (i / (n * 2)) * Math.PI * 2 + turn;
+      const d = i % 2 ? inner * (0.94 + rnd() * 0.12) : r * (0.84 + rnd() * 0.2);
+      c.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+    }
+    c.closePath();
+    if (line) {
+      c.strokeStyle = INK;
+      c.lineWidth = line;
+      c.stroke();
+    }
+    c.fillStyle = color;
+    c.fill();
+  };
+  blast(660, 500, 15, '#F0414F', 26, 0.1);
+  blast(590, 450, 15, '#FF8A1F', 0, 0.2);
+  blast(525, 395, 14, '#FFC21A', 0, 0.05);
+  blast(430, 320, 13, '#FFF1A8', 0, 0.16);
   c.restore();
-  if (name) brand(c, S / 2, 610, 178);
+
+  /** Pinta numa folha à parte, e depois põe luz e sombra só em cima do desenho. */
+  const lit = (paint: (to: C) => void, light: (to: C, body: HTMLCanvasElement) => void) => {
+    const [body, b] = canvas(S, S);
+    paint(b);
+    const [copy, k] = canvas(S, S);
+    k.drawImage(body, 0, 0);
+    b.globalCompositeOperation = 'source-atop';
+    light(b, copy);
+    return body;
+  };
+  /** Luz que vem de trás: um fio claro na borda virada para (dx, dy). */
+  const rim = (to: C, body: HTMLCanvasElement, dx: number, dy: number, color: string) => {
+    const [edge, e] = canvas(S, S);
+    e.drawImage(body, 0, 0);
+    e.globalCompositeOperation = 'destination-out';
+    e.drawImage(body, dx, dy);
+    e.globalCompositeOperation = 'source-in';
+    e.fillStyle = color;
+    e.fillRect(0, 0, S, S);
+    to.drawImage(edge, 0, 0);
+  };
+  const put = (to: C, x: number, y: number, k: number, turn: number, paint: () => void, flip = 1) => {
+    to.save();
+    to.translate(x, y);
+    to.rotate(turn);
+    to.scale(k * flip, k);
+    paint();
+    to.restore();
+  };
+
+  // A casa do rival indo pelos ares: é o que o nome promete.
+  const boom = lit(
+    (b) => put(b, 205, 430, 122, -0.38, () => house(b, RED, 3)),
+    (b, body) => {
+      const g = b.createLinearGradient(60, 0, 420, 0);
+      g.addColorStop(0, 'rgba(58,20,104,.12)');
+      g.addColorStop(1, 'rgba(255,190,90,.12)');
+      b.fillStyle = g;
+      b.fillRect(0, 0, S, S);
+      rim(b, body, -8, 5, 'rgba(255,241,168,.85)');
+    },
+  );
+  c.drawImage(boom, 0, 0);
+
+  // Pedaços de terra e faíscas voando para fora.
+  for (let i = 0; i < 16; i++) {
+    const a = rnd() * Math.PI * 2;
+    const d = 385 + rnd() * 105;
+    const k = 15 + rnd() * 26;
+    // O canto da casa fica limpo.
+    if (Math.cos(a) < -0.2 && Math.sin(a) < 0.12) continue;
+    c.save();
+    c.translate(X + Math.cos(a) * d, Y + 60 + Math.sin(a) * d);
+    c.rotate(rnd() * 6);
+    const d1 = `M${-k} ${-k * 0.5}L${k * 0.2} ${-k}L${k} ${-k * 0.2}L${k * 0.6} ${k * 0.8}L${-k * 0.5} ${k * 0.7}Z`;
+    stroke(c, d1, INK, 13);
+    fill(c, d1, i % 3 ? '#8A5A3A' : RED.color);
+    fill(c, `M${-k} ${-k * 0.5}L${k * 0.2} ${-k}L${k} ${-k * 0.2}L${k * 0.1} ${-k * 0.1}Z`, i % 3 ? '#7ACB4B' : RED.light);
+    c.restore();
+  }
+
+  const k = 415;
+  const foot = 925;
+  const me = lit(
+    (b) => {
+      put(b, X + 0.43 * k - 22, foot - 0.5 * k, k * 0.74, 0.52, () => weapon(b, 'novato'));
+      put(b, X - 22, foot, k, 0, () => wholeHero(b, BLUE, 'novato', 0, 'tool', 'alegre'));
+    },
+    (b, body) => {
+      const low = b.createLinearGradient(0, foot - 0.95 * k, 0, foot);
+      low.addColorStop(0, 'rgba(64,20,110,0)');
+      low.addColorStop(1, 'rgba(64,20,110,.3)');
+      b.fillStyle = low;
+      b.fillRect(0, 0, S, S);
+      b.globalCompositeOperation = 'overlay';
+      glow(b, X - 90, foot - 1.35 * k, 1.1 * k, [[0, 'rgba(255,244,214,.34)'], [0.6, 'rgba(255,214,150,.14)'], [1, 'rgba(120,40,140,.12)']]);
+      // Modo de mistura mexe também no vazio: recorta de volta.
+      b.globalCompositeOperation = 'destination-in';
+      b.drawImage(body, 0, 0);
+      b.globalCompositeOperation = 'source-atop';
+    },
+  );
+  // Contorno claro: separa o herói do fundo quando a foto fica do tamanho de uma unha.
+  const [ring, r] = canvas(S, S);
+  for (let i = 0; i < 40; i++) r.drawImage(me, Math.cos((i / 40) * Math.PI * 2) * 13, Math.sin((i / 40) * Math.PI * 2) * 13);
+  r.globalCompositeOperation = 'source-in';
+  r.fillStyle = CREAM;
+  r.fillRect(0, 0, S, S);
+  c.save();
+  c.shadowColor = 'rgba(40,8,70,.75)';
+  c.shadowBlur = 46;
+  c.shadowOffsetY = 16;
+  c.drawImage(ring, 0, 0);
+  c.restore();
+  c.drawImage(me, 0, 0);
+
+  // Faíscas na frente de tudo dão profundidade.
+  for (let i = 0; i < 26; i++) {
+    const a = rnd() * Math.PI * 2;
+    const d = 390 + rnd() * 130;
+    const x = X + Math.cos(a) * d;
+    const y = Y + 80 + Math.sin(a) * d;
+    const q = 4 + rnd() * 7;
+    c.save();
+    c.shadowColor = '#FF8A1F';
+    c.shadowBlur = 18;
+    c.fillStyle = i % 2 ? '#FFF1A8' : '#FFC21A';
+    c.beginPath();
+    c.arc(x, y, q, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+  // Borda escura puxa o olho para o meio.
+  glow(c, X, 540, 560, [[0, 'rgba(20,6,50,0)'], [0.8, 'rgba(20,6,50,0)'], [1, 'rgba(20,6,50,.18)']]);
+  c.save();
+  c.shadowColor = 'rgba(20,4,44,.8)';
+  c.shadowBlur = 34;
+  c.shadowOffsetY = 12;
+  const [tag, t] = canvas(S, S);
+  brand(t, X, 607, 196);
+  c.drawImage(tag, 0, 0);
+  c.restore();
   return out;
 }
 

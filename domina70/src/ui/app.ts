@@ -79,7 +79,9 @@ const BAD_FRAMES = 5;
 const STORM_TEXT: Record<DisasterId, TextId> = { tsunami: 'stormTsunami', meteoros: 'stormMeteoros', tornado: 'stormTornado', nevasca: 'stormNevasca' };
 const SIDES: readonly TextId[] = ['sideTop', 'sideBottom', 'sideLeft', 'sideRight'];
 const LESSON_SEC = 20;
-const LESSONS: readonly TextId[] = ['hintDash', 'hintRide', 'hintPower', 'hintOrb', 'hintWeapon', 'hintBed', 'hintDoor', 'hintHouse'];
+/** Quanto dura cada número da contagem ao voltar da pausa. */
+const COUNT_MS = 600;
+const LESSONS: readonly TextId[] = ['hintDash', 'hintRide', 'hintPower', 'hintOrb', 'hintWeapon', 'hintBed', 'hintDoor', 'hintHouse', 'hintChoose'];
 /** Partidas em que o rastro no chão mostra o caminho até o próximo passo. */
 const TRAIL_MATCHES = 3;
 /** Quanto tempo parado no ponto abre a carta da arma, em segundos, e quanto precisa se afastar para ela voltar a abrir. */
@@ -106,6 +108,8 @@ export class App {
   private readonly talk = new Talk();
   private shift: 'up' | 'down' | null = null;
   private readonly pauseBox = el('div', 'pausebox');
+  private readonly count = el('div', 'count');
+  private counting = 0;
   private readonly relics = new RelicScreen();
   private readonly bigMap = new MapScreen();
   private readonly bag = new BagScreen();
@@ -250,7 +254,8 @@ export class App {
     this.title.append(this.vista.root, this.face);
     this.vista.onRest = (on) => this.sound.doze(on);
     this.hud.root.prepend(this.talk.root);
-    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
+    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.count, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
+    this.count.onpointerdown = () => this.resume();
     this.hud.pauseButton.onclick = () => this.pause();
     this.hud.mapButton.onclick = this.controls.onMap = () => this.openMap();
     this.hud.mapButton.addEventListener('pointerdown', (e) => {
@@ -357,7 +362,7 @@ export class App {
     else if (this.bigMap.isOpen) this.bigMap.close();
     else if (this.bag.isOpen) this.bag.close();
     else if (this.pauseBox.classList.contains('on')) {
-      if (this.playing) this.resume();
+      if (this.playing) this.countIn();
       else this.pauseBox.classList.remove('on');
     } else if (this.playing) this.pause();
     else if (this.result.root.classList.contains('on')) {
@@ -906,7 +911,27 @@ export class App {
     this.storage.save(this.save);
   }
 
+  /** Da pausa para o jogo: 3, 2, 1, com o mapa à vista. Quem tem pressa toca na tela e começa na hora. */
+  private countIn(): void {
+    if (!this.playing) return;
+    this.pauseBox.classList.remove('on');
+    this.count.classList.add('on');
+    const tick = (n: number) => {
+      if (n === 0) return this.resume();
+      this.count.innerHTML = `<b>${n}</b>`;
+      this.sound.play('tap', { key: true });
+      this.counting = window.setTimeout(() => tick(n - 1), COUNT_MS);
+    };
+    clearTimeout(this.counting);
+    tick(3);
+  }
+  private stopCount(): void {
+    clearTimeout(this.counting);
+    this.count.classList.remove('on');
+  }
+
   private resume(): void {
+    this.stopCount();
     if (!this.playing) return;
     // Saiu do jogo com um anúncio ou painel aberto: a partida espera na pausa, e não andando sozinha.
     if (document.hidden) return this.halt();
@@ -923,6 +948,7 @@ export class App {
     this.halt();
   }
   private halt(): void {
+    this.stopCount();
     this.meet.drop();
     this.stage.running = false;
     this.controls.enabled = false;
@@ -932,7 +958,7 @@ export class App {
 
   private showPause(): void {
     // Continuar e sair primeiro: em celular pequeno ou deitado, sair ficava embaixo de todas as opções.
-    const card = el('div', 'card', `<h2>${t('paused')}</h2><div class="arm-pair"><button class="cta resume">${t('resume')}</button><button class="lang quit" aria-label="${t('quit')}">${t('quitShort')}</button></div>`);
+    const card = el('div', 'card', `<h2>${t('paused')}</h2><p class="hush so-far">${this.soFar()}</p><div class="arm-pair"><button class="cta resume">${t('resume')}</button><button class="lang quit" aria-label="${t('quit')}">${t('quitShort')}</button></div>`);
     const quit = card.querySelector<HTMLButtonElement>('.quit')!;
     const mine = this.session.match.empires[ME].relics;
     const { powers } = this.session.match.empires[ME];
@@ -940,8 +966,17 @@ export class App {
     card.append(this.settings(), el('ul', 'relic-notes', powers.map((p) => note(iconSvg(`p-${powerOf(p).icon}`), powerName(p), powerText(p))).join('') + mine.map((r) => note(iconSvg(`r-${r}`), relicName(r), relicText(r))).join('')));
     this.pauseBox.replaceChildren(card);
     this.pauseBox.classList.add('on');
-    (card.querySelector('.resume') as HTMLButtonElement).onclick = () => this.resume();
+    (card.querySelector('.resume') as HTMLButtonElement).onclick = () => this.countIn();
     quit.onclick = () => this.askLeave();
+  }
+
+  /** Onde a partida parou: lugar, parte do mapa e tempo que falta. */
+  private soFar(): string {
+    const m = this.session.match;
+    const me = m.empires[ME];
+    const place = 1 + m.empires.filter((e) => e.alive && e.cells > me.cells).length;
+    const left = Math.max(0, Math.ceil(m.cfg.match.durationSec - m.tick / TICK_RATE));
+    return t('soFar', { place, pct: Math.floor(share(m, ME) * 100), left: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });
   }
 
   /** As mesmas opções da pausa, na tela inicial. */
@@ -981,7 +1016,7 @@ export class App {
       <section><button class="lang give-up">${t('leaveQuit')}</button><p>${t('leaveQuitInfo', { pct, win: SHOP.goldWin, gold })}</p></section>`,
     );
     this.pauseBox.replaceChildren(card);
-    (card.querySelector('.stay') as HTMLButtonElement).onclick = () => this.resume();
+    (card.querySelector('.stay') as HTMLButtonElement).onclick = () => this.countIn();
     (card.querySelector('.keep') as HTMLButtonElement).onclick = () => {
       this.keep();
       if (this.held) {
@@ -1100,7 +1135,7 @@ export class App {
     const s = m.empires[ME].stats;
     const text = this.hint?.text;
     if (text && LESSONS.includes(text)) this.lesson.set(text, (this.lesson.get(text) ?? 0) + 0.3);
-    const used: [TextId, number][] = [['hintDash', s.dashes], ['hintRide', s.rides], ['hintPower', s.powers], ['hintOrb', m.empires[ME].powers.length - 1], ['hintBed', asleep(m, heroOf(m, ME)) ? 1 : 0]];
+    const used: [TextId, number][] = [['hintDash', s.dashes], ['hintRide', s.rides], ['hintPower', s.powers], ['hintOrb', m.empires[ME].powers.length - 1], ['hintBed', asleep(m, heroOf(m, ME)) ? 1 : 0], ['hintChoose', s.tamed + s.hunted - 2]];
     const done = used.find(([id, times]) => times > 0 && !this.save.seen.includes(id))?.[0] ?? (text && (this.lesson.get(text) ?? 0) > LESSON_SEC ? text : null);
     if (!done || this.save.seen.includes(done)) return;
     this.save.seen.push(done);

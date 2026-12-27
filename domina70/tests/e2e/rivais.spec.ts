@@ -74,3 +74,21 @@ test('balão de rival: aparece com motivo, dura pouco e o próximo só depois de
   expect(await page.evaluate(() => (window as any).domina.app.talk.rest)).toBeGreaterThan(15);
   await expect(page.locator('.say.on')).toHaveCount(0, { timeout: 15_000 });
 });
+
+test('apresentação com aviso de novidade cabe inteira, do celular pequeno ao grande', async ({ page }) => {
+  await page.goto('/?teste');
+  await page.waitForSelector('.vista.done');
+  for (const [w, h] of [[320, 568], [360, 640], [390, 664], [390, 844], [430, 932], [844, 390]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const out = await page.evaluate(() => {
+      const { app } = (window as any).domina;
+      if (!app.current) app.start(3);
+      app.meet.open(app.current, 0, 'Mercador com ofertas e a roda da sorte', 'down');
+      clearTimeout(app.meet.timer);
+      document.querySelectorAll('.meet *').forEach((e) => e.getAnimations().forEach((a) => a.finish()));
+      return [...document.querySelectorAll('.meet :is(.mine li, .mine .portrait, h2, .foes li, .news, footer em)')].filter((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth; }).map((e) => `${e.className || e.tagName}`);
+    });
+    if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}/meet-${w}x${h}.png` });
+    expect(out, `${w}x${h}`).toEqual([]);
+  }
+});

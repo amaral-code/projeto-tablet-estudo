@@ -27,10 +27,12 @@ export interface EndExtra {
 const DOLL = 46;
 
 /** O herói, a porcentagem e o que ela significa. Recorde é notícia boa, na vitória e na derrota: nada de vermelho. */
-export function scoreBox({ hero, outfit }: Empire, won: boolean, pct: number, record: boolean, old: number): HTMLElement {
+export function scoreBox({ hero, outfit }: Empire, won: boolean, pct: number, record: boolean, old: number, last: number): HTMLElement {
   const box = el('div', 'best');
   const top = record ? t(won ? 'record' : 'bestEver') : t('bestNow');
-  const text = el('div', 'score', `<small>${top}</small><strong>${pct}<span>%</span></strong>${record ? '' : `<small class="old">${t('bestOld', { n: old })}</small>`}`);
+  // O número grande é o pico da partida: quem terminou com menos precisa ver os dois.
+  const under = !record ? t('bestOld', { n: old }) : !won && last < pct ? t('bestLast', { n: last }) : '';
+  const text = el('div', 'score', `<small>${top}</small><strong>${pct}<span>%</span></strong>${under ? `<small class="old">${under}</small>` : ''}`);
   box.append(feelingDoll(hero, outfit, won, DOLL), text);
   return box;
 }
@@ -40,6 +42,14 @@ export function fallText({ band, boss, storm, down, away }: Fall): string {
   const how = band ? t('fellTroop', { n: band }) : t('fellAlone');
   const why = boss ? t('fellBoss', { boss: speciesName(boss, true) }) : storm ? t('fellStorm', { storm: disasterName(storm) }) : down ? t('fellDown') : away >= FAR ? t('fellFar', { n: away }) : '';
   return `${how} ${why}`.trim();
+}
+
+/** Quem perdeu sem a casa cair não vê o motivo no mapa: uma frase com o que mais faltou nesta partida. */
+export function lossTip({ stats: s }: Empire): string {
+  if (s.postsBuilt + s.postsTaken < 5) return t('tipPosts');
+  if (s.recruited < 8) return t('tipTroop');
+  if (s.thronesTaken === 0) return t('tipHouse');
+  return '';
 }
 
 /** O próximo personagem, com o rosto dele e a barra que enche com o ouro de agora. Tocar abre a loja nele. */

@@ -561,6 +561,12 @@ svg, .ico { display: block; }
 .meet .mine b { font-size: 34px; }
 .meet .mine small { font-size: 16px; }
 .meet h2 { font: 400 40px/.8 var(--big); color: var(--gold); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; }
+/* Com o aviso de novidade são duas faixas a mais: o cartão da pessoa cede o lugar. */
+@media (orientation: portrait) {
+  .meet:has(.news) { gap: 1.7vh; }
+  .meet:has(.news) .mine .portrait { height: min(17vh, 190px); }
+  .meet:has(.news) .foes .portrait { height: min(11vh, 104px); }
+}
 .meet .foes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; width: min(100%, 352px); }
 .foes li { grid-column: span 2; padding: 0 2px 6px; }
 .foes li:nth-child(4) { grid-column: 2 / span 2; }
@@ -652,6 +658,9 @@ svg, .ico { display: block; }
 .earned .ico { width: 30px; height: 30px; margin-top: -6px; }
 
 /* ---------------------------------------------------------------- missões */
+.count { position: absolute; inset: 0; display: grid; place-items: center; visibility: hidden; background: rgba(42, 22, 54, .28); }
+.count.on { visibility: visible; }
+.count b { font: 400 132px/1 var(--big); color: var(--gold); -webkit-text-stroke: 16px var(--ink); paint-order: stroke fill; animation: pop .22s ease-out; }
 .hush { font-size: 15px; font-weight: 700; text-align: center; text-wrap: balance; line-height: 1.25; }
 .missions { list-style: none; width: 100%; display: grid; gap: 7px; }
 .missions li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 11px 9px; border-radius: 15px; background: #f6e8c6; text-align: left; }

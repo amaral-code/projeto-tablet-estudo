@@ -144,9 +144,23 @@ test('pausar para o relógio e continuar volta', async ({ page }) => {
   const a = await tick();
   await page.waitForTimeout(500);
   expect(await tick()).toBe(a);
+  await expect(page.locator('.so-far')).toHaveText(/1º lugar|\dº lugar/);
   await page.locator('.resume').click();
-  await page.waitForTimeout(500);
-  expect(await tick()).toBeGreaterThan(a);
+  // 3, 2, 1: a partida ainda espera. Pausar no meio volta para a pausa, e um toque começa na hora.
+  await expect(page.locator('.count.on')).toHaveText('3');
+  expect(await tick()).toBe(a);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pausebox.on')).toBeVisible();
+  await page.waitForTimeout(2200);
+  expect(await tick()).toBe(a);
+  await page.locator('.resume').click();
+  await expect.poll(tick, { timeout: 6000 }).toBeGreaterThan(a);
+  await expect(page.locator('.count.on')).toHaveCount(0);
+  await page.locator('.pause').click();
+  await page.locator('.resume').click();
+  await page.locator('.count.on').click();
+  await expect(page.locator('.count.on')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).domina.app.stage.running)).toBe(true);
 });
 
 test('troca de idioma na tela inicial', async ({ page }) => {

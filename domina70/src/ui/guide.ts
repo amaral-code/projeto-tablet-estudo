@@ -107,7 +107,7 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
 
   // A escolha do lobo vem na frente de tudo: ela tem hora para acabar.
   const weak = m.units.find((u) => u.alive && u.owner === NEUTRAL && u.mood === 'weak' && u.captor === empire);
-  if (weak) return { text: 'hintChoose', icon: 'wolf', at: null };
+  if (weak && !known.includes('hintChoose')) return { text: 'hintChoose', icon: 'wolf', at: null };
 
   const s = e.stats;
   // Machucado, sem briga e perto de casa: a cama se apresenta uma vez.

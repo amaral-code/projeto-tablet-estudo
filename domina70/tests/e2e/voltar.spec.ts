@@ -53,6 +53,13 @@ test('tela de fim: tudo dentro do cartão e nada se cobre, do celular pequeno ao
   }
 });
 
+test('perder por outro motivo que não a casa diz o que faltou, e o número do fim aparece junto do recorde', async ({ page }) => {
+  await open(page, REGULAR);
+  await end(page, { won: false });
+  await expect(page.locator('.result h1 small')).toHaveText(/bando/);
+  await expect(page.locator('.result .score .old')).toHaveText(/Terminou com \d+%/);
+});
+
 test('na derrota o recorde é notícia boa, e o próximo personagem abre a loja nele', async ({ page }) => {
   await open(page, REGULAR);
   await end(page, { won: false });

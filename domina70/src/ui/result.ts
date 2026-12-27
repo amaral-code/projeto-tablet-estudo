@@ -11,7 +11,7 @@ import { iconSvg } from '../render/art/icons';
 import { Miniature } from '../render/miniature';
 import type { EndCause, Match } from '../sim/types';
 import { el, empireTag } from './hud';
-import { fallText, prizeRow, scoreBox, shareButton, type EndExtra } from './end';
+import { fallText, lossTip, prizeRow, scoreBox, shareButton, type EndExtra } from './end';
 import { missionList } from './missions';
 
 export interface Outcome {
@@ -51,12 +51,13 @@ export class ResultScreen {
       .sort((a, b) => Number(b.alive) - Number(a.alive) || b.cells - a.cells || a.place - b.place)
       .map((o) => `<li class="${o.id === me ? 'me' : ''}">${empireTag(o.id, names[o.id])}<span>${Math.floor((o.cells / m.map.conquerable) * 100)}%</span></li>`)
       .join('');
+    const why = out.fall ? fallText(out.fall) : out.won ? '' : lossTip(e);
     const rematch = out.cause === 'throne' && !out.won;
     const again = el('button', 'cta', t(rematch ? 'rematch' : 'again'));
     again.onclick = () => this.onAgain();
     card.append(
-      el('h1', '', `${title(out, e.place, names)}${out.fall ? `<small>${fallText(out.fall)}</small>` : ''}`),
-      scoreBox(e, out.won, best, record, extra.old),
+      el('h1', '', `${title(out, e.place, names)}${why ? `<small>${why}</small>` : ''}`),
+      scoreBox(e, out.won, best, record, extra.old, Math.floor((e.cells / m.map.conquerable) * 100)),
     );
     const share = shareButton(m, me, out.won, best, (way) => this.onShared(way));
     if (share) card.querySelector('.best')!.append(share);

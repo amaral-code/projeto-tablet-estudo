@@ -2,7 +2,7 @@
  * Gera os materiais da Google Play a partir dos desenhos e do jogo de verdade. Uso:
  *   node tools/loja-arte.mjs icones     ícone da loja (as três opções em loja/icone-comparacao.jpg) e ícones do Android
  *   node tools/loja-arte.mjs destaque   imagem de destaque da loja, imagem de link e ícone da aba da versão web
- *   node tools/loja-arte.mjs perfil     foto de perfil das redes, com e sem o nome
+ *   node tools/loja-arte.mjs perfil     foto de perfil das redes
  *   node tools/loja-arte.mjs capturas   as 8 telas em português e inglês; --cena chefe,onda e --lingua pt-BR fazem só parte
  * Porta: --porta 5214
  */
@@ -69,7 +69,7 @@ ${back.map(([color, d]) => `    <path android:fillColor="${color}" android:pathD
   }
 
   if (what === 'perfil') {
-    for (const [id, name] of [['com-nome', true], ['sem-nome', false]]) save(`loja/redes/perfil-${id}.png`, await page.evaluate((n) => window.arte.profile(n).toDataURL('image/png'), name).then(bytes));
+    save('loja/redes/perfil.png', await page.evaluate(() => window.arte.profile().toDataURL('image/png')).then(bytes));
   }
 
   if (what === 'capturas') {

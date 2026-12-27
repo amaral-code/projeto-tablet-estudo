@@ -8,7 +8,7 @@ import { BOSS_BOX } from './bosses';
 import { INK, type IconId } from './icons';
 import { RELIC_ICONS, type RelicIconId } from './relicIcons';
 import * as N from './nature';
-import { bed, hero, heroOuch, merchant, napper, rower, soldier } from './people';
+import { bed, hero, heroOuch, merchant, napper, rower, soldier, STRIDE, strider } from './people';
 import { bam, swoosh } from './blow';
 import { BEAST_FACE, beastScream, HERO_FACE, SOLDIER_FACE } from './pain';
 import * as P from './pieces';
@@ -73,6 +73,7 @@ type Box = Piece['box'];
 /** O vão do herói é sempre o mesmo: a cada partida o boneco é repintado nele. */
 const HERO_BOX: Box = [-1.05, -2.45, 1.05, 0.12];
 const HALO_BOX: Box = [-1.2, -2.6, 1.2, 0.27];
+const STEPS = Array.from({ length: STRIDE }, (_, k) => k);
 const BEAST_BOX: Box = [-1.35, -1.75, 1.35, 0.12];
 
 export const GLYPHS = '0123456789+-/x!';
@@ -92,7 +93,8 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
     { name: 'thorn', box: [-0.16, -0.28, 0.16, 0.2], paint: P.thorn },
     { name: 'drop', box: [-0.22, -0.3, 0.22, 0.3], paint: P.drop },
     { name: 'leaf', box: [-0.26, -0.26, 0.28, 0.18], paint: P.leaf },
-    { name: 'merchant', box: [-0.98, -1.85, 0.75, 0.12], paint: merchant },
+    { name: 'merchant', box: [-0.98, -1.85, 0.75, 0.12], paint: (c) => merchant(c) },
+    ...[1, -1].map((s, k): Piece => ({ name: `merchant-${k}`, box: [-0.98, -1.85, 0.75, 0.12], paint: (c) => merchant(c, s) })),
     { name: 'pad', box: [-1.05, -1.05, 1.05, 1.05], paint: (c) => P.pad(c, 'rgba(255,248,231,.55)', 'rgba(42,22,54,.55)') },
     { name: 'padReady', box: [-1.05, -1.05, 1.05, 1.05], paint: (c) => P.pad(c, 'rgba(255,214,74,.8)', INK) },
     { name: 'padTame', box: [-1.05, -1.05, 1.05, 1.05], paint: (c) => P.pad(c, '#FF9BBB', INK) },
@@ -120,6 +122,7 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
     // Silhueta clara atrás do herói da pessoa.
     { name: 'halo', box: HALO_BOX, paint: (c) => halo(c, (s) => hero(s, looks[0], cast()[0].hero, cast()[0].outfit)) },
     { name: 'haloRow', box: HALO_BOX, paint: (c) => halo(c, (s) => rower(s, looks[0], cast()[0].hero, cast()[0].outfit)) },
+    ...STEPS.map((k): Piece => ({ name: `haloWalk-${k}`, box: HALO_BOX, paint: (c) => halo(c, (s) => strider(s, looks[0], cast()[0].hero, cast()[0].outfit, k)) })),
     { name: 'arrowShot', box: [-0.6, -0.25, 0.6, 0.25], paint: P.arrowShot },
     { name: 'chipWood', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#D98F52') },
     { name: 'chipStone', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#EDE8F5') },
@@ -190,6 +193,11 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
     for (const id of animals) pieces.push({ name: `beast${i}-${id}`, box: boxOf(id), paint: (c) => beast(c, id, look) }, { name: `ai-beast${i}-${id}`, box: BEAST_FACE[id], paint: (c) => ouch(c, id, look) });
     pieces.push(
       { name: `hero${i}`, box: HERO_BOX, paint: (c) => hero(c, look, cast()[i].hero, cast()[i].outfit, 'tool') },
+      ...STEPS.map((k): Piece => ({ name: `walk${i}-${k}`, box: HERO_BOX, paint: (c) => strider(c, look, cast()[i].hero, cast()[i].outfit, k) })),
+      ...[1, -1].flatMap((s, k): Piece[] => [
+        { name: `soldier${i}-${k}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look, false, false, s) },
+        { name: `elite${i}-${k}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look, true, false, s) },
+      ]),
       { name: `row${i}`, box: HERO_BOX, paint: (c) => rower(c, look, cast()[i].hero, cast()[i].outfit) },
       { name: `nap${i}`, box: [-1.05, -1.6, 1.05, 0.98], paint: (c) => napper(c, look, cast()[i].hero, cast()[i].outfit) },
       { name: `bed${i}`, box: [-0.98, -1.2, 0.98, 0.98], paint: (c) => bed(c, look) },
@@ -316,7 +324,7 @@ export class Atlas {
   /** Veste os heróis da partida: quem já estava pintado é repintado no mesmo lugar. */
   dress(cast: readonly Dressed[]): void {
     this.cast = cast.map((e) => ({ hero: e.hero, outfit: e.outfit }));
-    for (const name of ['halo', 'haloRow', ...cast.flatMap((_, i) => [`hero${i}`, `ai-hero${i}`, `row${i}`, `nap${i}`])]) {
+    for (const name of ['halo', 'haloRow', ...STEPS.map((k) => `haloWalk-${k}`), ...cast.flatMap((_, i) => [...STEPS.map((k) => `walk${i}-${k}`), `hero${i}`, `ai-hero${i}`, `row${i}`, `nap${i}`])]) {
       const f = this.frames.get(name);
       if (f) this.paint(f, this.pieces.get(name)!);
     }

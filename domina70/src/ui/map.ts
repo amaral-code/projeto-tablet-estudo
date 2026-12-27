@@ -14,7 +14,7 @@ import { heroOf } from '../sim/units';
 import { el, empireTag } from './hud';
 
 /** Pontos por célula do mapa grande: o que a tela mostra, sem passar do que um celular fraco pinta num instante. */
-const sharp = (w: number) => Math.min(9, Math.max(5, Math.round((Math.min(innerWidth, innerHeight * 0.8) * devicePixelRatio) / w)));
+const sharp = (w: number) => Math.min(12, Math.max(5, Math.round((Math.min(innerWidth, innerHeight * 0.8) * devicePixelRatio) / w)));
 
 /** O mapa inteiro, com a partida parada: de quem é cada terra, quem cresceu e onde estão os pontos. */
 export class MapScreen {
@@ -44,12 +44,11 @@ export class MapScreen {
 
     const canvas = el('canvas', '');
     const mini = new Chart(canvas, m, fresh, sharp(w));
-    for (const e of m.empires) if (e.alive) mini.icon('house', m.sites[e.throneSite].x, m.sites[e.throneSite].y, 6.5);
-    for (const o of m.orbs) if (o.kind === 'power') mini.icon('orb', o.x, o.y, 5);
+    for (const o of m.orbs) if (o.kind === 'power') mini.icon('orb', o.x, o.y, 4);
     if (m.merchant) mini.icon('merchant', m.merchant.x, m.merchant.y, 7);
     if (m.disaster) mini.icon(`d-${m.disaster.kind}`, m.disaster.x, m.disaster.y, 12);
     for (const o of m.orbs) if (o.kind === 'weapon') mini.icon('weapon', o.x, o.y, 7.5);
-    for (const o of m.orbs) if (o.kind === 'gift') mini.icon('gift', o.x, o.y, 5);
+    for (const o of m.orbs) if (o.kind === 'gift') mini.icon('gift', o.x, o.y, 4.2);
     const rare = m.orbs.find((o) => o.kind === 'rare');
     if (rare) mini.icon(`r-${rare.item!}`, rare.x, rare.y, 7.5);
     const boss = m.boss && (bossUnit(m) ?? (m.boss.unit < 0 ? m.boss : null));

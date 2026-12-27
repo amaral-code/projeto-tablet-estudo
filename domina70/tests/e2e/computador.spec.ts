@@ -55,6 +55,30 @@ test('teclado: o mouse não anda, WASD anda, e cada poder tem a sua tecla', asyn
   await expect(page.locator('.steer-pick [aria-checked=true]')).toHaveText('Teclado');
 });
 
+test('o herói anda com as pernas e para em pé', async ({ page }) => {
+  await enter(page, 'keys');
+  const frame = () => page.evaluate(() => {
+    const { app } = (window as any).domina;
+    const m = app.current.match;
+    return app.stage.units.get(m.empires[0].heroId).body.frame.name as string;
+  });
+  await expect.poll(frame).toBe('hero0');
+  await page.keyboard.down('KeyD');
+  const seen = new Set<string>();
+  await expect.poll(async () => seen.add(await frame()).size, { intervals: [60] }).toBeGreaterThan(4);
+  expect([...seen].filter((k) => k.startsWith('walk0-')).length).toBeGreaterThan(3);
+  await page.keyboard.up('KeyD');
+  await expect.poll(frame).toBe('hero0');
+  // A legenda da tecla não pode aparecer por cima do mapa inteiro.
+  await page.evaluate(() => (window as any).domina.app.openMap());
+  await expect(page.locator('.bigmap.on')).toBeVisible();
+  const over = await page.evaluate(() => {
+    const r = document.querySelector('.dash small')!.getBoundingClientRect();
+    return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.bigmap');
+  });
+  expect(over).toBe(true);
+});
+
 test('mouse: WASD não anda, o herói segue o ponteiro e para quando ele está num botão', async ({ page }) => {
   await enter(page, 'mouse');
   await page.locator('.dash').hover();

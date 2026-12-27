@@ -213,6 +213,58 @@ export function hero(c: C, look: EmpireLook, id: HeroId, outfit: number, pose: P
   head(c, look, id, outfit, o, mood);
 }
 
+/** Quadros de um passo inteiro. O pé da frente toca o chão no quadro 0 e o outro na metade. */
+export const STRIDE = 8;
+/** Quanto o tronco sobe para as pernas aparecerem, em células. */
+export const RISE = 0.12;
+const REACH = 0.25;
+const LIFT = 0.15;
+
+/** Uma perna no ponto `at` do passo: no chão ela vai para trás; no ar ela volta para a frente, dobrada. */
+function step(c: C, cloth: string, hip: number, at: number, far: boolean): void {
+  const x = Math.cos(at) * REACH;
+  const up = Math.max(0, -Math.sin(at)) * LIFT;
+  const top = -0.27 - RISE;
+  const foot = hip + x;
+  const color = far ? tone(cloth, -0.22) : cloth;
+  // O joelho vai para a frente quando a perna está no ar.
+  rod(c, [[hip, top], [hip + x * 0.5 + 0.03 + up * 0.55, (top - 0.09) / 2 - up * 0.45], [foot, -0.1 - up]], color, 0.165, 0.055);
+  c.save();
+  c.translate(foot, -0.06 - up);
+  c.rotate(x > 0 ? (-0.3 * x) / REACH : (-0.6 * x) / REACH);
+  c.translate(0, 0.06);
+  boot(c, -0.12, 0.1, 0.05);
+  c.restore();
+  if (!far) return;
+  c.fillStyle = 'rgba(42,22,54,.16)';
+  c.beginPath();
+  c.ellipse(foot + 0.01, -0.06 - up, 0.13, 0.055, 0, 0, Math.PI * 2);
+  c.fill();
+}
+
+/** O herói andando: pernas que se revezam, braço livre que acompanha e capa que balança. A mão da ferramenta fica firme. */
+export function strider(c: C, look: EmpireLook, id: HeroId, outfit: number, frame: number): void {
+  const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
+  const at = (frame / STRIDE) * Math.PI * 2;
+  c.save();
+  // Entorta só embaixo: o ombro fica no lugar.
+  const sway = 0.07 + Math.sin(at * 2) * 0.05;
+  c.transform(1, 0, -sway, 1, -sway * 0.8, -RISE);
+  back(c, look, id, outfit, o);
+  c.restore();
+  step(c, o.second, 0.06, at + Math.PI, true);
+  step(c, o.second, -0.01, at, false);
+  c.save();
+  c.translate(0, -RISE);
+  trunk(c, look, id, outfit, o);
+  const swing = -Math.cos(at);
+  arm(c, id, o, [-0.27, -0.7, -0.42 + swing * 0.05, -0.53, -0.37 + swing * 0.16, -0.35 - Math.abs(swing) * 0.04]);
+  arm(c, id, o, ARMS.tool[1]);
+  shoulders(c, id, outfit, o);
+  head(c, look, id, outfit, o);
+  c.restore();
+}
+
 /** As partes soltas, para a tela de início mexer cada uma. O braço da direita acena: a mão dele gira no cotovelo. */
 export type HeroPart = 'back' | 'legs' | 'body' | 'left' | 'upper' | 'fore' | 'pads' | 'head' | 'lids';
 /** Cotovelo do braço que acena. */
@@ -662,11 +714,20 @@ export function heroOuch(c: C, look: EmpireLook, id: HeroId, outfit: number): vo
 }
 
 /** Soldado: capacete, escudo com o símbolo e lança. Aparece às centenas: detalhe grande e pouco. Tropa treinada usa metal dourado. */
-export function soldier(c: C, look: EmpireLook, elite = false, ouch = false): void {
+export function soldier(c: C, look: EmpireLook, elite = false, ouch = false, step = 0): void {
   const metal = elite ? '#FFCB45' : STEEL;
-  for (const [x0, x1, toe] of [[-0.17, -0.03, 0], [0.04, 0.18, 0.03]] as const) {
+  for (const [x0, x1, toe, side] of [[-0.17, -0.03, 0, -1], [0.04, 0.18, 0.03, 1]] as const) {
+    // No passo uma perna vai à frente e a outra fica para trás, com o calcanhar no ar.
+    const ahead = step * side;
+    c.save();
+    if (ahead) {
+      c.translate((x0 + x1) / 2 + ahead * 0.1, ahead < 0 ? -0.05 : 0);
+      c.rotate(ahead < 0 ? 0.42 : -0.16);
+      c.translate(-(x0 + x1) / 2, 0);
+    }
     poly(c, [[x0, -0.18], [x1, -0.18], [x1 + toe, 0], [x0 - (toe ? 0 : 0.03), 0]], LEATHER, 0.06);
     line(c, [[x0 + 0.01, -0.005], [x1 + toe - 0.01, -0.005]], '#4A2816', 0.028);
+    c.restore();
   }
   curve(c, 'M-.25 -.62 .25 -.62 .3 -.14 -.3 -.14Z', look.color, 0.065);
   line(c, [[-0.27, -0.3], [0.05, -0.3]], LEATHER, 0.05);
@@ -709,7 +770,7 @@ export function soldier(c: C, look: EmpireLook, elite = false, ouch = false): vo
 }
 
 /** Mercador: chapéu de palha, bigode e uma mochila maior que ele. Não usa cor de império, porque não é de ninguém. */
-export function merchant(c: C): void {
+export function merchant(c: C, step = 0): void {
   const cloth = '#C97F3E';
   // Mochila com rolo, bolso, remendo e panela pendurada
   curve(c, 'M-.74 -1.3C-.8 -1.6 -.2 -1.64 -.14 -1.3L-.1 -.24C-.14 -.12 -.72 -.12 -.8 -.26Z', cloth, 0.065);
@@ -727,8 +788,15 @@ export function merchant(c: C): void {
   line(c, [[-0.62, -1.68], [-0.6, -1.44]], '#FFF6E0', 0.05);
   line(c, [[-0.28, -1.69], [-0.28, -1.44]], '#FFF6E0', 0.05);
   // Pernas e túnica
-  boot(c, -0.18, -0.02, 0);
-  boot(c, 0.08, 0.22, 0.04);
+  for (const [x0, x1, toe, side] of [[-0.18, -0.02, 0, -1], [0.08, 0.22, 0.04, 1]] as const) {
+    const ahead = step * side;
+    c.save();
+    c.translate((x0 + x1) / 2 + ahead * 0.12, ahead < 0 ? -0.05 : 0);
+    c.rotate(ahead < 0 ? 0.4 : ahead * -0.18);
+    c.translate(-(x0 + x1) / 2, 0);
+    boot(c, x0, x1, toe);
+    c.restore();
+  }
   curve(c, 'M-.24 -.66 .28 -.66 .36 -.12C.2 -.06 -.18 -.06 -.32 -.12Z', '#8A5CC8', 0.065);
   strands(c, [[-0.16, -0.24, -0.16, -0.18, -0.2, -0.11], [0.18, -0.24, 0.19, -0.18, 0.23, -0.11], [0.02, -0.62, 0.03, -0.52, 0.02, -0.43]], '#5E3A96', 0.03);
   poly(c, [[-0.3, -0.4], [0.33, -0.4], [0.34, -0.29], [-0.31, -0.29]], '#FFF6E0', 0.045);

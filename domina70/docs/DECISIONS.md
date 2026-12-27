@@ -11,6 +11,15 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Versão 0.13.0: mapas mais bonitos e herói que anda com as pernas (27/12/2026)
+
+- **O herói tem um passo de 8 quadros.** As pernas se revezam, o joelho dobra, o braço livre e a capa acompanham. A mão da ferramenta fica firme, para o machado não sacudir. O desenho dele é o mesmo. Rival usa 4 quadros; soldado e mercador, 2 e a pose parada. Na qualidade baixa os rivais ficam sem passo, para não gastar memória.
+- **Custo medido, máquina livre, processador 6 vezes mais lento:** quadro médio aos 8 minutos de 16,4 para 16,9 ms, dentro da variação. Imagens de 16,8 para 20,8 MB: uma folha a mais.
+- **O mapa inteiro virou maquete.** Terra com altura sobre o mar, serras, árvores, postos, torres e casas com o desenho do próprio jogo e na cor do dono, ondas e rosa dos ventos. A comida saiu do mapa: eram pontinhos demais.
+- **No computador o mapa ocupa a altura toda** e a lista fica ao lado.
+- **O chão ganhou tufos, flores e pedrinhas**, só na qualidade alta, e a cor do império ficou mais viva: o azul sobre areia parecia cinza.
+- **A legenda "Espaço" não aparece mais por cima do mapa inteiro.**
+
 ## Versão 0.12.1: primeiro teste da pessoa dona do jogo no computador (27/12/2026)
 
 - **Torre de canto não prende mais ninguém.** Ela subia em cima do herói, empurrava para o muro, e o muro devolvia. Acontecia nos 16 mapas. Agora quem fica dentro de uma obra sai para a célula livre mais perto, o dono para dentro da muralha (`stepAside` em `sim/base.ts`, `tests/unit/stuck.test.ts`). Vale também para partida guardada com o herói já preso.

@@ -356,6 +356,44 @@ float noise(vec2 p) { return noise2(p).r; }
 // Margem: x se é água, y distância até a terra, z distância até a água, em células.
 vec3 shore(vec2 p) { return texture2D(uCoast, vec2(p.x / uSize.x, 1.0 - p.y / uSize.y)).rgb * vec3(1.0, 8.0, 8.0); }
 
+// Enfeite miúdo: um por quadrado, fora do centro, em metade deles. Devolve onde o ponto está em volta dele e dois sorteios.
+vec4 speck(vec2 p) {
+  vec2 g = floor(p * 0.72);
+  vec2 pick = noise2(g * 3.0 + 17.0);
+  return vec4((p * 0.72 - g - 0.5 - (pick - 0.5) * 0.5) / 0.72, pick);
+}
+// Tufo de três folhas, e uma flor de vez em quando.
+vec3 grass(vec3 c, vec2 p, vec3 dark, vec3 light) {
+  if (uDetail < 1.5) return c;
+  vec4 s = speck(p);
+  if (s.z < 0.40) return c;
+  if (s.z > 0.93) {
+    // Quatro pétalas em cruz, com a sombra embaixo.
+    vec2 q = abs(s.xy);
+    float petal = min(length(q - vec2(0.075, 0.0)), length(q - vec2(0.0, 0.075))) - 0.055;
+    c = mix(c, dark, smoothstep(0.02, 0.0, length((s.xy - vec2(0.0, 0.06)) * vec2(1.0, 1.4)) - 0.13) * 0.55);
+    c = mix(c, s.w > 0.5 ? vec3(1.0, 0.975, 0.930) : vec3(0.985, 0.690, 0.810), smoothstep(0.015, 0.0, petal));
+    float d = length(s.xy);
+    return mix(c, vec3(1.0, 0.760, 0.150), smoothstep(0.015, 0.0, d - 0.045));
+  }
+  float t = clamp((0.13 - s.y) / 0.34, 0.0, 1.0);
+  float thick = 0.042 * (1.0 - t);
+  float bend = 0.17 * t * (0.6 + 0.4 * t);
+  float blade = min(abs(s.x), min(abs(s.x - bend) + 0.004, abs(s.x + bend) + 0.004)) - thick;
+  float on = step(-0.21, s.y) * step(s.y, 0.13);
+  c = mix(c, s.w > 0.62 ? light : dark, smoothstep(0.018, 0.0, blade) * on * 0.85);
+  return c;
+}
+// Pedrinha chata com a luz em cima.
+vec3 pebble(vec3 c, vec2 p, vec3 dark, vec3 light) {
+  if (uDetail < 1.5) return c;
+  vec4 s = speck(p);
+  if (s.z < 0.62) return c;
+  float size = 0.07 + s.w * 0.07;
+  c = mix(c, dark, smoothstep(0.02, 0.0, length(s.xy * vec2(1.0, 1.45)) - size) * 0.85);
+  return mix(c, light, smoothstep(0.02, 0.0, length((s.xy + vec2(0.012, 0.028)) * vec2(1.0, 1.6)) - size * 0.72) * 0.9);
+}
+
 // O chão de cada região: duas cores em manchas e um desenho próprio.
 vec3 soil(float b, vec2 p) {
   float spots = smoothstep(0.46, 0.54, noise(p * 0.42 + b * 7.0));
@@ -367,36 +405,38 @@ vec3 soil(float b, vec2 p) {
     if (b > 4.5) return mix(vec3(0.678, 0.694, 0.353), vec3(0.612, 0.627, 0.298), spots);
     return mix(vec3(0.396, 0.329, 0.396), vec3(0.341, 0.278, 0.345), spots);
   }
-  float fine = uDetail > 1.5 ? noise(p * 1.9 + b * 3.0) : 0.0;
   if (b < 0.5) {
     vec3 c = mix(vec3(0.596, 0.800, 0.400), vec3(0.541, 0.757, 0.357), spots);
-    return mix(c, vec3(0.675, 0.855, 0.467), smoothstep(0.76, 0.80, fine));
+    return grass(c, p, vec3(0.408, 0.643, 0.286), vec3(0.700, 0.880, 0.490));
   }
   if (b < 1.5) {
     vec3 c = mix(vec3(0.949, 0.831, 0.573), vec3(0.918, 0.784, 0.498), spots);
     float dune = sin(p.y * 2.1 + sin(p.x * 0.7) * 1.3 + sin(p.x * 0.23 + p.y * 0.17) * 3.0);
-    return mix(c, vec3(0.835, 0.678, 0.400), smoothstep(0.93, 0.97, dune) * smoothstep(0.42, 0.62, noise(p * 0.6)));
+    c = mix(c, vec3(0.835, 0.678, 0.400), smoothstep(0.93, 0.97, dune) * smoothstep(0.42, 0.62, noise(p * 0.6)));
+    return pebble(c, p, vec3(0.780, 0.600, 0.380), vec3(0.985, 0.900, 0.690));
   }
   if (b < 2.5) {
     vec3 c = mix(vec3(0.941, 0.965, 0.988), vec3(0.863, 0.918, 0.961), spots);
-    return mix(c, vec3(0.773, 0.859, 0.929), smoothstep(0.93, 0.97, sin(p.y * 1.7 + sin(p.x * 0.5) * 2.0)) * smoothstep(0.5, 0.65, noise(p * 0.5 + 9.0)));
+    c = mix(c, vec3(0.773, 0.859, 0.929), smoothstep(0.93, 0.97, sin(p.y * 1.7 + sin(p.x * 0.5) * 2.0)) * smoothstep(0.5, 0.65, noise(p * 0.5 + 9.0)));
+    return pebble(c, p, vec3(0.690, 0.800, 0.900), vec3(1.0));
   }
   if (b < 3.5) {
     vec3 c = mix(vec3(0.357, 0.600, 0.318), vec3(0.302, 0.533, 0.278), spots);
     c = mix(c, vec3(0.545, 0.427, 0.290), smoothstep(0.70, 0.74, noise(p * 0.33 + 21.0)) * 0.75);
-    return mix(c, vec3(0.427, 0.678, 0.369), smoothstep(0.76, 0.80, fine));
+    return grass(c, p, vec3(0.200, 0.408, 0.200), vec3(0.455, 0.710, 0.380));
   }
   if (b > 4.5) {
     // Musgo antigo com barro à mostra.
     vec3 c = mix(vec3(0.678, 0.694, 0.353), vec3(0.612, 0.627, 0.298), spots);
     c = mix(c, vec3(0.690, 0.545, 0.353), smoothstep(0.66, 0.70, noise(p * 0.36 + 13.0)) * 0.8);
-    return mix(c, vec3(0.765, 0.776, 0.443), smoothstep(0.76, 0.80, fine));
+    return grass(c, p, vec3(0.455, 0.478, 0.200), vec3(0.800, 0.808, 0.470));
   }
   vec3 c = mix(vec3(0.396, 0.329, 0.396), vec3(0.341, 0.278, 0.345), spots);
   // Rachaduras acesas, só em algumas manchas.
   float crack = abs(noise(p * 0.95 + 31.0) - 0.5);
   float hot = smoothstep(0.56, 0.68, noise(p * 0.21 + 4.0));
   c = mix(c, vec3(0.255, 0.196, 0.271), smoothstep(0.050, 0.030, crack));
+  c = pebble(c, p, vec3(0.235, 0.180, 0.255), vec3(0.500, 0.420, 0.490));
   return mix(c, vec3(0.98, 0.50, 0.16) * (0.92 + 0.08 * sin(uTime * 2.0 + p.x)), smoothstep(0.026, 0.012, crack) * hot);
 }
 
@@ -461,15 +501,15 @@ void main() {
     // A terra continua aparecendo por baixo: a cor do império é uma tinta, nunca uma chapa que parece água.
     // O claro e o escuro do chão viram claro e escuro da cor do império. Só misturar as duas cores dava cinza: azul com areia, por exemplo.
     float lum = dot(color, vec3(0.3, 0.59, 0.11));
-    vec3 tint = mix(main, light, clamp(lum * 1.5 - 0.42, 0.0, 0.9));
-    vec3 fill = mix(mix(color, vec3(lum), 0.6), mix(tint, main, uFlood * 0.7), 0.60 + uFlood * 0.3);
+    vec3 tint = mix(main, light, clamp(lum * 1.55 - 0.72, 0.0, 0.72));
+    vec3 fill = mix(mix(color, vec3(lum), 0.5), mix(tint, main, uFlood * 0.7), 0.60 + uFlood * 0.3);
     fill = clamp(mix(vec3(dot(fill, vec3(0.3, 0.59, 0.11))), fill, 1.2), 0.0, 1.0);
     // Símbolo do império repetido como estampa.
     vec2 g = p / 3.2;
     g.x += 0.5 * mod(floor(g.y), 2.0);
     vec2 t = fract(g);
     float mark = texture2D(uSymbols, vec2((owner - 1.0 + t.x) / 32.0, 1.0 - t.y)).a;
-    fill = mix(fill, main, mark * 0.34);
+    fill = mix(fill, main, mark * 0.28);
     // Beira escura, faixa cheia por dentro.
     fill = mix(fill, main, smoothstep(0.98, 0.60, edge) * 0.92);
     // Fio claro logo depois da beira: lê como cerca pintada. Só a faixa azul e sinuosa parecia um riacho.

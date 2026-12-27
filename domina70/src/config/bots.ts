@@ -30,34 +30,34 @@ const EVEN: BotProfile = {
 export const BOT_PROFILES: Record<StyleId | 'equilibrado', BotProfile> = {
   equilibrado: EVEN,
   /** Não para de erguer posto. */
-  terras: { ...EVEN, id: 'terras', expand: 1.3, gather: 1.05, attack: 0.9, courage: 1.3 },
+  terras: { ...EVEN, id: 'terras', expand: 1.12, gather: 1.05, upgrade: 1.1 },
   /** Muralha, torre na fronteira e casa bem guardada. */
-  fortaleza: { ...EVEN, id: 'fortaleza', upgrade: 1.02, defend: 1.25, expand: 0.88, attack: 0.8, courage: 1.3, patienceSec: 540 },
+  fortaleza: { ...EVEN, id: 'fortaleza', upgrade: 0.86, expand: 0.82, recruit: 0.9, tame: 0.85, defend: 1.1, attack: 0.8, courage: 1.4, patienceSec: 540 },
   /** Vive atrás de bicho para domar. */
   bichos: { ...EVEN, id: 'bichos', tame: 1.25, recruit: 0.65, expand: 0.9, tameChance: 1 },
   /** Vai cedo em cima do vizinho mais fraco. */
-  ataque: { ...EVEN, id: 'ataque', attack: 1.06, recruit: 1.1, upgrade: 1.1, courage: 1.08, patienceSec: 330 },
+  ataque: { ...EVEN, id: 'ataque', attack: 1.06, recruit: 1.1, upgrade: 1.05, courage: 1.08, patienceSec: 330 },
   /** Espera o outro se distrair. */
-  emboscada: { ...EVEN, id: 'emboscada' },
+  emboscada: { ...EVEN, id: 'emboscada', upgrade: 1.12 },
   /** Não esquece quem bateu nele. */
-  vinganca: { ...EVEN, id: 'vinganca', recruit: 1.1, defend: 1.15 },
+  vinganca: { ...EVEN, id: 'vinganca', recruit: 1.1, upgrade: 1.08, defend: 1.15 },
   /** Toma as ilhas primeiro. */
-  ilhas: { ...EVEN, id: 'ilhas' },
+  ilhas: { ...EVEN, id: 'ilhas', upgrade: 1.04 },
 };
 export const STYLE_IDS = (Object.keys(BOT_PROFILES) as (StyleId | 'equilibrado')[]).filter((id): id is StyleId => id !== 'equilibrado');
 
 /** O comportamento que só aquele jeito tem. Distâncias em células, tempos em segundos. */
 export const HABITS = {
   /** Junta madeira para tantos postos antes de sair, e prefere o terreno com mais chão livre em volta. */
-  terras: { posts: 2, open: 0.45, around: 11 },
+  terras: { posts: 1.5, open: 0.25, around: 11 },
   /** Torre primeiro no posto mais perto de um rival, e posto só até onde dá para voltar e defender. */
-  fortaleza: { border: 1.4, leash: 24 },
+  fortaleza: { border: 0.6, leash: 21, away: 4.5 },
   /** Vai atrás de bicho mais longe, sem achar caro andar; encara gigante com menos bando e guarda comida para domar. */
   bichos: { reach: 26, step: 0.18, giantBand: 6, larder: 1.3 },
   /** Escolhe uma presa e insiste nela: nota a mais para ela, a menos para os outros. */
   ataque: { prey: 1.2, other: 2.2 },
   /** Quem está longe de casa, caído ou apanhando está distraído. Contra ele tem mais coragem; contra atento, menos e pouca vontade. */
-  emboscada: { away: 24, bold: 0.75, shy: 1.2, prize: 1.2, calm: 2 },
+  emboscada: { away: 24, bold: 0.75, shy: 1.12, prize: 1.2, calm: 1.3 },
   /** Mágoa por construção atacada, quanto ela some por minuto e a partir de quanto ele larga o resto para dar o troco. */
   vinganca: { hit: 1, top: 6, fade: 2, from: 3, prize: 1.6, bold: 0.8, other: 0.8 },
   /** O mar não assusta: custo de atravessar, quanto vale uma ilha e quanto quer ficar nela até tomar tudo. */

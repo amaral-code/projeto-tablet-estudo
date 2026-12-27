@@ -505,8 +505,8 @@ export class Bot {
       if (e.wood < postCost(m, this.empire, s)) continue;
       const land = m.paths.landAt(s.x, s.y);
       let taste = land > 1 ? (sailor ? HABITS.ilhas.worth + (land === here ? HABITS.ilhas.stay : 0) : ISLE_WORTH) : 0;
-      if (p.id === 'terras') taste += HABITS.terras.open * 10 * openLand(m, s) - 1;
-      else if (p.id === 'fortaleza' && fromHome(s) > HABITS.fortaleza.leash) taste -= 3;
+      if (p.id === 'terras') taste += HABITS.terras.open * 10 * openLand(m, s) - 0.5;
+      else if (p.id === 'fortaleza' && fromHome(s) > HABITS.fortaleza.leash) taste -= HABITS.fortaleza.away;
       consider('build', s.id, p.expand * (10 - d * 0.28 - this.risk(m, s) * (mine ? 0.5 : 2.5) + (mine ? 2 : 0) + close + taste));
     }
 

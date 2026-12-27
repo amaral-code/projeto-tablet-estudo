@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gerado por tools/loja-arte.mjs: mude lá. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#4C8DFF" android:pathData="M0 0H108V108H0Z" />
+    <path android:fillColor="#7DB4FF" android:pathData="M54 58L-20 20V-20H10ZM54 58L34 -20H66ZM54 58L-20 50V84Z" />
+    <path android:fillColor="#F0414F" android:pathData="M84 0H108V108H66C62 98 74 92 72 82 70 72 84 68 82 56 80 44 92 40 90 28 88 16 82 10 84 0Z" />
+    <path android:fillColor="#FF7A80" android:pathData="M84 0H100L88 40C93 34 91 22 87 14 84 9 83 5 84 0ZM108 44V66L82 62C84 54 90 46 108 44ZM74 86L108 84V104L68 100C70 94 75 92 74 86Z" />
+    <path android:fillColor="#FFF3D6" android:pathData="M81 0H87C85 10 91 16 93 28 95 41 83 45 85 56 87 69 73 73 75 82 77 93 65 99 69 108H63C59 97 71 91 69 82 67 71 81 67 79 56 77 43 89 39 87 28 85 17 79 11 81 0Z" />
+</vector>

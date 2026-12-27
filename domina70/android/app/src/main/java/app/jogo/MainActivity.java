@@ -1,4 +1,4 @@
-package app.domina80.teste;
+package app.jogo;
 
 import android.os.Bundle;
 import androidx.activity.OnBackPressedCallback;

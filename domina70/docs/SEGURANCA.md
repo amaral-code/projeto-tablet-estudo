@@ -32,7 +32,7 @@ Revisão feita na versão 0.8.0, lendo o código do jogo, da conta (`conta/`), d
 
 1. **O repositório é público.** Qualquer um lê e copia o código do jogo inteiro, e os dois primeiros envios mostram o e-mail de quem enviou. Tornar privado tira do ar a página que o mesmo repositório publica (o projeto do tablet), então o caminho limpo é um repositório privado só para o jogo.
 2. Ligar a verificação em duas etapas no GitHub, no Google e no Cloudflare.
-3. Guardar a chave de assinatura do aplicativo em dois lugares. Perdida, o jogo não recebe mais atualização na loja.
+3. Guardar a chave de envio do aplicativo em dois lugares. Perdida, a Google troca a pedido, desde que a Assinatura de apps do Google Play esteja ligada (`docs/LOJA.md`).
 
 ## O que é preciso saber
 

@@ -63,7 +63,9 @@ export class WheelScreen {
   open(view: WheelView): void {
     this.view = view;
     this.step = 'ask';
-    const { slices, free, left } = view;
+    const { slices, left } = view;
+    const { none } = this.ads;
+    const free = view.free || none;
     const odds = [...slices].sort((a, b) => b.chance - a.chance);
     this.card = el(
       'div',
@@ -71,7 +73,7 @@ export class WheelScreen {
       `<div class="wheel">${disc(slices)}<i class="pin"></i><div class="burst"></div></div>
       <div class="spin-say"><h2>${t('wheelTitle')}</h2><p>${t(REASON[view.why])}</p></div>
       <ul class="odds" aria-label="${t('wheelOdds')}">${odds.map((s) => `<li>${iconSvg(LOOK[s.prize][0])}<span>${prizeName(s.prize)}</span><b>${percent(s.chance)}</b></li>`).join('')}</ul>
-      <div class="arm-pair"><button class="cta go">${free ? iconSvg('wheel') : iconSvg('ad')}<span>${t(free ? 'wheelFree' : 'wheelWatch')}</span></button><button class="lang no">${t('wheelNo')}</button></div>
+      <div class="arm-pair"><button class="cta go">${free ? iconSvg('wheel') : iconSvg('ad')}<span>${t(none ? 'wheelGo' : free ? 'wheelFree' : 'wheelWatch')}</span></button><button class="lang no">${t('wheelNo')}</button></div>
       <small>${left > 1 ? t('wheelLeft', { n: left - 1 }) : t('wheelLast')} ${t('wheelNote')}${!free && this.ads.demo ? ` <b>${t('adDemo')}</b>` : ''}</small>`,
     );
     (this.card.querySelector('.go') as HTMLButtonElement).onclick = () => void this.go();
@@ -97,7 +99,7 @@ export class WheelScreen {
   private async go(): Promise<void> {
     if (this.step !== 'ask') return;
     this.step = 'busy';
-    const { free } = this.view;
+    const free = this.view.free || this.ads.none;
     const end = free ? 'seen' : await this.ads.show().catch(() => 'none' as const);
     if (!this.isOpen) return;
     if (end !== 'seen') {

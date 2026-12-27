@@ -94,7 +94,7 @@ export class ShopScreen {
     }
     const body = this.tab === 'heroes' ? this.heroes() : this.tab === 'items' ? this.items() : this.offers();
     const kept = this.root.scrollTop;
-    this.root.replaceChildren(top, tabs, ...body, this.adCard());
+    this.root.replaceChildren(top, tabs, ...body, ...(this.ads.none ? [] : [this.adCard()]));
     this.root.scrollTop = kept;
     this.gallery.hang(this.root);
   }

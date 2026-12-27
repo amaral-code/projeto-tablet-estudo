@@ -27,10 +27,10 @@
   .meet .foes .portrait { height: 9.6vh; }
   .meet .foes li { padding-bottom: 4px; }
   .meet footer { gap: 6px; }
-}
-@media (max-height: 520px) {
-  .meet .way { margin-top: 1px; font-size: 13px; padding: 1px 7px 0; }
   /* A linha do nível cabe sem empurrar o herói da tela de início. */
   .title .bottom p:not(.notice) { padding: 3px 14px; font-size: 14px; line-height: 1.12; }
   .title .bottom p:not(.notice) small { font-size: 12px; line-height: 1.15; }
+}
+@media (max-height: 520px) {
+  .meet .way { margin-top: 1px; font-size: 13px; padding: 1px 7px 0; }
 }

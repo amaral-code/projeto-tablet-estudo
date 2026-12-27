@@ -22,6 +22,7 @@ import { Vista } from '../render/art/vista';
 import { DemoAds } from './demo-ad';
 import { ShopScreen, type Tab } from './shop';
 import { GAME_NAME } from '../config/game';
+import { STORE } from '../config/store';
 import { FIRST, NEWS, type ModeId } from '../config/modes';
 import { DRAWING } from '../config/quality';
 import { MeetScreen } from './meet';
@@ -32,6 +33,7 @@ import { iconSvg, SYMBOLS } from '../render/art/icons';
 import { wareTag } from '../render/art/wares';
 import type { Engine } from '../render/engine';
 import type { Stage } from '../render/scene';
+import { NoAds, type RewardedAds } from '../services/ads';
 import type { Metrics } from '../services/metrics';
 import type { Account } from '../services/account';
 import { progressOf } from '../services/progress';
@@ -56,6 +58,7 @@ import { BagScreen } from './bag';
 import type { Loading } from './loading';
 import { MapScreen } from './map';
 import { steps } from './pins';
+import { privacyCard } from './privacy';
 import { settingsList } from './settings';
 import { WeaponScreen } from './weapon';
 import { WheelScreen } from './wheel';
@@ -176,10 +179,10 @@ export class App {
     this.save = storage.load();
     setLang(this.save.lang ?? detectLang());
     this.wardrobe = new Wardrobe(this.save);
-    const ads = new DemoAds(root);
+    const ads = STORE ? new NoAds() : new DemoAds(root);
     this.shop = new ShopScreen(this.wardrobe, ads, metrics);
     this.armory = new WeaponScreen(ads);
-    this.armory.onDone = (got) => this.armed(got, ads.demo);
+    this.armory.onDone = (got) => this.armed(got, ads);
     this.wheel = new WheelScreen(ads);
     this.wheel.onTurn = (ad) => {
       this.metrics.send('wheel_offer', { why: this.need, free: !ad, got: true });
@@ -195,7 +198,7 @@ export class App {
     };
     this.wheel.onClose = (won) => {
       const e = this.session.match.empires[ME];
-      if (!won) this.metrics.send('wheel_offer', { why: this.need, free: freeSpin(this.session.match, e), got: false });
+      if (!won) this.metrics.send('wheel_offer', { why: this.need, free: ads.none || freeSpin(this.session.match, e), got: false });
       this.resume();
     };
     this.bigMap.onClose = () => this.resume();
@@ -815,12 +818,12 @@ export class App {
     this.armory.open(e.hero);
     this.teach('hintWeapon');
   }
-  private armed(got: boolean, demo: boolean): void {
+  private armed(got: boolean, ads: RewardedAds): void {
     const m = this.session.match;
     const { hero } = m.empires[ME];
     this.metrics.send('weapon_offer', { hero, got });
     if (got) {
-      this.metrics.send('ad_complete', { demo, reward: 'weapon' });
+      if (!ads.none) this.metrics.send('ad_complete', { demo: ads.demo, reward: 'weapon' });
       this.armOwed = true;
       this.controls.command.arm = true;
     } else {
@@ -929,6 +932,11 @@ export class App {
     const ok = el('button', 'cta', t('done'));
     ok.onclick = () => this.pauseBox.classList.remove('on');
     card.append(this.settings(), ok);
+    if (STORE) {
+      const read = el('button', 'plain to-privacy', t('privacy'));
+      read.onclick = () => this.pauseBox.replaceChildren(privacyCard(() => this.showOptions()));
+      card.append(read);
+    }
     this.pauseBox.replaceChildren(card);
     this.pauseBox.classList.add('on');
   }

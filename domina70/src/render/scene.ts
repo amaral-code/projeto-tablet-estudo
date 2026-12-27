@@ -1500,7 +1500,8 @@ export class Stage extends Phaser.Scene {
     if (!v) {
       v = {
         pads: [this.pool.take('padHunt'), this.pool.take('padTame')],
-        icons: [this.pool.take('i-food'), this.pool.take('i-heart')],
+        // A terceira é a maçã ao lado do preço de domar: um número com menos na frente não dizia o que se gasta.
+        icons: [this.pool.take('i-food'), this.pool.take('i-heart'), this.pool.take('i-food')],
         labels: [new Label(this.pool), new Label(this.pool)],
       };
       this.choices.set(u.id, v);
@@ -1520,6 +1521,8 @@ export class Stage extends Phaser.Scene {
       v.labels[i].set(s.text, s.x * CELL, (s.y + 0.4) * CELL, 0.6, -2, 1, s.ok ? 0xffffff : 0xff8a7a);
       if (s.part > 0) this.ring(s.x, s.y, 0.9, s.part, s.color);
     });
+    v.labels[1].set(spots[1].text, (u.tameX - 0.2) * CELL, (u.tameY + 0.4) * CELL, 0.6, -2, 1, can ? 0xffffff : 0xff8a7a);
+    v.icons[2].setPosition((u.tameX + 0.42) * CELL, (u.tameY + 0.4) * CELL).setScale(SCALE * 0.56).setDepth(-2).setAlpha(can ? 1 : 0.8);
   }
 
   private dropChoice(id: number): void {

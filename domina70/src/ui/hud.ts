@@ -415,6 +415,8 @@ export class Hud {
     if ((this.toastKeys.get(key) ?? 0) > now) return;
     this.toastKeys.set(key, now + quietSec * 1000);
     const n = el('div', `toast ${kind}`, html);
+    // Frase comprida fica mais tempo: umas 14 letras por segundo, que é leitura de criança.
+    sec = Math.max(sec, 1.5 + n.textContent!.length / 14);
     n.style.animationDuration = `${sec}s`;
     this.toasts.append(n);
     while (this.toasts.children.length > 2) this.toasts.firstElementChild!.remove();

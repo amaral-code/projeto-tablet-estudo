@@ -143,7 +143,9 @@ export class App {
   choiceSec = 0;
   /** Ouro pago por uma partida guardada que esta versão não abre. */
   private oldGold: number | null = null;
-  private notice: 'savedOld' | 'oops' = 'savedOld';
+  private notice: 'savedOld' | 'oops' | 'noRoom' | 'saveCopy' | 'saveLost' = 'savedOld';
+  /** Partida que não coube no aparelho: continua esperando aqui enquanto o jogo estiver aberto. */
+  private held: Session | null = null;
   /** Dicas já vistas na primeira partida: é o tutorial do jogo. */
   private readonly taught = new Set<string>();
 
@@ -197,6 +199,16 @@ export class App {
     };
     this.bag.onAim = () => this.bigMap.open(this.session, ME, this.names, true);
     this.shop.onChange = () => storage.save(this.save);
+    const lost = storage.lost?.();
+    if (lost) {
+      this.notice = lost === 'copia' ? 'saveCopy' : 'saveLost';
+      this.oldGold = 0;
+    }
+    // Outra aba comprou ou ganhou alguma coisa: esta passa a saber, em vez de gravar o passado por cima.
+    storage.watch?.((data) => {
+      Object.assign(this.save, data);
+      this.rewrite();
+    });
     stage.shakeOn = this.save.shake;
     this.sound.music = this.save.music;
     this.sound.sound = this.save.sound;
@@ -357,7 +369,7 @@ export class App {
     if (this.playing && this.endIn >= 0 && document.hidden) this.finish();
     if (!this.playing || this.endIn >= 0 || this.session.match.over) return;
     this.keepIn = KEEP_EVERY;
-    this.storage.saveMatch(pack(this.session));
+    this.held = this.storage.saveMatch(pack(this.session)) ? null : this.session;
   }
   /** Partida que não abre ou que quebra andando não prende ninguém: paga o que ela valia, esquece e volta ao início. */
   private rescue(s: Session | null): void {
@@ -369,6 +381,7 @@ export class App {
     }
     const old = text ? salvage(text, ME) : null;
     this.storage.saveMatch(null);
+    this.held = null;
     this.notice = 'oops';
     this.oldGold = old ? this.wardrobe.refund(old) : 0;
     this.storage.save(this.save);
@@ -376,6 +389,8 @@ export class App {
     this.showTitle();
   }
   private recall(): Session | null {
+    const h = this.held;
+    if (h) return h.match.over || !h.match.empires[ME].alive ? null : h;
     const text = this.storage.loadMatch();
     if (!text) return null;
     const s = unpack(text);
@@ -540,11 +555,36 @@ export class App {
   }
 
   /** O botão de jogar: apresenta os rivais com a partida parada, e o primeiro toque começa. */
-  private launch(mode: ModeId = 'normal'): void {
+  private launch(mode: ModeId = 'normal', sure = false): void {
+    if (this.saved && !sure) return this.askOver(this.saved, mode);
     // A preparada é sempre a normal. A rápida monta o mapa dela na hora, com a tela de carregar na frente.
     if (mode !== 'normal') this.behind(() => this.start(undefined, this.planFor(undefined, mode), true));
     else if (this.next && this.fits) this.start(undefined, undefined, true);
     else this.behind(() => this.start(undefined, undefined, true));
+  }
+  /** Há uma partida esperando: um toque sem querer não pode acabar com ela. */
+  private askOver(old: Session, mode: ModeId): void {
+    const m = old.match;
+    const card = el(
+      'div',
+      'card leave',
+      `<h2>${t('overTitle')}</h2><button class="cta stay">${t('overGo')}</button>
+      <section><p>${t('overInfo', { time: clock(Math.floor(m.tick / TICK_RATE)), pct: Math.floor(share(m, ME) * 100) })}</p></section>
+      <section><button class="lang give-up">${t('overNew')}</button><p>${t('overNewInfo', { gold: this.wardrobe.leaving(m, ME) })}</p></section>
+      <button class="lang back">${t('back')}</button>`,
+    );
+    const shut = () => this.pauseBox.classList.remove('on');
+    (card.querySelector('.stay') as HTMLButtonElement).onclick = () => {
+      shut();
+      this.goOn(old);
+    };
+    (card.querySelector('.give-up') as HTMLButtonElement).onclick = () => {
+      shut();
+      this.launch(mode, true);
+    };
+    (card.querySelector('.back') as HTMLButtonElement).onclick = shut;
+    this.pauseBox.replaceChildren(card);
+    this.pauseBox.classList.add('on');
   }
   /** Faz um trabalho pesado com a tela de carregar na frente. */
   private behind(work: () => void): void {
@@ -567,10 +607,13 @@ export class App {
   start(seed?: number, plan?: Plan, meet = false): void {
     // Começar outra encerra a que estava guardada, com o ouro do que já foi jogado.
     const old = this.saved ?? this.recall();
-    const gold = old ? this.wardrobe.leave(old.match, ME) : 0;
+    let gold = old ? this.wardrobe.leave(old.match, ME) : 0;
     this.storage.saveMatch(null);
+    this.held = null;
     if (old) {
       this.report(false, 'left', old);
+      // As missões contam o que foi feito nela, como em quem desiste pela pausa.
+      for (const r of settleMissions(this.save, old.match, ME, { finished: false, won: false })) if (r.done) gold += r.gold;
       this.storage.save(this.save);
     }
     this.saved = null;
@@ -882,6 +925,10 @@ export class App {
     (card.querySelector('.stay') as HTMLButtonElement).onclick = () => this.resume();
     (card.querySelector('.keep') as HTMLButtonElement).onclick = () => {
       this.keep();
+      if (this.held) {
+        this.notice = 'noRoom';
+        this.oldGold = 0;
+      }
       this.showTitle();
     };
     (card.querySelector('.give-up') as HTMLButtonElement).onclick = () => {
@@ -1207,7 +1254,11 @@ export class App {
           break;
         case 'down':
           if (e.empire === ME && e.kind === 'hero') shiver(BUZZ.down);
-          if (e.empire === ME && e.kind === 'hero') this.hud.toast(t('heroDown', { sec: m.cfg.hero.respawnSec }), 'bad');
+          if (e.empire === ME && e.kind === 'hero') {
+            // Quem derrubou, e o que fazer da próxima vez quando a pessoa foi sozinha.
+            const alone = m.empires[ME].soldiers + m.empires[ME].pets < 3;
+            this.hud.toast(e.by < 0 || e.by === ME ? t('heroDown', { sec: m.cfg.hero.respawnSec }) : t(alone ? 'heroDownAlone' : 'heroDownBy', { name: this.tag(e.by), sec: m.cfg.hero.respawnSec }), 'bad', 'caiu', 0, 4);
+          }
           break;
         case 'hitSite': {
           const s = m.sites[e.site];
@@ -1323,7 +1374,7 @@ export class App {
 
 /** O que entra de novo na partida de número `nth` (0 é a primeira). */
 function newsText(nth: number): string {
-  return nth === NEWS.rares ? t('news1') : nth === NEWS.boss ? t('news2') : '';
+  return nth === NEWS.merchant ? t('news1') : nth === NEWS.rares ? t('news2') : nth === NEWS.boss ? t('news3') : '';
 }
 function clock(sec: number): string {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;

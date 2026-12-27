@@ -1,4 +1,4 @@
-Domina 80: licenças do que não foi feito aqui.
+Terraboom: licenças do que não foi feito aqui.
 As letras foram cortadas para o que o jogo escreve. O Phaser foi montado só com as partes usadas.
 
 == Phaser (motor de desenho) ==

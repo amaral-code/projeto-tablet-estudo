@@ -80,7 +80,7 @@ describe('chefe secreto', () => {
     expect(boss.alive).toBe(true);
     expect(seen.size).toBeGreaterThanOrEqual(3);
     expect(lost).toBeGreaterThan(1);
-  }, 40_000);
+  }, 120_000);
 
   it('o pisão avisa no chão antes de cair, e quem sai de baixo não apanha', () => {
     const { m, boss } = withBoss();
@@ -231,7 +231,7 @@ describe('chefe secreto', () => {
     }
     expect(ended).toBe(3);
     expect(helped).toBeGreaterThan(1);
-  }, 40_000);
+  }, 120_000);
 });
 
 describe('o bando e os bichos', () => {

@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { SCENES, stageScene } from './loja-cenas.mjs';
-import { identity, ROOT } from './loja-comum.mjs';
+import { ROOT } from './loja-comum.mjs';
 
 const arg = (n, d) => (process.argv.includes(`--${n}`) ? process.argv[process.argv.indexOf(`--${n}`) + 1] : d);
 const PORT = Number(arg('porta', 5214));
@@ -61,8 +61,7 @@ ${back.map(([color, d]) => `    <path android:fillColor="${color}" android:pathD
   }
 
   if (what === 'destaque') {
-    const { nome } = identity();
-    const banner = (w, h, q) => page.evaluate(([w, h, n, q]) => window.arte.banner(w, h, n).toDataURL('image/jpeg', q), [w, h, nome, q]).then(bytes);
+    const banner = (w, h, q) => page.evaluate(([w, h, q]) => window.arte.banner(w, h).toDataURL('image/jpeg', q), [w, h, q]).then(bytes);
     save('loja/destaque-1024x500.jpg', await banner(1024, 500, 0.9));
     save('loja/web/link-1200x630.jpg', await banner(1200, 630, 0.84));
     for (const s of [32, 180]) save(`loja/web/icone-${s}.png`, await page.evaluate((s) => window.arte.legacy(s, false).toDataURL('image/png'), s).then(bytes));

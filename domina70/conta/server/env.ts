@@ -7,7 +7,7 @@ export interface Env {
   ORIGINS: string;
   /** Códigos públicos do jogo no Google, separados por vírgula. Vazio: ninguém entra pelo Google. */
   GOOGLE_IDS: string;
-  /** Remetente do código, por exemplo "Domina 80 <codigo@SEU-DOMINIO>". */
+  /** Remetente do código, por exemplo "Terraboom <codigo@SEU-DOMINIO>". */
   MAIL_FROM: string;
   /** Teto de e-mails por dia: um ataque não vira conta para pagar. */
   MAX_MAILS_DAY: string;

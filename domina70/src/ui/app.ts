@@ -22,7 +22,7 @@ import { Wardrobe } from '../game/wardrobe';
 import { Vista } from '../render/art/vista';
 import { DemoAds } from './demo-ad';
 import { ShopScreen, type Tab } from './shop';
-import { GAME_NAME } from '../config/game';
+import { brandHtml } from '../render/art/brand';
 import { STORE } from '../config/store';
 import { FIRST, NEWS, type ModeId } from '../config/modes';
 import { DRAWING } from '../config/quality';
@@ -30,7 +30,7 @@ import { MeetScreen } from './meet';
 import { missionList } from './missions';
 import { collectionChip, nearLine } from './goals';
 import { BALANCE } from '../config/balance';
-import { iconSvg, SYMBOLS } from '../render/art/icons';
+import { iconSvg } from '../render/art/icons';
 import { wareTag } from '../render/art/wares';
 import type { Engine } from '../render/engine';
 import type { Stage } from '../render/scene';
@@ -500,7 +500,7 @@ export class App {
   /** Só o que está escrito por cima. Trocar de idioma ou fechar a loja não refaz o mapa do fundo. */
   private writeTitle(): void {
     const me = this.wardrobe.loadout;
-    const logo = `<h1 class="logo"><span>${GAME_NAME.word}</span><strong>${GAME_NAME.number}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOLS.estrela}"/></svg></strong></h1>`;
+    const logo = brandHtml();
     const back = this.saved ? peek(this.saved.match, ME) : null;
     // Quem volta já sabe a meta do mapa: no lugar dela vai o que está mais perto de ganhar, se houver.
     const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : nearLine(this.save, this.wardrobe) || t('goalLine', { goal: BALANCE.match.winShare * 100 });

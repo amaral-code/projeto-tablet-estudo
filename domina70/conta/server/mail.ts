@@ -2,12 +2,12 @@ import type { Env } from './env';
 
 const TEXTS = {
   pt: {
-    subject: (code: string) => `${code} é o seu código do Domina 80`,
+    subject: (code: string) => `${code} é o seu código do Terraboom`,
     lead: 'Digite este código no jogo:',
     note: 'Ele vale por 10 minutos. Ninguém do jogo vai pedir esse código a você. Se não foi você que pediu, é só ignorar.',
   },
   en: {
-    subject: (code: string) => `${code} is your Domina 80 code`,
+    subject: (code: string) => `${code} is your Terraboom code`,
     lead: 'Type this code in the game:',
     note: 'It works for 10 minutes. Nobody from the game will ever ask you for it. If this was not you, just ignore it.',
   },

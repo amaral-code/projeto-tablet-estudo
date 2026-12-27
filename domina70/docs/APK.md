@@ -6,11 +6,11 @@ Serve para testar em celular de verdade. Não é publicação: não passa por lo
 
 ## Instalar
 
-1. No celular Android, abra a conversa ou o lugar onde está o arquivo **domina80-teste.apk** e toque nele para baixar.
+1. No celular Android, abra a conversa ou o lugar onde está o arquivo **terraboom-teste.apk** e toque nele para baixar.
 2. Toque em **Abrir** na notificação do download. Se ela sumiu, abra o aplicativo **Arquivos** (ou **Meus arquivos**), entre em **Downloads** e toque no arquivo.
 3. O Android avisa que não pode instalar aplicativos dessa fonte. Toque em **Configurações**, ligue **Permitir desta fonte** e volte.
 4. Toque em **Instalar**. Se o **Play Protect** perguntar, toque em **Mais detalhes** e depois em **Instalar mesmo assim**. O aviso aparece porque o jogo ainda não está em loja nenhuma.
-5. Abra **Domina 80 (teste)**.
+5. Abra **Terraboom (teste)**.
 6. Terminou de instalar? Volte na mesma configuração e desligue a permissão da fonte.
 
 Para tirar: segure o ícone e toque em **Desinstalar**. Isso apaga o progresso daquele celular.
@@ -43,6 +43,6 @@ Anote o modelo do celular e quanta memória ele tem (Configurações, Sobre o te
 
 ## Gerar de novo
 
-`npm run apk`, com o SDK do Android 36 instalado e `ANDROID_HOME` apontando para ele. O arquivo sai em `android/app/build/outputs/apk/release/app-release.apk`: enxuto e fechado como o da loja, mas ainda com a assinatura de teste. O nome é "Domina 80 (teste)" e o identificador, `app.domina80.teste`, é diferente do da loja: os dois podem ficar no mesmo celular.
+`npm run apk`, com Node 24 ou mais novo (exigência do Capacitor 9; o resto do projeto roda no 22), o SDK do Android 36 instalado e `ANDROID_HOME` apontando para ele. O arquivo sai em `android/app/build/outputs/apk/release/app-release.apk`: enxuto e fechado como o da loja, mas ainda com a assinatura de teste. O nome é "Terraboom (teste)" e o identificador, `app.domina80.teste`, é diferente do da loja: os dois podem ficar no mesmo celular.
 
 Os ícones saem de `node tools/loja-arte.mjs icones`.

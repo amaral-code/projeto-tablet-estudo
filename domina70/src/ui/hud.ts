@@ -168,6 +168,8 @@ export class Hud {
     this.arsenal.append(this.picks, this.spare, this.power, this.dash);
     // Acabou o anúncio grande: a dica, que saiu da frente dele, volta.
     this.banner.addEventListener('animationend', () => this.banner.classList.remove('on'));
+    // Leitor de tela: a dica e os avisos são lidos quando mudam, sem cortar o que já está sendo dito.
+    for (const e of [this.hint, this.toasts]) e.setAttribute('aria-live', 'polite');
     this.root.append(this.pins.root, this.race, row, this.banner, this.fallen, this.toasts, this.arsenal);
   }
 

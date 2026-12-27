@@ -1020,7 +1020,11 @@ svg, .ico { display: block; }
   .result .card:has(.missions):has(.news) .replay { height: calc(100vh - 186px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .play, .pause:has(.clock.late), .power.ready, .cloud, .meet li, .cast *, .stick.on.fresh i { animation: none; }
+  /* Quem pede menos movimento no aparelho: nada se repete sozinho. O que precisa ser visto fica aceso, parado. */
+  .play, .pause:has(.clock.late), .power.ready, .power.urge, .spare.urge .heals, .tool.want, .cloud, .meet li, .cast *, .stick.on.fresh i, .legend .figure::after { animation: none; }
+  .power.urge, .spare.urge .heals { box-shadow: 0 0 0 4px #fff, 0 0 0 9px #57c26a; }
+  .to-wheel::after { animation: none; inset: -7px; }
+  .turning .rim .l0, .won .rim .l0, .turning .rim .l1, .won .rim .l1 { animation: none; opacity: 1; }
   .cloud.near { left: 58%; }
   .cloud.low { left: 4%; }
   .cloud.far { left: 40%; }

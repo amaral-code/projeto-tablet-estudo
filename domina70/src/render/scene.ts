@@ -24,6 +24,7 @@ import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
 import { worksNear, type WorkKind } from '../sim/works';
 import { ART, Atlas } from './art/atlas';
 import { nickPlate } from './art/pieces';
+import { Blows } from './blow';
 import { Effects, Label, pageKey, Pool, SCALE } from './fx';
 import { canvasTexture, CELL, Ground, patchTexture } from './ground';
 import { Scenery, type Prop } from './scenery';
@@ -82,6 +83,15 @@ interface UnitView {
   wince: Phaser.GameObjects.Image | null;
   ouch: string;
   pain: number;
+  /** Golpe que acabou de levar: de 1 a 0, para que lado empurrou e quanto pesa. `lit`: foi a pessoa que bateu. */
+  kick: number;
+  kickX: number;
+  kickY: number;
+  heft: number;
+  lit: boolean;
+  /** Só o herói: a lua que a arma deixa no ar, e se o golpe foi em gente ou no trabalho. */
+  arc: Phaser.GameObjects.Image | null;
+  toil: boolean;
 }
 interface SiteView {
   building: Phaser.GameObjects.Image | null;
@@ -127,6 +137,9 @@ export class Stage extends Phaser.Scene {
   private atlas!: Atlas;
   private pool!: Pool;
   private fx!: Effects;
+  private blows!: Blows;
+  /** Menos movimento, pedido no aparelho: nada amassa, recua nem voa. */
+  private readonly still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private storm!: Storm;
   private lines!: Phaser.GameObjects.Graphics;
   /** Raios: por cima de todo mundo. */
@@ -183,6 +196,9 @@ export class Stage extends Phaser.Scene {
   private leanX = 0;
   private leanY = 0;
   private zoomKick = 0;
+  /** Dano que a pessoa levou e ainda não virou número, e quanto falta para o próximo. */
+  private ache = 0;
+  private acheWait = 0;
   /** Bando grande afasta a câmera, devagar. */
   private zoomBand = 1;
   /** Dentro da própria base a câmera sobe mais um pouco, para ver a muralha em volta. */
@@ -226,8 +242,9 @@ export class Stage extends Phaser.Scene {
       patch: (i, part, x, y) => patchTexture(this, pageKey(i), part, x, y),
     });
     this.pool = new Pool(this, this.atlas);
-    this.trail = new Trail(this.pool, matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.trail = new Trail(this.pool, this.still);
     this.fx = new Effects(this.pool);
+    this.blows = new Blows(this.pool, this.atlas, this.fx, this.still);
     this.scenery = new Scenery(this.pool);
     this.lines = this.add.graphics().setDepth(-5);
     this.sky = this.add.graphics().setDepth(TOP + 4);
@@ -286,6 +303,8 @@ export class Stage extends Phaser.Scene {
     // As casas da partida que acabou devolvem o lugar delas nas folhas.
     for (let i = 0; i < this.looks.length; i++) for (let level = 2; level <= 5; level++) this.atlas.release(`house${i}-${level}`);
     this.fx.clear();
+    this.blows.clear();
+    this.ache = 0;
     this.wake.clear();
     for (const b of this.beds) if (b) this.pool.give(b);
     this.beds = [];
@@ -427,6 +446,8 @@ export class Stage extends Phaser.Scene {
       this.bars[i].back.setVisible(false);
       this.bars[i].fill.setVisible(false);
     }
+    this.acheOut(m, dt);
+    this.blows.update(dt);
     this.fx.update(dt);
     this.moveCamera(m, alpha, dt);
     this.ground.flood = this.finale;
@@ -842,6 +863,13 @@ export class Stage extends Phaser.Scene {
           wince: null,
           ouch: '',
           pain: -9,
+          kick: 0,
+          kickX: 0,
+          kickY: 0,
+          heft: 0,
+          lit: false,
+          arc: null,
+          toil: false,
         };
         this.units.set(u.id, v);
       }
@@ -864,6 +892,7 @@ export class Stage extends Phaser.Scene {
       v.whirl = Math.max(0, v.whirl - dt);
       v.rush = Math.max(0, v.rush - dt);
       v.pain -= dt;
+      v.kick = Math.max(0, v.kick - dt / FEEL.blow.sec);
 
       // Animal montado sai exatamente debaixo do herói.
       const at = u.rider >= 0 ? (m.byId.get(u.rider) ?? u) : u;
@@ -896,24 +925,30 @@ export class Stage extends Phaser.Scene {
       const push = Math.sin(v.lunge * Math.PI) * 0.16;
       const size = SCALE * pop * (u.kind === 'hero' ? 0.92 : big * (1 + u.evolved * 0.09));
       const seat = u.mount >= 0 ? this.seatOf(m, u) : 0;
+      // Apanhou: amassa no contato, estica na volta e recua um tico. Acaba sempre no lugar certo.
+      const dent = v.kick > 0 ? v.heft * FEEL.blow.squash * v.kick * v.kick * Math.cos((1 - v.kick) * Math.PI * 1.5) : 0;
+      const back = v.kick > 0 ? v.heft * (beast ? (boss ? FEEL.blow.back.boss : u.giant ? FEEL.blow.back.giant : FEEL.blow.back.beast) : FEEL.blow.back[u.kind as 'hero' | 'soldier']) * Math.sin(Math.PI * Math.sqrt(1 - v.kick)) : 0;
+      const kx = v.kickX * back;
+      const ky = v.kickY * back * 0.6;
       const long = v.rush > 0 ? 1 + Math.sin((v.rush / RUSH_SEC) * Math.PI) * 0.16 : 1;
       // Ajudante ou animal de qualquer lado na frente do herói fica meio transparente, e o herói sai por cima dele.
       const wide = u.kind !== 'beast' ? 0.8 : boss ? 2.2 : u.giant ? 1.7 : 1.15;
       const covers = me !== null && me.alive && u !== me && u.rider < 0 && (u.owner === this.human || u.kind === 'beast') && y > me.y - 0.1 && y - me.y < wide + 0.7 && Math.abs(x - me.x) < wide || (boss && this.hides(m, x, y, wide));
       v.alpha += ((covers ? 0.55 : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
       body
-        .setPosition((x + v.lungeX * push) * CELL, (y + 0.12 - bob - hop - seat) * CELL)
+        .setPosition((x + v.lungeX * push + kx) * CELL, (y + 0.12 - bob - hop - seat + ky) * CELL)
         .setDepth(depthAt(y + 0.12 + (u === me ? ABOVE : 0)) + (seat ? 0.2 : 0))
         .setAlpha(v.alpha)
         .setFlipX(u.face < 0 && !nap)
-        .setScale(size * (1 - breathe * 0.6) * long, (size * (1 + breathe) * (weak ? 0.84 : 1)) / long)
+        .setScale(size * (1 - breathe * 0.6) * long * (1 + dent), ((size * (1 + breathe) * (weak ? 0.84 : 1)) / long) * (1 - dent))
         .setAngle(v.whirl > 0 ? (v.whirl / WHIRL_SEC) * 720 * (v.lungeX || 1) : weak ? Math.sin(this.clock * 2.6) * 3 : rows ? (moving ? this.stroke(m, alpha) * 3.2 * (u.face < 0 ? -1 : 1) : 0) : moving ? Math.sin(v.walk) * 1.5 : v.lunge * 5 * v.lungeX);
       // O apoio também espelha, para o pé não escorregar ao virar.
       const f = this.atlas.need(frame);
       body.setOrigin(u.face < 0 && !nap ? 1 - f.ox : f.ox, f.oy);
       if (nap) body.setPosition(x * CELL, y * CELL).setScale(SCALE * BED_SIZE, SCALE * BED_SIZE * (1 + Math.sin(this.clock * 1.7) * 0.008));
-      if (v.flash > 0) body.setTint(0xff9d8f);
-      else if (frozen) body.setTint(0x8fd3ff);
+      if (v.flash > 0 && v.lit) body.setTintMode(Phaser.TintModes.ADD).setTint(GLOW);
+      else if (v.flash > 0) body.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0xff9d8f);
+      else if (frozen) body.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0x8fd3ff);
       else body.clearTint();
       this.hurtFace(v, body, u.face < 0, v.pain > 0 && !nap, rows ? OAR_SINK : 0);
       const afloat = u.raft > 0;
@@ -933,7 +968,7 @@ export class Stage extends Phaser.Scene {
         .setDepth(-4);
 
       if (afloat) this.ripple(u, v, x, y, big, moving, dt);
-      if (u.kind === 'hero') this.dressHero(m, u, v, x, y - bob - hop - seat, size, body.depth);
+      if (u.kind === 'hero') this.dressHero(m, u, v, x + kx, y - bob - hop - seat + ky, size, body.depth);
       if (rows) this.rowing(m, u, v, x, y - bob, size, body.depth, moving, alpha);
       else if (v.foam) v.foam.setVisible(false);
       if (nap) {
@@ -997,7 +1032,7 @@ export class Stage extends Phaser.Scene {
       .setScale(body.scaleX, body.scaleY)
       .setAlpha(body.alpha)
       .setDepth(body.depth + 0.01);
-    if (body.isTinted) w.setTint(body.tintTopLeft);
+    if (body.isTinted) w.setTintMode(body.tintMode).setTint(body.tintTopLeft);
     else w.clearTint();
   }
 
@@ -1093,8 +1128,9 @@ export class Stage extends Phaser.Scene {
     if (v.tag) this.pool.give(v.tag);
     if (v.foam) this.pool.give(v.foam);
     if (v.wince) this.pool.give(v.wince);
+    if (v.arc) this.pool.give(v.arc);
     for (const b of v.badges) this.pool.give(b);
-    v.body = v.shadow = v.tool = v.tag = v.foam = v.wince = null;
+    v.body = v.shadow = v.tool = v.tag = v.foam = v.wince = v.arc = null;
     v.badges.length = 0;
   }
 
@@ -1117,12 +1153,37 @@ export class Stage extends Phaser.Scene {
       // Por trás do punho e na frente do contorno branco: a mão fecha no cabo e o rosto fica sempre livre.
       .setDepth(depth - 0.01)
       .setVisible(this.onScreen(x, y, 2));
+    this.swoosh(u, v, armed, rest, side, size, depth);
     if (!m.empires[u.owner].bot) return;
     const show = this.onScreen(x, y, 2);
     this.nicks[u.owner].setPosition(x * CELL, (y - 2.52) * CELL).setVisible(show);
     const { relics } = m.empires[u.owner];
     while (v.badges.length < relics.length) v.badges.push(this.pool.take(`i-r-${relics[v.badges.length]}`));
     for (let i = 0; i < v.badges.length; i++) v.badges[i].setPosition((x + (i - (relics.length - 1) / 2) * 0.5) * CELL, (y - 3.12) * CELL).setDepth(TOP - 3).setScale(SCALE * 0.6).setVisible(show);
+  }
+
+  /** A lua atrás da arma: gira com ela na ida, para na ponta do golpe e some na volta. */
+  private swoosh(u: Unit, v: UnitView, armed: boolean, rest: number, side: number, size: number, depth: number): void {
+    const on = v.lunge > 0.04 && v.lunge < 0.86 && u.tool !== 'bow' && !u.raft;
+    if (!on) {
+      if (v.arc) this.pool.give(v.arc);
+      v.arc = null;
+      return;
+    }
+    const c = FEEL.arc;
+    v.arc ??= this.pool.take('arc');
+    const f = this.atlas.need('arc');
+    const go = v.lunge > 0.5 ? Math.sin(v.lunge * Math.PI) : 1;
+    v.arc
+      .setPosition(v.tool!.x, v.tool!.y)
+      .setFlipX(side < 0)
+      .setOrigin(side < 0 ? 1 - f.ox : f.ox, f.oy)
+      .setAngle((rest + go * 88 + 6) * side)
+      .setScale(size * 1.08 * (armed ? c.relic : u.tool === 'axe' ? c.axe : c.sword))
+      .setAlpha((v.toil ? c.work : u.owner === this.human ? c.mine : c.others) * (v.lunge > 0.5 ? 1 : v.lunge * 2))
+      .setDepth(depth - 0.015)
+      .setVisible(v.tool!.visible);
+    if (armed) v.arc.setTint(0xffe9a8);
   }
 
   private bar(x: number, y: number, width: number, part: number, color: number, show: boolean, thick = 1): void {
@@ -1657,7 +1718,7 @@ export class Stage extends Phaser.Scene {
         }
         case 'gather': {
           const n = m.nodes[e.node];
-          this.lungeTo(e.unit, n.x);
+          this.lungeTo(e.unit, n.x, true);
           this.nodeShake[n.id] = 1;
           if (e.depleted) this.scenery.dress(this.nodes[n.id], nodeFrame(m, n, false));
           if (!this.onScreen(n.x, n.y)) break;
@@ -1814,27 +1875,9 @@ export class Stage extends Phaser.Scene {
             this.fx.number('+1', m.sites[e.site].x, m.sites[e.site].y - 1.3, `i-${e.kind}`, 0.42);
           }
           break;
-        case 'hit': {
-          const u = m.byId.get(e.unit);
-          const v = this.units.get(e.unit);
-          // Um clarão curto e avermelhado, no máximo três por segundo: apanhar de muitos não pode virar pisca-pisca.
-          if (v && v.calm <= 0) {
-            v.flash = 0.12;
-            v.calm = 0.33;
-          }
-          if (v && v.pain <= -FEEL.pain.restSec) v.pain = FEEL.pain.sec;
-          if (u && e.by >= 0 && !e.relic) this.lungeTo(e.by, u.x);
-          if (!u || !this.onScreen(u.x, u.y)) break;
-          if (e.relic === 'espinhos') this.fx.burst('thorn', u.x, u.y - 0.5, 6, { speed: 2.4, up: 1.6, gravity: 5, life: 0.45, from: 1.5, to: 0.6 });
-          else if (e.relic === 'rastro') this.fx.burst('ember', u.x, u.y - 0.4, 3, { speed: 1, up: 1.8, life: 0.45, from: 2, to: 0.3 });
-          const by = m.byId.get(e.by);
-          if (by && mine(by.owner)) this.fx.number(String(Math.max(1, Math.round(e.damage))), u.x, u.y - 1.2, null, 0.5, 0xffe08a);
-          else if (mine(u.owner) && u.kind === 'hero') {
-            this.fx.number(String(Math.max(1, Math.round(e.damage))), u.x, u.y - 1.6, null, 0.55, 0xff8a7a);
-            this.shake(0.1);
-          }
+        case 'hit':
+          this.struck(m, e);
           break;
-        }
         case 'hitSite': {
           const s = m.sites[e.site];
           const v = this.sites[s.id];
@@ -1983,7 +2026,7 @@ export class Stage extends Phaser.Scene {
           break;
         }
         case 'down':
-          if (this.onScreen(e.x, e.y)) this.fx.dust(e.x, e.y - 0.4, e.kind === 'hero');
+          this.topple(m, e);
           if (mine(e.empire) && e.kind === 'hero') this.shake(0.6);
           break;
         case 'hunt':
@@ -1991,6 +2034,10 @@ export class Stage extends Phaser.Scene {
           if (mine(e.empire)) {
             this.fx.number(`+${e.food}`, e.x, e.y - 1, 'i-food', 1);
             this.fx.number(`+${e.coin}`, e.x, e.y - 0.3, 'i-coin', 0.8);
+          }
+          if (this.onScreen(e.x, e.y)) {
+            const h = heroOf(m, e.empire);
+            for (let k = 0; k < 6; k++) this.fx.fly(k % 2 ? 'i-coin' : 'i-food', e.x, e.y - 0.4, h.x, h.y - 0.7, 0.34 + k * 0.06, 0.9);
           }
           break;
         case 'tame': {
@@ -2014,6 +2061,69 @@ export class Stage extends Phaser.Scene {
     this.onEvents(events);
   }
 
+  /** Alguém apanhou: cara de dor para todos, e o peso inteiro só no golpe da pessoa ou no que ela leva. */
+  private struck(m: Match, e: Extract<SimEvent, { type: 'hit' }>): void {
+    const u = m.byId.get(e.unit);
+    const v = this.units.get(e.unit);
+    if (e.by >= 0 && !e.relic) this.lungeTo(e.by, u?.x ?? v?.x ?? e.x);
+    if (!v) return;
+    // Quem caiu de vez já saiu da lista da regra: vale onde o corpo está desenhado.
+    const x = u?.x ?? v.x;
+    const y = u?.y ?? v.y;
+    const hero = this.human >= 0 ? m.empires[this.human].heroId : -9;
+    const given = e.by === hero && !e.relic;
+    const taken = e.unit === hero;
+    const maxHp = u?.maxHp ?? e.damage;
+    const last = !u || !u.alive || u.hp <= 0;
+    const strong = last || e.damage >= maxHp * FEEL.blow.heavyPart || (given && m.empires[this.human].armed);
+    // Um clarão curto, no máximo três por segundo: apanhar de muitos não pode virar pisca-pisca.
+    if (v.calm <= 0) {
+      v.flash = 0.12;
+      v.calm = 0.33;
+      v.lit = given;
+      if (!this.still) {
+        const d = Math.hypot(x - e.x, y - e.y) || 1;
+        v.kick = 1;
+        v.kickX = (x - e.x) / d;
+        v.kickY = (y - e.y) / d;
+        v.heft = given || taken ? (strong ? FEEL.blow.heavy : 1) : FEEL.blow.others;
+      }
+    }
+    if (v.pain <= -FEEL.pain.restSec) v.pain = FEEL.pain.sec;
+    if (!this.onScreen(x, y)) return;
+    if (e.relic === 'espinhos') this.fx.burst('thorn', x, y - 0.5, 6, { speed: 2.4, up: 1.6, gravity: 5, life: 0.45, from: 1.5, to: 0.6 });
+    else if (e.relic === 'rastro') this.fx.burst('ember', x, y - 0.4, 3, { speed: 1, up: 1.8, life: 0.45, from: 2, to: 0.3 });
+    const text = String(Math.max(1, Math.round(e.damage)));
+    if (e.by === hero) {
+      const tall = u?.giant ? bulk(u) : 1;
+      if (given) this.blows.strike(u?.kind === 'beast' ? u.species : (u?.kind ?? 'soldier'), x + clamp((e.x - x) * 0.15, -0.3, 0.3), y - 0.6 * tall, x >= e.x ? 1 : -1, strong, depthAt(Math.max(e.y + ABOVE, y) + 0.12) - 0.03);
+      this.fx.number(text, x, y - 1.2 * tall, null, strong ? 0.78 : 0.56, strong ? 0xffb03a : 0xffe08a);
+    } else if (taken) {
+      this.ache += e.damage;
+      this.shake(0.1);
+    }
+  }
+
+  /** O que a pessoa levou sai somado, de tempo em tempo: muitos batendo juntos viram um número que dá para ler. */
+  private acheOut(m: Match, dt: number): void {
+    this.acheWait -= dt;
+    if (this.ache <= 0 || this.acheWait > 0 || this.human < 0) return;
+    const h = heroOf(m, this.human);
+    this.fx.number(String(Math.max(1, Math.round(this.ache))), h.x, h.y - 1.6, null, this.ache >= h.maxHp * FEEL.blow.heavyPart ? 0.78 : 0.6, 0xff8a7a);
+    this.ache = 0;
+    this.acheWait = FEEL.blow.sumSec;
+  }
+
+  /** Quem cai é jogado para longe de quem bateu, e a poeira marca onde ele parou. */
+  private topple(m: Match, e: Extract<SimEvent, { type: 'down' }>): void {
+    const v = this.units.get(e.unit);
+    if (!this.onScreen(e.x, e.y)) return;
+    const from = m.byId.get(e.foe) ?? (e.by >= 0 ? heroOf(m, e.by) : null);
+    const dir = v && v.kick > 0 && v.kickX ? Math.sign(v.kickX) : from ? (e.x >= from.x ? 1 : -1) : 1;
+    if (v?.body && this.blows.knock(v.body, v.ouch, dir)) v.body = null;
+    else this.fx.dust(e.x, e.y - 0.4, e.kind === 'hero');
+  }
+
   /** Guarda o desenho da casa para ela cair devagar: na regra ela já não existe. */
   private collapse(m: Match, empire: number, by: number, x: number, y: number): void {
     if (!this.onScreen(x, y, 3)) return;
@@ -2022,11 +2132,12 @@ export class Stage extends Phaser.Scene {
     if (!m.wave) this.cheers.push({ empire: by, x, y, wait: AUDIO.fallSec + AUDIO.hushSec });
   }
 
-  private lungeTo(unit: number, x: number): void {
+  private lungeTo(unit: number, x: number, toil = false): void {
     const v = this.units.get(unit);
     const u = this.session!.match.byId.get(unit);
     if (!v || !u) return;
     v.lunge = 1;
+    v.toil = toil;
     v.lungeX = x >= u.x ? 1 : -1;
   }
 }
@@ -2069,6 +2180,8 @@ const PULL = 0.56;
 const OAR_IN = { speed: 1.5, up: 2.3, gravity: 8, life: 0.5, from: 1.5, to: 0.4 };
 const OAR_OUT = { speed: 0.7, up: 1.3, gravity: 7, life: 0.45, from: 1.2, to: 0.4 };
 const RUSH_SEC = 0.26;
+/** Luz somada ao corpo de quem a pessoa acertou: clareia sem virar branco. */
+const GLOW = 0x5c4630;
 /** Quanto dura a volta no ar de quem o tornado jogou. */
 const WHIRL_SEC = 0.8;
 const BOLT_SEC = 0.36;

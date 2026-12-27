@@ -9,6 +9,7 @@ import { INK, type IconId } from './icons';
 import { RELIC_ICONS, type RelicIconId } from './relicIcons';
 import * as N from './nature';
 import { bed, hero, heroOuch, merchant, napper, rower, soldier } from './people';
+import { bam, swoosh } from './blow';
 import { BEAST_FACE, beastScream, HERO_FACE, SOLDIER_FACE } from './pain';
 import * as P from './pieces';
 import { POWER_ICONS, type PowerIconId } from './powerIcons';
@@ -84,6 +85,8 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
     { name: 'ember', box: [-0.12, -0.12, 0.12, 0.12], paint: P.ember },
     { name: 'fire', box: [-0.66, -1.1, 0.66, 0.16], paint: (c) => P.fire(c, false) },
     { name: 'fireCool', box: [-0.66, -1.1, 0.66, 0.16], paint: (c) => P.fire(c, true) },
+    { name: 'bam', box: [-0.62, -0.62, 0.62, 0.62], paint: bam },
+    { name: 'arc', box: [-1.25, -1.25, 0.12, 0.35], paint: swoosh },
     { name: 'thorn', box: [-0.16, -0.28, 0.16, 0.2], paint: P.thorn },
     { name: 'drop', box: [-0.22, -0.3, 0.22, 0.3], paint: P.drop },
     { name: 'leaf', box: [-0.26, -0.26, 0.28, 0.18], paint: P.leaf },

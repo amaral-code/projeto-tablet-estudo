@@ -2,6 +2,7 @@
  * Pinta os materiais da Google Play com os desenhos do próprio jogo. Quem abre esta página e guarda os arquivos é
  * `node tools/loja-arte.mjs`. Nada daqui entra no jogo.
  */
+import { feelingPose } from '../src/render/art/feeling';
 import { EMPIRE_LOOKS } from '../src/config/empires';
 import type { C } from '../src/render/art/brush';
 import { INK, SYMBOLS } from '../src/render/art/icons';
@@ -326,6 +327,33 @@ export function banner(w: number, h: number): HTMLCanvasElement {
   return el;
 }
 
+/** Foto de perfil das redes. Elas cortam em círculo: tudo que importa fica dentro dele. `name`: com a marca embaixo. */
+export function profile(name: boolean): HTMLCanvasElement {
+  const S = 1080;
+  const [out, c] = canvas(S, S);
+  const sky = c.createRadialGradient(S / 2, 430, 60, S / 2, 430, 760);
+  sky.addColorStop(0, '#FFE27A');
+  sky.addColorStop(1, '#FF8A2B');
+  c.fillStyle = sky;
+  c.fillRect(0, 0, S, S);
+  c.fillStyle = 'rgba(255,255,255,.2)';
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    c.beginPath();
+    c.moveTo(S / 2, 430);
+    c.lineTo(S / 2 + Math.cos(a) * 1200, 430 + Math.sin(a) * 1200);
+    c.lineTo(S / 2 + Math.cos(a + 0.22) * 1200, 430 + Math.sin(a + 0.22) * 1200);
+    c.fill();
+  }
+  c.save();
+  c.translate(S / 2, name ? 955 : 1130);
+  c.scale(name ? 455 : 530, name ? 455 : 530);
+  feelingPose(c, 'novato', 0, true);
+  c.restore();
+  if (name) brand(c, S / 2, 610, 178);
+  return out;
+}
+
 /** Uma captura da loja: a frase no alto, no fundo de um dos impérios, e embaixo a tela de verdade do jogo, inteira. */
 export async function poster(shot: string, phrase: string, tint: number): Promise<HTMLCanvasElement> {
   const [el, c] = canvas(1080, 1920);
@@ -379,6 +407,6 @@ export async function poster(shot: string, phrase: string, tint: number): Promis
   return el;
 }
 
-Object.assign(window, { arte: { banner, poster, icon, legacy, phone, compare, BACK } });
+Object.assign(window, { arte: { banner, poster, icon, legacy, profile, phone, compare, BACK } });
 await document.fonts.load('72px Lalezar', '0123456789Terraboom');
 document.title = 'pronto';

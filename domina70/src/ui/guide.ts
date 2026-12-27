@@ -59,7 +59,8 @@ const DANGER_HOLD = 2;
 
 /** Na beira do desastre, um passo para cada lado trocava a dica sem parar. O aviso de perigo sai só quando a saída dura. */
 export function steady(shown: Hint | null, next: Hint | null, safeSec: number): Hint | null {
-  return shown?.danger && !next?.danger && safeSec < DANGER_HOLD ? shown : next;
+  // Já a salvo, a trilha some na hora: ela levaria a pessoa para fora do lugar seguro.
+  return shown?.danger && !next?.danger && safeSec < DANGER_HOLD ? { ...shown, at: null } : next;
 }
 
 /**
@@ -116,7 +117,9 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   }
   // De jangada ou montado, o botão ensinado não responderia.
   const free = !hero.raft && hero.mount < 0;
-  if (free && s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt && !known.includes('hintPower')) return { text: 'hintPower', icon: `p-${powerOf(e.power).icon}`, at: null, values: { power: powerName(e.power) }, button: 'power' };
+  // Cura com a vida cheia não mostra nada: ela se apresenta quando faz falta.
+  const useful = powerOf(e.power).kind !== 'heal' || hero.hp < hero.maxHp * 0.7;
+  if (free && useful && s.powers === 0 && s.postsBuilt > 0 && m.tick >= e.powerAt && !known.includes('hintPower')) return { text: 'hintPower', icon: `p-${powerOf(e.power).icon}`, at: null, values: { power: powerName(e.power) }, button: 'power' };
   if (free && s.dashes === 0 && s.postsBuilt > 1 && !known.includes('hintDash')) return { text: 'hintDash', icon: 'dash', at: null, button: 'dash' };
   const steed = s.rides === 0 && e.pets > 0 && hero.mount < 0 && !known.includes('hintRide') ? near(m.units.filter((u) => u.alive && u.owner === empire && rideable(u))) : null;
   if (steed) return { text: 'hintRide', icon: 'saddle', at: steed, values: { name: petName(steed.id) }, button: 'dash' };
@@ -147,14 +150,14 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   if (s.postsBuilt < 3) return e.wood < cost ? wood('hintGrow') : site('hintGrow');
   // A base: primeiro a porta da muralha, depois a casa.
   const pads = basePads(m, empire);
-  if (e.wall === 0) {
+  if (e.wall === 0 && !known.includes('hintDoor')) {
     const door = pads.filter((p) => p.kind === 'door');
     const c = Math.ceil(Math.min(...door.map((p) => p.cost * (1 - p.progress))));
     if (e.coin >= c) return { text: 'hintDoor', icon: 'door', at: near(door) };
     if (e.coin >= c * 0.6) return { text: 'hintCoin', icon: 'coin', have: e.coin, need: c, at: null };
   }
   const house = pads.find((p) => p.kind === 'house');
-  if (e.house === 1 && house && e.wall > 0 && e.coin >= house.cost) return { text: 'hintHouse', icon: 'house', at: house };
+  if (e.house === 1 && house && (e.wall > 0 || known.includes('hintDoor')) && e.coin >= house.cost && !known.includes('hintHouse')) return { text: 'hintHouse', icon: 'house', at: house };
   if (s.tamed + s.hunted === 0) {
     // Um animal comum: o gigante fica para quando já houver bando.
     // Um que a comida já paga ganha do mais perto: com dois bichos de preços diferentes, a dica ficava trocando.

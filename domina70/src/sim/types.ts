@@ -547,7 +547,7 @@ export type SimEvent =
   | { type: 'wave'; empire: number; x: number; y: number }
   | { type: 'hitSite'; site: number; by: number; damage: number; hero: boolean }
   | { type: 'shot'; site: number; x: number; y: number }
-  | { type: 'down'; unit: number; kind: UnitKind; empire: number; by: number; x: number; y: number; returns: boolean }
+  | { type: 'down'; unit: number; kind: UnitKind; empire: number; by: number; foe: number; x: number; y: number; returns: boolean }
   | { type: 'back'; unit: number; empire: number }
   | { type: 'weak'; unit: number; empire: number }
   | { type: 'recovered'; unit: number }
@@ -593,6 +593,8 @@ export interface MatchSetup {
   ranks?: boolean;
   /** Liga a roda da sorte. Só faz sentido com uma pessoa contra o computador. */
   wheel?: boolean;
+  /** Primeira partida da vida: todos começam com madeira e comida, e gigante não mora perto de casa. Vale para todos. */
+  gentle?: boolean;
 }
 
 export interface Match {

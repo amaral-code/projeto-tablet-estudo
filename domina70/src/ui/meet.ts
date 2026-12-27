@@ -9,6 +9,10 @@ import { symbolSvg } from '../render/art/icons';
 import { el } from './hud';
 import './rivals.css';
 
+/** Quadro mais curto que isto já é jogo andando; e quanto esperar por ele, no máximo, em milissegundos. */
+const SMOOTH_MS = 70;
+const MAX_WAIT = 1200;
+
 /**
  * Apresentação dos rivais, entre o botão de jogar e o primeiro passo. A partida espera parada enquanto o mapa é
  * desenhado por baixo. Qualquer toque ou tecla começa na hora, e o mesmo toque já serve para andar.
@@ -18,6 +22,7 @@ export class MeetScreen {
   onDone: () => void = () => {};
   private readonly gallery = new Gallery();
   private timer = 0;
+  private frame = 0;
 
   constructor() {
     // O toque que fecha a apresentação já vale para andar, mas não aperta o botão que estava por baixo dela.
@@ -63,7 +68,20 @@ export class MeetScreen {
     this.gallery.hang(this.root);
     this.root.classList.add('on');
     clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => this.close(), MEET_SEC * 1000);
+    this.root.classList.remove('go');
+    const now = performance.now();
+    this.settle(now, now + MAX_WAIT);
+  }
+
+  /** Em celular lento o mapa ainda está sendo desenhado por trás: os segundos só contam quando os quadros já andam. */
+  private settle(last: number, until: number): void {
+    cancelAnimationFrame(this.frame);
+    this.frame = requestAnimationFrame((now) => {
+      if (!this.isOpen) return;
+      if (now - last > SMOOTH_MS && now < until) return this.settle(now, until);
+      this.root.classList.add('go');
+      this.timer = window.setTimeout(() => this.close(), MEET_SEC * 1000);
+    });
   }
 
   private close(): void {
@@ -73,6 +91,7 @@ export class MeetScreen {
   /** Fecha sem avisar ninguém. */
   drop(): void {
     clearTimeout(this.timer);
+    cancelAnimationFrame(this.frame);
     if (!this.isOpen) return;
     this.root.classList.remove('on');
     this.root.replaceChildren();

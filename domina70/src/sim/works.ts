@@ -75,7 +75,9 @@ export function worksNear(m: Match, empire: number, x: number, y: number, r: num
     const pet = e.pets > 0 ? evolvable(m, empire) : null;
     if (pet) out.push({ kind: 'evolve', key: 'evolve', id: pet.id, x: home.x + side, y: home.y - up, good: 'food', cost: c.evolve.food[pet.evolved], sec: c.evolve.sec });
   }
+  // Estrada é para quem já tem o que ligar: antes disso só gastava a madeira do próximo posto de quem parou para olhar.
   for (const s of m.sites) {
+    if (e.stats.postsBuilt < c.road.fromPosts) break;
     if (s.owner !== empire || s.road || !s.side || s.kind !== 'post' || !near(s.side.x, s.side.y)) continue;
     if (roadTarget(m, s)) out.push({ kind: 'road', key: `road${s.id}`, id: s.id, x: s.side.x, y: s.side.y, good: 'wood', cost: c.road.wood, sec: c.road.sec });
   }

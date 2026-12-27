@@ -18,6 +18,8 @@ export const BALANCE = {
   },
   /** O que cada império já tem no bolso no primeiro passo. */
   start: { wood: 0, stone: 0, food: 0, coin: 0 },
+  /** Primeira partida da vida, para todos os impérios: o que muda no começo, e a distância mínima dos gigantes até uma casa. */
+  gentle: { start: { wood: 12, food: 10 }, giantFar: 26 },
   map: {
     /** Área por império: o mapa cresce com o número de impérios. */
     cellsPerEmpire: 950,
@@ -188,7 +190,7 @@ export const BALANCE = {
   },
   /** Obras que dão destino ao que sobra. Cada uma só aparece quando serve para alguma coisa. */
   works: {
-    road: { wood: 14, reach: 12, sec: 0.9 },
+    road: { wood: 14, reach: 12, sec: 0.9, fromPosts: 4 },
     bridge: { wood: 30, sec: 1.4 },
     ram: { wood: 24, sec: 1.1, hits: 6, everySec: 0.9, damage: 150, gap: 2.1 },
     /** Banquete: o bando bate mais forte por um tempo. */

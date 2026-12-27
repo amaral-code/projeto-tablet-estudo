@@ -12,6 +12,19 @@ const CELLS = ['owner', 'claim', 'nodeAt', 'nearBlocked', 'wallAt', 'road', 'tid
 const PATHS = ['blocked', 'float', 'building'] as const;
 const PLAIN = ['tick', 'walls', 'bridges', 'rams', 'sites', 'nodes', 'units', 'empires', 'nextUnitId', 'wildRespawns', 'fires', 'orbs', 'orbNext', 'merchant', 'disaster', 'storm', 'boss', 'bossAt', 'wave'] as const;
 
+/** Listas de peças iguais entre si: a primeira conta a forma de todas. */
+const PIECES = ['empires', 'units', 'sites', 'nodes'] as const;
+
+/**
+ * O que foi guardado tem tudo que esta versão espera? Campo novo nas regras, sem mudar `FORMAT`, abriria a partida com conta
+ * quebrada (`undefined` vira `NaN`) e ninguém ficaria sabendo. Aqui ela é recusada, e o ouro dela é pago.
+ */
+function covers(now: unknown, kept: unknown): boolean {
+  if (now === undefined || now === null || typeof now !== 'object' || Array.isArray(now)) return kept !== undefined || now === undefined;
+  if (!kept || typeof kept !== 'object') return false;
+  return Object.entries(now).every(([k, v]) => v === undefined || covers(v, (kept as Record<string, unknown>)[k]));
+}
+
 interface Packed {
   format: number;
   plan: Plan;
@@ -60,6 +73,7 @@ export function unpack(text: string): Session | null {
     const s = new Session(d.plan);
     const m = s.match;
     if (d.map !== mapPrint(m)) return null;
+    for (const k of PIECES) if (!covers(m[k][0], (d.plain[k] as object[])[0])) return null;
     for (const k of CELLS) fill(m[k], d.cells[k]);
     for (const k of PATHS) fill(m.paths[k], d.cells[k]);
     for (const k of PLAIN) {

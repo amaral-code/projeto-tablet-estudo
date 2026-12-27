@@ -12,7 +12,7 @@ import { share } from '../sim/territory';
 import { secondsLeft } from '../sim/match';
 import { TICK_RATE, TOOLS } from '../config/balance';
 import { RELICS, type ComboId, type RelicId } from '../config/relics';
-import { comboName, comboText, disasterName, powerName, rareName, relicName, speciesName } from '../i18n/names';
+import { comboName, comboText, disasterName, placeText, powerName, rareName, relicName, speciesName } from '../i18n/names';
 import type { DisasterId } from '../config/disasters';
 import type { Match, Tool } from '../sim/types';
 import { cooldownOf } from '../sim/mods';
@@ -45,6 +45,8 @@ const TOAST_WAIT = 4;
 /** Quanto a frase da dica fica para quem já jogou algumas partidas, e quanto dura a frase da meta. */
 const HINT_SEC = 5;
 const GOAL_SEC = 15;
+/** Abaixo desta parte da vida, o poder de cura pronto chama atenção. */
+const HURT = 0.35;
 
 /** Placar da partida: porcentagem grande, corrida até a meta, recursos, tempo, minimapa, dica e avisos. */
 export class Hud {
@@ -88,6 +90,8 @@ export class Hud {
   /** Relíquias da partida, na ordem em que chegaram. */
   private readonly relics = el('div', 'my-relics');
   private readonly banner = el('div', 'combo-banner');
+  /** Herói caído: quanto falta para voltar, até o último segundo. */
+  private readonly fallen = el('div', 'fallen', `<span></span><b></b>`);
   private readonly map = el('canvas', 'minimap');
   private mini: Miniature | null = null;
   private calm = false;
@@ -161,7 +165,7 @@ export class Hud {
     this.arsenal.append(this.picks, this.spare, this.power, this.dash);
     // Acabou o anúncio grande: a dica, que saiu da frente dele, volta.
     this.banner.addEventListener('animationend', () => this.banner.classList.remove('on'));
-    this.root.append(this.pins.root, this.race, row, this.banner, this.toasts, this.arsenal);
+    this.root.append(this.pins.root, this.race, row, this.banner, this.fallen, this.toasts, this.arsenal);
   }
 
   /**
@@ -179,7 +183,8 @@ export class Hud {
     this.race.style.setProperty('--goal', `${m.cfg.match.winShare * 100}%`);
     // Na partida rápida há menos impérios do que faixas.
     this.bars.forEach((b, i) => (b.hidden = i >= m.empires.length));
-    this.goal.textContent = t('ofGoal', { goal: Math.round(m.cfg.match.winShare * 100) });
+    this.fallen.className = 'fallen';
+    this.fallen.firstElementChild!.textContent = t('backIn');
     this.pauseButton.setAttribute('aria-label', t('pause'));
     for (const [id, b] of this.tools) b.setAttribute('aria-label', t(TOOL_TEXT[id]));
     this.mapButton.setAttribute('aria-label', t('openMap'));
@@ -230,8 +235,14 @@ export class Hud {
       this.clock.classList.toggle('late', s <= 60);
     }
 
-    // A coroa na barra já diz a meta: a frase é só para o começo.
-    this.goal.classList.toggle('off', this.brief && m.tick > GOAL_SEC * TICK_RATE);
+    // A meta no começo, quando todos estão iguais. Depois o lugar na disputa: ele muda muito mais que a porcentagem, e é o que
+    // conta se a pessoa está subindo. A meta continua na coroa da barra.
+    const place = m.empires.filter((o) => o.id !== me && o.alive && o.cells > e.cells).length + 1;
+    const rank = m.tick < GOAL_SEC * TICK_RATE ? t('ofGoal', { goal: Math.round(m.cfg.match.winShare * 100) }) : placeText(place);
+    if (this.last.rank !== rank) {
+      this.last.rank = rank;
+      this.goal.textContent = rank;
+    }
     const kit = `${e.power}:${e.powers.join()}`;
     if (this.last.kit !== kit) {
       this.last.kit = kit;
@@ -248,6 +259,16 @@ export class Hud {
     this.power.style.setProperty('--wait', `${Math.min(1, wait / cooldownOf(m, e)) * 360}deg`);
 
     const h0 = heroOf(m, me);
+    const back = e.alive && !h0.alive && h0.reviveAt > 0 ? String(Math.max(1, Math.ceil((h0.reviveAt - m.tick) / TICK_RATE))) : '';
+    if (this.last.back !== back) {
+      this.last.back = back;
+      this.fallen.classList.toggle('on', back !== '');
+      if (back) this.fallen.querySelector('b')!.textContent = back;
+    }
+    // Vida baixa com a cura pronta: o botão chama, brilhando devagar.
+    const low = h0.alive && h0.hp < h0.maxHp * HURT;
+    this.power.classList.toggle('urge', low && !rest && powerOf(e.power).kind === 'heal');
+    this.spare.classList.toggle('urge', low && !rest && powerOf(e.power).kind !== 'heal');
     const cool = Math.max(0, h0.dashAt - m.tick) / TICK_RATE;
     this.dash.style.setProperty('--wait', `${Math.min(1, cool / m.cfg.move.dash.coolSec) * 360}deg`);
     this.dash.classList.toggle('ready', cool === 0 && !h0.raft);
@@ -360,6 +381,7 @@ export class Hud {
         const b = el('button', i === next ? 'tool next' : 'tool', iconSvg(`p-${powerOf(id).icon}`));
         b.dataset.i = String(i);
         b.setAttribute('aria-label', t('usePower', { power: powerName(id) }));
+        b.classList.toggle('heals', powerOf(id).kind === 'heal');
         return [b];
       }),
     );

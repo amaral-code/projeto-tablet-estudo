@@ -256,7 +256,13 @@ function spider(c: C, look: EmpireLook | null): void {
 function king(c: C, look: EmpireLook | null): void {
   c.save();
   c.scale(1.42, 1.42);
+  // Segunda asa aberta por trás e chifres de rei, curvos: em sombra já não é o dragão comum esticado.
+  curve(c, 'M-.02 -.8C-.02 -1.3 -.3 -1.78 -.86 -1.92 -.74 -1.72 -.82 -1.56 -1.02 -1.44 -.8 -1.44 -.7 -1.32 -.74 -1.16 -.56 -1.2 -.44 -1.08 -.42 -.92Z', '#2C1650', 0.06);
+  strands(c, [[-0.8, -1.86, -0.44, -1.48, -0.12, -0.9], [-0.96, -1.44, -0.62, -1.3, -0.2, -0.9]], '#6A45A8', 0.036);
+  curve(c, 'M.34 -1.16C.2 -1.4 -.02 -1.44 -.1 -1.7 .16 -1.66 .42 -1.5 .5 -1.24Z', BONE, 0.055, 0.04);
   dragon(c, look, ['#4B2A78', '#2C1650', '#FF9A3C', '#E8432E']);
+  // Solto é bravo: sobrancelha baixa por cima do olho. Domado, olha manso.
+  if (!look) poly(c, [[0.46, -1.21], [0.78, -1.06], [0.76, -0.99], [0.45, -1.1]], '#2C1650', 0.04, 0.02);
   crown(c, look);
   c.restore();
 }

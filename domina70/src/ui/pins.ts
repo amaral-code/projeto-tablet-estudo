@@ -60,8 +60,11 @@ export class Pins {
       // A onda não tem um centro: a placa aponta para a parte mais perto dela.
       const x = d.kind === 'tsunami' ? Math.min(d.box[2] - 1, Math.max(d.box[0] + 1, hero.x)) : d.x;
       const y = d.kind === 'tsunami' ? Math.min(d.box[3] - 1, Math.max(d.box[1] + 1, hero.y)) : d.y;
-      if (steps(x, y, hero) > STORM_NEAR) this.hide('storm');
-      else this.place('storm', `d-${d.kind}`, x, y, wait > 0 ? wait : null, hero, to, wide, high, inside(m, d, hero.x, hero.y));
+      // Dentro da área a faixa vermelha e a trilha verde já dizem tudo, e na base, que a onda não toma, o herói está a salvo:
+      // nos dois casos a placa só tapava o rosto dele.
+      const far = steps(x, y, hero);
+      if (far > STORM_NEAR || far < 2 || inside(m, d, hero.x, hero.y)) this.hide('storm');
+      else this.place('storm', `d-${d.kind}`, x, y, wait > 0 ? wait : null, hero, to, wide, high);
     } else this.hide('storm');
 
     const b = m.boss;
@@ -69,26 +72,26 @@ export class Pins {
       const u = bossUnit(m);
       const at = u ?? b;
       const wait = b.unit < 0 ? Math.max(1, Math.ceil((b.from - m.tick) / TICK_RATE)) : null;
-      if (b.unit < 0 || u) this.place('boss', bossIcon(b.kind), at.x, at.y - (u ? 2.6 : 0), wait, hero, to, wide, high, false);
+      if (b.unit < 0 || u) this.place('boss', bossIcon(b.kind), at.x, at.y - (u ? 2.6 : 0), wait, hero, to, wide, high);
       else this.hide('boss');
     } else this.hide('boss');
 
     const o = m.orbs.find((k) => k.kind === 'rare');
-    if (o && steps(o.x, o.y, hero) <= RARE_NEAR) this.place('rare', `r-${o.item!}`, o.x, o.y - 1, null, hero, to, wide, high, false);
+    if (o && steps(o.x, o.y, hero) <= RARE_NEAR) this.place('rare', `r-${o.item!}`, o.x, o.y - 1, null, hero, to, wide, high);
     else this.hide('rare');
   }
 
-  private place(id: PinId, icon: IconId, x: number, y: number, wait: number | null, hero: Unit, to: ToScreen, wide: number, high: number, within: boolean): void {
+  private place(id: PinId, icon: IconId, x: number, y: number, wait: number | null, hero: Unit, to: ToScreen, wide: number, high: number): void {
     const p = this.pins[id];
     const far = steps(x, y, hero);
-    const say = `${wait === null ? '' : `${wait}s`}|${within ? '' : far}`;
+    const say = `${wait === null ? '' : `${wait}s`}|${far}`;
     if (p.drawn !== icon) {
       p.drawn = icon;
       p.icon.innerHTML = iconSvg(icon);
     }
     if (p.last !== say) {
       p.last = say;
-      p.text.textContent = [wait === null ? '' : `${wait} s`, within ? '' : t('pinSteps', { n: far })].filter(Boolean).join(' · ');
+      p.text.textContent = [wait === null ? '' : `${wait} s`, far < 1 ? '' : far === 1 ? t('pinStep') : t('pinSteps', { n: far })].filter(Boolean).join(' · ');
       p.box.classList.toggle('soon', wait !== null);
       p.half = 0;
     }

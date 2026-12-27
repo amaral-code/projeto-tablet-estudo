@@ -324,9 +324,9 @@ export class ShopScreen {
     b.onclick = async () => {
       if (this.busy) return;
       this.busy = true;
-      const ok = await this.ads.show().catch(() => false);
+      const end = await this.ads.show().catch(() => 'none' as const);
       this.busy = false;
-      if (!ok) return this.changed(t('adClosed'));
+      if (end !== 'seen') return this.changed(t(end === 'none' ? 'adNone' : 'adClosed'));
       const got = w.adWatched();
       this.metrics.send('ad_complete', { demo: this.ads.demo, reward: got });
       if (got === 'skin') {

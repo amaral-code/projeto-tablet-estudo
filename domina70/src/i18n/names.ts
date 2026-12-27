@@ -45,6 +45,12 @@ const SPECIES_NAMES: Record<'pt' | 'en', Record<SpeciesId, [small: string, giant
     brasa: ['Dragon King', 'Dragon King'],
   },
 };
+/** Lugar na disputa: 2º, 2nd. */
+export function placeText(n: number): string {
+  if (getLang() === 'pt') return `${n}º lugar`;
+  return `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'} place`;
+}
+
 export function speciesName(id: SpeciesId, giant: boolean): string {
   return SPECIES_NAMES[getLang()][id][giant ? 1 : 0];
 }

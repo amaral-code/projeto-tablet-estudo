@@ -29,6 +29,8 @@ export const DRAWING = {
   /** Parado há alguns segundos na pausa, na carta ou no resultado: nada muda atrás da tela, então quase não desenha. É bateria. */
   restFps: 2,
   restAfterMs: 4000,
+  /** Quanto tempo de partida um quadro só pode recuperar, em segundos. Até 5 quadros por segundo o relógio não atrasa; travada maior que isto não vira salto. */
+  catchUpSec: 0.2,
   /** Folga ao contar o tempo entre quadros, para casar com telas de 60, 90 e 120 Hz sem pular quadro. */
   slackMs: 6,
   /** Médias que fazem o automático descer: abaixo de 42 quadros sai da alta, abaixo de 33 sai da média. */

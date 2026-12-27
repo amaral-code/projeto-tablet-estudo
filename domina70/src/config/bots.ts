@@ -30,7 +30,7 @@ const EVEN: BotProfile = {
 export const BOT_PROFILES: Record<StyleId | 'equilibrado', BotProfile> = {
   equilibrado: EVEN,
   /** Não para de erguer posto. */
-  terras: { ...EVEN, id: 'terras', expand: 1.12, gather: 1.05, upgrade: 1.1 },
+  terras: { ...EVEN, id: 'terras', expand: 1.08, gather: 1.05, recruit: 1.12, upgrade: 1.1 },
   /** Muralha, torre na fronteira e casa bem guardada. */
   fortaleza: { ...EVEN, id: 'fortaleza', upgrade: 0.86, expand: 0.82, recruit: 0.9, tame: 0.85, defend: 1.1, attack: 0.8, courage: 1.4, patienceSec: 540 },
   /** Vive atrás de bicho para domar. */
@@ -57,7 +57,7 @@ export const HABITS = {
   /** Escolhe uma presa e insiste nela: nota a mais para ela, a menos para os outros. */
   ataque: { prey: 1.2, other: 2.2 },
   /** Quem está longe de casa, caído ou apanhando está distraído. Contra ele tem mais coragem; contra atento, menos e pouca vontade. */
-  emboscada: { away: 24, bold: 0.75, shy: 1.12, prize: 1.2, calm: 1.3 },
+  emboscada: { away: 24, bold: 0.82, shy: 1.12, prize: 1, calm: 1.4 },
   /** Mágoa por construção atacada, quanto ela some por minuto e a partir de quanto ele larga o resto para dar o troco. */
   vinganca: { hit: 1, top: 6, fade: 2, from: 3, prize: 1.6, bold: 0.8, other: 0.8 },
   /** O mar não assusta: custo de atravessar, quanto vale uma ilha e quanto quer ficar nela até tomar tudo. */

@@ -73,17 +73,24 @@ ${back.map(([color, d]) => `    <path android:fillColor="${color}" android:pathD
     for (const lang of arg('lingua', 'pt-BR,en-US').split(',')) {
       for (const [i, scene] of SCENES.entries()) {
         if (only.length && !only.includes(scene.id)) continue;
-        const ctx = await browser.newContext({ viewport: { width: 440, height: 713 }, deviceScaleFactor: 2.2, hasTouch: true, isMobile: true, locale: lang });
-        const game = await ctx.newPage();
-        game.on('pageerror', (e) => console.error(scene.id, e.message));
-        if (process.argv.includes('--tempos')) game.on('console', (m) => console.log('       ', m.text()));
-        game.setDefaultTimeout(400_000);
-        await game.goto(`${URL}/?teste`);
-        await game.waitForSelector('.vista.done');
         const from = Date.now();
-        await game.evaluate(stageScene, scene);
-        const shot = await game.screenshot({ type: 'png' });
-        await ctx.close();
+        let shot = null;
+        // Cena que não aconteceu: página nova e a próxima partida da lista.
+        for (let skip = Number(arg('pular', 0)); !shot && skip < scene.tries.length; skip++) {
+          const ctx = await browser.newContext({ viewport: { width: 440, height: 713 }, deviceScaleFactor: 2.2, hasTouch: true, isMobile: true, locale: lang });
+          const game = await ctx.newPage();
+          game.on('pageerror', (e) => console.error(scene.id, e.message));
+          if (process.argv.includes('--tempos')) game.on('console', (m) => console.log('       ', m.text()));
+          game.setDefaultTimeout(400_000);
+          await game.goto(`${URL}/?teste`);
+          await game.waitForSelector('.vista.done');
+          const why = await game.evaluate(stageScene, { ...scene, skip }).then(() => '', (e) => e.message.split('\n')[0]);
+          if (!why) shot = await game.screenshot({ type: 'png' });
+          else console.log(`       ${why}`);
+          await ctx.close();
+          if (why.includes('nenhuma partida')) break;
+        }
+        if (!shot) throw new Error(`nenhuma partida serviu para ${scene.id}`);
         const url = `data:image/png;base64,${shot.toString('base64')}`;
         const poster = await page.evaluate(async ([u, t, k]) => (await window.arte.poster(u, t, k)).toDataURL('image/jpeg', 0.86), [url, scene[lang.slice(0, 2)], scene.ink]);
         save(`loja/${lang}/${i + 1}-${scene.id}.jpg`, bytes(poster));

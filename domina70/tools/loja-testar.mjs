@@ -45,6 +45,7 @@ async function check(name, page, lang) {
   if (store) {
     await page.locator('.to-privacy').tap();
     assert.match(await text('.privacy'), /contato@exemplo\.com/);
+    await page.waitForTimeout(500);
     await shot('privacidade');
     await page.locator('.privacy .cta').tap();
     ok('política de privacidade dentro do jogo, e volta para as opções');
@@ -122,6 +123,8 @@ async function sizes() {
     await page.waitForSelector('.vista.done');
     await page.locator('.options').tap();
     await page.locator('.to-privacy').tap();
+    // O cartão entra aos poucos: a foto espera ele chegar.
+    await page.waitForTimeout(500);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/tela-${width}x${height}.png` });
     const box = await page.locator('.privacy').boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= width, `privacidade sai da tela em ${width} x ${height}`);

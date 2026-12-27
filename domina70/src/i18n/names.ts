@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance';
+import type { Difficulty, StyleId } from '../config/bots';
 import type { DisasterId, PrizeId } from '../config/disasters';
 import type { HeroId, Rarity } from '../config/heroes';
 import type { PowerId } from '../config/powers';
@@ -6,7 +7,7 @@ import { weaponIdOf, weaponOf, type WeaponId } from '../config/weapons';
 import type { ItemId, RareId } from '../config/items';
 import { COMBOS, RELICS, type ComboId, type RelicId } from '../config/relics';
 import type { SpeciesId } from '../config/species';
-import { getLang } from './index';
+import { getLang, t } from './index';
 
 /** Nome de cada animal domado, na mesma ordem nas duas línguas. */
 const PETS = {
@@ -416,3 +417,28 @@ const RARE_TEXT: Record<'pt' | 'en', Record<RareId, [name: string, text: string]
 };
 export const rareName = (id: RareId): string => RARE_TEXT[getLang()][id][0];
 export const rareText = (id: RareId): string => RARE_TEXT[getLang()][id][1];
+
+/** O jeito de cada rival numa palavra, e o que ele diz quando vem para cima da pessoa, em até três. */
+const WAYS: Record<'pt' | 'en', Record<StyleId, [name: string, shout: string]>> = {
+  pt: {
+    terras: ['Conquista', 'Quero essa terra!'],
+    fortaleza: ['Fortaleza', 'Minha vez!'],
+    bichos: ['Bichos', 'Vai, bicharada!'],
+    ataque: ['Ataque', 'Lá vou eu!'],
+    emboscada: ['Emboscada', 'Te peguei!'],
+    vinganca: ['Vingança', 'Hora do troco!'],
+    ilhas: ['Ilhas', 'Terra à vista!'],
+  },
+  en: {
+    terras: ['Expansion', 'I want that!'],
+    fortaleza: ['Fortress', 'My turn!'],
+    bichos: ['Beasts', 'Go, beasts!'],
+    ataque: ['Attack', 'Here I come!'],
+    emboscada: ['Ambush', 'Got you!'],
+    vinganca: ['Revenge', 'Payback time!'],
+    ilhas: ['Islands', 'Land ahead!'],
+  },
+};
+export const styleName = (id: StyleId): string => WAYS[getLang()][id][0];
+export const styleShout = (id: StyleId): string => WAYS[getLang()][id][1];
+export const levelName = (id: Difficulty): string => t(id === 'facil' ? 'levelEasy' : id === 'normal' ? 'levelNormal' : 'levelHard');

@@ -1,3 +1,4 @@
+import { LEVELS, type Difficulty } from '../config/bots';
 import { QUALITY_IDS, type QualityId } from '../config/quality';
 import { cleanItems, MAX_COUNT, MAX_PIECES, PIECE } from './progress';
 
@@ -33,6 +34,9 @@ export interface SaveData {
   seen: string[];
   /** Missões abertas e qual é a próxima da fila. Ficam no aparelho; o ouro que elas pagam entra no progresso. */
   missions: { next: number; open: MissionState[] };
+  /** Nível dos rivais escolhido nas opções. No automático vale `form`: o nível de agora e a sequência, positiva de vitórias e negativa de derrotas. */
+  rivals: Difficulty | 'auto';
+  form: { at: Difficulty; run: number };
 }
 
 export interface MissionState {
@@ -54,6 +58,7 @@ const MATCH = 'domina70-partida';
 const EMPTY: SaveData = {
   v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, items: {},
   music: true, sound: true, vibrate: true, auto: true, seen: [], missions: { next: 0, open: [] },
+  rivals: 'auto', form: { at: 'normal', run: 0 },
 };
 
 function cleanMissions(raw: unknown, count: (v: unknown) => number): SaveData['missions'] {
@@ -92,6 +97,8 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     auto: raw.auto !== false,
     seen: words(raw.seen, []),
     missions: cleanMissions(raw.missions, count),
+    rivals: LEVELS.find((l) => l === raw.rivals) ?? 'auto',
+    form: { at: LEVELS.find((l) => l === raw.form?.at) ?? 'normal', run: Math.max(-9, Math.min(9, Math.trunc(Number(raw.form?.run)) || 0)) },
   };
 }
 

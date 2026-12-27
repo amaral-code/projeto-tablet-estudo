@@ -131,6 +131,10 @@ export class Bot {
   private angryUntil = 0;
   /** Quem está perto de vencer nesta decisão, ou -1. */
   private leader = -1;
+  /** O líder que virou alvo de todos, para a tela contar à pessoa quando é ela. */
+  get target(): number {
+    return this.leader;
+  }
   private readonly side = { x: 0, y: 0 };
 
   constructor(

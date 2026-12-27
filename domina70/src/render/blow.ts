@@ -100,7 +100,8 @@ export class Blows {
       f.age += dt;
       const k = Math.min(1, f.age / c.sec);
       if (k >= 1) {
-        this.fx.dust(f.x / CELL + (this.still ? 0 : f.dir * c.far), f.y / CELL - 0.15);
+        // Poeira de quem caiu fica na altura dele: por cima de tudo, tapava o rosto do herói.
+        this.fx.dust(f.x / CELL + (this.still ? 0 : f.dir * c.far), f.y / CELL - 0.15, false, f.body.depth);
         this.pool.give(f.body);
         this.pool.give(f.face);
         f.body = f.face = null;

@@ -1275,6 +1275,7 @@ export class App {
           if (e.empire === ME) this.hud.toast(t('evolved', { name: `<b>${petName(e.unit)}</b>` }), 'good');
           break;
         case 'down':
+          if (e.empire === ME && e.kind === 'soldier') this.hud.loss.add();
           if (e.empire === ME && e.kind === 'hero') shiver(BUZZ.down);
           if (e.empire === ME && e.kind === 'hero') {
             // Quem derrubou, e o que fazer da próxima vez quando a pessoa foi sozinha. Quanto falta para voltar é com o relógio do meio.

@@ -25,6 +25,7 @@ import { worksNear, type WorkKind } from '../sim/works';
 import { ART, Atlas } from './art/atlas';
 import { nickPlate } from './art/pieces';
 import { Blows } from './blow';
+import { Crowd } from './crowd';
 import { Falls } from './fall';
 import { Effects, Label, pageKey, Pool, SCALE } from './fx';
 import { canvasTexture, CELL, Ground, patchTexture } from './ground';
@@ -93,6 +94,12 @@ interface UnitView {
   /** Só o herói: a lua que a arma deixa no ar, e se o golpe foi em gente ou no trabalho. */
   arc: Phaser.GameObjects.Image | null;
   toil: boolean;
+  /** Onde ele está sem o passo para o lado que abre o bando. */
+  baseX: number;
+  baseY: number;
+  offX: number;
+  offY: number;
+  fixed: boolean;
 }
 interface SiteView {
   building: Phaser.GameObjects.Image | null;
@@ -176,6 +183,7 @@ export class Stage extends Phaser.Scene {
   private roads = new Set<number>();
   /** Casas que estão vindo abaixo. */
   private falls!: Falls;
+  private readonly crowd = new Crowd();
   /** O bando que derrubou a casa pula de alegria daqui a `wait` segundos. */
   private cheers: { empire: number; x: number; y: number; wait: number }[] = [];
   private rams = new Map<string, { img: Phaser.GameObjects.Image; push: number; seen: number }>();
@@ -847,6 +855,8 @@ export class Stage extends Phaser.Scene {
   private drawUnits(m: Match, alpha: number, dt: number): void {
     // Quem caiu não deixa o nome no ar.
     for (const n of this.nicks) n.setVisible(false);
+    this.crowd.settle(dt);
+    this.crowd.begin();
     const me = this.human >= 0 ? heroOf(m, this.human) : null;
     if (this.halo) this.halo.setVisible(false);
     let alive = 0;
@@ -893,6 +903,11 @@ export class Stage extends Phaser.Scene {
           lit: false,
           arc: null,
           toil: false,
+          baseX: u.x,
+          baseY: u.y,
+          offX: 0,
+          offY: 0,
+          fixed: u.kind === 'hero' || boss,
         };
         this.units.set(u.id, v);
       }
@@ -921,11 +936,18 @@ export class Stage extends Phaser.Scene {
       const at = u.rider >= 0 ? (m.byId.get(u.rider) ?? u) : u;
       let x = at.px + (at.x - at.px) * alpha;
       let y = at.py + (at.y - at.py) * alpha;
-      const gap = (x - v.x) * (x - v.x) + (y - v.y) * (y - v.y);
+      const gap = (x - v.baseX) * (x - v.baseX) + (y - v.baseY) * (y - v.baseY);
       if (u.kind !== 'hero' && u.rider < 0 && gap < 4) {
-        const k = 1 - Math.exp(-16 * dt);
-        x = v.x + (x - v.x) * k;
-        y = v.y + (y - v.y) * k;
+        // Cada um tem a sua pressa: o bando segue como gente, não como um bloco.
+        const k = 1 - Math.exp(-(12 + (u.id % 5) * 1.8) * dt);
+        x = v.baseX + (x - v.baseX) * k;
+        y = v.baseY + (y - v.baseY) * k;
+      }
+      v.baseX = x;
+      v.baseY = y;
+      if (u.rider < 0 && !v.fixed) {
+        x += v.offX;
+        y += v.offY;
       }
       v.x = x;
       v.y = y;
@@ -933,8 +955,10 @@ export class Stage extends Phaser.Scene {
       if (!this.onScreen(x, y, 3.2)) {
         if (v.body) this.dropUnit(v);
         v.born = 9;
+        v.offX = v.offY = 0;
         continue;
       }
+      if (u.rider < 0) this.crowd.add(v);
       const body = (v.body = v.body ? this.pool.dress(v.body, frame) : this.pool.take(frame));
       const speed = Math.sqrt(u.vx * u.vx + u.vy * u.vy);
       const moving = speed > 0.35;

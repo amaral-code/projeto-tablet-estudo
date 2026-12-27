@@ -1,0 +1,3 @@
+.res:has(.loss) { position: relative; }
+.loss { position: absolute; left: calc(100% - 5px); top: -8px; z-index: 1; padding: 4px 6px 0; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--bad); color: #fff; font: 400 17px/1 var(--big); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.loss.on { opacity: 1; transition: none; }

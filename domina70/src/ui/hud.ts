@@ -4,6 +4,7 @@ import { powerOf, type PowerId } from '../config/powers';
 import type { BossId } from '../config/species';
 import { Gain } from './gain';
 import { Herald } from './herald';
+import { Loss } from './loss';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { bossIcon } from '../render/art/itemIcons';
 import { bossUnit } from '../sim/boss';
@@ -94,6 +95,8 @@ export class Hud {
   private readonly banner = el('div', 'combo-banner');
   /** Desastre ou chefe a caminho: grande no meio e depois pequeno embaixo do placar. */
   private readonly herald = new Herald();
+  /** "-3" no contador: quem da tropa caiu agora há pouco. */
+  readonly loss = new Loss();
   /** Herói caído: quanto falta para voltar, até o último segundo. */
   private readonly fallen = el('div', 'fallen', `<span></span><b></b>`);
   /** Terra nova: a festa em cima do posto e a porcentagem que voa até o placar. */
@@ -121,6 +124,7 @@ export class Hud {
   constructor(looks: readonly EmpireLook[]) {
     const box = (id: ResId) => el('div', `res ${id}`, `${iconSvg(id)}<b>0</b>`);
     this.res = { wood: box('wood'), stone: box('stone'), food: box('food'), coin: box('coin'), soldier: box('soldier'), wolf: box('wolf') };
+    this.res.soldier.append(this.loss.root);
     const left = el('div', 'left');
     left.append(this.res.wood, this.res.stone, this.res.food, this.res.coin, this.res.soldier, this.res.wolf, this.relics);
     const right = el('div', 'right');
@@ -203,6 +207,7 @@ export class Hud {
     this.hintKey = '';
     this.banner.className = 'combo-banner';
     this.herald.hide();
+    this.loss.clear();
     this.relics.replaceChildren();
     this.last = {};
     this.slow = 0;
@@ -220,6 +225,7 @@ export class Hud {
     this.text('food', this.res.food, String(e.food));
     this.text('coin', this.res.coin, String(e.coin));
     this.text('soldier', this.res.soldier, `${e.soldiers}/${soldierCap(m, me)}`);
+    this.loss.update(dt);
     this.text('wolf', this.res.wolf, String(e.pets));
     this.res.wolf.hidden = e.pets === 0;
     if (this.calm) {

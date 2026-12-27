@@ -162,14 +162,15 @@ export class Effects {
     this.floats = new Bunch(() => new Float(new Label(pool)));
   }
 
-  burst(frame: string, x: number, y: number, n: number, o: Burst): void {
+  /** Sem `depth`, sai por cima de tudo. */
+  burst(frame: string, x: number, y: number, n: number, o: Burst, depth = TOP): void {
     // A parte quebrada vira sorteio: com 30%, uma faísca sozinha aparece três vezes em dez.
     const many = this.amount < 1 ? Math.floor(n * this.amount + Math.random()) : n;
     for (let i = 0; i < many && this.bits.live <= 260; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = o.speed * (0.5 + Math.random() * 0.7) * CELL;
       const b = this.bits.add();
-      b.img = this.pool.take(frame).setDepth(TOP);
+      b.img = this.pool.take(frame).setDepth(depth);
       if (o.tint !== undefined) b.img.setTint(o.tint);
       const out = (o.spread ?? 0) * CELL * (0.4 + Math.random() * 0.8);
       b.x = x * CELL + Math.cos(a) * out;
@@ -186,8 +187,8 @@ export class Effects {
       b.gravity = (o.gravity ?? 0) * CELL;
     }
   }
-  dust(x: number, y: number, big = false): void {
-    this.burst('puff', x, y, big ? 11 : 6, big ? DUST_BIG : DUST);
+  dust(x: number, y: number, big = false, depth = TOP): void {
+    this.burst('puff', x, y, big ? 11 : 6, big ? DUST_BIG : DUST, depth);
   }
   number(text: string, x: number, y: number, icon: string | null, size = 0.62, tint = 0xffffff): void {
     if (this.floats.live > 26) return;

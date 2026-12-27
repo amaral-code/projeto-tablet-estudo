@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   (page as any).errors = errors;
   await page.goto('/?teste');
-  await page.waitForSelector('.title.on');
+  await page.waitForSelector('.vista.done');
 });
 test.afterEach(async ({ page }) => {
   expect((page as any).errors).toEqual([]);

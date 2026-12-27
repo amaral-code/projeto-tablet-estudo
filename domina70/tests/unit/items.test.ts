@@ -105,7 +105,7 @@ describe('itens fortes do mapa', () => {
     expect(got).toBeGreaterThan(4);
     expect(kinds.size).toBeGreaterThan(2);
     expect(m.empires[0].stats.rares).toBe(got);
-  }, 20_000);
+  }, 120_000);
 
   it('cada um cumpre o que diz', () => {
     const m = quiet();

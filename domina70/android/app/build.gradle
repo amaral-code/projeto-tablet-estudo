@@ -7,7 +7,7 @@ def parts = game.version.tokenize('.')*.toInteger()
 // Duas versões com a mesma casca. A de teste é a padrão. A da loja sai com `npm run loja`, que passa `-Ploja`:
 // nome e identificador vêm de loja/identidade.json, e a chave de assinatura vem de fora do repositório.
 def paraLoja = project.hasProperty('loja')
-def quem = paraLoja ? new groovy.json.JsonSlurper().parse(file('../../loja/identidade.json')) : [identificador: 'app.domina80.teste', nome: 'Domina 80 (teste)']
+def quem = paraLoja ? new groovy.json.JsonSlurper().parse(file('../../loja/identidade.json')) : [identificador: 'app.domina80.teste', nome: 'Terraboom (teste)']
 def chave = ['ARQUIVO', 'NOME', 'SENHA'].collectEntries { [it, System.getenv("LOJA_CHAVE_$it")] }
 if (paraLoja && chave.any { !it.value }) throw new GradleException('Falta a chave de assinatura. Use `npm run loja`, que explica como criar uma.')
 
@@ -52,19 +52,12 @@ android {
     dependenciesInfo { includeInApk = false }
 }
 
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
-    }
-}
-
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'

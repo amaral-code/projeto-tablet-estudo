@@ -60,6 +60,14 @@ Pedido de quem é dono do jogo: chegar a 9 ou 10 na loja, com vários agentes, c
 - **Rei Dragão** tem asa e chifres só dele, e cara brava enquanto está solto.
 - **Tela de carregar com o nome do jogo**, em traço (`tools/letreiro.py`), porque a letra ainda não chegou nessa hora.
 
+### O jogo se chama Terraboom
+
+Escolha da pessoa dona do jogo em 27/12/2026, depois do estudo em `loja/nomes.md`. Trocado em tudo que uma pessoa lê: tela de carregar, tela de início, nome do aplicativo, imagens e textos da loja, política, e-mail do código e nomes dos servidores, que ainda não foram criados.
+
+- **A marca** é "Terra" sobre "boom", numa explosão azul, a cor de quem joga. Mora em `src/render/art/brand.ts`; o CSS de `.logo` usa as mesmas medidas.
+- **Não mudaram de propósito:** as chaves de salvamento (`domina70`, `domina80-...`), que guardam o progresso; a pasta `domina70/`; o endereço do aplicativo de teste (`app.domina80.teste`), para o novo instalar por cima do velho; e o da loja (`app.conquistadeilhas.jogo`), que não leva o nome para sobreviver a outra troca.
+- **Falta conferir** o nome no INPI e dentro da Google Play antes de publicar.
+
 ## Versão 0.11.0: partida rápida, novidades aos poucos e desenho novo (27/12/2026)
 
 Pedido de quem é dono do jogo: tirar os erros, avaliar com honestidade e melhorar os pontos negativos. Também: loja, chefe e tela de início mais bonitos, herói com braços e analógico preso.

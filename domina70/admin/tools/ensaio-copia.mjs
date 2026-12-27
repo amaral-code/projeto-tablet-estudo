@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const dir = mkdtempSync(join(tmpdir(), 'domina-copia-'));
+const dir = mkdtempSync(join(tmpdir(), 'terraboom-copia-'));
 // Trabalha numa pasta temporária: o banco local do projeto não é tocado.
 for (const f of ['wrangler.painel.jsonc', 'migrations']) cpSync(join(root, f), join(dir, f), { recursive: true });
 const wrangler = (...a) => execFileSync(join(root, 'node_modules/.bin/wrangler'), ['d1', ...a, '-c', 'wrangler.painel.jsonc'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
 const rows = (db, env, sql) => JSON.parse(wrangler('execute', db, '--env', env, '--local', '--json', '--command', sql))[0].results;
-const FROM = ['domina-producao', 'producao'];
-const TO = ['domina-teste', 'teste'];
+const FROM = ['terraboom-producao', 'producao'];
+const TO = ['terraboom-teste', 'teste'];
 try {
   wrangler('migrations', 'apply', FROM[0], '--env', FROM[1], '--local');
   const sql = Array.from({ length: 40 }, (_, i) => `INSERT INTO events VALUES ('e${i}', '${i % 2 ? 'first_open' : 'session_start'}', ${i}, ${i}, '2026-12-26', 'BR', 'android', '0.2.0', '{"newDay":true,"texto":"d''água; fim"}');`).join('\n');

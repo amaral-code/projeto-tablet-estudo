@@ -44,7 +44,7 @@ describe('código por e-mail', () => {
     expect((await call('POST /entrar', { mail, code })).status, 'usado').toBe(410);
     await age(61_000);
     await call('POST /codigo', { mail, lang: 'en' });
-    expect(s.mails[0].subject).toContain('is your Domina 80 code');
+    expect(s.mails[0].subject).toContain('is your Terraboom code');
     const again = await call('POST /entrar', { mail, code: s.mails[0].code });
     expect(again.data.player).toBe(first.data.player);
     expect(again.data.token).not.toBe(first.data.token);

@@ -28,7 +28,7 @@ export async function startStack(o = {}) {
           script: r.outputFiles[0].text,
           compatibilityDate: '2026-12-01',
           d1Databases: { DB: 'contas' },
-          bindings: { ORIGINS: o.origins ?? 'https://jogo.exemplo', GOOGLE_IDS: GOOGLE_ID, MAIL_FROM: 'Domina 80 <codigo@exemplo.local>', MAX_MAILS_DAY: '1000', HASH_KEY: 'chave-so-para-teste-na-maquina-0123456789', MAIL_KEY: 'chave-local', ...o.env },
+          bindings: { ORIGINS: o.origins ?? 'https://jogo.exemplo', GOOGLE_IDS: GOOGLE_ID, MAIL_FROM: 'Terraboom <codigo@exemplo.local>', MAX_MAILS_DAY: '1000', HASH_KEY: 'chave-so-para-teste-na-maquina-0123456789', MAIL_KEY: 'chave-local', ...o.env },
           ratelimits: o.noLimits ? {} : { LIMIT: { namespace_id: '1101', simple: { limit: o.limit ?? 1000, period: 60 } }, LIMIT_MAIL: { namespace_id: '1102', simple: { limit: o.limitMail ?? 1000, period: 60 } } },
           async outboundService(request) {
             const url = new URL(request.url);

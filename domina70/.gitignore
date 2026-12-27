@@ -17,3 +17,4 @@ out/
 *.pem
 google-services.json
 GoogleService-Info.plist
+__pycache__/

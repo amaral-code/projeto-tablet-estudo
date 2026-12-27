@@ -1,6 +1,8 @@
 # Nome do jogo
 
-"Domina 80" é provisório. Buscas na internet feitas em 27/12/2026. **Isto não substitui a consulta no INPI**, que não abriu nesta sessão, nem a busca dentro da Google Play, que também não abriu. O buscador às vezes ignora as aspas e mostra coisa parecida: "não apareceu" quer dizer só isso, e não "está livre".
+**Escolhido em 27/12/2026 pela pessoa dona do jogo: Terraboom.** Faltam as consultas da parte "Antes de decidir": enquanto nada for publicado, ainda dá para trocar.
+
+"Domina 80" era provisório. Buscas na internet feitas em 27/12/2026. **Isto não substitui a consulta no INPI**, que não abriu nesta sessão, nem a busca dentro da Google Play, que também não abriu. O buscador às vezes ignora as aspas e mostra coisa parecida: "não apareceu" quer dizer só isso, e não "está livre".
 
 ## Por que trocar "Domina"
 
@@ -40,6 +42,6 @@
 
 ## Como trocar
 
-Mude `nome` em `loja/identidade.json`. Ele vale para o nome embaixo do ícone, para a imagem de destaque e para a imagem de link. Depois rode `node tools/loja-arte.mjs destaque` e `npm run loja`, e troque o nome nos textos de `loja/pt-BR` e `loja/en-US` e na política de privacidade. O letreiro de dentro do jogo fica em `src/config/game.ts`, e o título da página web em `index.html`.
+Mude `nome` em `loja/identidade.json` (nome embaixo do ícone) e `GAME_NAME` em `src/config/game.ts` (tela de início, imagem de destaque e imagem de link); um teste cobra que os dois combinem. Depois rode `node tools/loja-arte.mjs destaque` e `npm run loja`, e troque o nome nos textos de `loja/pt-BR` e `loja/en-US` e na política de privacidade. O letreiro da tela de carregar é desenho, em `index.html`: refaça com `tools/letreiro.py`. O título da página mora no mesmo arquivo. As chaves de salvamento (`domina70`, `domina80-conta`, `domina80-contagem`) não mudam nunca: são o progresso de quem já joga.
 
 **O identificador não muda junto.** `app.conquistadeilhas.jogo` descreve o tipo de jogo, não o nome, justamente para sobreviver à troca. Depois do primeiro envio ele é para sempre: a Google não deixa trocar. Ele só aparece no endereço da página da loja.

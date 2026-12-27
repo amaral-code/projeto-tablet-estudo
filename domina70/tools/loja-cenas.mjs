@@ -5,16 +5,16 @@
  * `stop`: quantos segundos de jogo depois da arrumação a foto é tirada; com `after`, depois que a casa cai ou o bicho
  * entra para o bando.
  */
-const TRIES = ['cavaleira 3', 'gladiador 14', 'gladiador 5', 'arqueira 5', 'cavaleira 8', 'lenhadora 14', 'arqueira 2', 'gladiador 3', 'lenhadora 8', 'arqueira 3', 'arqueira 8', 'lenhadora 3'];
+const TRIES = ['gladiador 5', 'cavaleira 3', 'gladiador 3', 'cavaleira 11', 'cavaleira 5', 'arqueira 3', 'cavaleira 17', 'arqueira 11', 'arqueira 2', 'gladiador 20', 'cavaleira 8', 'arqueira 17'];
 export const SCENES = [
-  { id: 'terra', pt: 'Tome 80% do mapa', en: 'Take 80% of the map', ink: 0, find: { share: 0.34, troops: 16 }, stop: 2.4 },
-  { id: 'chefe', pt: 'Um chefe secreto acorda no meio da partida', en: 'A secret boss wakes up mid-match', ink: 3, find: { share: 0.28, troops: 16, giants: 1 }, play: 'boss', stop: 5.5 },
+  { id: 'terra', pt: 'Tome 80% do mapa', en: 'Take 80% of the map', ink: 0, find: { share: 0.34, troops: 16 }, stop: 2.4, tries: ['cavaleira 3', 'gladiador 3', ...TRIES] },
+  { id: 'chefe', pt: 'Um chefe secreto acorda no meio da partida', en: 'A secret boss wakes up mid-match', ink: 3, find: { share: 0.28, troops: 16, giants: 1 }, play: 'boss', stop: 5.5, tries: ['gladiador 3', 'cavaleira 5', ...TRIES] },
   { id: 'onda', pt: 'O tsunami vem aí. Corra!', en: 'Tsunami incoming. Run!', ink: 5, find: { share: 0.2, troops: 16 }, play: 'flee', stop: 0.7 },
-  { id: 'casa', pt: 'Derrube a casa dos rivais', en: 'Bring down rival houses', ink: 4, find: { event: 'casa', troops: 14 }, stop: 0.45, tries: ['gladiador 5', ...TRIES] },
-  { id: 'bicho', pt: 'Dome feras gigantes', en: 'Tame giant beasts', ink: 1, find: { event: 'bicho', troops: 9 }, stop: 0.8, tries: ['arqueira 5', 'gladiador 5', 'gladiador 8', ...TRIES] },
+  { id: 'casa', pt: 'Derrube a casa dos rivais', en: 'Bring down rival houses', ink: 4, find: { event: 'casa', troops: 14 }, stop: 0.45, tries: ['gladiador 3', ...TRIES] },
+  { id: 'bicho', pt: 'Dome feras gigantes', en: 'Tame giant beasts', ink: 1, find: { event: 'bicho', troops: 9 }, stop: 0.8, tries: ['arqueira 3', 'arqueira 11', ...TRIES] },
   { id: 'herois', pt: '17 personagens, cada um com seus poderes', en: '17 characters, each with their own powers', ink: 0, shop: 'maga' },
   { id: 'cartas', pt: 'Junte relíquias que se combinam', en: 'Stack relics that work together', ink: 2, find: { offer: 3 }, cards: true },
-  { id: 'inicio', pt: 'Partida completa ou rápida, de 5 minutos', en: 'Full match, or a quick 5-minute one', ink: 1, title: true },
+  { id: 'inicio', pt: 'Partida completa ou rápida, de uns 5 minutos', en: 'Full match, or a quick one of about 5 min', ink: 1, title: true },
 ].map((c) => ({ tries: TRIES, after: c.find?.event, ...c }));
 
 /** Arruma e congela uma cena. Roda dentro da página do jogo. */
@@ -43,6 +43,8 @@ export async function stageScene(c) {
   sharp(1);
   // Só as regras, sem desenho: uma partida de 12 minutos passa em segundos.
   const run = (hero, seed, until) => {
+    // A terceira partida da vida: rivais ainda mansos, e o piloto chega longe com bastante gente.
+    a.save.matches = 2;
     a.save.hero = hero;
     a.start(seed);
     d.stage.running = false;
@@ -108,6 +110,8 @@ export async function stageScene(c) {
     const { summon } = await import('/src/sim/boss.ts');
     m.disaster = null;
     m.boss = null;
+    // Chefe só vem da quarta partida da vida em diante, e esta é a terceira.
+    m.setup.boss = true;
     const b = summon(m, 'colosso', { x: h.x, y: h.y - 2.6 });
     b.from = m.tick + 6;
     foe = b;

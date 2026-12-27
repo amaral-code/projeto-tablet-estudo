@@ -38,7 +38,7 @@ Mande depois de liberar o e-mail da pessoa, junto com o link.
 > 3. Toque no link da Google Play que aparece na mesma página e instale.
 > 4. Jogue uma partida inteira. Se puder, sem ler nada antes.
 > 5. Fique com o jogo instalado e **não saia do teste** até [data, 15 dias depois do último convite aceito].
-> 6. Abra de novo em outros dias. Uma partida rápida, de 5 minutos, já ajuda.
+> 6. Abra de novo em outros dias. Uma partida rápida, de uns 5 minutos, já ajuda.
 > 7. No 3º dia, responda as 8 perguntas: [link das perguntas]
 >
 > Deu errado?

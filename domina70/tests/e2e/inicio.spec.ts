@@ -52,7 +52,12 @@ for (const kept of [false, true]) test(`tela de início${kept ? ' com partida gu
 });
 
 test('jogar apresenta os cinco rivais com a partida parada; o toque que fecha já anda', async ({ page }) => {
-  await page.locator('.play').dispatchEvent('click');
+  // O relógio que fecha sozinho tem teste próprio, logo abaixo: aqui ele para, senão a máquina cheia perde a tela.
+  await page.evaluate(() => {
+    const { meet } = (window as any).domina.app;
+    meet.settle = () => meet.root.classList.add('go');
+    (document.querySelector('.play') as HTMLElement).click();
+  });
   await expect(page.locator('.meet.on .foes li')).toHaveCount(5);
   await expect(page.locator('.meet .me')).toContainText('Você');
   await expect(page.locator('.meet')).toContainText('5 rivais do computador');

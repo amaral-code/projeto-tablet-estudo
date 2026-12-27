@@ -3,6 +3,7 @@ import { EASY_MATCHES } from '../config/bots';
 import type { DisasterId } from '../config/disasters';
 import { EMPIRE_LOOKS, PHASE1 } from '../config/empires';
 import { planMatch, Session, type Plan } from '../game/session';
+import { keepAwake } from '../services/awake';
 import { pack, peek, salvage, unpack } from '../game/snapshot';
 import { buzz, Sound } from '../audio/sound';
 import { SHOP } from '../config/shop';
@@ -415,6 +416,7 @@ export class App {
   /** Um cenário pintado, parado e leve. A partida que vem é montada atrás dele, sem ser desenhada. */
   private showTitle(): void {
     this.playing = false;
+    keepAwake(false);
     this.controls.enabled = false;
     this.hud.root.classList.remove('on');
     this.pauseBox.classList.remove('on');
@@ -435,12 +437,19 @@ export class App {
   /** Mostra ou esconde o mapa por trás das telas. Escondido, ele nem é desenhado. */
   private reveal(on: boolean): void {
     this.shown = on;
+    this.livelyAt = performance.now();
     document.body.classList.toggle('ready', on);
   }
+  private livelyAt = 0;
   /** Quadros por segundo que a tela de agora pede. */
   private get fps(): number {
     if (!this.shown || this.shop.isOpen) return 0;
-    return this.playing && this.stage.running ? 60 : DRAWING.menuFps;
+    const now = performance.now();
+    if (this.playing && this.stage.running) {
+      this.livelyAt = now;
+      return 60;
+    }
+    return now - this.livelyAt < DRAWING.restAfterMs ? DRAWING.menuFps : DRAWING.restFps;
   }
 
   /** A partida que o botão de jogar abre: a guardada ou uma nova com o herói escolhido. */
@@ -958,7 +967,9 @@ export class App {
 
   private frame(dt: number): void {
     const m = this.session.match;
-    this.sound.frame(this.playing ? m : null, ME);
+    const going = this.playing && this.stage.running;
+    this.sound.frame(going ? m : null, ME);
+    keepAwake(going);
     if (!this.playing) return;
     this.session.input = this.controls.read();
     this.hud.update(m, ME, dt);

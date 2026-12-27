@@ -45,6 +45,14 @@ Pedido de quem é dono do jogo: chegar a 9 ou 10 na loja, com vários agentes, c
 - **Partida guardada por versão mais velha** que não tem uma peça que a regra de hoje espera é descartada antes de abrir, e o ouro dela é pago. Abrir quebrada seria pior.
 - **Celular parado em versão antiga** (iOS 15, WebView anterior ao 99) abria o título e "Jogar" não respondia. O que faltava agora vem com o jogo (`services/compat.ts`).
 
+### Bateria e memória
+
+- **Parado, quase não desenha.** Quatro segundos depois de pausar, escolher carta ou acabar, o mapa atrás passa de 30 para 2 quadros por segundo. Nada muda ali.
+- **A tela do Android só fica acesa à força com a partida andando** (`TelaPlugin`, `services/awake.ts`). Antes, quem largava o celular na pausa voltava sem bateria.
+- **As folhas de desenho recomeçam entre partidas** quando passam de três. Depois de várias partidas eram sete folhas (28 MB) para um jogo que usa três.
+- **Partida guardada menor:** trechos iguais do mapa viram "tantas vezes este valor", e a história guarda de quanto em quanto o tempo anda. Formato 8: a guardada na versão anterior é paga em ouro e não abre.
+- **Som e música desligados** param o motor de som inteiro.
+
 ### Desenho
 
 - **Território:** cor do dono limpa em qualquer chão, e um fio claro por dentro da beira, para ela não parecer rio.

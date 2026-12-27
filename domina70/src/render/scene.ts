@@ -224,6 +224,7 @@ export class Stage extends Phaser.Scene {
       page: (i, canvas) => canvasTexture(this, pageKey(i), canvas),
       frame: (name, f) => this.textures.get(pageKey(f.page)).add(name, 0, f.x, f.y, f.w, f.h),
       drop: (name, f) => this.textures.get(pageKey(f.page)).remove(name),
+      shut: (i) => this.textures.remove(pageKey(i)),
       patch: (i, part, x, y) => patchTexture(this, pageKey(i), part, x, y),
     });
     this.pool = new Pool(this, this.atlas);
@@ -248,6 +249,7 @@ export class Stage extends Phaser.Scene {
   /** Troca de partida. `human` é o império da pessoa, ou -1 na vitrine da tela inicial. */
   open(session: Session, human: number): void {
     this.close();
+    if (this.atlas.size > PAGES_KEPT) this.pool.renew();
     this.session = session;
     this.human = human;
     const m = session.match;
@@ -2058,6 +2060,8 @@ const ROW = Array.from({ length: 6 }, (_, i) => `row${i}`);
 const RING = Array.from({ length: 6 }, (_, i) => `ring${i}`);
 const SOLDIER = Array.from({ length: 6 }, (_, i) => `soldier${i}`);
 const ELITE = Array.from({ length: 6 }, (_, i) => `elite${i}`);
+/** Passou disto ao abrir uma partida, as folhas de desenho começam de novo. Cada uma são 4 MB na placa de vídeo. */
+const PAGES_KEPT = 3;
 const NAP = Array.from({ length: 6 }, (_, i) => `nap${i}`);
 const BED = Array.from({ length: 6 }, (_, i) => `bed${i}`);
 const BED_SIZE = 1.06;

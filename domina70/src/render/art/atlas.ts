@@ -54,6 +54,8 @@ export interface AtlasSink {
   page(i: number, canvas: HTMLCanvasElement): void;
   frame(name: string, f: Frame): void;
   drop(name: string, f: Frame): void;
+  /** A folha inteira sai da placa de vídeo. */
+  shut(i: number): void;
   /** Leva para a placa só um canto da folha: `part` tem o tamanho exato do que mudou. A folha inteira são 4 MB. */
   patch(i: number, part: HTMLCanvasElement, x: number, y: number): void;
 }
@@ -287,6 +289,17 @@ export class Atlas {
     this.frames.delete(name);
     this.sink.drop(name, f);
     this.free.push(f.room);
+  }
+  /**
+   * Joga fora todas as folhas. Entre uma partida e outra sobram peças de regiões e bichos que não voltam, e buracos que ninguém
+   * preenche: depois de algumas partidas eram sete folhas para um jogo que usa três. Quem usa uma peça pede de novo.
+   */
+  renew(): void {
+    for (const [name, f] of this.frames) this.sink.drop(name, f);
+    this.frames.clear();
+    this.free.length = 0;
+    this.pages.forEach((_, i) => this.sink.shut(i));
+    this.pages.length = 0;
   }
   /** Veste os heróis da partida: quem já estava pintado é repintado no mesmo lugar. */
   dress(cast: readonly Dressed[]): void {

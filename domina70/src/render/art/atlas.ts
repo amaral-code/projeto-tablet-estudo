@@ -8,7 +8,8 @@ import { BOSS_BOX } from './bosses';
 import { INK, type IconId } from './icons';
 import { RELIC_ICONS, type RelicIconId } from './relicIcons';
 import * as N from './nature';
-import { bed, hero, merchant, napper, rower, soldier } from './people';
+import { bed, hero, heroOuch, merchant, napper, rower, soldier } from './people';
+import { BEAST_FACE, beastScream, HERO_FACE, SOLDIER_FACE } from './pain';
 import * as P from './pieces';
 import { POWER_ICONS, type PowerIconId } from './powerIcons';
 import { HERO_IDS } from '../../config/heroes';
@@ -174,9 +175,14 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
   }
   const boxOf = (id: SpeciesId) => (isBoss({ species: id }) ? BOSS_BOX : BEAST_BOX);
   const animals: readonly SpeciesId[] = [...SPECIES_IDS, ...BOSS_IDS];
-  for (const id of animals) pieces.push({ name: `wild-${id}`, box: boxOf(id), paint: (c) => beast(c, id, null) });
+  // `ai-` na frente do nome: o rosto de quem acabou de apanhar, por cima do corpo por um instante.
+  const ouch = (c: CanvasRenderingContext2D, id: SpeciesId, look: EmpireLook | null) => {
+    beast(c, id, look, true);
+    beastScream(c, id);
+  };
+  for (const id of animals) pieces.push({ name: `wild-${id}`, box: boxOf(id), paint: (c) => beast(c, id, null) }, { name: `ai-wild-${id}`, box: BEAST_FACE[id], paint: (c) => ouch(c, id, null) });
   looks.forEach((look, i) => {
-    for (const id of animals) pieces.push({ name: `beast${i}-${id}`, box: boxOf(id), paint: (c) => beast(c, id, look) });
+    for (const id of animals) pieces.push({ name: `beast${i}-${id}`, box: boxOf(id), paint: (c) => beast(c, id, look) }, { name: `ai-beast${i}-${id}`, box: BEAST_FACE[id], paint: (c) => ouch(c, id, look) });
     pieces.push(
       { name: `hero${i}`, box: HERO_BOX, paint: (c) => hero(c, look, cast()[i].hero, cast()[i].outfit, 'tool') },
       { name: `row${i}`, box: HERO_BOX, paint: (c) => rower(c, look, cast()[i].hero, cast()[i].outfit) },
@@ -184,6 +190,8 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
       { name: `bed${i}`, box: [-0.98, -1.2, 0.98, 0.98], paint: (c) => bed(c, look) },
       { name: `ring${i}`, box: [-0.66, -0.36, 0.66, 0.36], paint: (c) => P.heroRing(c, look) },
       { name: `soldier${i}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look) },
+      { name: `ai-soldier${i}`, box: SOLDIER_FACE, paint: (c) => soldier(c, look, true) },
+      { name: `ai-hero${i}`, box: HERO_FACE, paint: (c) => heroOuch(c, look, cast()[i].hero, cast()[i].outfit) },
       { name: `post${i}`, box: [-1, -1.75, 1.4, 0.45], paint: (c) => P.post(c, look) },
       { name: `tower${i}`, box: [-1.05, -2.7, 1.1, 0.5], paint: (c) => P.tower(c, look) },
       { name: `house${i}-1`, box: [-1.05, -1.75, 1.6, 0.5], paint: (c) => P.house(c, look, 1) },
@@ -290,7 +298,7 @@ export class Atlas {
   /** Veste os heróis da partida: quem já estava pintado é repintado no mesmo lugar. */
   dress(cast: readonly Dressed[]): void {
     this.cast = cast.map((e) => ({ hero: e.hero, outfit: e.outfit }));
-    for (const name of ['halo', 'haloRow', ...cast.flatMap((_, i) => [`hero${i}`, `row${i}`, `nap${i}`])]) {
+    for (const name of ['halo', 'haloRow', ...cast.flatMap((_, i) => [`hero${i}`, `ai-hero${i}`, `row${i}`, `nap${i}`])]) {
       const f = this.frames.get(name);
       if (f) this.paint(f, this.pieces.get(name)!);
     }

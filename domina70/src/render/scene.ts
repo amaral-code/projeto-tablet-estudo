@@ -3,6 +3,7 @@ import { ANCIENT, FIELD, LAVA, SNOW } from '../config/biomes';
 import type { EmpireLook } from '../config/empires';
 import { BALANCE, TICK_RATE } from '../config/balance';
 import { powerOf, type PowerIcon, type PowerId, type PowerKind } from '../config/powers';
+import { FEEL } from '../config/feel';
 import type { Quality } from '../config/quality';
 import { GIANT, isBoss, type BossId } from '../config/species';
 import { ITEMS, RARES } from '../config/items';
@@ -77,6 +78,10 @@ interface UnitView {
   foam: Phaser.GameObjects.Image | null;
   stroke: number;
   ring: number;
+  /** Cara de dor por cima do rosto, o nome dela e quanto falta. Abaixo de zero ela descansa. */
+  wince: Phaser.GameObjects.Image | null;
+  ouch: string;
+  pain: number;
 }
 interface SiteView {
   building: Phaser.GameObjects.Image | null;
@@ -834,6 +839,9 @@ export class Stage extends Phaser.Scene {
           foam: null,
           stroke: 0,
           ring: 0,
+          wince: null,
+          ouch: '',
+          pain: -9,
         };
         this.units.set(u.id, v);
       }
@@ -841,6 +849,7 @@ export class Stage extends Phaser.Scene {
       if (v.owner !== u.owner) {
         v.owner = u.owner;
         v.frame = !beast ? `${u.kind}${u.owner}` : u.owner === NEUTRAL ? `wild-${u.species}` : `beast${u.owner}-${u.species}`;
+        v.ouch = `ai-${v.frame}`;
       }
       const nap = u.kind === 'hero' && asleep(m, u);
       const rows = u.kind === 'hero' && u.raft > 0;
@@ -854,6 +863,7 @@ export class Stage extends Phaser.Scene {
       v.hop = Math.max(0, v.hop - dt);
       v.whirl = Math.max(0, v.whirl - dt);
       v.rush = Math.max(0, v.rush - dt);
+      v.pain -= dt;
 
       // Animal montado sai exatamente debaixo do herói.
       const at = u.rider >= 0 ? (m.byId.get(u.rider) ?? u) : u;
@@ -905,6 +915,7 @@ export class Stage extends Phaser.Scene {
       if (v.flash > 0) body.setTint(0xff9d8f);
       else if (frozen) body.setTint(0x8fd3ff);
       else body.clearTint();
+      this.hurtFace(v, body, u.face < 0, v.pain > 0 && !nap, rows ? OAR_SINK : 0);
       const afloat = u.raft > 0;
       // Jangada não é enfeite: aparece em toda qualidade.
       if (afloat || u.kind === 'hero' || this.shadows === 2 || (this.shadows === 1 && u.kind !== 'soldier')) {
@@ -968,6 +979,26 @@ export class Stage extends Phaser.Scene {
       this.dropUnit(v);
       this.units.delete(id);
     });
+  }
+
+  /** O rosto que aperta os olhos e abre a boca, colado no corpo: mesma pose, mesmo tamanho, mesma cor. */
+  private hurtFace(v: UnitView, body: Phaser.GameObjects.Image, flip: boolean, on: boolean, sink: number): void {
+    if (!on) {
+      if (v.wince) this.pool.give(v.wince);
+      v.wince = null;
+      return;
+    }
+    const w = (v.wince = v.wince ? this.pool.dress(v.wince, v.ouch) : this.pool.take(v.ouch));
+    const f = this.atlas.need(v.ouch);
+    w.setPosition(body.x, body.y + sink * body.scaleY * ART)
+      .setOrigin(flip ? 1 - f.ox : f.ox, f.oy)
+      .setFlipX(flip)
+      .setAngle(body.angle)
+      .setScale(body.scaleX, body.scaleY)
+      .setAlpha(body.alpha)
+      .setDepth(body.depth + 0.01);
+    if (body.isTinted) w.setTint(body.tintTopLeft);
+    else w.clearTint();
   }
 
   /** Vai e vem do corpo na remada, de -1 (inclinado para a frente) a 1. */
@@ -1061,8 +1092,9 @@ export class Stage extends Phaser.Scene {
     if (v.tool) this.pool.give(v.tool);
     if (v.tag) this.pool.give(v.tag);
     if (v.foam) this.pool.give(v.foam);
+    if (v.wince) this.pool.give(v.wince);
     for (const b of v.badges) this.pool.give(b);
-    v.body = v.shadow = v.tool = v.tag = v.foam = null;
+    v.body = v.shadow = v.tool = v.tag = v.foam = v.wince = null;
     v.badges.length = 0;
   }
 
@@ -1790,6 +1822,7 @@ export class Stage extends Phaser.Scene {
             v.flash = 0.12;
             v.calm = 0.33;
           }
+          if (v && v.pain <= -FEEL.pain.restSec) v.pain = FEEL.pain.sec;
           if (u && e.by >= 0 && !e.relic) this.lungeTo(e.by, u.x);
           if (!u || !this.onScreen(u.x, u.y)) break;
           if (e.relic === 'espinhos') this.fx.burst('thorn', u.x, u.y - 0.5, 6, { speed: 2.4, up: 1.6, gravity: 5, life: 0.45, from: 1.5, to: 0.6 });
@@ -2028,6 +2061,8 @@ const RING = Array.from({ length: 6 }, (_, i) => `ring${i}`);
 const NAP = Array.from({ length: 6 }, (_, i) => `nap${i}`);
 const BED = Array.from({ length: 6 }, (_, i) => `bed${i}`);
 const BED_SIZE = 1.06;
+/** Quem rema fica sentado: o rosto desce isto, em casas. */
+const OAR_SINK = 0.13;
 /** Uma remada inteira em passos da regra, e a parte dela com a pá dentro da água. */
 const ROW_TICKS = BALANCE.move.raft.rowSec * TICK_RATE;
 const PULL = 0.56;

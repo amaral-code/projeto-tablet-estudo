@@ -1,13 +1,13 @@
 import type { MissionId } from '../config/missions';
 import type { MissionRow } from '../game/missions';
 import { t, type TextId } from '../i18n';
+import { many } from '../i18n/goals';
 import { iconSvg } from '../render/art/icons';
 import { el } from './hud';
 
-/** O que a missão pede, com o número da volta dela. Antes da barra, o texto de uma coisa só; depois, o de várias. */
+/** O que a missão pede, com o número da volta dela. */
 export function missionText({ id, goal }: { id: MissionId; goal: number }): string {
-  const [one, many = one] = t(`mission${id[0].toUpperCase()}${id.slice(1)}` as TextId, { n: goal }).split('|');
-  return goal === 1 ? one : many;
+  return many(`mission${id[0].toUpperCase()}${id.slice(1)}` as TextId, goal);
 }
 
 /** Lista de missões com a barra de cada uma. No resultado, a barra anda do que havia antes até o que a partida somou. */

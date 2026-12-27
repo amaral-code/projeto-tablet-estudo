@@ -1,0 +1,5 @@
+Primeira versão na loja.
+• Tome 80% do mapa contra rivais do computador
+• Partida completa ou rápida, de uns 5 minutos
+• 17 personagens, feras para domar, desastres e chefes secretos
+• Joga sem internet

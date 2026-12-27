@@ -387,4 +387,15 @@ export const pt = {
   accEraseInfo: 'A cópia guardada some para sempre. O que está neste aparelho continua nele.',
   accKeep: 'Não, voltar',
   noWebgl: 'Este navegador não abre o jogo: falta WebGL. Atualize o navegador ou tente outro.',
+  // Versão da loja de aplicativos: sem anúncio e com a política de privacidade dentro do jogo.
+  weaponTake: 'Pegar a arma',
+  wheelGo: 'Girar a roda',
+  privacy: 'Privacidade',
+  privacyKeep: 'O que você ganha, as suas opções e a partida pela metade ficam guardados só neste aparelho.',
+  privacySend: 'O jogo não pede nome, e-mail nem cadastro. Não envia nada para nós nem para ninguém, e não tem anúncio nem compra com dinheiro.',
+  privacyAsk: 'Ele usa a vibração, que você desliga nas opções. Não lê fotos, contatos, microfone nem lugar.',
+  privacyErase: 'Para apagar tudo, limpe os dados do jogo nas configurações do aparelho ou desinstale.',
+  privacyKids: 'Isso vale para qualquer idade.',
+  privacyContact: 'Dúvidas: {mail}',
+  privacyFull: 'Texto completo: {url}',
 } as const;

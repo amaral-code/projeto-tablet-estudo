@@ -4,11 +4,20 @@ apply plugin: 'com.android.application'
 def game = new groovy.json.JsonSlurper().parse(file('../../package.json'))
 def parts = game.version.tokenize('.')*.toInteger()
 
+// Duas versões com a mesma casca. A de teste é a padrão. A da loja sai com `npm run loja`, que passa `-Ploja`:
+// nome e identificador vêm de loja/identidade.json, e a chave de assinatura vem de fora do repositório.
+def paraLoja = project.hasProperty('loja')
+def quem = paraLoja ? new groovy.json.JsonSlurper().parse(file('../../loja/identidade.json')) : [identificador: 'app.domina80.teste', nome: 'Domina 80 (teste)']
+def chave = ['ARQUIVO', 'NOME', 'SENHA'].collectEntries { [it, System.getenv("LOJA_CHAVE_$it")] }
+if (paraLoja && chave.any { !it.value }) throw new GradleException('Falta a chave de assinatura. Use `npm run loja`, que explica como criar uma.')
+
 android {
-    namespace = "app.domina80.teste"
+    // Nome interno do código, que ninguém vê e não muda. O da loja é o applicationId.
+    namespace = "app.jogo"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.domina80.teste"
+        applicationId quem.identificador
+        manifestPlaceholders = [nome: quem.nome]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode parts[0] * 10000 + parts[1] * 100 + parts[2]
@@ -19,13 +28,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (paraLoja) loja {
+            storeFile file(chave.ARQUIVO)
+            storePassword chave.SENHA
+            keyAlias chave.NOME
+            keyPassword chave.SENHA
+        }
+    }
     buildTypes {
         // O APK de teste é este, e não o `debug`: sai enxuto e fechado para quem liga o celular num computador.
-        // A assinatura ainda é a de teste do Android. A da loja nasce na publicação e nunca entra no repositório.
+        // A assinatura dele é a de teste do Android; a da loja nunca entra no repositório.
         release {
             minifyEnabled true
             shrinkResources true
-            signingConfig signingConfigs.debug
+            signingConfig paraLoja ? signingConfigs.loja : signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

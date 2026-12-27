@@ -84,6 +84,8 @@ const STORM_EVERY = 90;
 const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
 /** Até onde enxerga um animal para domar, em células, e o bando que um gigante pede. */
 const WILD_REACH = 16;
+/** Quanto cada célula de caminho tira da vontade de ir atrás de um bicho. */
+const WILD_STEP = 0.24;
 const GIANT_BAND = 7;
 /** Longe demais para contar como chegar mais perto. */
 const FAR = 1e6;
@@ -581,6 +583,7 @@ export class Bot {
     }
 
     const reach = p.id === 'bichos' ? HABITS.bichos.reach : WILD_REACH;
+    const step = p.id === 'bichos' ? HABITS.bichos.step : WILD_STEP;
     const giantBand = p.id === 'bichos' ? HABITS.bichos.giantBand : GIANT_BAND;
     for (const u of m.units) {
       if (!u.alive || u.owner !== NEUTRAL) continue;
@@ -597,7 +600,7 @@ export class Bot {
       // Gigante só com bando: sozinho o herói perde.
       if (u.giant && power < giantBand) continue;
       const useful = (e.food >= tameCost(m, this.empire, u) ? 5.6 : 3.4) + (u.giant ? 2.4 : 0);
-      consider('wolf', u.id, p.tame * (useful - d * 0.24 - (this.enemyLand(m, u.x, u.y) ? 1.5 : 0)));
+      consider('wolf', u.id, p.tame * (useful - d * step - (this.enemyLand(m, u.x, u.y) ? 1.5 : 0)));
     }
 
     // Guerra: compara a força do bando com o que espera do outro lado.
@@ -656,11 +659,12 @@ export class Bot {
     if (this.profile.id === 'ataque') prize += owner === this.prey ? HABITS.ataque.prey : -HABITS.ataque.other;
     else if (this.profile.id === 'emboscada') {
       const now = distracted(m, owner, this.empire);
-      prize += now ? HABITS.emboscada.prize : 0;
+      prize += now ? HABITS.emboscada.prize : -HABITS.emboscada.calm;
       bold *= now ? HABITS.emboscada.bold : HABITS.emboscada.shy;
-    } else if (this.profile.id === 'vinganca' && (this.grudge[owner] ?? 0) >= HABITS.vinganca.from) {
-      prize += HABITS.vinganca.prize;
-      bold *= HABITS.vinganca.bold;
+    } else if (this.profile.id === 'vinganca') {
+      const sore = (this.grudge[owner] ?? 0) >= HABITS.vinganca.from;
+      prize += sore ? HABITS.vinganca.prize : -HABITS.vinganca.other;
+      if (sore) bold *= HABITS.vinganca.bold;
     }
     return { prize, bold };
   }

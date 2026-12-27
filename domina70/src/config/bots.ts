@@ -32,15 +32,15 @@ export const BOT_PROFILES: Record<StyleId | 'equilibrado', BotProfile> = {
   /** Não para de erguer posto. */
   terras: { ...EVEN, id: 'terras', expand: 1.3, gather: 1.05, attack: 0.9, courage: 1.3 },
   /** Muralha, torre na fronteira e casa bem guardada. */
-  fortaleza: { ...EVEN, id: 'fortaleza', upgrade: 1.4, defend: 1.35, attack: 0.9, courage: 1.25, patienceSec: 540 },
+  fortaleza: { ...EVEN, id: 'fortaleza', upgrade: 1.2, defend: 1.3, expand: 0.88, attack: 0.8, courage: 1.3, patienceSec: 540 },
   /** Vive atrás de bicho para domar. */
-  bichos: { ...EVEN, id: 'bichos', tame: 1.6, recruit: 0.85, tameChance: 1 },
+  bichos: { ...EVEN, id: 'bichos', tame: 1.45, recruit: 0.7, expand: 0.92, tameChance: 1 },
   /** Vai cedo em cima do vizinho mais fraco. */
-  ataque: { ...EVEN, id: 'ataque', attack: 1.35, recruit: 1.2, courage: 1, patienceSec: 270 },
+  ataque: { ...EVEN, id: 'ataque', attack: 1.12, recruit: 1.2, courage: 1, patienceSec: 300 },
   /** Espera o outro se distrair. */
-  emboscada: { ...EVEN, id: 'emboscada', attack: 1.1, courage: 1.15 },
+  emboscada: { ...EVEN, id: 'emboscada' },
   /** Não esquece quem bateu nele. */
-  vinganca: { ...EVEN, id: 'vinganca', recruit: 1.1, defend: 1.1 },
+  vinganca: { ...EVEN, id: 'vinganca', recruit: 1.1, defend: 1.15 },
   /** Toma as ilhas primeiro. */
   ilhas: { ...EVEN, id: 'ilhas', expand: 1.1 },
 };
@@ -51,15 +51,15 @@ export const HABITS = {
   /** Junta madeira para tantos postos antes de sair, e prefere o terreno com mais chão livre em volta. */
   terras: { posts: 2, open: 0.45, around: 11 },
   /** Torre primeiro no posto mais perto de um rival, e posto só até onde dá para voltar e defender. */
-  fortaleza: { border: 2.4, leash: 26 },
-  /** Enxerga bicho de mais longe, encara gigante com menos bando e guarda comida para domar. */
-  bichos: { reach: 26, giantBand: 5, larder: 2 },
+  fortaleza: { border: 1.8, leash: 24 },
+  /** Vai atrás de bicho mais longe, sem achar caro andar; encara gigante com menos bando e guarda comida para domar. */
+  bichos: { reach: 26, step: 0.15, giantBand: 5.5, larder: 1.5 },
   /** Escolhe uma presa e insiste nela: nota a mais para ela, a menos para os outros. */
-  ataque: { prey: 2.4, other: 1.2 },
-  /** Quem está longe de casa, caído ou apanhando está distraído. Contra ele tem mais coragem; contra atento, menos. */
-  emboscada: { away: 17, bold: 0.72, shy: 1.15, prize: 2.2 },
+  ataque: { prey: 1.4, other: 2 },
+  /** Quem está longe de casa, caído ou apanhando está distraído. Contra ele tem mais coragem; contra atento, menos e pouca vontade. */
+  emboscada: { away: 24, bold: 0.75, shy: 1.2, prize: 1.2, calm: 2 },
   /** Mágoa por construção atacada, quanto ela some por minuto e a partir de quanto ele larga o resto para dar o troco. */
-  vinganca: { hit: 1, top: 6, fade: 1.2, from: 2, prize: 2.8, bold: 0.78 },
+  vinganca: { hit: 1, top: 6, fade: 2, from: 3, prize: 1.6, bold: 0.8, other: 0.8 },
   /** O mar não assusta: custo de atravessar, quanto vale uma ilha e quanto quer ficar nela até tomar tudo. */
   ilhas: { sail: 0, worth: 4.5, stay: 4 },
 } as const;

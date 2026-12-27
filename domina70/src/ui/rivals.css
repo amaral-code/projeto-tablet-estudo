@@ -6,12 +6,12 @@
 .rivals-level small { grid-column: 1 / -1; padding: 2px 4px 0; font-size: 13px; line-height: 1.25; font-weight: 700; text-wrap: pretty; }
 
 .talk { position: absolute; inset: 0; pointer-events: none; }
-.say { position: absolute; left: 0; top: 0; width: 0; height: 0; visibility: hidden; opacity: 0; }
-.say.on { visibility: visible; opacity: 1; }
-.say svg { width: 28px; height: 28px; margin: -5px 0 -5px -8px; }
-.say b { position: absolute; left: 0; bottom: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 11px 3px 7px; border-radius: 15px; border: 2.5px solid var(--ink); background: var(--paper); color: var(--ink); font: 400 16px/1.2 var(--big); white-space: nowrap; }
-.say b::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 11px; height: 11px; margin-left: -6px; background: var(--paper); border: solid var(--ink); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) scale(.8); border-radius: 0 0 3px 0; }
-.say.on b { animation: say-in .16s ease-out; }
+.talk .say { position: absolute; left: 0; top: 0; width: 0; height: 0; visibility: hidden; opacity: 0; }
+.talk .say.on { visibility: visible; opacity: 1; }
+.talk .say svg { width: 28px; height: 28px; margin: -5px 0 -5px -8px; }
+.talk .say b { position: absolute; left: 0; bottom: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 11px 3px 7px; border-radius: 15px; border: 2.5px solid var(--ink); background: var(--paper); color: var(--ink); font: 400 16px/1.2 var(--big); white-space: nowrap; }
+.talk .say b::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 11px; height: 11px; margin-left: -6px; background: var(--paper); border: solid var(--ink); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) scale(.8); border-radius: 0 0 3px 0; }
+.talk .say.on b { animation: say-in .16s ease-out; }
 @keyframes say-in { from { opacity: 0; } }
 
 /* A palavra a mais em cada rival pede um pouco de espaço: quem cede é o retrato da pessoa. */

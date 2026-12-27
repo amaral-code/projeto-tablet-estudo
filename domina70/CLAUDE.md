@@ -78,7 +78,7 @@ npm run check && npm run game && npm run test:e2e
 - Campo novo em `Match`, `Unit` ou `Bot` que muda durante a partida precisa entrar em `src/game/snapshot.ts`; o teste de guardar e continuar acusa. Se o formato mudar, suba `FORMAT`.
 - Há duas partidas (`src/config/modes.ts`): normal e rápida. Regra lê sempre `m.cfg`, nunca `BALANCE`, senão a rápida quebra. Mudou economia, casa ou cerco? Meça as duas (`npm run simulate -- --mode rapida --matches 320`): a rápida fica perto de 5 minutos.
 - Novidade grande entra em `NEWS`: não aparece na primeira partida. Teste de navegador que precisa dela põe `app.save.matches = 9` antes de `app.start`.
-- Missão é dado em `src/config/missions.ts`, sem prazo. Conta em `src/game/missions.ts`, com texto em PT e EN.
+- Missão é dado em `src/config/missions.ts`, sem prazo, com vários pares de número e ouro (`steps`): cada volta usa o seguinte. Conta em `src/game/missions.ts`, com texto em PT e EN; no texto, `|` separa um de mais de um.
 - O nome do jogo é Terraboom: `GAME_NAME` em `src/config/game.ts` e a marca em `src/render/art/brand.ts`. As chaves de salvamento (`domina70`, `domina80-...`) e a pasta não mudam de nome.
 - A versão da loja (`STORE` em `src/config/store.ts`) sai sem anúncio, sem conta e sem contagem. Ligar qualquer um deles pede mudar antes a política, os formulários e os textos de `loja/`.
 - Quem se alista nasce em chão livre: `spawnUnit` cuida disso quando o lugar pedido é água, pedra ou muro.

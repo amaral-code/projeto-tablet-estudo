@@ -52,7 +52,12 @@ for (const kept of [false, true]) test(`tela de início${kept ? ' com partida gu
 });
 
 test('jogar apresenta os cinco rivais com a partida parada; o toque que fecha já anda', async ({ page }) => {
-  await page.locator('.play').dispatchEvent('click');
+  // O relógio que fecha sozinho tem teste próprio, logo abaixo: aqui ele para, senão a máquina cheia perde a tela.
+  await page.evaluate(() => {
+    const { meet } = (window as any).domina.app;
+    meet.settle = () => meet.root.classList.add('go');
+    (document.querySelector('.play') as HTMLElement).click();
+  });
   await expect(page.locator('.meet.on .foes li')).toHaveCount(5);
   await expect(page.locator('.meet .me')).toContainText('Você');
   await expect(page.locator('.meet')).toContainText('5 rivais do computador');
@@ -78,6 +83,20 @@ test('sem toque nenhum a apresentação fecha sozinha e a partida começa', asyn
   await expect.poll(() => tick(page)).toBeGreaterThan(0);
   // O cenário da tela de início devolve a memória dele.
   expect(await page.evaluate(() => (document.querySelector('.vista .land') as HTMLCanvasElement).width)).toBe(0);
+});
+
+test('esquecida sem toque, a tela de início para de se mexer; um toque acorda', async ({ page }) => {
+  const moving = () => page.evaluate(() => document.querySelector('.title')!.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length);
+  await expect(page.locator('.vista.done')).toHaveCount(1);
+  expect(await moving()).toBeGreaterThan(5);
+  await page.clock.install();
+  await page.keyboard.press('Shift');
+  await page.clock.fastForward(55_000);
+  expect(await moving()).toBeGreaterThan(5);
+  await page.clock.fastForward(6_000);
+  expect(await moving()).toBe(0);
+  await page.keyboard.press('Shift');
+  expect(await moving()).toBeGreaterThan(5);
 });
 
 test('a apresentação cabe inteira em todas as telas', async ({ page }) => {

@@ -2,6 +2,9 @@ import { EMPIRE_LOOKS, type EmpireLook } from '../config/empires';
 import { t } from '../i18n';
 import { powerOf, type PowerId } from '../config/powers';
 import type { BossId } from '../config/species';
+import { Gain } from './gain';
+import { Herald } from './herald';
+import { Loss } from './loss';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { bossIcon } from '../render/art/itemIcons';
 import { bossUnit } from '../sim/boss';
@@ -90,8 +93,14 @@ export class Hud {
   /** Relíquias da partida, na ordem em que chegaram. */
   private readonly relics = el('div', 'my-relics');
   private readonly banner = el('div', 'combo-banner');
+  /** Desastre ou chefe a caminho: grande no meio e depois pequeno embaixo do placar. */
+  private readonly herald = new Herald();
+  /** "-3" no contador: quem da tropa caiu agora há pouco. */
+  readonly loss = new Loss();
   /** Herói caído: quanto falta para voltar, até o último segundo. */
   private readonly fallen = el('div', 'fallen', `<span></span><b></b>`);
+  /** Terra nova: a festa em cima do posto e a porcentagem que voa até o placar. */
+  readonly gain = new Gain();
   /** Nível da tropa de elite, numa estrela em cima do contador de soldados. */
   private readonly elite = el('em', '');
   private readonly map = el('canvas', 'minimap');
@@ -105,6 +114,9 @@ export class Hud {
   private readonly below = el('div', 'below');
   /** Até onde o placar do meio desce agora: as placas ficam abaixo disto. */
   private low = 150;
+  /** Tamanho da tela guardado: perguntar ao navegador a cada quadro obriga a refazer a página. */
+  private wide = innerWidth;
+  private high = innerHeight;
   private toastKeys = new Map<string, number>();
   /** Um aviso por vez: o da tela, e os que esperam a vez. */
   /** O aviso da vez e os que esperam, em segundos de partida andando: com cartas ou mapa abertos o relógio deles para. */
@@ -117,6 +129,7 @@ export class Hud {
   constructor(looks: readonly EmpireLook[]) {
     const box = (id: ResId) => el('div', `res ${id}`, `${iconSvg(id)}<b>0</b>`);
     this.res = { wood: box('wood'), stone: box('stone'), food: box('food'), coin: box('coin'), soldier: box('soldier'), wolf: box('wolf') };
+    this.res.soldier.append(this.loss.root);
     this.res.soldier.append(this.elite);
     const left = el('div', 'left');
     left.append(this.res.wood, this.res.stone, this.res.food, this.res.coin, this.res.soldier, this.res.wolf, this.relics);
@@ -127,7 +140,7 @@ export class Hud {
     right.append(this.pauseButton, this.mapButton);
     const { middle } = this;
     middle.append(this.pct, this.goal);
-    this.below.append(this.boss, this.buffs, this.hint);
+    this.below.append(this.boss, this.buffs, this.herald.root, this.hint);
     const row = el('div', 'row');
     row.append(left, middle, this.below, right);
     for (const l of looks) {
@@ -167,10 +180,18 @@ export class Hud {
     });
     this.arsenal.append(this.picks, this.spare, this.power, this.dash);
     // Acabou o anúncio grande: a dica, que saiu da frente dele, volta.
+    // O navegador avisa quando o placar ou a coluna de baixo mudam de tamanho: aí medir sai de graça.
+    const measure = new ResizeObserver(() => (this.low = Math.max(this.middle.getBoundingClientRect().bottom, this.below.getBoundingClientRect().bottom)));
+    measure.observe(this.middle);
+    measure.observe(this.below);
+    window.addEventListener('resize', () => {
+      this.wide = innerWidth;
+      this.high = innerHeight;
+    });
     this.banner.addEventListener('animationend', () => this.banner.classList.remove('on'));
     // Leitor de tela: a dica e os avisos são lidos quando mudam, sem cortar o que já está sendo dito.
     for (const e of [this.hint, this.toasts]) e.setAttribute('aria-live', 'polite');
-    this.root.append(this.pins.root, this.race, row, this.banner, this.fallen, this.toasts, this.arsenal);
+    this.root.append(this.pins.root, this.race, row, this.banner, this.fallen, this.toasts, this.arsenal, this.gain.root);
   }
 
   /**
@@ -201,9 +222,12 @@ export class Hud {
     this.hint.className = 'hint';
     this.hintKey = '';
     this.banner.className = 'combo-banner';
+    this.herald.hide();
+    this.loss.clear();
     this.relics.replaceChildren();
     this.last = {};
     this.slow = 0;
+    this.gain.clear();
     this.setDash('dash');
     this.point(null);
     this.update(m, 0, 1);
@@ -217,6 +241,7 @@ export class Hud {
     this.text('food', this.res.food, String(e.food));
     this.text('coin', this.res.coin, String(e.coin));
     this.text('soldier', this.res.soldier, `${e.soldiers}/${soldierCap(m, me)}`);
+    this.loss.update(dt);
     this.text('wolf', this.res.wolf, String(e.pets));
     this.res.wolf.hidden = e.pets === 0;
     if (this.calm) {
@@ -226,11 +251,12 @@ export class Hud {
       if (e.posts > 1 || e.soldiers > 0) this.res.soldier.hidden = false;
     }
     const pct = String(Math.floor(share(m, me) * 100));
-    if (this.last.pct !== pct) {
+    // Com o ganho ainda no ar, o placar espera ele chegar.
+    if (!this.gain.flying && this.last.pct !== pct) {
       const up = Number(pct) > Number(this.last.pct ?? 0);
       this.last.pct = pct;
       this.pct.firstElementChild!.textContent = pct;
-      if (up) replay(this.pct, 'bump');
+      if (up) bump(this.pct);
     }
     const s = Math.ceil(secondsLeft(m));
     const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -261,7 +287,7 @@ export class Hud {
       this.power.classList.toggle('ready', !rest);
       this.spare.classList.toggle('ready', !rest);
     }
-    this.power.style.setProperty('--wait', `${Math.min(1, wait / cooldownOf(m, e)) * 360}deg`);
+    this.turn('powerWait', this.power, wait / cooldownOf(m, e));
 
     const h0 = heroOf(m, me);
     const back = e.alive && !h0.alive && h0.reviveAt > 0 ? String(Math.max(1, Math.ceil((h0.reviveAt - m.tick) / TICK_RATE))) : '';
@@ -275,7 +301,7 @@ export class Hud {
     this.power.classList.toggle('urge', low && !rest && powerOf(e.power).kind === 'heal');
     this.spare.classList.toggle('urge', low && !rest && powerOf(e.power).kind !== 'heal');
     const cool = Math.max(0, h0.dashAt - m.tick) / TICK_RATE;
-    this.dash.style.setProperty('--wait', `${Math.min(1, cool / m.cfg.move.dash.coolSec) * 360}deg`);
+    this.turn('dashWait', this.dash, cool / m.cfg.move.dash.coolSec);
     this.dash.classList.toggle('ready', cool === 0 && !h0.raft);
     this.res.soldier.classList.toggle('fed', m.tick < e.feastUntil);
     if (this.last.elite !== String(e.elite)) {
@@ -307,7 +333,6 @@ export class Hud {
     this.slow -= dt;
     if (this.slow > 0) return;
     this.slow = 0.25;
-    this.low = Math.max(this.middle.getBoundingClientRect().bottom, this.below.getBoundingClientRect().bottom);
     // A faixa da pessoa começa à esquerda, os outros vêm do maior para o menor.
     const order = m.empires.filter((o) => o.id !== me).sort((a, b) => b.cells - a.cells);
     this.bars[me].style.order = '0';
@@ -347,8 +372,9 @@ export class Hud {
     this.bagButton.querySelector('b')!.textContent = String(n + storms);
   }
   /** As placas andam a cada quadro, junto da câmera. */
-  track(m: Match, me: number, to: ToScreen): void {
-    this.pins.update(m, heroOf(m, me), to, innerWidth, innerHeight, this.low);
+  track(m: Match, me: number, to: ToScreen, dt: number): void {
+    this.gain.update(dt, to, this.pct, this.hint);
+    this.pins.update(m, heroOf(m, me), to, this.wide, this.high, this.low);
   }
 
   private showBoss(m: Match): void {
@@ -413,20 +439,16 @@ export class Hud {
 
   /** Duas relíquias que se completam: nome grande e o que mudou, por alguns segundos. */
   combo(id: ComboId): void {
-    this.shout(iconSvg(`c-${id}`, 6), `${comboName(id)}!`, comboText(id), '');
+    this.banner.innerHTML = `${iconSvg(`c-${id}`, 6)}<b>${comboName(id)}!</b><span>${comboText(id)}</span>`;
+    replay(this.banner, 'on');
   }
   /** Um desastre a caminho: nome grande, o que vem e para onde ir. Fica na tela por alguns segundos, sem parar a partida. */
   storm(id: DisasterId, text: string): void {
-    this.shout(iconSvg(`d-${id}`, 6), `${disasterName(id)}!`, text, ` storm ${id}`);
+    this.herald.show(`storm ${id}`, iconSvg(`d-${id}`, 6), `${disasterName(id)}!`, text);
   }
   /** Chefe secreto a caminho. */
   alarm(kind: BossId, big: string, small: string): void {
-    this.shout(iconSvg(bossIcon(kind), 6), big, small, ' storm boss');
-  }
-  private shout(icon: string, big: string, small: string, kind: string): void {
-    this.banner.innerHTML = `${icon}<b>${big}</b><span>${small}</span>`;
-    this.banner.className = `combo-banner${kind}`;
-    replay(this.banner, 'on');
+    this.herald.show('storm boss', iconSvg(bossIcon(kind), 6), big, small);
   }
 
   /** Mostra os três botões de ferramenta só no modo manual. */
@@ -525,13 +547,30 @@ export class Hud {
     this.toasts.replaceChildren();
   }
 
+  /** Relógio de sombra do botão, de 4 em 4 graus: mais fino que isso ninguém vê, e cada passo repinta o botão. */
+  private turn(key: string, button: HTMLElement, part: number): void {
+    const deg = String(Math.ceil(Math.min(1, part) * 90) * 4);
+    if (this.last[key] === deg) return;
+    this.last[key] = deg;
+    button.style.setProperty('--wait', `${deg}deg`);
+  }
+
   private text(key: string, box: HTMLElement, value: string): void {
     if (this.last[key] === value) return;
     const up = parseInt(value, 10) > parseInt(this.last[key] ?? '0', 10);
     this.last[key] = value;
     box.querySelector('b')!.textContent = value;
-    if (up && key !== 'hint') replay(box, 'bump');
+    if (up) bump(box.firstElementChild!);
   }
+}
+
+/** Pulinho de um número que subiu. Não recomeça no meio, e não obriga o navegador a refazer a página na hora. */
+const bumped = new WeakMap<Element, number>();
+function bump(e: Element): void {
+  const now = performance.now();
+  if (now - (bumped.get(e) ?? -999) < 260) return;
+  bumped.set(e, now);
+  e.animate([{ transform: 'none' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'none' }], 260);
 }
 
 function replay(e: HTMLElement, cls: string): void {

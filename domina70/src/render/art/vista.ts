@@ -10,6 +10,8 @@ import { tone, type C } from './brush';
 
 /** Nitidez do cenário: acima disto a memória cresce e o olho não vê. */
 const SHARP = 2;
+/** Sem toque por este tempo, em segundos, o cenário para. */
+const REST_SEC = 60;
 
 /**
  * O cenário da tela de início: o herói da pessoa na terra dela, com o castelo, um rival de cada lado e as ilhas ao
@@ -24,8 +26,10 @@ export class Vista {
   private me: { hero: HeroId; outfit: number } | null = null;
   private over: HTMLElement | null = null;
   private done = '';
+  private nap = 0;
 
   constructor() {
+    for (const kind of ['pointerdown', 'keydown']) window.addEventListener(kind, () => this.wake(), { capture: true, passive: true });
     this.root.className = 'vista';
     this.root.setAttribute('aria-hidden', 'true');
     const rays = document.createElement('i');
@@ -46,13 +50,22 @@ export class Vista {
   show(me: { hero: HeroId; outfit: number }, over: HTMLElement): void {
     this.me = { hero: me.hero, outfit: me.outfit };
     this.over = over;
+    this.wake();
     // Os botões aparecem e respondem primeiro; o cenário vem no quadro seguinte.
     if (this.done) this.paint();
     else requestAnimationFrame(() => setTimeout(() => this.paint()));
   }
+  /** Celular esquecido na tela de início: depois de um tempo sem toque tudo para e a bateria descansa. Qualquer toque acorda. */
+  private wake(): void {
+    clearTimeout(this.nap);
+    const { parentElement } = this.root;
+    parentElement?.classList.remove('rest');
+    if (this.me) this.nap = window.setTimeout(() => parentElement?.classList.add('rest'), REST_SEC * 1000);
+  }
   /** Fora da tela de início a memória do desenho volta na hora. */
   hide(): void {
     this.me = null;
+    this.wake();
     this.done = '';
     this.root.classList.remove('done');
     for (const c of [this.land, ...this.clouds]) c.width = 0;

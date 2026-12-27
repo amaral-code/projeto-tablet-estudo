@@ -65,9 +65,23 @@ Pedido de quem é dono do jogo: chegar a 9 ou 10 na loja, com vários agentes, c
 - **As missões não acabam.** São 32 temas. A primeira volta continua na ordem que ensina o jogo; depois a ordem é sorteada de novo a cada volta, com semente (`missionAt`), e o mesmo tema volta com outro número. Cada missão salva pode ter `turn`; sem ele é a primeira volta, e quem já jogava não perde nada. Pagam de 30 a 100, sem prazo.
 - **Missão só da partida completa** (`full`) diz isso no texto e sai da vaga, se estiver em zero, de quem acabou de jogar a rápida.
 - **Fim de partida:** o herói comemora ou fica cabisbaixo, a porcentagem nunca aparece em vermelho, uma frase conta como a casa caiu (`game/fall.ts`) e a barra mostra o próximo personagem.
-- **Compartilhar:** a imagem é feita no aparelho (`render/art/poster.ts`), sem nome da pessoa, e só sai dele pelo compartilhar do sistema ou baixando. Onde não funciona, não há botão. A contagem anônima ganhou `result_share` (de que jeito e se venceu), só com consentimento.
+- **Compartilhar:** a imagem é feita no aparelho (`render/art/poster.ts`), sem nome da pessoa, e só sai dele pelo compartilhar do sistema ou baixando. No aplicativo, a página não tem compartilhar: quem abre a janela do Android é o `EnviarPlugin`, que empresta só essa imagem. Compila e foi conferido no pacote, mas nunca foi tocado num celular de verdade. Onde não funciona, não há botão. A contagem anônima ganhou `result_share` (de que jeito e se venceu), só com consentimento.
 - **Na tela de início**, a linha do que está mais perto de ganhar só promete o que é certo (`game/goals.ts`).
 - **Ficou de fora:** sequência diária, mapa do dia, patente e o selo "vitória sem ajudas", que precisa da aprovação da pessoa dona.
+
+### Rivais com jeito próprio e três níveis
+
+- **Sete jeitos:** Conquista, Fortaleza, Bichos, Ataque, Emboscada, Vingança e Ilhas (`src/config/bots.ts`, `src/ai/habits.ts`). O jeito aparece na apresentação. Todos se juntam contra quem dispara na frente, seja pessoa ou rival, recuam quando perdem e largam ponto impossível.
+- **Três níveis**, escolhidos nas opções. No automático: três partidas fáceis, sobe com 2 vitórias seguidas, desce com 1 derrota no difícil ou 2 no normal (`LADDER`). Jeito e nível só mudam a decisão: nenhum recurso, força, visão ou velocidade a mais, e há teste disso. No fácil ninguém procura briga com a pessoa nos primeiros 150 segundos, a não ser que ela comece.
+- **Balão:** até três palavras, só de quem está na tela, no máximo um a cada 20 segundos. É o personagem falando: nada que pareça gente digitando.
+- **Vez justa:** todos soltavam poder no mesmo passo e o lugar 0 saía primeiro em 420 de 420 duelos. Quem disputa a mesma coisa no mesmo passo segue a ordem sorteada de `src/sim/turn.ts`, nunca `tick % n`.
+- **Rival parado à toa** caiu de 2,10% para 0,04% do tempo. `tools/fiscal.ts` procura quem parou.
+- **Medida, 160 partidas, mesmas sementes:** normal de 11:46 para 11:21 (relógio de 4,4% para 1,9%); rápida de 4:59 para 4:27.
+- **A rápida voltou a perto de 5 minutos** com a casa 20% mais forte só nela: 4:26 para 4:50 em 160 partidas nas mesmas sementes, 4 acabam pelo relógio (eram 2) e o lugar da pessoa cai antes de 2:30 em 4 (eram 11). Atrasar o cerco deu quase o mesmo tempo, com mais partidas no relógio.
+
+### O relógio da partida em celular lento
+
+O Phaser alisa o tempo entre quadros com a média dos dez últimos. Quando os quadros ficavam longos, a partida andava devagar. Agora vale o tempo de verdade (`smoothStep: false`), e um quadro recupera até 0,2 segundo (`DRAWING.catchUpSec`).
 
 ### O jogo se chama Terraboom
 

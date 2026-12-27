@@ -197,8 +197,8 @@ test('chefe secreto: aviso com direção, barra de vida, e domar libera o Rei Co
     m.storm.at = 1e9;
   });
   expect(await until(page, 'm.boss')).toBe(true);
-  await expect(page.locator('.combo-banner.boss b')).toHaveText('Chefe secreto vindo!');
-  await expect(page.locator('.combo-banner.boss span')).toContainText('passos');
+  await expect(page.locator('.herald.boss b')).toHaveText('Chefe secreto vindo!');
+  await expect(page.locator('.herald.boss span')).toContainText('passos');
   await expect(page.locator('.boss-bar.on')).toContainText('acorda em');
   await expect(page.locator('.sign.boss.on b')).toBeVisible();
   expect(await until(page, 'm.boss.unit > 0')).toBe(true);

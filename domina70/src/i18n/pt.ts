@@ -386,6 +386,22 @@ export const pt = {
   accEraseInfo: 'A cópia guardada some para sempre. O que está neste aparelho continua nele.',
   accKeep: 'Não, voltar',
   noWebgl: 'Este navegador não abre o jogo: falta WebGL. Atualize o navegador ou tente outro.',
+  // Rivais: nível e jeito.
+  levelLine: 'Rivais: {level}',
+  levelPick: 'Rivais',
+  levelAuto: 'Automático',
+  levelEasy: 'Fácil',
+  levelNormal: 'Normal',
+  levelHard: 'Difícil',
+  levelInfo: 'O nível só muda como os rivais pensam. Vale na próxima partida.',
+  levelInfoAuto: 'Automático: sobe com 2 vitórias seguidas e alivia quando você perde. O nível só muda como os rivais pensam.',
+  levelUp: 'Você venceu 2 seguidas: rivais no {level}',
+  levelDown: 'Rivais aliviaram: agora no {level}',
+  sayLeader: 'Todos no líder!',
+  sayHouse: 'Minha casa!',
+  sayBoss: 'Venci o chefe!',
+  sayTame: 'É meu amigo!',
+  sayRetreat: 'Hoje não!',
   // Versão da loja de aplicativos: sem anúncio e com a política de privacidade dentro do jogo.
   weaponTake: 'Pegar a arma',
   wheelGo: 'Girar a roda',
@@ -433,4 +449,6 @@ export const pt = {
   shareWon: 'Dominei {n}% do mapa!',
   shareLost: 'Cheguei a {n}% do mapa',
   shareDare: 'E você?',
+  // Festa da luta e da conquista
+  gainLand: '+terreno!',
 } as const;

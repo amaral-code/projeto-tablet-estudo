@@ -4,7 +4,7 @@ import { DISASTER_IDS } from '../config/disasters';
 import { isBoss } from '../config/species';
 import { bossUnit } from '../sim/boss';
 import { canStorm } from '../sim/items';
-import { DIFFICULTY, type BotProfile, type Difficulty } from '../config/bots';
+import { DIFFICULTY, HABITS, REACT, type BotProfile, type Difficulty } from '../config/bots';
 import { autoTool } from '../sim/arsenal';
 import { basePads, payable, type BasePad } from '../sim/base';
 import { asleep, bedOf } from '../sim/bed';
@@ -13,17 +13,21 @@ import { inside, refuge, timeLeft } from '../sim/disasters';
 import { shopPads, type ShopPad } from '../sim/merchant';
 import { soldierCost } from '../sim/mods';
 import { mountNear } from '../sim/move';
+import { onGuard } from '../sim/guard';
 import { missing } from '../sim/orbs';
 import { postCost, sitePad, soldierCap, spoils, tameCost } from '../sim/pads';
 import { canSwap, comboWith } from '../sim/relics';
 import { LIKES } from '../config/relics';
 import { Rng } from '../sim/rng';
 import { share } from '../sim/territory';
+import { beat } from '../sim/turn';
 import { heroOf, padOf } from '../sim/units';
-import { evolvable, ramSpots, roadTarget, worksNear, type WorkKind } from '../sim/works';
+import { distracted, foeSiteNear, leaderOf, marked, openLand, weakest } from './habits';
+import { evolvable, ramSpots, roadTarget, worksNear } from '../sim/works';
 import { NEUTRAL, RESOURCES, WARES, type Command, type Match, type ResourceKind, type Site, type Tool, type Unit } from '../sim/types';
 
-type GoalKind = 'gather' | 'build' | 'tower' | 'recruit' | 'wolf' | 'attack' | 'defend' | 'home' | 'base' | 'corner' | 'shop' | 'orb' | 'boss' | 'flee' | WorkKind | 'idle';
+const GOALS = ['idle', 'gather', 'build', 'tower', 'recruit', 'wolf', 'attack', 'defend', 'home', 'base', 'corner', 'shop', 'orb', 'boss', 'flee', 'road', 'bridge', 'ram', 'feast', 'evolve', 'elite'] as const;
+type GoalKind = (typeof GOALS)[number];
 
 interface Goal {
   kind: GoalKind;
@@ -48,6 +52,16 @@ export interface BotMemory {
   toolAt: number;
   rng: number;
   wantsTame: [number, boolean][];
+  // Daqui para baixo, só a partir da 0.12: partida guardada antes não tem, e o rival recomeça estas contas do zero.
+  near?: number;
+  nearAt?: number;
+  work?: number;
+  waitAt?: number;
+  prey?: number;
+  grudge?: number[];
+  grudgeAt?: number;
+  angryUntil?: number;
+  rest?: [number, number][];
 }
 
 /** Passos que o bot olha as cartas antes de escolher. */
@@ -68,10 +82,24 @@ const BOSS_NEAR = 5;
 /** De quanto em quanto tempo olha se é hora de jogar o desastre guardado, em passos. */
 const STORM_EVERY = 90;
 const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
+/** Até onde enxerga um animal para domar, em células, e o bando que um gigante pede. */
+const WILD_REACH = 16;
+/** Quanto cada célula de caminho tira da vontade de ir atrás de um bicho. */
+const WILD_STEP = 0.24;
+const GIANT_BAND = 7;
+/** Longe demais para contar como chegar mais perto. */
+const FAR = 1e6;
+/** A tropa bate sozinha em quem está a umas 5 células do herói: para poupar a pessoa, fica a tantas do que é dela. */
+const SPARE_SITE = 8;
+const TOUCHING = 5.5;
+/** Objetivos em que ficar no lugar é o certo: ninguém desiste deles por falta de avanço. */
+const STEADY: ReadonlySet<GoalKind> = new Set(['idle', 'home', 'defend', 'flee']);
 
 /** Poderes que servem quase a qualquer hora, e quanto o rival espera antes de gastar a recarga com um deles. */
 const EASY_POWERS: ReadonlySet<PowerKind> = new Set(['haste', 'chop', 'call', 'rally']);
 const SPARE_SEC = 5;
+/** De quantos em quantos passos, em média, o rival olha se um poder serve para agora. */
+const POWER_EVERY = 6;
 
 /**
  * Bot por valor: olha as opções, dá nota a cada uma e segue a melhor, com um pouco de variação.
@@ -95,10 +123,30 @@ export class Bot {
   private toolAt = 0;
   /** Porta preferida deste bot na partida. */
   private readonly door: number;
+  /** O mais perto que já chegou do objetivo, quando foi, e quanto da obra ou da compra já andou. */
+  private near = FAR;
+  private nearAt = 0;
+  private work = 0;
+  /** Desde quando espera o bando juntar para atacar. */
+  private waitAt = 0;
+  /** Objetivos de que desistiu, e até quando não tenta de novo. */
+  private rest = new Map<number, number>();
+  /** Ataque: a presa. Vingança: a mágoa de cada império. Fácil: até quando pode revidar na pessoa. */
+  private prey = -1;
+  private grudge: number[] = [];
+  private grudgeAt = 0;
+  private angryUntil = 0;
+  /** Quem está perto de vencer nesta decisão, ou -1. */
+  private leader = -1;
+  /** O líder que virou alvo de todos, para a tela contar à pessoa quando é ela. */
+  get target(): number {
+    return this.leader;
+  }
+  private readonly side = { x: 0, y: 0 };
 
   constructor(
     readonly empire: number,
-    private readonly profile: BotProfile,
+    readonly profile: BotProfile,
     private readonly difficulty: Difficulty,
     seed: number,
   ) {
@@ -109,14 +157,18 @@ export class Bot {
 
   /** Tudo que este bot lembra, para guardar a partida no meio. */
   dump(): BotMemory {
-    const { goal, thinkAt, path, pathAt, pathTo, repathAt, stuck, lastX, lastY, dodgeUntil, dodge, tool, toolAt } = this;
-    return { goal, thinkAt, path, pathAt, pathTo, repathAt, stuck, lastX, lastY, dodgeUntil, dodge, tool, toolAt, rng: this.rng.state, wantsTame: [...this.wantsTame] };
+    const { goal, thinkAt, path, pathAt, pathTo, repathAt, stuck, lastX, lastY, dodgeUntil, dodge, tool, toolAt, near, nearAt, work, waitAt, prey, grudgeAt, angryUntil } = this;
+    return {
+      goal, thinkAt, path, pathAt, pathTo, repathAt, stuck, lastX, lastY, dodgeUntil, dodge, tool, toolAt, near, nearAt, work, waitAt, prey, grudgeAt, angryUntil,
+      rng: this.rng.state, wantsTame: [...this.wantsTame], grudge: [...this.grudge], rest: [...this.rest],
+    };
   }
   recall(d: BotMemory): void {
-    const { rng, wantsTame, ...rest } = d;
-    Object.assign(this, rest);
+    const { rng, wantsTame, rest, ...plain } = d;
+    Object.assign(this, plain);
     this.rng.state = rng;
     this.wantsTame = new Map(wantsTame);
+    this.rest = new Map(rest ?? []);
   }
 
   command(m: Match): Command {
@@ -132,7 +184,11 @@ export class Bot {
   private throwStorm(m: Match, e: Match['empires'][number], cmd: Command): void {
     if (!canStorm(m, e) || m.boss) return;
     let foe = -1;
-    for (const o of m.empires) if (o.alive && o.id !== e.id && (foe < 0 || o.cells > m.empires[foe].cells)) foe = o.id;
+    // Empate conta a partir do vizinho de número: começar sempre do 0 faria todos escolherem a pessoa.
+    for (let k = 1; k < m.empires.length; k++) {
+      const o = m.empires[(e.id + k) % m.empires.length];
+      if (o.alive && (foe < 0 || o.cells > m.empires[foe].cells)) foe = o.id;
+    }
     let best: Site | null = null;
     let bestV = 1;
     for (const s of m.sites) {
@@ -173,21 +229,28 @@ export class Bot {
       this.path = null;
       return { dx: 0, dy: 0 };
     }
+    const d = DIFFICULTY[this.difficulty];
+    if ((m.tick + this.empire) % 15 === 0) this.checkProgress(m, e, hero);
+    if (d.truceSec > 0 && (m.tick + this.empire) % 8 === 0) this.keepAway(m, e, hero);
     if (m.tick >= this.thinkAt || !this.stillValid(m)) {
-      const d = DIFFICULTY[this.difficulty];
       // Quando o objetivo acaba no meio, também leva o tempo de reação antes do próximo.
       if (m.tick >= this.thinkAt) {
-        this.goal = this.choose(m, hero);
+        this.aimAt(m, this.choose(m, hero));
         this.thinkAt = m.tick + Math.round((d.decideSec + this.rng.range(-d.jitterSec, d.jitterSec)) * TICK_RATE);
       } else {
         this.thinkAt = Math.min(this.thinkAt, m.tick + Math.round(d.decideSec * 0.5 * TICK_RATE));
-        this.goal = IDLE;
+        this.aimAt(m, IDLE);
       }
     }
     const cmd = this.steer(m, hero);
+    if (d.sidestep && !hero.raft && marked(m, hero, this.side)) {
+      cmd.dx = this.side.x;
+      cmd.dy = this.side.y;
+    }
     cmd.tool = this.pickTool(m, hero);
     this.hurry(m, hero, cmd);
-    if (m.tick >= e.powerAt && m.tick % 8 === 0) {
+    // Cada um no seu passo. Se todos olhassem no mesmo, o assento mais baixo soltaria o poder primeiro em todo duelo.
+    if (m.tick >= e.powerAt && beat(m, this.empire, POWER_EVERY)) {
       // Olha os poderes que tem, cada vez a partir de um, e solta o primeiro que serve para agora. Os que ajudam
       // sempre, como correr, esperam uns segundos: a recarga é uma só, e o de luta pode ser preciso logo.
       const n = e.powers.length;
@@ -203,12 +266,109 @@ export class Bot {
     return cmd;
   }
 
+  /** Troca de objetivo e zera a conta de avanço. */
+  private aimAt(m: Match, g: Goal): void {
+    if (g.kind !== this.goal.kind || g.id !== this.goal.id) {
+      this.near = FAR;
+      this.nearAt = m.tick;
+      this.work = 0;
+      this.waitAt = 0;
+    }
+    this.goal = g;
+  }
+
+  /** Duas vezes por segundo: chegou mais perto, bateu em alguma coisa ou a obra andou? Se não, uma hora desiste do ponto. */
+  private checkProgress(m: Match, e: Match['empires'][number], hero: Unit): void {
+    const g = this.goal;
+    if (STEADY.has(g.kind)) return;
+    const to = this.aim(m, hero);
+    if (!to) return;
+    if (to.x === hero.x && to.y === hero.y) {
+      // Esperando o bando de propósito: tem prazo próprio.
+      this.nearAt = m.tick;
+      return;
+    }
+    const left = this.path ? this.path.length - this.pathAt : Math.sqrt((to.x - hero.x) * (to.x - hero.x) + (to.y - hero.y) * (to.y - hero.y));
+    const work = this.paid(m, e);
+    if (left < this.near - 0.5 || work !== this.work || hero.readyAt > m.tick) {
+      this.near = Math.min(this.near, left);
+      this.work = work;
+      this.nearAt = m.tick;
+    } else if (m.tick - this.nearAt > REACT.bored.sec * TICK_RATE) {
+      this.putOff(m, g.kind, g.id, REACT.bored.restSec);
+      this.aimAt(m, IDLE);
+      this.thinkAt = m.tick;
+    }
+  }
+  /** Quanto já andou a obra ou a compra do objetivo. */
+  private paid(m: Match, e: Match['empires'][number]): number {
+    const g = this.goal;
+    switch (g.kind) {
+      case 'build':
+      case 'tower':
+      case 'corner':
+        return m.sites[g.id].progress;
+      case 'recruit':
+        return e.soldiers + e.recruit;
+      case 'base':
+        return this.basePad(m, g.id)?.progress ?? 0;
+      case 'elite':
+        return e.elite * 1000 + (e.works.elite ?? 0);
+      case 'wolf': {
+        const w = m.byId.get(g.id);
+        return w ? w.hunt + w.tame + (m.boss?.tame[this.empire] ?? 0) : 0;
+      }
+      default:
+        return 0;
+    }
+  }
+  private putOff(m: Match, kind: GoalKind, id: number, sec: number): void {
+    this.rest.set(GOALS.indexOf(kind) * 100000 + id, m.tick + sec * TICK_RATE);
+  }
+
+  /**
+   * Só no fácil: ninguém procura briga com a pessoa no começo da partida, nem depois se ela estiver sem bando. Ela bateu
+   * primeiro numa construção dele? Aí pode revidar.
+   */
+  private spares(m: Match, owner: number): boolean {
+    const { truceSec } = DIFFICULTY[this.difficulty];
+    if (truceSec === 0 || owner < 0 || m.tick < this.angryUntil) return false;
+    const foe = m.empires[owner];
+    return !foe.bot && foe.alive && (m.tick < truceSec * TICK_RATE || foe.soldiers + foe.pets === 0);
+  }
+  /** O bando bate sozinho em quem chega perto: para não brigar, é preciso não encostar. */
+  private keepAway(m: Match, e: Match['empires'][number], hero: Unit): void {
+    for (const o of m.empires) {
+      if (o.bot || !this.spares(m, o.id)) continue;
+      if (this.goal.kind === 'home' || !this.besides(m, o.id, hero.x, hero.y)) continue;
+      this.putOff(m, this.goal.kind, this.goal.id, 8);
+      const home = m.sites[e.throneSite];
+      // A casa fica do outro lado dela? Então espera ali mesmo, a não ser que a tropa já alcance o que é dela.
+      const wait = !this.besides(m, o.id, hero.x, hero.y, TOUCHING) && this.crosses(m, o.id, hero, home.x, home.y);
+      this.aimAt(m, wait ? IDLE : { kind: 'home', id: e.throneSite, value: 12 });
+      this.thinkAt = m.tick + TICK_RATE;
+      this.repathAt = 0;
+    }
+  }
+
+  /** Este lugar fica perto do herói ou de uma construção da pessoa poupada? */
+  private besides(m: Match, owner: number, x: number, y: number, reach = SPARE_SITE): boolean {
+    const u = heroOf(m, owner);
+    if (u.alive && (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) < (reach + 1) * (reach + 1)) return true;
+    return m.sites.some((s) => s.owner === owner && s.level > 0 && (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < reach * reach);
+  }
+  /** O caminho reto daqui até lá passa rente a ela? Quem passa rente acaba batendo sem querer. */
+  private crosses(m: Match, owner: number, hero: Unit, x: number, y: number): boolean {
+    for (let k = 1; k <= 4; k++) if (this.besides(m, owner, hero.x + ((x - hero.x) * k) / 4, hero.y + ((y - hero.y) * k) / 4)) return true;
+    return false;
+  }
+
   /** Este poder vale a pena agora? Cada tipo tem o seu momento. */
   private powerHelps(m: Match, hero: Unit, id: PowerId): boolean {
     const c = powerOf(id);
     const e = m.empires[this.empire];
     const near = (p: { x: number; y: number }, d = c.radius) => (p.x - hero.x) * (p.x - hero.x) + (p.y - hero.y) * (p.y - hero.y) <= d * d;
-    const foes = (d: number) => m.units.filter((u) => u.alive && u.owner !== NEUTRAL && u.owner !== this.empire && near(u, d)).length;
+    const foes = (d: number) => m.units.filter((u) => u.alive && u.owner !== NEUTRAL && u.owner !== this.empire && near(u, d) && !this.spares(m, u.owner)).length;
     const busy = this.goal.kind === 'attack' || this.goal.kind === 'defend';
     switch (c.kind) {
       case 'heal':
@@ -216,7 +376,7 @@ export class Bot {
       case 'chop':
         return m.nodes.filter((n) => n.left > 2 && near(n)).length >= 3;
       case 'blow':
-        if (c.wreck && (m.sites.some((s) => attackable(s, this.empire) && near(s)) || m.walls.some((w) => w.empire !== this.empire && near(w, c.radius * 0.7)))) return true;
+        if (c.wreck && (m.sites.some((s) => attackable(s, this.empire) && near(s) && !this.spares(m, s.owner)) || m.walls.some((w) => w.empire !== this.empire && near(w, c.radius * 0.7)))) return true;
         return c.wreck !== undefined && c.amount < 16 ? false : foes(c.radius * 0.9) >= 2;
       case 'rain':
       case 'fire':
@@ -309,22 +469,37 @@ export class Bot {
   private choose(m: Match, hero: Unit): Goal {
     const e = m.empires[this.empire];
     const p = this.profile;
+    const level = DIFFICULTY[this.difficulty];
+    for (const [k, until] of this.rest) if (m.tick >= until) this.rest.delete(k);
+    this.remember(m);
+    this.leader = leaderOf(m);
+    if (p.id === 'ataque') this.prey = weakest(m, this.empire, this.prey);
     let best = IDLE;
     const consider = (kind: GoalKind, id: number, value: number) => {
-      let v = value * this.rng.range(0.9, 1.1);
+      if (this.rest.size > 0 && this.rest.has(GOALS.indexOf(kind) * 100000 + id)) return;
+      let v = value * this.rng.range(1 - level.blur, 1 + level.blur);
       // Insiste no que já começou, para não ficar indo e voltando.
       if (this.goal.kind === kind && this.goal.id === id) v += 1.4;
       if (v > best.value) best = { kind, id, value: v };
     };
     // Outra terra fica mais longe do que parece: a jangada é lenta.
     const here = m.paths.landAt(hero.x, hero.y);
-    const far = (x: number, y: number) => Math.sqrt((x - hero.x) * (x - hero.x) + (y - hero.y) * (y - hero.y)) + (m.paths.landAt(x, y) === here ? 0 : SAIL_COST) + this.peril(m, x, y);
+    const sailor = p.id === 'ilhas';
+    const sail = sailor ? HABITS.ilhas.sail : SAIL_COST;
+    const home = m.sites[e.throneSite];
+    const fromHome = (s: { x: number; y: number }) => Math.sqrt((s.x - home.x) * (s.x - home.x) + (s.y - home.y) * (s.y - home.y));
+    const far = (x: number, y: number) => Math.sqrt((x - hero.x) * (x - hero.x) + (y - hero.y) * (y - hero.y)) + (m.paths.landAt(x, y) === here ? 0 : sail) + this.peril(m, x, y);
 
     this.considerFlee(m, hero, consider);
 
     const danger = this.strength(m, hero.x, hero.y, 6, false);
     const power = this.strength(m, hero.x, hero.y, 9, true);
     const wounded = hero.hp / hero.maxHp;
+    // Apanhando de um bando bem maior, longe de casa: volta enquanto há bando, e não insiste naquele alvo.
+    if (danger > power * level.retreat && m.tick - hero.lastHurt < 2 * TICK_RATE && fromHome(hero) > 8) {
+      if (this.goal.kind === 'attack') this.putOff(m, 'attack', this.goal.id, REACT.retreat.restSec);
+      consider('home', e.throneSite, REACT.retreat.value);
+    }
     if (wounded < 0.35 && danger > 0) consider('home', e.throneSite, 14);
     else if (wounded < 0.55 && m.tick - hero.lastHurt < 3 * TICK_RATE) consider('home', e.throneSite, 6.5);
     // Já em casa e machucado: vale dormir uns segundos antes de sair de novo. Deitou, dorme até sarar.
@@ -345,7 +520,12 @@ export class Bot {
       nearFree = Math.min(nearFree, d);
       // Terreno que acabou de limpar sai pela metade: corre para erguer antes que outro chegue.
       const mine = spoils(m, s, this.empire);
-      if (e.wood >= postCost(m, this.empire, s)) consider('build', s.id, p.expand * (10 - d * 0.28 - this.risk(m, s) * (mine ? 0.5 : 2.5) + (mine ? 2 : 0) + close + (m.paths.landAt(s.x, s.y) > 1 ? ISLE_WORTH : 0)));
+      if (e.wood < postCost(m, this.empire, s)) continue;
+      const land = m.paths.landAt(s.x, s.y);
+      let taste = land > 1 ? (sailor ? HABITS.ilhas.worth + (land === here ? HABITS.ilhas.stay : 0) : ISLE_WORTH) : 0;
+      if (p.id === 'terras') taste += HABITS.terras.open * 10 * openLand(m, s) - 0.5;
+      else if (p.id === 'fortaleza' && fromHome(s) > HABITS.fortaleza.leash) taste -= HABITS.fortaleza.away;
+      consider('build', s.id, p.expand * (10 - d * 0.28 - this.risk(m, s) * (mine ? 0.5 : 2.5) + (mine ? 2 : 0) + close + taste));
     }
 
     const cap = soldierCap(m, this.empire);
@@ -364,11 +544,11 @@ export class Bot {
       for (const s of m.sites) {
         if (s.owner !== this.empire || s.level !== 1) continue;
         const pad = padOf(m, s);
-        consider('tower', s.id, p.upgrade * (5.2 + this.risk(m, s) * 1.6 - far(pad.x, pad.y) * 0.24));
+        const border = p.id === 'fortaleza' ? HABITS.fortaleza.border * clamp01(1.5 - foeSiteNear(m, this.empire, s) / 12) : 0;
+        consider('tower', s.id, p.upgrade * (5.2 + this.risk(m, s) * 1.6 + border - far(pad.x, pad.y) * 0.24));
       }
     }
 
-    const home = m.sites[e.throneSite];
     for (let id = 0; id < 2; id++) {
       const pad = this.basePad(m, id);
       if (!pad || e[pad.good] < pad.cost * (1 - pad.progress)) continue;
@@ -401,9 +581,12 @@ export class Bot {
     // Do que está precisando? Quanto falta decide quanto vale a coleta.
     const tame = tameCost(m, this.empire);
     const stoneGoal = e.wall > 0 && e.wall < m.cfg.wall.hp.length ? m.cfg.wall.costStone[e.wall - 1] : m.cfg.tower.costStone * 2;
+    // Conquista sai com madeira para dois postos; quem vive de bicho anda com comida para domar.
+    const pile = p.id === 'terras' ? cost * HABITS.terras.posts : cost;
+    const larder = p.id === 'bichos' ? tame * HABITS.bichos.larder : tame;
     const need: Record<ResourceKind, number> = {
-      wood: closing && e.wood < cost * 2 ? 12 : freeSite ? 5 + clamp01((cost - e.wood) / cost) * 3.5 : e.wood < cost ? 3 : 0.4,
-      food: room > 0 ? 3.4 + clamp01((per * Math.min(room, 4) - e.food) / (per * 4)) * 2.6 : e.food < tame ? 2.4 : 0.4,
+      wood: closing && e.wood < cost * 2 ? 12 : freeSite ? 5 + clamp01((pile - e.wood) / pile) * 3.5 : e.wood < cost ? 3 : 0.4,
+      food: Math.max(room > 0 ? 3.4 + clamp01((per * Math.min(room, 4) - e.food) / (per * 4)) * 2.6 : 0, e.food < larder ? (p.id === 'bichos' ? 4.4 : 2.4) : 0.4),
       stone: e.posts >= 2 ? 2.6 + clamp01((stoneGoal - e.stone) / stoneGoal) * 1.4 : 0.3,
     };
     for (const kind of RESOURCES) {
@@ -421,11 +604,14 @@ export class Bot {
       if (pick >= 0) consider('gather', pick, p.gather * (need[kind] - pickD * 0.16));
     }
 
+    const reach = p.id === 'bichos' ? HABITS.bichos.reach : WILD_REACH;
+    const step = p.id === 'bichos' ? HABITS.bichos.step : WILD_STEP;
+    const giantBand = p.id === 'bichos' ? HABITS.bichos.giantBand : GIANT_BAND;
     for (const u of m.units) {
       if (!u.alive || u.owner !== NEUTRAL) continue;
       const d = far(u.x, u.y);
       const boss = isBoss(u);
-      if (d > 16 && !(boss && u.mood === 'weak' && d < 40)) continue;
+      if (d > reach && !(boss && u.mood === 'weak' && d < 40)) continue;
       if (u.mood === 'weak') {
         // Chefe rendido: com comida para domar, larga tudo e corre.
         if (boss) consider('wolf', u.id, (e.food >= tameCost(m, this.empire, u) ? 20 : 9) - d * 0.3);
@@ -434,9 +620,9 @@ export class Bot {
       }
       if (wounded < 0.6 || boss) continue;
       // Gigante só com bando: sozinho o herói perde.
-      if (u.giant && power < 7) continue;
+      if (u.giant && power < giantBand) continue;
       const useful = (e.food >= tameCost(m, this.empire, u) ? 5.6 : 3.4) + (u.giant ? 2.4 : 0);
-      consider('wolf', u.id, p.tame * (useful - d * 0.24 - (this.enemyLand(m, u.x, u.y) ? 1.5 : 0)));
+      consider('wolf', u.id, p.tame * (useful - d * step - (this.enemyLand(m, u.x, u.y) ? 1.5 : 0)));
     }
 
     // Guerra: compara a força do bando com o que espera do outro lado.
@@ -447,8 +633,9 @@ export class Bot {
     // No começo ninguém arrisca o bando; na hora do cerco todo mundo ataca.
     const courage = p.courage * (1 + clamp01(1 - sec / p.patienceSec) * 1.8) * (push > 1 ? 0.9 : 1);
     const alive = m.empires.filter((o) => o.alive).length;
+    const wish = m.empires.map((o) => this.wishFor(m, o.id));
     for (const s of m.sites) {
-      if (s.owner === NEUTRAL) continue;
+      if (s.owner === NEUTRAL || (s.owner !== this.empire && wish[s.owner].bold === Infinity)) continue;
       const d = far(s.x, s.y);
       if (s.owner === this.empire) {
         if (m.tick - s.lastHit < 4 * TICK_RATE) {
@@ -462,20 +649,70 @@ export class Bot {
       const wall = s.throne ? 2 + s.hp / (160 * push) : s.level === 2 ? 3.8 * (0.5 + 0.5 * (s.hp / s.maxHp)) : 1.4;
       const guards = d < 14 ? this.strength(m, s.x, s.y, 7, false) : 1.5;
       const ratio = ready / (wall + guards);
-      if (ratio < (m.empires[s.owner]?.bot === false ? courage * DIFFICULTY[this.difficulty].mercy : courage)) continue;
-      const leader = share(m, s.owner) > 0.4 ? 1.2 : 0;
-      const prize = s.throne ? (closing ? 1 : alive <= 3 ? 5 : 3.6) + Math.min(1.5, m.empires[s.owner].coin / 60) : s.level === 2 ? 0.6 : 1.4 + (closing ? 3 : 0);
+      const w = wish[s.owner];
+      const brave = courage * w.bold;
+      if (ratio < brave) continue;
+      // Casa que outro já amoleceu vale a corrida.
+      const weak = s.throne ? REACT.weakHouse * (1 - s.hp / s.maxHp) : 0;
+      const prize = s.throne ? (closing ? 1 : alive <= 3 ? 5 : 3.6) + Math.min(1.5, m.empires[s.owner].coin / 60) + weak : s.level === 2 ? 0.6 : 1.4 + (closing ? 3 : 0);
       consider(
         'attack',
         s.id,
-        p.attack * (2.6 + prize + leader + Math.min(2.5, ratio - courage) + late * 1.5 + (freeSite && nearFree < 14 ? 0 : 2.6) - d * 0.17),
+        p.attack * (2.6 + prize + w.prize + Math.min(2.5, ratio - brave) + late * 1.5 + (freeSite && nearFree < 14 ? 0 : 2.6) - d * 0.17),
       );
     }
     return best;
   }
 
+  /**
+   * O quanto quer atacar cada império e com que coragem (menor é mais corajoso). É aqui que a aliança passageira nasce:
+   * com um líder disparado, todos olham para ele, seja pessoa ou rival. E é aqui que o jeito de cada um escolhe a vítima.
+   */
+  private wishFor(m: Match, owner: number): { prize: number; bold: number } {
+    if (owner === this.empire || this.spares(m, owner)) return { prize: 0, bold: Infinity };
+    let prize = 0;
+    let bold = m.empires[owner].bot ? 1 : DIFFICULTY[this.difficulty].mercy;
+    if (this.leader >= 0 && this.leader !== this.empire) {
+      if (owner === this.leader) {
+        prize += REACT.leader.prize;
+        bold *= REACT.leader.bold;
+      } else prize -= REACT.leader.other;
+    }
+    if (this.profile.id === 'ataque') prize += owner === this.prey ? HABITS.ataque.prey : -HABITS.ataque.other;
+    else if (this.profile.id === 'emboscada') {
+      const now = distracted(m, owner, this.empire);
+      prize += now ? HABITS.emboscada.prize : -HABITS.emboscada.calm;
+      bold *= now ? HABITS.emboscada.bold : HABITS.emboscada.shy;
+    } else if (this.profile.id === 'vinganca') {
+      const sore = (this.grudge[owner] ?? 0) >= HABITS.vinganca.from;
+      prize += sore ? HABITS.vinganca.prize : -HABITS.vinganca.other;
+      if (sore) bold *= HABITS.vinganca.bold;
+    }
+    return { prize, bold };
+  }
+
+  /** Quem bateu nas suas construções desde a última olhada: é a mágoa do vingativo e o direito de revidar do fácil. */
+  private remember(m: Match): void {
+    const h = HABITS.vinganca;
+    const calm = (h.fade * (m.tick - this.grudgeAt)) / (60 * TICK_RATE);
+    for (let i = 0; i < m.empires.length; i++) this.grudge[i] = Math.max(0, (this.grudge[i] ?? 0) - calm);
+    for (const s of m.sites) {
+      if (s.owner !== this.empire || s.lastHit <= this.grudgeAt || s.lastHitBy < 0) continue;
+      this.grudge[s.lastHitBy] = Math.min(h.top, this.grudge[s.lastHitBy] + h.hit);
+      if (!m.empires[s.lastHitBy].bot) this.angryUntil = m.tick + 60 * TICK_RATE;
+    }
+    this.grudgeAt = m.tick;
+  }
+
   /** Região avisada ou em desastre parece longe: ninguém marca compromisso lá. */
   private peril(m: Match, x: number, y: number): number {
+    if (DIFFICULTY[this.difficulty].truceSec > 0) {
+      const o = m.owner[Math.floor(y) * m.map.w + Math.floor(x)];
+      if (o !== this.empire && o !== NEUTRAL && this.spares(m, o)) return PERIL;
+      for (const e of m.empires) {
+        if (!e.bot && this.spares(m, e.id) && this.crosses(m, e.id, heroOf(m, this.empire), x, y)) return PERIL;
+      }
+    }
     const boss = bossUnit(m);
     if (boss && boss.mood !== 'weak' && this.goal.kind !== 'boss' && (boss.x - x) * (boss.x - x) + (boss.y - y) * (boss.y - y) < BOSS_NEAR * BOSS_NEAR) return PERIL;
     const d = m.disaster;
@@ -685,7 +922,12 @@ export class Bot {
         const near = this.strength(m, hero.x, hero.y, 5, true);
         const all = 2 + m.empires[this.empire].soldiers;
         const d2 = (s.x - hero.x) * (s.x - hero.x) + (s.y - hero.y) * (s.y - hero.y);
-        if (hero.raft === 0 && near < all * 0.55 && d2 < 64 && d2 > 36) return { x: hero.x, y: hero.y, stop: 1 };
+        // Bando de guarda na base só sai quando o herói sai: esperar por ele ali seria esperar para sempre.
+        if (hero.raft === 0 && near < all * 0.55 && d2 < 64 && d2 > 36 && !onGuard(m, m.empires[this.empire])) {
+          // Só um pouco: bando preso do outro lado do rio não pode prender o herói junto.
+          if (this.waitAt === 0) this.waitAt = m.tick;
+          if (m.tick - this.waitAt < REACT.gatherBandSec * TICK_RATE) return { x: hero.x, y: hero.y, stop: 1 };
+        }
         return { x: s.x, y: s.y, stop: 1.75 };
       }
       case 'defend':

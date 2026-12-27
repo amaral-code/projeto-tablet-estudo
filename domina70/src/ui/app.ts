@@ -1,5 +1,5 @@
 import { TICK_RATE } from '../config/balance';
-import { EASY_MATCHES } from '../config/bots';
+import type { Difficulty } from '../config/bots';
 import type { DisasterId } from '../config/disasters';
 import { EMPIRE_LOOKS, PHASE1 } from '../config/empires';
 import { planMatch, Session, type Plan } from '../game/session';
@@ -8,13 +8,14 @@ import { pack, peek, salvage, unpack } from '../game/snapshot';
 import { buzz, Sound } from '../audio/sound';
 import { SHOP } from '../config/shop';
 import { detectLang, getLang, setLang, t } from '../i18n';
-import { disasterName, heroName, itemName, outfitName, petName, powerName, powerText, rareName, rareText, relicName, relicText, speciesName, weaponName } from '../i18n/names';
+import { disasterName, heroName, itemName, levelName, outfitName, petName, powerName, powerText, rareName, rareText, relicName, relicText, speciesName, weaponName } from '../i18n/names';
 import { FEAT_WINS, HEROES, RARITIES, RARITY, type Feat, type HeroId } from '../config/heroes';
 import { ITEM_IDS, ITEMS } from '../config/items';
 import { Gallery, portraitTag } from '../render/art/atlas';
 import { powerOf } from '../config/powers';
 import { timeLeft } from '../sim/disasters';
 import { freeSpin, slices, type Need } from '../sim/wheel';
+import { levelOf, settleLevel } from '../game/level';
 import { howFell } from '../game/fall';
 import { nextPrize } from '../game/goals';
 import { missionRows, settleMissions } from '../game/missions';
@@ -25,8 +26,11 @@ import { ShopScreen, type Tab } from './shop';
 import { brandHtml } from '../render/art/brand';
 import { STORE } from '../config/store';
 import { FIRST, NEWS, type ModeId } from '../config/modes';
+import { AUDIO } from '../config/audio';
+import { FEEL } from '../config/feel';
 import { DRAWING } from '../config/quality';
 import { MeetScreen } from './meet';
+import { Talk } from './talk';
 import { missionList } from './missions';
 import { collectionChip, nearLine } from './goals';
 import { BALANCE } from '../config/balance';
@@ -98,6 +102,9 @@ export class App {
   /** Retratos da banca da loja na tela de início. */
   private readonly gallery = new Gallery();
   private readonly meet = new MeetScreen();
+  /** Balões dos rivais, e a última mudança do nível automático, dita uma vez. */
+  private readonly talk = new Talk();
+  private shift: 'up' | 'down' | null = null;
   private readonly pauseBox = el('div', 'pausebox');
   private readonly relics = new RelicScreen();
   private readonly bigMap = new MapScreen();
@@ -107,6 +114,8 @@ export class App {
   /** Por que a roda abriu, e quanto falta para ela se mostrar sozinha. Só a volta de graça se mostra. */
   private need: Need = 'house';
   private wheelIn = 0;
+  /** Cartas ganhas ao derrubar uma casa: abrem depois da queda, para ela ser vista. */
+  private offerIn = 0;
   /** Há quanto tempo está parado no ponto da arma, e o ponto onde já disse "agora não". */
   private armIn = 0;
   private armNo: { x: number; y: number } | null = null;
@@ -239,6 +248,7 @@ export class App {
     };
     account.onChange = () => this.accounts.refresh();
     this.title.append(this.vista.root, this.face);
+    this.hud.root.prepend(this.talk.root);
     root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root);
     this.hud.pauseButton.onclick = () => this.pause();
     this.hud.mapButton.onclick = this.controls.onMap = () => this.openMap();
@@ -377,6 +387,8 @@ export class App {
         this.useSettings();
         this.storage.save(this.save);
         if (id === 'vibrate') buzz(this.save.vibrate, BUZZ.built);
+        // A partida montada atrás do menu é de outro nível: refaz, e a linha dos rivais também.
+        if (id === 'rivals') this.rewrite();
       },
       count,
     );
@@ -517,7 +529,7 @@ export class App {
     const other = getLang() === 'pt' ? 'EN' : 'PT';
     const mineTag = this.account.mode === 'off' ? '' : `<button class="round to-account">${iconSvg('person')}<b>${t(this.account.inside ? 'accMineShort' : 'accOpen')}</b></button>`;
     const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t(this.notice)}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
-    this.face.innerHTML = `<nav><span><button class="round flip" aria-label="${t('langSwitch')}">${other}</button>${mineTag}</span><span><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button><button class="round to-account to-missions">${iconSvg('goal')}<b>${t('missions')}</b></button></span></nav>${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small></p>${cta}${this.shelf()}</div>`;
+    this.face.innerHTML = `<nav><span><button class="round flip" aria-label="${t('langSwitch')}">${other}</button>${mineTag}</span><span><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button><button class="round to-account to-missions">${iconSvg('goal')}<b>${t('missions')}</b></button></span></nav>${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small><small class="level">${t('levelLine', { level: levelName(back ? this.saved!.plan.difficulty : this.level).toLowerCase() })}</small></p>${cta}${this.shelf()}</div>`;
     this.gallery.hang(this.face);
     if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
     this.title.classList.add('on');
@@ -578,7 +590,10 @@ export class App {
   /** Mesmo mapa e mesmos rivais, com outra sorte. */
   private rematch(): void {
     const { plan } = this.session;
-    this.start(undefined, { ...plan, seed: seedNow(), me: this.wardrobe.loadout, nth: this.save.matches });
+    this.start(undefined, { ...plan, seed: seedNow(), me: this.wardrobe.loadout, nth: this.save.matches, difficulty: this.level, castLevel: plan.castLevel ?? plan.difficulty });
+    // A revanche não passa pela apresentação: a mudança de nível é dita aqui.
+    if (this.shift) this.hud.toast(t(this.shift === 'up' ? 'levelUp' : 'levelDown', { level: levelName(this.level).toLowerCase() }), 'info', 'nivel', 0, 5);
+    this.shift = null;
   }
 
   /** O botão de jogar: apresenta os rivais com a partida parada, e o primeiro toque começa. */
@@ -651,17 +666,18 @@ export class App {
     this.enter(session, false);
     if (meet) {
       this.freeze();
-      this.meet.open(session, ME, newsText(session.plan.nth ?? -1));
+      this.meet.open(session, ME, newsText(session.plan.nth ?? -1), this.shift);
+      this.shift = null;
     } else this.thank();
-    this.metrics.send('match_start', { nth: this.save.matches + 1, mode: session.plan.mode ?? 'normal', level: this.level, hero: this.wardrobe.loadout.hero });
+    this.metrics.send('match_start', { nth: this.save.matches + 1, mode: session.plan.mode ?? 'normal', level: session.plan.difficulty, hero: this.wardrobe.loadout.hero });
   }
   /** O ouro da partida que ficou para trás, dito quando a nova começa a andar. */
   private thank(): void {
     if (this.leftGold > 0) this.hud.toast(t('leftGold', { gold: this.leftGold }), 'good');
     this.leftGold = 0;
   }
-  private get level(): 'facil' | 'normal' {
-    return this.save.matches < EASY_MATCHES ? 'facil' : 'normal';
+  private get level(): Difficulty {
+    return levelOf(this.save);
   }
 
   /** Volta à partida guardada, no passo em que parou. */
@@ -703,6 +719,7 @@ export class App {
     this.pickAt = 0;
     this.tellAt = 0;
     this.sound.reset(session.plan.seed);
+    this.talk.clear();
     this.hud.open(m, session.plan.nth === 0, (session.plan.nth ?? Infinity) < TRAIL_MATCHES);
     this.pickTool('axe');
     this.controls.command.power = false;
@@ -714,7 +731,7 @@ export class App {
     this.controls.command.spin = false;
     this.controls.command.item = undefined;
     this.controls.command.storm = undefined;
-    this.wheelIn = 0;
+    this.wheelIn = this.offerIn = 0;
     this.armory.drop();
     this.wheel.drop();
     this.bigMap.drop();
@@ -995,7 +1012,8 @@ export class App {
     this.session.input = this.controls.read();
     this.hud.update(m, ME, dt);
     this.hud.flow(this.stage.running, dt);
-    this.hud.track(m, ME, (x, y) => this.stage.toScreen(x, y));
+    this.hud.track(m, ME, (x, y) => this.stage.toScreen(x, y), this.stage.running ? dt : 0);
+    this.talk.update(this.session, ME, (x, y) => this.stage.toScreen(x, y), this.stage.running ? dt : 0);
     this.hud.setBag(this.wardrobe.bag, m.empires[ME].storms);
     if (this.relics.isOpen) {
       const o = m.empires[ME].offer;
@@ -1029,6 +1047,10 @@ export class App {
     this.hud.setDash(hero.mount >= 0 && still ? 'dismount' : still && hero.alive && !hero.raft && mountNear(m, hero) ? 'ride' : 'dash');
 
     this.visitArmory(m, hero, still, dt);
+    if (this.offerIn > 0 && this.stage.running) {
+      this.offerIn -= dt;
+      if (this.offerIn <= 0 && m.empires[ME].offer && !this.relics.isOpen) this.offer();
+    }
     if (this.wheelIn > 0 && this.stage.running) {
       this.wheelIn -= dt;
       if (this.wheelIn <= 0) this.openWheel();
@@ -1112,12 +1134,14 @@ export class App {
       events = events.filter((e) => e.type === 'eliminated' || e.type === 'end' || e.type === 'wave' || e.type === 'bossOver' || e.type === 'item');
     }
     this.sound.hear(events, m, ME);
+    this.talk.hear(events, this.session, ME);
     if (this.endIn >= 0) return;
     const shiver = (p: number | number[]) => buzz(this.save.vibrate, p);
     for (const e of events) {
       switch (e.type) {
         case 'offer':
-          if (e.empire === ME) this.offer();
+          // Com hora marcada para escolher, não dá para esperar.
+          if (e.empire === ME && (this.offerIn <= 0 || m.empires[ME].offer?.until)) this.offer();
           break;
         case 'relic':
           if (e.empire !== ME || !e.combo) break;
@@ -1270,6 +1294,9 @@ export class App {
         case 'dash':
           if (e.empire === ME) shiver(BUZZ.dash);
           break;
+        case 'claim':
+          if (e.empire === ME && !e.wave) this.hud.gain.add(e.cells.length / m.map.conquerable, e.x, e.y);
+          break;
         case 'built':
           if (e.empire === ME) shiver(BUZZ.built);
           break;
@@ -1300,6 +1327,7 @@ export class App {
           if (e.empire === ME) this.hud.toast(t('evolved', { name: `<b>${petName(e.unit)}</b>` }), 'good');
           break;
         case 'down':
+          if (e.empire === ME && e.kind === 'soldier') this.hud.loss.add();
           if (e.empire === ME && e.kind === 'hero') shiver(BUZZ.down);
           if (e.empire === ME && e.kind === 'hero') {
             // Quem derrubou, e o que fazer da próxima vez quando a pessoa foi sozinha. Quanto falta para voltar é com o relógio do meio.
@@ -1345,6 +1373,8 @@ export class App {
           break;
         case 'eliminated':
           if (e.by === ME) shiver(BUZZ.fell);
+          if (e.by === ME) this.offerIn = FEEL.fall.offerSec;
+          if (e.by === ME) this.hud.gain.hold(AUDIO.fallSec);
           if (e.empire === ME) this.close({ won: false, cause: 'throne', by: e.by, fall: howFell(m, ME, e.by, events) });
           else if (e.by === ME) this.hud.toast(t('youTookThrone', { name: this.tag(e.empire) }), 'good');
           else this.hud.toast(t('empireFell', { name: this.tag(e.empire) }), 'info');
@@ -1414,6 +1444,7 @@ export class App {
     const secret = this.save.wins >= FEAT_WINS ? this.unlock('vitorias') : [];
     this.save.best = Math.max(this.save.best, best);
     const gold = this.wardrobe.reward(m, ME, this.outcome!.won);
+    this.shift = settleLevel(this.save, this.outcome!.won) ?? this.shift;
     const missions = settleMissions(this.save, m, ME, { finished: true, won: this.outcome!.won });
     this.storage.save(this.save);
     this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold) });

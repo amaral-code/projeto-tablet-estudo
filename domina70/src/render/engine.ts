@@ -44,10 +44,12 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
     disableContextMenu: true,
     audio: { noAudio: true },
     input: { keyboard: false, mouse: false, touch: false, gamepad: false },
-    scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr() },
+    // Quem vigia o tamanho é o `ResizeObserver` daqui de baixo. O Phaser media a página duas vezes por segundo, à toa e no meio do quadro.
+    scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr(), resizeInterval: 3_600_000 },
     // Sem isto o Phaser conta 16 ms por quadro nos primeiros 120 depois de abrir ou voltar, mesmo que o quadro leve 50:
     // em celular fraco a partida andava em câmera lenta por uns segundos.
-    fps: { panicMax: 0 },
+    // E sem a média dos dez últimos quadros: quando eles ficam longos, ela demora a perceber e o relógio da partida atrasa.
+    fps: { panicMax: 0, smoothStep: false },
     // As peças moram em três ou quatro folhas: sem ler várias de uma vez, cada troca de folha seria uma ordem de desenho a mais.
     render: { antialias: true, powerPreference: 'high-performance', autoMobileTextures: false, maxTextures: 8 },
     scene: stage,

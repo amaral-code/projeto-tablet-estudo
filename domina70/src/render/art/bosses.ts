@@ -2,6 +2,7 @@ import type { EmpireLook } from '../../config/empires';
 import type { BossId } from '../../config/species';
 import { curve, gleam, line, oval, poly, rod, tone, type C, type Pt } from './brush';
 import { INK } from './icons';
+import { squint } from './pain';
 import { dots, strands, tufts, within } from './textures';
 
 /**
@@ -40,7 +41,7 @@ function joint(c: C, x: number, y: number, r: number, glow: string, core: string
   oval(c, x - r * 0.12, y - r * 0.14, r * 0.36, r * 0.36, core, 0);
 }
 
-export function golem(c: C, id: BossId, look: EmpireLook | null): void {
+export function golem(c: C, id: BossId, look: EmpireLook | null, ouch = false): void {
   const ice = id === 'geleira';
   const p = ice ? ICE : STONE;
   const glow = look ? look.color : p.glow;
@@ -95,7 +96,10 @@ export function golem(c: C, id: BossId, look: EmpireLook | null): void {
   ]);
   // O vão escuro dos olhos, com o brilho dentro
   curve(c, 'M.48 -2.02C.7 -2.08 1.06 -2.06 1.24 -1.98L1.22 -1.76C1.04 -1.7 .72 -1.7 .52 -1.76Z', INK, 0);
-  for (const [x, r] of [[0.7, 0.092], [1.05, 0.082]] as const) {
+  if (ouch) {
+    squint(c, 0.7, -1.885, 0.1, 1, glow);
+    squint(c, 1.05, -1.885, 0.095, -1, glow);
+  } else for (const [x, r] of [[0.7, 0.092], [1.05, 0.082]] as const) {
     oval(c, x, -1.88, r * 1.2, r, glow, 0);
     oval(c, x + 0.01, -1.885, r * 0.62, r * 0.6, core, 0);
     gleam(c, x - 0.03, -1.915, r * 0.28, r * 0.22, 0, 1);

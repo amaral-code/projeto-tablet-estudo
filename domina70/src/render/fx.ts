@@ -155,6 +155,8 @@ export interface Burst {
   tint?: number;
   /** Empurrão de lado, em células por segundo. */
   wind?: number;
+  /** A que distância do centro cada pedaço já nasce, em células: abre um anel em vez de uma bola na cara de alguém. */
+  spread?: number;
   /** Não gira: letra e o que precisa ser lido. */
   level?: boolean;
 }
@@ -171,17 +173,19 @@ export class Effects {
     this.floats = new Bunch(() => new Float(new Label(pool)));
   }
 
-  burst(frame: string, x: number, y: number, n: number, o: Burst): void {
+  /** Sem `depth`, sai por cima de tudo. */
+  burst(frame: string, x: number, y: number, n: number, o: Burst, depth = TOP): void {
     // A parte quebrada vira sorteio: com 30%, uma faísca sozinha aparece três vezes em dez.
     const many = this.amount < 1 ? Math.floor(n * this.amount + Math.random()) : n;
     for (let i = 0; i < many && this.bits.live <= 260; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = o.speed * (0.5 + Math.random() * 0.7) * CELL;
       const b = this.bits.add();
-      b.img = this.pool.take(frame).setDepth(TOP);
+      b.img = this.pool.take(frame).setDepth(depth);
       if (o.tint !== undefined) b.img.setTint(o.tint);
-      b.x = x * CELL;
-      b.y = y * CELL;
+      const out = (o.spread ?? 0) * CELL * (0.4 + Math.random() * 0.8);
+      b.x = x * CELL + Math.cos(a) * out;
+      b.y = y * CELL + Math.sin(a) * out * 0.6;
       b.z = (o.height ?? 0) * CELL;
       b.vx = Math.cos(a) * v + (o.wind ?? 0) * CELL;
       b.vy = Math.sin(a) * v * 0.6;
@@ -194,8 +198,8 @@ export class Effects {
       b.gravity = (o.gravity ?? 0) * CELL;
     }
   }
-  dust(x: number, y: number, big = false): void {
-    this.burst('puff', x, y, big ? 14 : 6, big ? DUST_BIG : DUST);
+  dust(x: number, y: number, big = false, depth = TOP): void {
+    this.burst('puff', x, y, big ? 11 : 6, big ? DUST_BIG : DUST, depth);
   }
   number(text: string, x: number, y: number, icon: string | null, size = 0.62, tint = 0xffffff): void {
     if (this.floats.live > 26) return;
@@ -306,4 +310,4 @@ export class Effects {
 }
 
 const DUST: Burst = { speed: 1.6, up: 0.8, life: 0.45, from: 1, to: 0.1 };
-const DUST_BIG: Burst = { speed: 3.2, up: 0.8, life: 0.75, from: 1.7, to: 0.1 };
+const DUST_BIG: Burst = { speed: 2.9, up: 0.6, life: 0.7, from: 1.25, to: 0.1, spread: 0.7 };

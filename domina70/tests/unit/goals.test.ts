@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HERO_IDS, HEROES, isSecret, OUTFITS } from '../../src/config/heroes';
 import { MODES } from '../../src/config/modes';
@@ -114,9 +115,11 @@ describe('compartilhar', () => {
     expect(shareWay()).toBe('baixar');
     vi.stubGlobal('navigator', { userAgent: CHROME });
     expect(shareWay()).toBe('baixar');
-    // Aplicativo do jogo e navegador de dentro de outro aplicativo: o link de baixar não faria nada.
+    // Aplicativo do jogo: quem abre é a parte de Android. Navegador de dentro de outro aplicativo: o link de baixar não faria nada.
     (globalThis as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
     expect(shareWay()).toBeNull();
+    (globalThis as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, nativePromise: async () => {} };
+    expect(shareWay()).toBe('sistema');
     delete (globalThis as { Capacitor?: unknown }).Capacitor;
     vi.stubGlobal('navigator', { userAgent: CHROME.replace('Pixel 8)', 'Pixel 8; wv)') });
     expect(shareWay()).toBeNull();
@@ -135,6 +138,24 @@ describe('compartilhar', () => {
     share.mockRejectedValueOnce(Object.assign(new Error(), { name: 'AbortError' }));
     expect(await shareImage('sistema', canvas, 'jogo.png', 'oi')).toBe(true);
     share.mockRejectedValueOnce(Object.assign(new Error(), { name: 'NotAllowedError' }));
+    expect(await shareImage('sistema', canvas, 'jogo.png', 'oi')).toBe(false);
+  });
+
+  it('no aplicativo a imagem vai para a parte de Android, com o nome que ela espera', async () => {
+    const canvas = { toDataURL: () => `data:image/png;base64,${btoa('desenho')}` } as unknown as HTMLCanvasElement;
+    const nativePromise = vi.fn(async (_plugin: string, _method: string, _data: object) => {});
+    (globalThis as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, nativePromise };
+    expect(await shareImage('sistema', canvas, 'jogo.png', 'oi')).toBe(true);
+    const [plugin, method, data] = nativePromise.mock.calls[0];
+    expect(data).toEqual({ png: btoa('desenho'), texto: 'oi' });
+    const java = readFileSync('android/app/src/main/java/app/jogo/EnviarPlugin.java', 'utf8');
+    expect(java).toContain(`name = "${plugin}"`);
+    expect(java).toContain(`public void ${method}(PluginCall`);
+    for (const key of Object.keys(data)) expect(java).toContain(`getString("${key}"`);
+    // Só a pasta da imagem sai, e só para quem a pessoa escolheu.
+    const shell = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+    expect(shell).toMatch(/FileProvider"[^>]*exported="false"/s);
+    nativePromise.mockRejectedValueOnce(new Error());
     expect(await shareImage('sistema', canvas, 'jogo.png', 'oi')).toBe(false);
   });
 });

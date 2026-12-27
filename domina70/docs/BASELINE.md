@@ -1,5 +1,32 @@
 # Medições de base
 
+## Versão 0.10.0, com raridade, chefe secreto e itens fortes
+
+640 partidas só de bots, sementes 1 a 640, 80 por mapa. "Antes" é a 0.8.0 nas 160 primeiras das mesmas sementes: as regras da 0.9.0 são as mesmas dela.
+
+| Medida | 0.8.0 (160) | 0.10.0 (640) |
+|---|---|---|
+| Duração média (pedido: 10 a 20 min) | 11:50 | **11:02** |
+| Acabam pelo relógio | 4% | 2% |
+| Primeira casa cai | 6:48 | 5:50 |
+| Minutos parados depois do minuto 4 | 0% | 0% |
+| Fatia do líder no minuto 10 | 37% | 41% |
+| Chefe secreto, por partida | 0 | 0,6 (sorteado em 6 de cada 10) |
+| Itens fortes pegos, por partida | 0 | 2 a 3 |
+| Cálculo de cada passo | 0,14 ms | 0,17 ms |
+
+A partida encurtou perto de 50 segundos: o chefe quebra base e a coroa acelera o ataque. Continua dentro do pedido.
+
+| Raridade | Bônus | Personagens | Vitórias |
+|---|---|---|---|
+| Comum | 0 | Novato 16%, Padeiro 16% | 16% |
+| Incomum | 5% | Pescadora 15%, Carteiro 14% | 15% |
+| Raro | 10% | Ferreira 15%, Pirata 21% | 18% |
+| Épico | 15% | Alquimista 15%, Cavaleira 17% | 16% |
+| Lendário | 20% | Ventania 22%, Robô 22%, Maga 19%, Gladiador 18%, Domador 18%, Lenhadora 17%, Demolidor 14%, Cogumelo 14%, Arqueira 10% | 17% |
+
+Cada personagem apareceu perto de 226 vezes, então a margem é de uns 5 pontos: diferença menor que isso é acaso. **Resultado ruim, sem esconder:** entre bots a raridade quase não muda quem vence. A Cavaleira ficou em 11% em duas medições seguidas e ganhou poderes melhores. A Arqueira caiu para 10% na última, depois de 14% e 16% nas outras: fica para olhar com gente jogando.
+
 ## Versões 0.7.0 e 0.8.0, com desastres, partida mais longa e cama
 
 1.200 partidas só de bots dos dois lados, sementes 1 a 1200, 150 por mapa. A cama (0.8.0) foi medida à parte, nas 320 primeiras das mesmas sementes.

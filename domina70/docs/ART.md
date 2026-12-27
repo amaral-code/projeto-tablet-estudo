@@ -52,3 +52,18 @@ As duas têm licença livre (OFL) e vão dentro do jogo.
 - A tinta avança do posto para fora, com frente clara, em cerca de 0,7 segundo.
 - Peça que nasce cai do alto, amassa e volta. Peça que some vira poeira.
 - Tudo que o herói acerta treme e solta um número.
+
+## Personagens por raridade
+
+- Todos dividem o mesmo corpo, o rosto e o contorno. O que separa um do outro é a **cabeça**: chapéu, cabelo ou máscara que se reconhece só pela sombra, em 40 pixels.
+- A cor da raridade fica na moldura da loja (cinza, verde, azul, roxo, dourado), nunca no personagem: a cor dele na partida é a do império.
+- Cinco roupas, da comum à lendária: troca de cor, depois peça nova, depois capa, e por fim ombreiras douradas com brilho.
+- Secreto aparece como sombra na loja, com a façanha escrita.
+- Braço tem ombro, cotovelo e mão. As poses ficam em `ARMS` (`src/render/art/people.ts`): parado, ferramenta e remo. A mão fecha na frente do cabo.
+- Chefe tem mais que o dobro do tamanho do herói, uma coroa ou um brilho no peito e uma cor que não é de império nenhum.
+
+## Cena de início e loja
+
+- A cena de início é uma pintura parada com peças por cima: herói, bando, lobo, barco, bandeiras e gaivotas. Cada peça é pintada uma vez e só se desloca ou gira, devagar. Nada pisca nem treme.
+- Item da loja é objeto com luz e raios atrás, nunca só um símbolo. Pacote é cena: os heróis no tapete do castelo, os quatro desastres em quadros.
+- O chefe de pedra é feito de blocos com três tons, uma luz de cima à esquerda e vida crescendo em cima: musgo, broto, flor e cogumelo. O brilho fica só no cristal do peito e nos olhos.

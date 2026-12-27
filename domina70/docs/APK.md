@@ -35,8 +35,10 @@ Anote o modelo do celular e quanta memória ele tem (Configurações, Sobre o te
 | Botão voltar | pausa a partida | fechar o jogo |
 | Sair no meio e voltar | "Continuar" do mesmo ponto | a partida sumir |
 | Tela de entrar | "Jogar sem conta" entra direto; as outras duas dizem "ainda não ligado" | ela voltar toda vez |
+| Loja: comprar um personagem, uma roupa e um item | aparecem na partida e continuam lá ao abrir de novo | sumir, ou cobrar duas vezes |
+| Placa do desastre e do chefe | dá para saber para onde ir sem abrir o mapa | ela tapar algo importante |
 | Terceira partida | igual à primeira | ficar mais lenta |
 
 ## Gerar de novo
 
-`npm run apk`, com o SDK do Android 36 instalado e `ANDROID_HOME` apontando para ele. O arquivo sai em `android/app/build/outputs/apk/debug/app-debug.apk`.
+`npm run apk`, com o SDK do Android 36 instalado e `ANDROID_HOME` apontando para ele. O arquivo sai em `android/app/build/outputs/apk/release/app-release.apk`: enxuto e fechado como o da loja, mas ainda com a assinatura de teste.

@@ -11,6 +11,39 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Versão 0.11.0: partida rápida, novidades aos poucos e desenho novo (27/12/2026)
+
+Pedido de quem é dono do jogo: tirar os erros, avaliar com honestidade e melhorar os pontos negativos. Também: loja, chefe e tela de início mais bonitos, herói com braços e analógico preso.
+
+### Os dois pontos fracos que viraram trabalho
+
+- **Partida rápida, em botão menor ao lado de Jogar.** Quem chega de um vídeo quer decidir logo se gostou. Três rivais, mapa menor, tudo mais barato, sem chefe: perto de 5 minutos. A partida completa, de 10 a 20 minutos, continua sendo o botão grande. As regras são as mesmas: só mudam os números de `src/config/modes.ts`, e cada partida leva a sua configuração (`m.cfg`).
+- **A rápida paga metade do ouro.** Senão compensaria jogar só ela. É proposta (`match.pay`).
+- **Novidades aos poucos** (`NEWS`). Primeira partida: casa, postos, bando, bichos, relíquias, cristais e desastres. Segunda: mercador, itens fortes, armas e roda. Terceira: chefe secreto. Vale igual para os rivais, e o que falta é dito no resultado como motivo para a próxima.
+- **Desastre fica desde a primeira partida.** É o que aparece nos vídeos: quem veio por ele precisa ver.
+- **Na primeira partida, cada número do placar aparece quando passa a existir.** Começa só com a madeira.
+
+### Missões
+
+- **Três por vez, sem prazo e sem castigo por faltar.** A contagem soma de uma partida para outra e, depois da última, a lista recomeça. Pagam de 30 a 100 de ouro, uma vez cada volta. É proposta.
+
+### Analógico preso
+
+- **Fica embaixo, à esquerda, e só responde ali.** Tocar em outro lugar da tela não anda nem muda a base de lugar. Há 96 pontos de folga em volta, e o canto de baixo também pega, porque o polegar escorrega para lá.
+
+### Desenho
+
+- **Personagem com braço de verdade:** ombro, cotovelo e mão, com pose para parado, ferramenta e remo.
+- **Tela de início em peças que se mexem devagar:** o herói acena e pisca, bandeiras, barco, fumaça e lobo. Só desloca e gira, sem redesenhar, e para quando a pessoa pede menos movimento no aparelho.
+- **Colosso de Pedra e Titã de Gelo refeitos** em blocos com luz, musgo, flores e cristal.
+- **Itens e pacotes da loja têm cena própria** (`src/render/art/wares.ts`) no lugar de símbolo.
+
+### Equilíbrio e erros
+
+- **Casa 5% mais firme e Pirata um pouco mais fraco,** para a partida completa voltar perto de 12 minutos e nenhum personagem passar de 22%.
+- **Pescadora mais forte.** Vencia 11%, abaixo da meta.
+- **Chefe caído não fica no chão para sempre.** Quem parava em cima dele sem comida segurava a contagem. Agora só segura quem está pagando, com teto de 40 segundos.
+
 ## Versão 0.10.0: raridade, loja, mochila, chefe secreto e placas (26/12/2026)
 
 Pedido de quem é dono do jogo: loja na tela de início, personagens por raridade, secretos, pacote, consumíveis, itens fortes no mapa, chefe que destrói bases, passe do tsunami e desastre fácil de entender sem abrir o mapa.
@@ -18,7 +51,8 @@ Pedido de quem é dono do jogo: loja na tela de início, personagens por raridad
 ### Personagens e raridade
 
 - **17 personagens em três grupos:** 8 normais (comum a épico), 7 heróis (lendários) e 2 secretos. Cada um com cinco poderes próprios e cinco roupas, uma de cada raridade.
-- **Raridade maior é melhor, e a loja diz quanto:** +4%, +8%, +12% e +16% de força, resistência e rapidez do poder. A primeira versão só dava força e rapidez, até 12%, e em 640 partidas não aparecia na vitória. Por isso entrou a resistência.
+- **Raridade maior é melhor, e a loja diz quanto:** +5%, +10%, +15% e +20% de força para o bando todo, de resistência e de rapidez do poder. A primeira versão ia até 12% e só valia para a mão do personagem.
+- **Mesmo assim, quem decide a partida é o jeito de jogar.** Em 640 partidas só de bots, comum venceu 16% e lendário 17%. A diferença se sente na luta, não vira vitória garantida, e o personagem de graça continua servindo.
 - **Entre pessoas o bônus desliga** (`MatchSetup.ranks`). O que se compra não pode decidir partida contra gente de verdade.
 - **Roupa é só aparência.** A diferença de força está no personagem.
 - **Secreto não se vende nem se sorteia.** Rei Cogumelo: domar ou derrubar o chefe secreto. Robô Antigo: ganhar 3 partidas, contando as que a pessoa já ganhou.

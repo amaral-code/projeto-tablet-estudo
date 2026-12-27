@@ -73,6 +73,11 @@ npm run check && npm run game && npm run test:e2e
 - Relíquia nova ou mudada só entra depois de `npm run simulate -- --matches 1200 --relics uma` (12% a 22%) e `--matches 2100 --relics pares` (nenhum par acima de 30%). Em 330 partidas o acaso engana.
 - Número de balanceamento só em `src/config/`. Mudança de equilíbrio só com antes e depois nas mesmas sementes, cobrindo os 8 mapas.
 - Campo novo em `Match`, `Unit` ou `Bot` que muda durante a partida precisa entrar em `src/game/snapshot.ts`; o teste de guardar e continuar acusa. Se o formato mudar, suba `FORMAT`.
+- Há duas partidas (`src/config/modes.ts`): normal e rápida. Regra lê sempre `m.cfg`, nunca `BALANCE`, senão a rápida quebra. Mudou economia, casa ou cerco? Meça as duas (`npm run simulate -- --mode rapida --matches 320`): a rápida fica perto de 5 minutos.
+- Novidade grande entra em `NEWS`: não aparece na primeira partida. Teste de navegador que precisa dela põe `app.save.matches = 9` antes de `app.start`.
+- Missão é dado em `src/config/missions.ts`, sem prazo. Conta em `src/game/missions.ts`, com texto em PT e EN.
+- O analógico é preso (`src/ui/input.ts`): só o toque nele move o herói.
+- Personagem na tela de início e na loja é montado em peças (`heroPart` em `people.ts`); peça animada usa só `transform` e `opacity`. Imagem de item ou pacote fica em `src/render/art/wares.ts`.
 - Salvamento (`domina70`) só muda de versão com migração em `migrate` e teste. Nunca perca o que a pessoa ganhou.
 - Texto visível só em `src/i18n/`, sempre em português do Brasil e inglês.
 - Rival tem apelido (`src/config/nicks.ts`), sorteado pela semente da partida, sem etiqueta BOT: pedido da pessoa dona do jogo em 26/12/2026. A tela inicial continua dizendo que os rivais são do computador; não tire essa linha enquanto não houver partida entre pessoas. Quando houver, quem é pessoa e quem é computador tem de ser distinguível.

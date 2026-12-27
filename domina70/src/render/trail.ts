@@ -7,6 +7,8 @@ import { CELL } from './ground';
 const GAP = 0.95;
 const REACH = 9;
 const THINK_SEC = 0.3;
+/** Cor da saída de um desastre, por cima do amarelo da seta. */
+export const SAFE = 0x6bff8e;
 
 /**
  * Rastro no chão até o próximo passo, para quem está aprendendo. A seta aponta em linha reta e mandava contra a muralha;
@@ -22,7 +24,7 @@ export class Trail {
 
   constructor(private readonly pool: Pool, private readonly calm: boolean) {}
 
-  update(m: Match, hero: { x: number; y: number; raft?: unknown } | null, goal: { x: number; y: number } | null, clock: number, dt: number): void {
+  update(m: Match, hero: { x: number; y: number; raft?: unknown } | null, goal: { x: number; y: number; flee?: boolean } | null, clock: number, dt: number): void {
     this.wait -= dt;
     if (!hero || !goal) this.line = [];
     else if (this.wait <= 0) {
@@ -35,10 +37,14 @@ export class Trail {
         this.to = b;
         const cells = m.paths.find(hero.x, hero.y, goal.x, goal.y);
         this.line = [];
+        // Fugindo não pode faltar rastro: sem caminho a pé, vai em linha reta, de jangada.
+        if (!cells && goal.flee) this.line = [goal.x, goal.y, hero.x, hero.y];
         if (cells && cells.length > 2) for (let i = cells.length - 1; i >= 0; i--) this.line.push((cells[i] % w) + 0.5, Math.floor(cells[i] / w) + 0.5);
       }
     }
     let used = 0;
+    const flee = goal?.flee === true;
+    const big = flee ? 1.6 : 1;
     if (hero && this.line.length) {
       let left = GAP * 1.4;
       for (let i = 2; i < this.line.length; i += 2) {
@@ -61,9 +67,10 @@ export class Trail {
           img
             .setPosition(x * CELL, y * CELL)
             .setRotation(Math.atan2(-dy, -dx) - Math.PI / 2)
-            .setScale(SCALE * 0.8, SCALE * 0.62)
+            .setScale(SCALE * 0.8 * big, SCALE * 0.62 * big)
+            .setTint(flee ? SAFE : 0xffffff)
             .setDepth(-2)
-            .setAlpha(edge * (0.45 + 0.5 * glow));
+            .setAlpha(edge * (flee ? 0.75 + 0.25 * glow : 0.45 + 0.5 * glow));
         }
         left -= len;
       }

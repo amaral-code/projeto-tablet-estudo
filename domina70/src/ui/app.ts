@@ -1017,8 +1017,9 @@ export class App {
         this.metrics.send('tutorial_step', { step: this.hint.text });
       }
     }
-    this.stage.guide = this.hint?.at ?? null;
-    this.stage.teach = this.save.matches < TRAIL_MATCHES;
+    const flee = this.hint?.danger === true;
+    this.stage.guide = this.hint?.at ? { ...this.hint.at, flee } : null;
+    this.stage.teach = flee || this.save.matches < TRAIL_MATCHES;
 
     if (!this.lastMinute && m.tick > (m.cfg.match.durationSec - 60) * TICK_RATE) {
       this.lastMinute = true;

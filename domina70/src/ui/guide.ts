@@ -59,7 +59,8 @@ const DANGER_HOLD = 2;
 
 /** Na beira do desastre, um passo para cada lado trocava a dica sem parar. O aviso de perigo sai só quando a saída dura. */
 export function steady(shown: Hint | null, next: Hint | null, safeSec: number): Hint | null {
-  return shown?.danger && !next?.danger && safeSec < DANGER_HOLD ? shown : next;
+  // Já a salvo, a trilha some na hora: ela levaria a pessoa para fora do lugar seguro.
+  return shown?.danger && !next?.danger && safeSec < DANGER_HOLD ? { ...shown, at: null } : next;
 }
 
 /**

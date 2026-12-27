@@ -27,7 +27,7 @@ import { Effects, Label, pageKey, Pool, SCALE } from './fx';
 import { canvasTexture, CELL, Ground, patchTexture } from './ground';
 import { Scenery, type Prop } from './scenery';
 import { Storm } from './storm';
-import { Trail } from './trail';
+import { SAFE, Trail } from './trail';
 import { Wake } from './wake';
 import { ICE, MAGMA, SEA, waterKinds } from '../sim/water';
 import { coast } from './coast';
@@ -196,7 +196,7 @@ export class Stage extends Phaser.Scene {
   onEvents: (events: readonly StageEvent[]) => void = () => {};
   onFrame: (dt: number) => void = () => {};
   /** Alvo da seta de ajuda, em células. */
-  guide: { x: number; y: number; tint?: number } | null = null;
+  guide: { x: number; y: number; flee?: boolean } | null = null;
   /** Primeiras partidas: além da seta, um rastro no chão que contorna os obstáculos até ela. */
   teach = false;
   private trail!: Trail;
@@ -1571,9 +1571,9 @@ export class Stage extends Phaser.Scene {
   // ------------------------------------------------------------ setas
 
   private drawMarkers(m: Match): void {
-    const want: { x: number; y: number; tint: number }[] = [];
+    const want: { x: number; y: number; tint: number; size?: number }[] = [];
     const me = this.human >= 0 ? heroOf(m, this.human) : null;
-    if (this.guide) want.push({ x: this.guide.x, y: this.guide.y, tint: this.guide.tint ?? 0xffffff });
+    if (this.guide) want.push({ x: this.guide.x, y: this.guide.y, tint: this.guide.flee ? SAFE : 0xffffff, size: this.guide.flee ? 1.7 : 1 });
     if (this.human >= 0) {
       let alerts = 0;
       for (const s of m.sites) {
@@ -1597,7 +1597,7 @@ export class Stage extends Phaser.Scene {
       const near = me ? clamp((Math.hypot(w.x - me.x, w.y - me.y) - 1.2) / 0.8, 0, 1) : 1;
       img.setDepth(TOP + 20).setTint(w.tint).setAlpha(near);
       if (wx > v.x + pad && wx < v.right - pad && wy > v.y + head && wy < v.bottom - pad) {
-        img.setRotation(0).setPosition(wx, wy - (1.05 + bounce) * CELL).setScale(SCALE);
+        img.setRotation(0).setPosition(wx, wy - (1.05 + bounce) * CELL).setScale(SCALE * (w.size ?? 1));
         return;
       }
       const cx = v.centerX;
@@ -1611,7 +1611,7 @@ export class Stage extends Phaser.Scene {
       img
         .setRotation(a - Math.PI / 2)
         .setPosition(cx + dx * k - Math.cos(a) * bounce * CELL, cy + dy * k - Math.sin(a) * bounce * CELL)
-        .setScale(SCALE * 1.05);
+        .setScale(SCALE * 1.05 * (w.size ?? 1));
     });
   }
 

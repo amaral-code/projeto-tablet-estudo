@@ -497,6 +497,7 @@ svg, .ico { display: block; }
 .account .state.ok { background: #cdeed9; }
 /* Digitando, o cartão sobe: o teclado do celular tapa a metade de baixo. */
 .accounts:has(.mail, .code) { align-items: start; padding-top: calc(var(--top) + 4vh); }
+.accounts .card.still { animation: none; }
 .accounts.busy .card { opacity: .6; pointer-events: none; }
 
 /* ---------------------------------------------------------------- pausa e resultado */

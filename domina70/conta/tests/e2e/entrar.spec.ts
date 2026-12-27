@@ -129,7 +129,7 @@ for (const [name, view] of [['em pé', { width: 390, height: 844 }], ['em pé, c
     const { page } = await phone(browser, w, { view });
     const fits = async (step: string) => {
       // Durante a animação de abrir, tudo ainda está menor.
-      await page.evaluate(() => Promise.all(document.querySelector('.accounts .card')!.getAnimations().map((x) => x.finished)));
+      await page.evaluate(() => Promise.all(document.querySelector('.accounts .card')!.getAnimations().map((x) => x.finished.catch(() => {}))));
       const bad = await page.evaluate(() => {
         const out: string[] = [];
         const card = document.querySelector('.accounts .card')!.getBoundingClientRect();
@@ -153,7 +153,7 @@ for (const [name, view] of [['em pé', { width: 390, height: 844 }], ['em pé, c
     await expect(page.locator('input.code')).toBeVisible();
     await fits('codigo');
     await page.locator('input.code').fill(w.s.mails[0].code);
-    await expect(page.locator('.done')).toBeVisible();
+    await expect(page.locator('.accounts .done')).toBeVisible();
     await fits('dentro');
     await page.locator('.wipe').click();
     await fits('apagar');

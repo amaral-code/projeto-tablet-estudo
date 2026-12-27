@@ -460,7 +460,7 @@ export class App {
     const line = back ? t('goOnInfo', { time: clock(back.sec), pct: back.pct }) : t('goalLine', { goal: BALANCE.match.winShare * 100 });
     const cta = back ? `<button class="cta play go-on">${t('goOn')}</button><button class="lang fresh">${t('newMatch')}</button>` : `<button class="cta play">${t('play')}</button>`;
     const other = getLang() === 'pt' ? 'EN' : 'PT';
-    const mineTag = this.account.mode === 'off' ? '' : `<button class="round to-account" aria-label="${t(this.account.inside ? 'accMine' : 'accOpen')}">${iconSvg('person')}<b>${t(this.account.inside ? 'accMineShort' : 'accOpen')}</b></button>`;
+    const mineTag = this.account.mode === 'off' ? '' : `<button class="round to-account">${iconSvg('person')}<b>${t(this.account.inside ? 'accMineShort' : 'accOpen')}</b></button>`;
     const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t(this.notice)}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
     this.face.innerHTML = `<nav><span><button class="round flip" aria-label="${t('langSwitch')}">${other}</button>${mineTag}</span><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button></nav>${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small></p>${cta}${this.shelf()}</div>`;
     this.gallery.hang(this.face);

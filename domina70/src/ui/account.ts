@@ -60,10 +60,12 @@ export class AccountScreen {
   }
 
   private go(step: Step): void {
+    // O mesmo passo redesenhado não abre de novo: o cartão pularia duas vezes.
+    const again = this.isOpen && step === this.step;
     if (step !== this.step) this.note = null;
     this.step = step;
     clearInterval(this.clock);
-    const card = el('div', `card account ${step}`);
+    const card = el('div', `card account ${step}${again ? ' still' : ''}`);
     if (step === 'mail') this.mailForm(card);
     else if (step === 'code') this.codeForm(card);
     else this[step](card);

@@ -13,6 +13,8 @@
 - **Diz o que o jogo é:** terra, mais o estrondo de quando ela muda de cor ou a casa cai. Em inglês, "boom" também é crescer depressa.
 - **Nas duas línguas:** o brasileiro lê "terrabum" e entende; em inglês se escreve como se ouve. Escreva sempre com dois "o": "bum" tem sentido ruim em inglês.
 - **O que apareceu:** nenhum jogo, aplicativo ou marca com esse nome em três buscas. Nomes perto: [Terra Bomber](https://steambase.io/games/terra-bomber/info) e [Terrablast](https://westgaming.itch.io/terrablast), jogos pequenos de outro tipo, e Terra Smash, de iPhone.
+- **Segunda busca (27/12/2026):** nenhum jogo de novo, mas uma [caixa de som para brinde](https://www.linkedin.com/in/paul-clement-designer/) é vendida como "TerraBoom" fora do Brasil, segundo o resumo da busca. É outro ramo; mostre ao advogado. Não apareceu conta com esse nome no TikTok, Instagram ou YouTube, mas a busca não prova que está livre.
+- **Na loja:** o nome sozinho não explica o jogo. Use com complemento, até 30 letras: "Terraboom: Conquiste o Mapa" (27) e "Terraboom: Conquer the Map" (26).
 - **Cuidado:** "terra" é comum em nome de jogo (Terraria). Peça ao advogado para olhar esse ponto.
 
 ## Os outros

@@ -163,6 +163,7 @@ describe('território', () => {
     const neutral = count(m, NEUTRAL);
     loser.coin = 40;
     winner.coin = 5;
+    m.sites[loser.throneSite].hp = 1;
     damageSite(m, m.sites[loser.throneSite], 1, 999999);
     expect(loser.alive).toBe(false);
     expect(loser.cells).toBe(0);

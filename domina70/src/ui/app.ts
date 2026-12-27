@@ -704,6 +704,7 @@ export class App {
     this.gallery.clear();
     this.scenes++;
     this.session = session;
+    this.hud.names = this.names;
     this.stage.running = true;
     if (session !== this.next) this.stage.open(session, ME);
     this.next = null;

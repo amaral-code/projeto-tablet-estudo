@@ -5,7 +5,8 @@
 .result .card .best small { display: block; max-width: none; font-size: 15px; }
 .result .card .best small::first-letter { text-transform: uppercase; }
 .result .card .best .old { opacity: .75; font-size: 13.5px; }
-.score { white-space: nowrap; }
+.score { min-width: 0; }
+.result .card .best strong { white-space: nowrap; }
 
 .feel { position: relative; flex: none; height: 108px; }
 .feel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }

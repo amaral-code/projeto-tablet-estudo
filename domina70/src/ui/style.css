@@ -158,6 +158,7 @@ svg, .ico { display: block; }
 .sign.storm { --c: #ffd2c9; }
 .sign.soon b { background: var(--bad); }
 .sign.boss { --c: #ffb9ae; }
+.sign.home { --c: #ff8a80; z-index: 1; }
 .sign.rare { --c: #fff0b8; }
 .sign.rare span { left: -19px; top: -19px; width: 38px; height: 38px; }
 .sign.rare .ico { width: 28px; height: 28px; }
@@ -616,7 +617,7 @@ svg, .ico { display: block; }
 .accounts.busy .card { opacity: .6; pointer-events: none; }
 
 /* ---------------------------------------------------------------- pausa e resultado */
-.pausebox.on, .result.on, .accounts.on, .armory.on, .fortune.on, .bagbox.on { display: grid; place-items: center; padding: var(--top) 14px var(--bottom); background: rgba(42, 22, 54, .62); overflow-y: auto; touch-action: pan-y; }
+.pausebox.on, .result.on, .accounts.on, .armory.on, .fortune.on, .bagbox.on { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: var(--top) 14px var(--bottom); background: rgba(42, 22, 54, .62); overflow-y: auto; touch-action: pan-y; }
 .card { width: 100%; max-width: 400px; padding: 20px 18px 24px; border-radius: 26px; background: var(--paper); border: 5px solid var(--ink); display: grid; justify-items: center; gap: 12px; animation: pop .4s cubic-bezier(.2, 1.5, .4, 1); }
 .card h2 { font: 400 40px/1 var(--big); padding-top: 6px; }
 /* Opções: linha inteira é o botão, e a chave mostra ligado pela posição e pela cor. */
@@ -826,6 +827,10 @@ svg, .ico { display: block; }
   .meet h2 { font-size: 32px; }
   .meet b { padding-top: 1px; }
   .foes b { font-size: 18px; }
+  .meet:has(.news) { gap: 1vh; padding-top: calc(var(--top) + 2px); }
+  .meet:has(.news) .mine .portrait { height: 13vh; margin-top: -4px; }
+  .meet:has(.news) .foes .portrait { height: 9vh; }
+  .meet:has(.news) footer { gap: 5px; }
   .title:has(.ask) .logo { font-size: 50px; }
   .face { padding: calc(var(--top) + 1vh) 20px calc(var(--bottom) + 1vh); }
   .bottom { gap: 9px; }
@@ -1051,4 +1056,12 @@ svg, .ico { display: block; }
   .odds li { font-size: 12.5px; grid-template-columns: 18px minmax(0, 1fr) auto; }
   .odds .ico { width: 18px; height: 18px; }
   .odds b { font-size: 15px; }
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .meet:has(.news) { gap: 4px; }
+  .meet:has(.news) .mine .portrait { height: 10vh; }
+  .meet:has(.news) .mine li { padding-bottom: 3px; }
+  .meet:has(.news) .mine small { display: none; }
+  .meet:has(.news) .foes { gap: 5px 8px; }
+  .meet:has(.news) .foes .portrait { height: 8vh; }
 }

@@ -82,7 +82,8 @@ export function stepPads(m: Match): void {
       e.padKey = -1;
       continue;
     }
-    if (!homeReady(m, e, pad, hero)) continue;
+    if (!homeReady(m, e, pad)) continue;
+    if (!(hero.vx * hero.vx + hero.vy * hero.vy <= m.cfg.pad.slow * m.cfg.pad.slow)) continue;
     if (!armed(m, e, pad.site.id * 4 + pad.site.level)) continue;
     if (pad.kind === 'recruit') recruit(m, e, pad.site);
     else build(m, e, pad.site, pad.kind);
@@ -109,10 +110,10 @@ export function padShown(m: Match, e: Empire, pad: Pad): boolean {
   const b = padBill(m, e, pad);
   return payable(e, b.good, b.cost, b.progress) && (pad.kind !== 'recruit' || e.soldiers < soldierCap(m, e.id));
 }
-/** Dentro da base, passar andando não gasta. */
-function homeReady(m: Match, e: Empire, pad: Pad, hero: Unit): boolean {
+/** Dentro da base, o terreno que não dá para pagar não prende ninguém. */
+function homeReady(m: Match, e: Empire, pad: Pad): boolean {
   if (!pad.site.throne && pad.kind !== 'corner') return true;
-  return padShown(m, e, pad) && hero.vx * hero.vx + hero.vy * hero.vy <= 4;
+  return padShown(m, e, pad);
 }
 
 /** Passar correndo por cima não gasta: precisa de um instante no lugar. */

@@ -80,6 +80,7 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
       progress: 0,
       lastHit: -10000,
       lastHitBy: NEUTRAL,
+      strain: 0,
       readyAt: 0,
       exposedUntil: 0,
       spoilBy: NEUTRAL,

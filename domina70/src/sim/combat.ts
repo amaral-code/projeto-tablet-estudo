@@ -297,11 +297,21 @@ export function siege(m: Match): number {
   return 1 + Math.min(1, Math.max(0, k)) * (c.siegeMax - 1);
 }
 
+/** O que passa deste golpe: a casa solta uma parte da vida por segundo, e o que vier acima disso não machuca. */
+function endure(m: Match, site: Site, damage: number): number {
+  const c = m.cfg.throne;
+  site.strain = Math.max(0, site.strain - (site.maxHp * (m.tick - site.lastHit)) / ticks(c.holdSec));
+  const pass = Math.min(damage, Math.max(0, site.maxHp * c.burst - site.strain));
+  site.strain += pass;
+  return pass;
+}
+
 export function damageSite(m: Match, site: Site, by: number, damage: number, hero = false): void {
   if (!attackable(site, by)) return;
   // A força do cerco vale para casa e torre. Posto é de madeira: apanha igual a partida inteira.
   if (site.level === 2) damage *= siege(m);
   else if (m.tick < site.exposedUntil) damage *= m.cfg.post.exposedFactor;
+  if (site.throne) damage = endure(m, site, damage);
   site.hp -= damage;
   site.lastHit = m.tick;
   site.lastHitBy = by;

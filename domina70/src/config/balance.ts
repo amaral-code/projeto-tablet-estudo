@@ -218,6 +218,12 @@ export const BALANCE = {
     landToWinner: 0.5,
     /** Parte do cofre que cai a cada pancada na casa. */
     lootPerHit: 0.02,
+    /**
+     * Por maior que seja o bando, a casa cheia aguenta uns `holdSec` segundos: é o tempo de ver o aviso e voltar.
+     * `burst`: a parte da vida que ainda pode sair de uma vez só.
+     */
+    holdSec: 9,
+    burst: 0.12,
   },
   /**
    * Muralha em volta da casa, em células a partir dela. A porta fica sempre aberta, no lado de baixo:
@@ -407,7 +413,9 @@ export const BALANCE = {
   /** Onda de cor do fim. A fatia final fica entre `floor` e 100%, conforme o que já era do vencedor. */
   wave: { sec: 4, floor: 0.8 },
   pad: {
-    radius: 1,
+    radius: 1.15,
+    /** Só gasta quem está parado, ou quase: passar por cima andando não paga nada. Em células por segundo. */
+    slow: 2,
     /** Distância do centro da construção até o terreno de melhoria ou de recrutar. */
     offset: 1.95,
     armSec: 0.12,

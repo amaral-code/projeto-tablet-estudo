@@ -88,6 +88,7 @@ describe('como a casa caiu', () => {
     h.x = house.x + 20;
     h.y = house.y;
     m.events.length = 0;
+    house.hp = 1;
     damageSite(m, house, 2, 1e9);
     expect(m.events.some((e) => e.type === 'eliminated' && e.empire === 0 && e.by === 2)).toBe(true);
     expect(howFell(m, 0, 2, m.events)).toEqual({ band: 3, storm: null, boss: null, down: false, away: 20 });
@@ -96,6 +97,7 @@ describe('como a casa caiu', () => {
     const m = newMatch(3);
     heroOf(m, 0).alive = false;
     m.events.length = 0;
+    m.sites[m.empires[0].throneSite].hp = 1;
     damageSite(m, m.sites[m.empires[0].throneSite], 2, 1e9);
     expect(howFell(m, 0, 2, m.events).down).toBe(true);
   });

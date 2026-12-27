@@ -15,7 +15,11 @@ const STORM_NEAR = 40;
 const EDGE = { side: 46, top: 150, bottom: 118 };
 const EDGE_LOW = { side: 74, top: 92, bottom: 74 };
 
-type PinId = 'storm' | 'boss' | 'rare';
+/** Quanto tempo a placa da casa fica depois do último golpe, em segundos, e a partir de quantos passos ela faz falta. */
+const HOME_HOLD = 4;
+const HOME_FAR = 6;
+
+type PinId = 'storm' | 'boss' | 'rare' | 'home';
 interface Pin {
   box: HTMLElement;
   icon: HTMLElement;
@@ -49,7 +53,7 @@ export class Pins {
       this.root.append(box);
       return { box, icon, arrow, text, last: '', drawn: '', half: 0 };
     };
-    this.pins = { rare: make('rare'), storm: make('storm'), boss: make('boss') };
+    this.pins = { rare: make('rare'), storm: make('storm'), boss: make('boss'), home: make('home') };
   }
 
   update(m: Match, hero: Unit, to: ToScreen, wide: number, high: number, low: number): void {
@@ -67,6 +71,12 @@ export class Pins {
       else this.place('storm', `d-${d.kind}`, x, y, wait > 0 ? wait : null, hero, to, wide, high);
     } else this.hide('storm');
 
+    // A casa apanhando longe do herói: para que lado correr e quanto ela ainda aguenta.
+    const house = m.sites[m.empires[hero.owner].throneSite];
+    const struck = house.owner === hero.owner && house.lastHit > 0 && m.tick - house.lastHit < HOME_HOLD * TICK_RATE;
+    if (struck && steps(house.x, house.y, hero) > HOME_FAR) this.place('home', 'house', house.x, house.y, null, hero, to, wide, high, `${Math.max(1, Math.ceil((house.hp / house.maxHp) * 100))}%`);
+    else this.hide('home');
+
     const b = m.boss;
     if (b) {
       const u = bossUnit(m);
@@ -81,10 +91,10 @@ export class Pins {
     else this.hide('rare');
   }
 
-  private place(id: PinId, icon: IconId, x: number, y: number, wait: number | null, hero: Unit, to: ToScreen, wide: number, high: number): void {
+  private place(id: PinId, icon: IconId, x: number, y: number, wait: number | null, hero: Unit, to: ToScreen, wide: number, high: number, life = ''): void {
     const p = this.pins[id];
     const far = steps(x, y, hero);
-    const say = `${wait === null ? '' : `${wait}s`}|${far}`;
+    const say = `${wait === null ? '' : `${wait}s`}|${far}|${life}`;
     if (p.drawn !== icon) {
       p.drawn = icon;
       p.icon.innerHTML = iconSvg(icon);
@@ -92,8 +102,8 @@ export class Pins {
     if (p.last !== say) {
       const longer = p.last.length !== say.length;
       p.last = say;
-      p.text.textContent = [wait === null ? '' : `${wait} s`, far < 1 ? '' : far === 1 ? t('pinStep') : t('pinSteps', { n: far })].filter(Boolean).join(' · ');
-      p.box.classList.toggle('soon', wait !== null);
+      p.text.textContent = [life, wait === null ? '' : `${wait} s`, far < 1 ? '' : far === 1 ? t('pinStep') : t('pinSteps', { n: far })].filter(Boolean).join(' · ');
+      p.box.classList.toggle('soon', wait !== null || life !== '');
       // Medir obriga o navegador a refazer a página: só quando o texto muda de tamanho.
       if (longer) p.half = 0;
     }

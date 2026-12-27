@@ -83,6 +83,23 @@ Pedido de quem é dono do jogo: chegar a 9 ou 10 na loja, com vários agentes, c
 
 O Phaser alisa o tempo entre quadros com a média dos dez últimos. Quando os quadros ficavam longos, a partida andava devagar. Agora vale o tempo de verdade (`smoothStep: false`), e um quadro recupera até 0,2 segundo (`DRAWING.catchUpSec`).
 
+### Tempo de reagir quando a casa é atacada
+
+- O crítico perdeu tudo estando em primeiro, sem ver o motivo. Medido (`tools/cerco.ts`): metade das casas caía em **8 segundos na normal e 4 na Rápida**.
+- A casa solta no máximo uma parte da vida por segundo (`throne.holdSec`, `burst`), por maior que seja o bando. Igual para pessoa e rival. Metade agora aguenta pelo menos 11 e 7 segundos, e nenhuma da normal caiu antes de 8.
+- **Placa vermelha** com o lado, os passos e a vida que resta, quando ela apanha longe do herói.
+- Na Rápida a vida da casa voltou ao valor de antes e o cerco final ficou mais forte, para a duração não crescer. Mesmas sementes, antes e depois: Rápida (120 partidas) 4:49 → 4:55, relógio 2% → 5%; normal (32) 11:00 → 11:49, relógio 3% → 3%.
+
+### Só gasta quem está parado
+
+- Passar andando por cima de um terreno não paga mais nada, dentro e fora da base (`pad.slow`). O círculo aceita os pés um pouco mais longe do centro: 1,15 célula.
+
+### Meta curta e volta da pausa
+
+- Embaixo da porcentagem aparece quem está logo à frente: "4º · passe Nino: 9%". Os 80% ficam longe por muito tempo.
+- Continuar conta 3, 2, 1. Tocar na tela começa na hora. A pausa diz lugar, parte do mapa e tempo que falta.
+- Quem perde sem a casa cair lê uma frase com o que mais faltou: postos, bando ou derrubar uma casa.
+
 ### Peso na luta e na conquista
 
 - Tudo em `src/config/feel.ts` e só no desenho: nenhuma regra, dano ou alcance depende disso, e nada balança a câmera.

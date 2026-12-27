@@ -426,3 +426,24 @@ test('aparelho lento não vira câmera lenta: o relógio da partida acompanha o 
   expect(rate).toBeGreaterThan(0.8);
   expect(rate).toBeLessThan(1.15);
 });
+
+test('casa atacada longe do herói: placa com lado, vida e passos; e a meta curta é passar quem está à frente', async ({ page }) => {
+  await enter(page);
+  await page.evaluate(() => {
+    const { app, stage } = (window as any).domina;
+    const m = app.current.match;
+    app.current.bots.length = 0;
+    const h = m.units.find((u: any) => u.kind === 'hero' && u.owner === 0);
+    const s = m.sites[m.empires[0].throneSite];
+    const far = m.sites.find((o: any) => !o.throne && o.owner === -1 && Math.abs(o.x - s.x) + Math.abs(o.y - s.y) > 16);
+    Object.assign(h, { x: far.x + 2, y: far.y + 2 });
+    m.empires[2].cells = m.empires[0].cells + 300;
+    m.tick += 90 * 30;
+    s.hp = s.maxHp * 0.6;
+    setInterval(() => { s.lastHit = m.tick; }, 100);
+    void stage;
+  });
+  await expect(page.locator('.sign.home.on b')).toHaveText(/%.*passos/);
+  await expect(page.locator('.goal-text')).toHaveText(/\dº · passe .+: \d+%/);
+  if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}/casa.png` });
+});

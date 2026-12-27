@@ -20,7 +20,7 @@ function quick(): Balance {
   c.match.siegeStart = 0.8;
   c.match.siegeFromSec = 170;
   c.match.siegeFullSec = 330;
-  c.match.siegeMax = 4;
+  c.match.siegeMax = 5;
   c.match.pay = 0.5;
   c.map.cellsPerEmpire = 620;
   c.start = { wood: 12, stone: 0, food: 10, coin: 0 };
@@ -33,7 +33,8 @@ function quick(): Balance {
   c.post.incomeEverySec = 8;
   c.post.hp = 520;
   c.tower.costStone = 8;
-  c.throne.hp = [960, 1380, 1870, 2460, 3180];
+  c.throne.hp = [800, 1150, 1560, 2050, 2650];
+  c.throne.holdSec = 7;
   c.throne.costCoin = [15, 35, 70, 120];
   c.throne.coinEverySec = 5;
   c.works.elite.coin = [25, 50, 85, 130, 180];

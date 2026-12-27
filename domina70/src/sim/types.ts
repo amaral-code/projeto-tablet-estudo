@@ -94,6 +94,8 @@ export interface Site {
   progress: number;
   lastHit: number;
   lastHitBy: number;
+  /** Quanto apanhou há pouco: a casa só deixa passar uma parte por segundo. */
+  strain: number;
   readyAt: number;
   /** Torre recém-derrubada: apanha mais até este passo. */
   exposedUntil: number;

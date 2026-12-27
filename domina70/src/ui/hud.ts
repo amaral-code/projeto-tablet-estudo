@@ -54,6 +54,9 @@ const HURT = 0.35;
 /** Placar da partida: porcentagem grande, corrida até a meta, recursos, tempo, minimapa, dica e avisos. */
 export class Hud {
   readonly root = el('div', 'hud');
+  /** Apelido de cada império nesta partida. */
+  names: readonly string[] = [];
+  private aim = -1;
   readonly pauseButton = el('button', 'pause', '<i></i><i></i>');
   private readonly race = el('div', 'race');
   private readonly bars: HTMLElement[] = [];
@@ -269,10 +272,16 @@ export class Hud {
     // A meta no começo, quando todos estão iguais. Depois o lugar na disputa: ele muda muito mais que a porcentagem, e é o que
     // conta se a pessoa está subindo. A meta continua na coroa da barra.
     const place = m.empires.filter((o) => o.id !== me && o.alive && o.cells > e.cells).length + 1;
-    const rank = m.tick < GOAL_SEC * TICK_RATE ? t('ofGoal', { goal: Math.round(m.cfg.match.winShare * 100) }) : placeText(place);
-    if (this.last.rank !== rank) {
-      this.last.rank = rank;
-      this.goal.textContent = rank;
+    // Quem está logo à frente é a meta curta: os 80% ficam longe por muito tempo.
+    let next = -1;
+    for (const o of m.empires) if (o.id !== me && o.alive && o.cells > e.cells && (next < 0 || o.cells < m.empires[next].cells)) next = o.id;
+    const early = m.tick < GOAL_SEC * TICK_RATE;
+    const ahead = next < 0 ? 0 : Math.floor((m.empires[next].cells / m.map.conquerable) * 100);
+    const aim = early ? -2 : place * 10000 + (next + 1) * 1000 + ahead;
+    if (this.aim !== aim) {
+      this.aim = aim;
+      const rank = placeText(place);
+      this.goal.textContent = early ? t('ofGoal', { goal: Math.round(m.cfg.match.winShare * 100) }) : next < 0 ? rank : t('passNext', { place: rank.split(' ')[0], name: this.names[next] ?? '', pct: ahead });
     }
     const kit = `${e.power}:${e.powers.join()}`;
     if (this.last.kit !== kit) {

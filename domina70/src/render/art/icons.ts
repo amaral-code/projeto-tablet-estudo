@@ -12,7 +12,7 @@ import { STORM_ICONS, type StormIconId } from './stormIcons';
 export type IconId =
   | 'wood' | 'stone' | 'food' | 'coin' | 'soldier' | 'wolf' | 'hammer' | 'heart' | 'crown' | 'tower' | 'skull' | 'clock'
   | 'axe' | 'sword' | 'bow' | 'house' | 'wall' | 'door' | 'goal'
-  | 'mail' | 'gear' | 'person'
+  | 'mail' | 'gear' | 'person' | 'share'
   | 'dash' | 'saddle' | 'bed' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve' | 'elite'
   | PowerIconId
   | RelicIconId
@@ -210,6 +210,10 @@ export const ICONS: Record<IconId, Part[]> = {
     ['#FFF6E4', 'M12 2.4a9.6 9.6 0 1 0 .01 0Z'],
     ['#E8362F', 'M12 5.6a6.4 6.4 0 1 0 .01 0Z', 1.2],
     ['#FFF6E4', 'M12 9a3 3 0 1 0 .01 0Z', 1],
+  ],
+  share: [
+    ['#FFF6E4', 'M3.4 11.4 20.6 11.4 20.6 22.4 3.4 22.4Z'],
+    ['#2F5BEA', 'M12 1.2 18.8 8.4 14.6 8.4 14.6 16.4 9.4 16.4 9.4 8.4 5.2 8.4Z', 1.7],
   ],
   // Poderes dos heróis.
 };

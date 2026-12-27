@@ -26,6 +26,10 @@ export class Wardrobe {
     }
   }
 
+  /** Já terminou uma partida: antes disso não se fala de coleção. */
+  get played(): boolean {
+    return this.save.matches > 0;
+  }
   get gold(): number {
     return this.save.gold;
   }
@@ -60,6 +64,22 @@ export class Wardrobe {
     this.save.hero = hero;
     this.save.outfit = outfit;
     return true;
+  }
+
+  // ---------------------------------------------------------- coleção e o próximo dela
+
+  /** Quantos personagens a pessoa já tem, contando os secretos. */
+  get heroes(): number {
+    return HERO_IDS.filter((id) => this.has(id)).length;
+  }
+  /** O próximo personagem: o mais caro que o ouro já paga; sem ouro para nenhum, o mais barato. */
+  get nextHero(): HeroId | null {
+    const left = HERO_IDS.filter((id) => !this.has(id) && !isSecret(id)).sort((a, b) => HEROES[a].price - HEROES[b].price);
+    return left.filter((id) => HEROES[id].price <= this.gold).pop() ?? left[0] ?? null;
+  }
+  /** A próxima roupa de um personagem, na ordem em que a loja mostra. Zero quando ele já tem todas. */
+  nextLook(hero: HeroId): number {
+    return Math.max(0, Array.from({ length: OUTFITS }, (_, i) => i).findIndex((i) => !this.has(hero, i)));
   }
 
   // ---------------------------------------------------------- pacote de heróis e passe

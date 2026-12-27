@@ -115,14 +115,23 @@ function face(c: C, id: HeroId, skin: string, mood: Mood): void {
     poly(c, [[-0.02, -0.94], [0.13, -0.94], [0.11, -0.915], [0, -0.915]], '#FFFFFF', 0, 0);
   } else {
     c.moveTo(0, -0.92);
-    c.quadraticCurveTo(0.06, mood === 'bravo' ? -0.945 : -0.905, 0.13, -0.925);
+    c.quadraticCurveTo(0.06, mood === 'bravo' ? -0.945 : mood === 'triste' ? -0.985 : -0.905, 0.13, -0.925);
     c.stroke();
   }
+  if (mood === 'triste') return droop(c, skin);
   if (mood === 'bravo') {
     line(c, [[-0.22, -1.29], [-0.03, -1.235]], INK, 0.052);
     line(c, [[0.32, -1.29], [0.13, -1.235]], INK, 0.052);
   } else {
     strands(c, [[-0.19, -1.275, -0.11, -1.31, -0.04, -1.275], [0.13, -1.275, 0.2, -1.31, 0.27, -1.275]], tone(skin, -0.5), 0.03);
+  }
+}
+/** Olhar baixo: pálpebra pela metade e sobrancelha caída para fora. Chateado, sem choro. */
+function droop(c: C, skin: string): void {
+  for (const [x, out] of [[-0.11, -1], [0.2, 1]] as const) {
+    within(c, `M${x - 0.12} -1.3L${x + 0.12} -1.3 ${x + 0.12} -1.135 ${x - 0.12} -1.135Z`, () => oval(c, x, -1.13, 0.094, 0.13, tone(skin, -0.08), 0));
+    line(c, [[x - 0.085, -1.137], [x + 0.085, -1.137]], INK, 0.036);
+    line(c, [[x - out * 0.07, -1.325], [x + out * 0.1, -1.225]], tone(skin, -0.6), 0.042);
   }
 }
 /** Bota de cano dobrado, sola clara e bico com brilho. */
@@ -202,7 +211,7 @@ export function hero(c: C, look: EmpireLook, id: HeroId, outfit: number, pose: P
 export type HeroPart = 'back' | 'legs' | 'body' | 'left' | 'upper' | 'fore' | 'pads' | 'head' | 'lids';
 /** Cotovelo do braço que acena. */
 export const WAVE_ELBOW = [0.6, -0.76] as const;
-export function heroPart(c: C, look: EmpireLook, id: HeroId, outfit: number, part: HeroPart): void {
+export function heroPart(c: C, look: EmpireLook, id: HeroId, outfit: number, part: HeroPart, mood?: Mood): void {
   const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
   const [ex, ey] = WAVE_ELBOW;
   if (part === 'back') back(c, look, id, outfit, o);
@@ -218,7 +227,7 @@ export function heroPart(c: C, look: EmpireLook, id: HeroId, outfit: number, par
     palm(c, o.skin);
     c.restore();
   } else if (part === 'pads') shoulders(c, id, outfit, o);
-  else if (part === 'head') head(c, look, id, outfit, o);
+  else if (part === 'head') head(c, look, id, outfit, o, mood);
   else if (id !== 'robo' && id !== 'alquimista') {
     // Pálpebras para a piscada; o tapa-olho do pirata fica onde está. Tela e óculos não piscam.
     for (const x of id === 'pirata' ? [-0.11] : [-0.11, 0.2]) {

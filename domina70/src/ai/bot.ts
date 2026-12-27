@@ -89,10 +89,9 @@ const WILD_STEP = 0.24;
 const GIANT_BAND = 7;
 /** Longe demais para contar como chegar mais perto. */
 const FAR = 1e6;
-/** Quanto fica longe da pessoa enquanto não procura briga com ela, em células. */
-const SPARE_NEAR = 9;
-/** O mesmo para as construções dela: a tropa bate sozinha no que estiver a 5 células do herói. */
-const SPARE_SITE = 7;
+/** A tropa bate sozinha em quem está a umas 5 células do herói: para poupar a pessoa, fica a tantas do que é dela. */
+const SPARE_SITE = 8;
+const TOUCHING = 5.5;
 /** Objetivos em que ficar no lugar é o certo: ninguém desiste deles por falta de avanço. */
 const STEADY: ReadonlySet<GoalKind> = new Set(['idle', 'home', 'defend', 'flee']);
 
@@ -339,15 +338,27 @@ export class Bot {
   private keepAway(m: Match, e: Match['empires'][number], hero: Unit): void {
     for (const o of m.empires) {
       if (o.bot || !this.spares(m, o.id)) continue;
-      if (this.goal.kind === 'home') continue;
-      const u = heroOf(m, o.id);
-      const close = (p: { x: number; y: number }, r: number) => (p.x - hero.x) * (p.x - hero.x) + (p.y - hero.y) * (p.y - hero.y) < r * r;
-      if (!(u.alive && close(u, SPARE_NEAR)) && !m.sites.some((s) => s.owner === o.id && s.level > 0 && close(s, SPARE_SITE))) continue;
+      if (this.goal.kind === 'home' || !this.besides(m, o.id, hero.x, hero.y)) continue;
       this.putOff(m, this.goal.kind, this.goal.id, 8);
-      this.aimAt(m, { kind: 'home', id: e.throneSite, value: 12 });
+      const home = m.sites[e.throneSite];
+      // A casa fica do outro lado dela? Então espera ali mesmo, a não ser que a tropa já alcance o que é dela.
+      const wait = !this.besides(m, o.id, hero.x, hero.y, TOUCHING) && this.crosses(m, o.id, hero, home.x, home.y);
+      this.aimAt(m, wait ? IDLE : { kind: 'home', id: e.throneSite, value: 12 });
       this.thinkAt = m.tick + TICK_RATE;
       this.repathAt = 0;
     }
+  }
+
+  /** Este lugar fica perto do herói ou de uma construção da pessoa poupada? */
+  private besides(m: Match, owner: number, x: number, y: number, reach = SPARE_SITE): boolean {
+    const u = heroOf(m, owner);
+    if (u.alive && (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) < (reach + 1) * (reach + 1)) return true;
+    return m.sites.some((s) => s.owner === owner && s.level > 0 && (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < reach * reach);
+  }
+  /** O caminho reto daqui até lá passa rente a ela? Quem passa rente acaba batendo sem querer. */
+  private crosses(m: Match, owner: number, hero: Unit, x: number, y: number): boolean {
+    for (let k = 1; k <= 4; k++) if (this.besides(m, owner, hero.x + ((x - hero.x) * k) / 4, hero.y + ((y - hero.y) * k) / 4)) return true;
+    return false;
   }
 
   /** Este poder vale a pena agora? Cada tipo tem o seu momento. */
@@ -692,9 +703,7 @@ export class Bot {
       const o = m.owner[Math.floor(y) * m.map.w + Math.floor(x)];
       if (o !== this.empire && o !== NEUTRAL && this.spares(m, o)) return PERIL;
       for (const e of m.empires) {
-        if (e.bot || !this.spares(m, e.id)) continue;
-        const u = heroOf(m, e.id);
-        if ((u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) < SPARE_NEAR * SPARE_NEAR) return PERIL;
+        if (!e.bot && this.spares(m, e.id) && this.crosses(m, e.id, heroOf(m, this.empire), x, y)) return PERIL;
       }
     }
     const boss = bossUnit(m);

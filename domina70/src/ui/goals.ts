@@ -1,13 +1,20 @@
 import './goals.css';
 import { HERO_IDS } from '../config/heroes';
-import { nearest } from '../game/goals';
+import { nearest, type Near } from '../game/goals';
 import type { Wardrobe } from '../game/wardrobe';
 import { t } from '../i18n';
-import { nearText } from '../i18n/goals';
+import { prizeName, prizeText } from '../i18n/goals';
 import { iconSvg } from '../render/art/icons';
 import type { SaveData } from '../services/storage';
 import { el } from './hud';
 import { missionText } from './missions';
+
+/** A linha da tela de início. `what` é o texto da missão, que mora com a lista delas. */
+export function nearText(near: Near, what: string): string {
+  if (near.kind === 'secret') return t('goalSecret');
+  if (near.kind === 'mission') return t('goalMission', { what, n: near.row.now, goal: near.row.goal });
+  return near.kind === 'match' ? t('goalMatch', { who: prizeName(near.prize) }) : prizeText(near.prize);
+}
 
 /** A linha da tela de início com o que está mais perto de ganhar. Vazia quando nada está perto. */
 export function nearLine(save: SaveData, w: Wardrobe): string {

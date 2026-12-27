@@ -8,6 +8,8 @@ import { Stage } from './scene';
 export interface Engine {
   stage: Stage;
   /** `auto` mede e ajusta; qualquer outra fica como está. */
+  /** Qualidade em uso agora: no automático ela desce sozinha. */
+  readonly level: QualityId;
   setQuality(id: QualityId | 'auto'): void;
   /** Quantos quadros por segundo a tela de agora pede. Zero quando algo cobre o jogo inteiro. */
   cap: () => number;
@@ -78,6 +80,9 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
       if (auto && !was) pace = new Pace(firstGuess(nav.deviceMemory, nav.hardwareConcurrency));
       const next = id === 'auto' ? pace.level : id;
       if (next !== level) use(next);
+    },
+    get level() {
+      return level;
     },
     cap: () => 60,
     idle: () => {},

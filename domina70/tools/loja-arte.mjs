@@ -2,12 +2,14 @@
  * Gera os materiais da Google Play a partir dos desenhos e do jogo de verdade. Uso:
  *   node tools/loja-arte.mjs icones     ícone da loja (as três opções em loja/icone-comparacao.jpg) e ícones do Android
  *   node tools/loja-arte.mjs destaque   imagem de destaque da loja, imagem de link e ícone da aba da versão web
+ *   node tools/loja-arte.mjs capturas   as 8 telas em português e inglês; --cena chefe,onda e --lingua pt-BR fazem só parte
  * Porta: --porta 5214
  */
-import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { chromium } from '@playwright/test';
+import { createServer } from 'vite';
+import { SCENES, stageScene } from './loja-cenas.mjs';
 import { identity, ROOT } from './loja-comum.mjs';
 
 const arg = (n, d) => (process.argv.includes(`--${n}`) ? process.argv[process.argv.indexOf(`--${n}`) + 1] : d);
@@ -24,10 +26,12 @@ const save = (file, data) => {
 };
 const bytes = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 
-const server = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, VITE_LOJA: '1' } });
+process.env.VITE_LOJA = '1';
+// Sem vigiar arquivos: uma gravação no meio recarregaria a página e estragaria a cena.
+const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: PORT, strictPort: true, host: '127.0.0.1', hmr: false, watch: null } });
+await server.listen();
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
-  for (let i = 0; i < 60 && !(await fetch(URL).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 250));
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.error(e.message));
   await page.goto(`${URL}/tools/loja-arte.html`);
@@ -63,7 +67,31 @@ ${back.map(([color, d]) => `    <path android:fillColor="${color}" android:pathD
     save('loja/web/link-1200x630.jpg', await banner(1200, 630, 0.84));
     for (const s of [32, 180]) save(`loja/web/icone-${s}.png`, await page.evaluate((s) => window.arte.legacy(s, false).toDataURL('image/png'), s).then(bytes));
   }
+
+  if (what === 'capturas') {
+    const only = arg('cena', '').split(',').filter(Boolean);
+    for (const lang of arg('lingua', 'pt-BR,en-US').split(',')) {
+      for (const [i, scene] of SCENES.entries()) {
+        if (only.length && !only.includes(scene.id)) continue;
+        const ctx = await browser.newContext({ viewport: { width: 440, height: 713 }, deviceScaleFactor: 2.2, hasTouch: true, isMobile: true, locale: lang });
+        const game = await ctx.newPage();
+        game.on('pageerror', (e) => console.error(scene.id, e.message));
+        if (process.argv.includes('--tempos')) game.on('console', (m) => console.log('       ', m.text()));
+        game.setDefaultTimeout(400_000);
+        await game.goto(`${URL}/?teste`);
+        await game.waitForSelector('.vista.done');
+        const from = Date.now();
+        await game.evaluate(stageScene, scene);
+        const shot = await game.screenshot({ type: 'png' });
+        await ctx.close();
+        const url = `data:image/png;base64,${shot.toString('base64')}`;
+        const poster = await page.evaluate(async ([u, t, k]) => (await window.arte.poster(u, t, k)).toDataURL('image/jpeg', 0.86), [url, scene[lang.slice(0, 2)], scene.ink]);
+        save(`loja/${lang}/${i + 1}-${scene.id}.jpg`, bytes(poster));
+        console.log(`       ${Math.round((Date.now() - from) / 1000)} s`);
+      }
+    }
+  }
 } finally {
   await browser.close();
-  server.kill();
+  await server.close();
 }

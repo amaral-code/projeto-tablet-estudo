@@ -114,6 +114,52 @@ async function check(name, page, lang) {
   ok('roda da sorte: três voltas e nem uma a mais');
 }
 
+/** A tela nova da versão da loja cabe em pé pequeno, deitado e no computador: dá para ler tudo e tocar em Pronto. */
+async function sizes() {
+  for (const [width, height] of [[320, 568], [844, 390], [1280, 720]]) {
+    const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: width < 1000, locale: 'pt-BR' })).newPage();
+    await page.goto(`http://127.0.0.1:${PORT}/?teste`);
+    await page.waitForSelector('.vista.done');
+    await page.locator('.options').tap();
+    await page.locator('.to-privacy').tap();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/tela-${width}x${height}.png` });
+    const box = await page.locator('.privacy').boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= width, `privacidade sai da tela em ${width} x ${height}`);
+    await page.locator('.privacy .cta').tap();
+    assert.equal(await page.locator('.privacy').count(), 0);
+    await page.context().close();
+  }
+  ok('privacidade em 320 x 568, 844 x 390 e 1280 x 720');
+}
+
+/** Depois de aberto, o jogo da loja joga uma partida sem internet e não procura nenhum endereço de fora. */
+async function offline() {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'pt-BR' });
+  const page = await ctx.newPage();
+  const asked = [];
+  page.on('request', (r) => asked.push(r.url()));
+  page.on('pageerror', (e) => errors.push(`sem internet: ${e.message}`));
+  await page.goto(`http://127.0.0.1:${PORT}/?teste`);
+  await page.waitForSelector('.vista.done');
+  await ctx.setOffline(true);
+  const before = asked.length;
+  const tick = await page.evaluate(async () => {
+    const { app } = window.domina;
+    app.save.matches = 9;
+    app.start(3);
+    const m = app.current.match;
+    for (let i = 0; i < 3000 && !m.over; i++) app.current.advance(1 / 30 + 1e-9, (ev) => window.domina.stage.react(ev));
+    await new Promise((r) => setTimeout(r, 1500));
+    return m.tick;
+  });
+  assert.ok(tick > 1000, `a partida parou no passo ${tick}`);
+  const out = asked.filter((u) => !/^(data|blob):/.test(u) && !u.startsWith(`http://127.0.0.1:${PORT}/`));
+  assert.deepEqual(out, [], 'pediu endereço de fora');
+  assert.deepEqual(asked.slice(before).filter((u) => u.startsWith('http')), [], 'pediu arquivo depois de aberto');
+  ok(`${Math.round(tick / 30)} s de partida sem internet, sem pedir nada de fora`);
+  await ctx.close();
+}
+
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   for (const [name, env] of Object.entries(VERSIONS)) {
@@ -128,6 +174,10 @@ try {
         page.on('pageerror', (e) => errors.push(`${step}: ${e.message}`));
         await check(name, page, locale.slice(0, 2));
         await page.context().close();
+      }
+      if (name === 'loja') {
+        await sizes();
+        await offline();
       }
     } finally {
       server.kill();

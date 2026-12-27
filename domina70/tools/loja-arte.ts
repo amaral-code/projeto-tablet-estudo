@@ -334,6 +334,59 @@ export function banner(w: number, h: number, name: string): HTMLCanvasElement {
   return el;
 }
 
-Object.assign(window, { arte: { banner, icon, legacy, phone, compare, BACK } });
+/** Uma captura da loja: a frase no alto, no fundo de um dos impérios, e embaixo a tela de verdade do jogo, inteira. */
+export async function poster(shot: string, phrase: string, tint: number): Promise<HTMLCanvasElement> {
+  const [el, c] = canvas(1080, 1920);
+  const look = EMPIRE_LOOKS[tint];
+  c.fillStyle = look.color;
+  c.fillRect(0, 0, 1080, 1920);
+  c.globalAlpha = 0.28;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) drawSymbol(c, look, x * 160 + (y % 2) * 80 - 20, y * 126 + 40, 66, look.light);
+  c.globalAlpha = 1;
+  const img = new Image();
+  img.src = shot;
+  await img.decode();
+  const [x, y, w] = [56, 316, 968];
+  const h = Math.round((w * img.height) / img.width);
+  c.fillStyle = INK;
+  c.beginPath();
+  c.roundRect(x - 14, y - 14, w + 28, h + 28, 58);
+  c.fill();
+  c.save();
+  c.beginPath();
+  c.roundRect(x, y, w, h, 44);
+  c.clip();
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(img, x, y, w, h);
+  c.restore();
+  // A frase quebra em até duas linhas parecidas e encolhe até caber.
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const words = phrase.split(' ');
+  let size = 124;
+  let lines: string[] = [];
+  for (; size > 60; size -= 4) {
+    c.font = `400 ${size}px Lalezar`;
+    if (c.measureText(phrase).width < 960) {
+      lines = [phrase];
+      break;
+    }
+    if (size > 104) continue;
+    const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
+    const wide = (pair: string[]) => Math.max(...pair.map((t) => c.measureText(t).width));
+    lines = cuts.sort((a, b) => wide(a) - wide(b))[0];
+    if (wide(lines) < 960) break;
+  }
+  c.lineWidth = size * 0.2;
+  c.strokeStyle = INK;
+  c.fillStyle = '#FFFFFF';
+  const gap = size * 1.02;
+  const top = 158 - ((lines.length - 1) * gap) / 2 + size * 0.06;
+  lines.forEach((t, i) => c.strokeText(t, 540, top + i * gap));
+  lines.forEach((t, i) => c.fillText(t, 540, top + i * gap));
+  return el;
+}
+
+Object.assign(window, { arte: { banner, poster, icon, legacy, phone, compare, BACK } });
 await document.fonts.load('72px Lalezar', '0123456789');
 document.title = 'pronto';

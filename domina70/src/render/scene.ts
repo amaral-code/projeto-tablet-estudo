@@ -21,7 +21,8 @@ import { STORE } from '../config/store';
 import { LAND, MOUNTAIN, NEUTRAL, WATER, type Good, type Match, type ResourceKind, type ResourceNode, type SimEvent, type Site, type Unit } from '../sim/types';
 import { heroOf, ownerAt, ticks } from '../sim/units';
 import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
-import { worksNear, type WorkKind } from '../sim/works';
+import { HEROES } from '../config/heroes';
+import { HOME_WORKS, worksNear, type WorkKind } from '../sim/works';
 import { ART, Atlas } from './art/atlas';
 import { nickPlate } from './art/pieces';
 import { Effects, Label, pageKey, Pool, SCALE } from './fx';
@@ -848,6 +849,7 @@ export class Stage extends Phaser.Scene {
         v.owner = u.owner;
         v.frame = !beast ? `${u.kind}${u.owner}` : u.owner === NEUTRAL ? `wild-${u.species}` : `beast${u.owner}-${u.species}`;
       }
+      if (u.kind === 'soldier') v.frame = m.empires[u.owner].elite > 0 ? ELITE[u.owner] : SOLDIER[u.owner];
       const nap = u.kind === 'hero' && asleep(m, u);
       const rows = u.kind === 'hero' && u.raft > 0;
       const frame = nap ? NAP[u.owner] : rows ? ROW[u.owner] : v.frame;
@@ -958,7 +960,13 @@ export class Stage extends Phaser.Scene {
       if (u.kind === 'soldier' && u.owner >= 0 && m.tick < m.empires[u.owner].feastUntil && (this.frameNo + u.id * 5) % 40 === 0 && this.onScreen(x, y)) {
         this.fx.burst('ember', x, y - 0.9, 1, { speed: 0.4, up: 0.8, life: 0.6, from: 1.6, to: 0.2 });
       }
-      if (u.kind === 'hero' && this.onScreen(x, y)) this.glow(m, u, x, y);
+      if (u.kind === 'hero' && this.onScreen(x, y)) {
+        this.glow(m, u, x, y);
+        // Personagem lendário solta uma estrelinha de vez em quando: dá para reconhecer de longe.
+        if (u.alive && (this.frameNo + u.id * 7) % 48 === 0 && HEROES[m.empires[u.owner].hero].rarity === 'lendario') {
+          this.fx.burst('star', x + ((this.frameNo * 7 + u.id) % 9) / 10 - 0.4, y - 1.2, 1, { speed: 0.35, up: 0.7, life: 0.9, from: 0.75, to: 0.1 });
+        }
+      }
       if (frozen && this.frameNo % 12 === 0 && this.onScreen(x, y)) this.fx.burst('flake', x, y - 0.6 * big, 1, { speed: 0.8, up: 0.3, life: 0.6, from: 1, to: 0.2 });
       else if (u.owner === NEUTRAL && (u.giant || u.mood === 'angry')) this.bar(x, y - (boss ? 2.45 : 1.45) * big, boss ? 3 : u.giant ? 1.8 : 0.9, u.hp / u.maxHp, 0xffc21a, true);
       if (weak && this.frameNo % 14 === 0 && this.onScreen(x, y)) {
@@ -1423,7 +1431,7 @@ export class Stage extends Phaser.Scene {
     const doors = new Set<number>();
     for (const w of worksNear(m, this.human, h.x, h.y, WORK_VIEW)) {
       const progress = e.works[w.key] ?? 0;
-      if ((w.kind === 'feast' || w.kind === 'evolve') && !payable(e, w.good, w.cost, progress)) continue;
+      if (HOME_WORKS.has(w.kind) && !payable(e, w.good, w.cost, progress)) continue;
       const left = leftOf(w.cost, progress);
       const can = e[w.good] >= left;
       const d = Math.abs(w.x - h.x) + Math.abs(w.y - h.y);
@@ -1770,6 +1778,14 @@ export class Stage extends Phaser.Scene {
           }
           if (this.onScreen(e.x, e.y)) this.fx.burst('ember', e.x, e.y - 0.6, 20, { speed: 3, up: 2, gravity: 2, life: 0.9, from: 1.8, to: 0.3 });
           break;
+        case 'elite':
+          for (const u of m.units) {
+            if (u.owner !== e.empire || u.kind !== 'soldier' || !u.alive || !this.onScreen(u.x, u.y)) continue;
+            const v = this.units.get(u.id);
+            if (v) v.hop = 0.35 + (u.id % 5) * 0.05;
+            this.fx.burst('spark', u.x, u.y - 0.6, 4, { speed: 2.2, up: 1.8, life: 0.7, from: 1, to: 0.1 });
+          }
+          break;
         case 'evolve': {
           const v = this.units.get(e.unit);
           if (v) {
@@ -2033,7 +2049,7 @@ function bulk(u: Unit): number {
 const BOSS_SEAT: Record<BossId, number> = { colosso: 1.75, geleira: 1.8, brasa: 0.92 };
 const BOSS_LIGHT: Record<BossId, number> = { colosso: 0xffb02e, geleira: 0x8fdcff, brasa: 0xff7a2b };
 const WORK_VIEW = 9;
-const WORK_ICON: Record<WorkKind, string> = { road: 'i-road', bridge: 'i-bridge', ram: 'i-ram', feast: 'i-feast', evolve: 'i-evolve' };
+const WORK_ICON: Record<WorkKind, string> = { road: 'i-road', bridge: 'i-bridge', ram: 'i-ram', feast: 'i-feast', evolve: 'i-evolve', elite: 'i-elite' };
 /** Quanto dura o corpo esticado da arrancada. */
 /** Quantas casas para baixo o seu herói continua desenhado por cima do que estiver na frente. */
 const ABOVE = 2.6;
@@ -2041,6 +2057,8 @@ const ABOVE = 2.6;
 const ROW = Array.from({ length: 6 }, (_, i) => `row${i}`);
 /** Sombra com aro na cor do império, só dos heróis. */
 const RING = Array.from({ length: 6 }, (_, i) => `ring${i}`);
+const SOLDIER = Array.from({ length: 6 }, (_, i) => `soldier${i}`);
+const ELITE = Array.from({ length: 6 }, (_, i) => `elite${i}`);
 const NAP = Array.from({ length: 6 }, (_, i) => `nap${i}`);
 const BED = Array.from({ length: 6 }, (_, i) => `bed${i}`);
 const BED_SIZE = 1.06;

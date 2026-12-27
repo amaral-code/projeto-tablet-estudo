@@ -36,6 +36,7 @@ function quick(): Balance {
   c.throne.hp = [800, 1150, 1560, 2050, 2650];
   c.throne.costCoin = [15, 35, 70, 120];
   c.throne.coinEverySec = 5;
+  c.works.elite.coin = [25, 50, 85, 130, 180];
   c.merchant.firstSec = 50;
   c.merchant.relic.coin = 45;
   c.orbs.firstSec = 8;

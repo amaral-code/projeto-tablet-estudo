@@ -228,12 +228,31 @@ describe('proteções', () => {
   });
 
   it('excesso de pedidos do mesmo lugar e teto de e-mails do dia', async () => {
-    const tight = await startStack({ origins: GAME, limit: 4, env: { MAX_MAILS_DAY: '2' } });
+    const tight = await startStack({ origins: GAME, limit: 4, env: { MAX_MAILS_DAY: '3' } });
     const all = [];
     for (let i = 0; i < 6; i++) all.push((await call('POST /codigo', { mail: someone() }, undefined, {}, tight)).status);
     expect(all).toEqual([204, 204, 502, 502, 429, 429]);
     expect(tight.mails).toHaveLength(2);
     await tight.stop();
+  });
+
+  it('endereços inventados não gastam a parte de quem já tem conta', async () => {
+    const small = await startStack({ origins: GAME, env: { MAX_MAILS_DAY: '6' } });
+    const mail = someone();
+    expect((await call('POST /codigo', { mail }, undefined, {}, small)).status).toBe(204);
+    expect((await call('POST /entrar', { mail, code: small.mails[0].code }, undefined, {}, small)).status).toBe(200);
+    const all = [];
+    for (let i = 0; i < 6; i++) all.push((await call('POST /codigo', { mail: someone() }, undefined, {}, small)).status);
+    expect(all).toEqual([204, 204, 204, 502, 502, 502]);
+    await small.db.prepare('UPDATE codes SET last = 0').run();
+    expect((await call('POST /codigo', { mail }, undefined, {}, small)).status).toBe(204);
+    await small.stop();
+  });
+
+  it('em produção, sem os freios ligados ninguém entra', async () => {
+    const open = await startStack({ origins: GAME, env: { FREIO: '1' }, noLimits: true });
+    expect((await call('POST /codigo', { mail: someone() }, undefined, {}, open)).status).toBe(503);
+    await open.stop();
   });
 
   it('pedir código tem freio próprio, e não trava quem já está digitando o seu', async () => {

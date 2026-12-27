@@ -127,7 +127,7 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
       },
     },
   ];
-  for (const id of ['wood', 'stone', 'food', 'coin', 'soldier', 'wolf', 'heart', 'tower', 'skull', 'hammer', 'axe', 'house', 'wall', 'door', 'road', 'bridge', 'ram', 'feast', 'evolve', 'ad'] satisfies IconId[]) {
+  for (const id of ['wood', 'stone', 'food', 'coin', 'soldier', 'wolf', 'heart', 'tower', 'skull', 'hammer', 'axe', 'house', 'wall', 'door', 'road', 'bridge', 'ram', 'feast', 'evolve', 'elite', 'ad'] satisfies IconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
   for (const id of Object.keys(POWER_ICONS).filter((k) => k.startsWith('p-')) as PowerIconId[]) {
@@ -184,6 +184,7 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[]): 
       { name: `bed${i}`, box: [-0.98, -1.2, 0.98, 0.98], paint: (c) => bed(c, look) },
       { name: `ring${i}`, box: [-0.66, -0.36, 0.66, 0.36], paint: (c) => P.heroRing(c, look) },
       { name: `soldier${i}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look) },
+      { name: `elite${i}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look, true) },
       { name: `post${i}`, box: [-1, -1.75, 1.4, 0.45], paint: (c) => P.post(c, look) },
       { name: `tower${i}`, box: [-1.05, -2.7, 1.1, 0.5], paint: (c) => P.tower(c, look) },
       { name: `house${i}-1`, box: [-1.05, -1.75, 1.6, 0.5], paint: (c) => P.house(c, look, 1) },

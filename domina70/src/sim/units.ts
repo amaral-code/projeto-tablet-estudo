@@ -43,6 +43,7 @@ export function fighterOf(m: Match, u: { kind: UnitKind; species: SpeciesId; gia
 
 export function spawnUnit(m: Match, kind: UnitKind, owner: number, x: number, y: number, species: SpeciesId = 'lobo', giant = false): Unit {
   const c = kind === 'hero' ? m.cfg.hero : fighterOf(m, { kind, species, giant });
+  const hp = kind === 'soldier' && owner >= 0 ? c.hp * (1 + (m.empires[owner]?.elite ?? 0) * m.cfg.works.elite.hp) : c.hp;
   const u: Unit = {
     id: m.nextUnitId++,
     kind,
@@ -54,8 +55,8 @@ export function spawnUnit(m: Match, kind: UnitKind, owner: number, x: number, y:
     vx: 0,
     vy: 0,
     face: 1,
-    hp: c.hp,
-    maxHp: c.hp,
+    hp,
+    maxHp: hp,
     radius: c.radius,
     alive: true,
     reviveAt: 0,

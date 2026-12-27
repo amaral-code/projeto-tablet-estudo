@@ -143,6 +143,8 @@ export const pt = {
   workRam: '<b>Aríete</b>: bate sozinho na muralha até abrir um buraco',
   workFeast: '<b>Banquete</b>: o bando bate 30% mais forte por 20 segundos',
   workEvolve: '<b>Evoluir</b>: o seu animal mais forte ganha mais vida e força',
+  workElite: '<b>Treinar a tropa</b>: soldados batem mais forte e aguentam mais, até o fim',
+  eliteOn: 'Tropa nível {n}! Bate mais forte e aguenta mais',
   feastOn: 'Banquete! O bando está mais forte por {sec} s',
   evolved: '{name} evoluiu!',
   noTarget: 'Nenhum alvo por perto: o poder continua guardado',

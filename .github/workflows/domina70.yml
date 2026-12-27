@@ -42,6 +42,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build:teste
       - run: npm run test:e2e
+      - run: npm run test:pronto
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

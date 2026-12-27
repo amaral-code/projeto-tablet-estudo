@@ -6,7 +6,7 @@ import { basePads, payable, raiseHouse, raiseWall, type BasePad } from './base';
 import { sell, shopPads, type ShopPad } from './merchant';
 import { soldierCost } from './mods';
 import { grant } from './relics';
-import { finishWork, worksNear, type Work } from './works';
+import { finishWork, HOME_WORKS, worksNear, type Work } from './works';
 import { claimAround, recountPosts } from './territory';
 import { heroOf, padOf, spawnUnit, ticks } from './units';
 import { NEUTRAL, WARES, type Empire, type Good, type Match, type Site, type Unit } from './types';
@@ -197,7 +197,7 @@ function stepWorks(m: Match, e: Empire, hero: Unit): boolean {
   let best: Work | null = null;
   let bestD = 0.8 * m.cfg.pad.radius * m.cfg.pad.radius;
   for (const w of worksNear(m, e.id, hero.x, hero.y, 1.2)) {
-    if ((w.kind === 'feast' || w.kind === 'evolve') && !payable(e, w.good, w.cost, e.works[w.key] ?? 0)) continue;
+    if (HOME_WORKS.has(w.kind) && !payable(e, w.good, w.cost, e.works[w.key] ?? 0)) continue;
     const d = (hero.x - w.x) * (hero.x - w.x) + (hero.y - w.y) * (hero.y - w.y);
     if (d <= bestD) {
       bestD = d;
@@ -212,7 +212,7 @@ function stepWorks(m: Match, e: Empire, hero: Unit): boolean {
   else if (p > 0) e.works[w.key] = p;
   return true;
 }
-const KINDS = ['road', 'bridge', 'ram', 'feast', 'evolve'];
+const KINDS = ['road', 'bridge', 'ram', 'feast', 'evolve', 'elite'];
 
 function build(m: Match, e: Empire, site: Site, kind: 'post' | 'tower' | 'corner'): void {
   if (site.payer !== e.id) {

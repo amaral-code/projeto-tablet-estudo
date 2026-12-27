@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
+    "test:pronto": "playwright test --config playwright.pronto.config.ts --trace off",
     "apk": "VITE_CONTA_PREVIA=1 vite build && cap sync android && cd android && ./gradlew assembleRelease",
     "loja": "node tools/loja.mjs",
     "loja:chave": "node tools/loja-chave.mjs",

@@ -17,5 +17,6 @@ export function startStack(o?: {
   origins?: string;
   panel?: Record<string, string>;
   collector?: Record<string, string>;
+  noLimits?: boolean;
 }): Promise<Stack>;
 export function migrate(db: D1Database): Promise<void>;

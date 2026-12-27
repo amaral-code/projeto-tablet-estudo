@@ -5,6 +5,8 @@
 .gain b { color: #fff; }
 .gain span { color: var(--gold); font-size: 46px; }
 .hud:is(.finale, .still) .gain { visibility: hidden; }
+/* O rival fala enquanto a casa cai ("Minha casa!"). A festa vem depois, no mesmo lugar: o balão sai da frente. */
+.hud:has(.gain.on) .talk .say.on { opacity: 0; transition: opacity .12s; }
 /* O número do placar recebe o que chegou: cresce e fica dourado por um instante. */
 .pct.took { animation: took .5s ease-out; }
 @keyframes took { 25% { transform: scale(1.22); color: var(--gold); } }

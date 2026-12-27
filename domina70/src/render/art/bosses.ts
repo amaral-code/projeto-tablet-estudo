@@ -1,6 +1,6 @@
 import type { EmpireLook } from '../../config/empires';
 import type { BossId } from '../../config/species';
-import { curve, gleam, line, oval, poly, tone, type C } from './brush';
+import { curve, gleam, line, oval, poly, rod, tone, type C, type Pt } from './brush';
 import { INK } from './icons';
 import { dots, strands, tufts, within } from './textures';
 
@@ -8,92 +8,191 @@ import { dots, strands, tufts, within } from './textures';
  * Os chefes secretos, de lado e olhando para a direita, como os animais. O Colosso e o Titã são o mesmo corpo de blocos:
  * um é pedra com musgo, o outro é gelo com cristais. O Rei Dragão sai do dragão de `beasts.ts`, com coroa e manto.
  */
-export const BOSS_BOX: [number, number, number, number] = [-1.75, -2.55, 1.75, 0.14];
+export const BOSS_BOX: [number, number, number, number] = [-1.75, -2.8, 1.75, 0.14];
 
 interface Block {
   base: string;
   dark: string;
   light: string;
+  shine: string;
   glow: string;
-  /** O que cresce em cima: musgo ou cristal. */
-  top: string;
+  /** O miolo do brilho, quase branco. */
+  core: string;
 }
-const STONE: Block = { base: '#9A93AC', dark: '#6A6382', light: '#C9C2D8', glow: '#FFB02E', top: '#5DB64F' };
-const ICE: Block = { base: '#8CCBF0', dark: '#4F8FC8', light: '#D9F4FF', glow: '#5B4BFF', top: '#E9FAFF' };
+const STONE: Block = { base: '#8E93A6', dark: '#5C5B76', light: '#C3C9D6', shine: '#E9EDF3', glow: '#FFA41C', core: '#FFF3B0' };
+const ICE: Block = { base: '#6FBCEB', dark: '#3B7FBE', light: '#B5E6FB', shine: '#F2FCFF', glow: '#7A5CFF', core: '#F0E9FF' };
+const MOSS = '#5FBF4A';
+const MOSS_DARK = '#2F8A43';
+
+/** Um bloco: a forma de fora e as faces de luz e de sombra, sempre com a luz vindo de cima e da esquerda. */
+function block(c: C, d: string, color: string, faces: readonly (readonly [string, readonly Pt[]])[], w = 0.085): void {
+  curve(c, d, color, 0);
+  within(c, d, () => {
+    for (const [fill, pts] of faces) poly(c, pts, fill, 0, 0);
+  });
+  curve(c, d, null, w);
+}
+
+/** Juntas acesas: a força que segura um bloco no outro. */
+function joint(c: C, x: number, y: number, r: number, glow: string, core: string): void {
+  oval(c, x, y, r, r, INK, 0);
+  oval(c, x, y, r * 0.74, r * 0.74, glow, 0);
+  oval(c, x - r * 0.12, y - r * 0.14, r * 0.36, r * 0.36, core, 0);
+}
 
 export function golem(c: C, id: BossId, look: EmpireLook | null): void {
-  const p = id === 'geleira' ? ICE : STONE;
   const ice = id === 'geleira';
-  const glow = look ? look.light : p.glow;
-  // Braço e perna de trás
-  curve(c, 'M.62 -1.62C.98 -1.6 1.16 -1.3 1.1 -.98L.8 -.9C.7 -1.16 .6 -1.3 .5 -1.36Z', p.dark, 0.075);
-  curve(c, 'M.74 -.96C.98 -1.08 1.28 -.98 1.32 -.68 1.34 -.42 1.12 -.26 .92 -.32 .7 -.38 .62 -.74 .74 -.96Z', p.dark, 0.075, 0.08);
-  curve(c, 'M.16 -.62L.62 -.62 .7 -.06C.6 .04 .2 .04 .12 -.06Z', p.dark, 0.075);
-  // Perna da frente
-  const leg = 'M-.62 -.66L-.08 -.66 -.02 -.06C-.1 .06 -.62 .06 -.7 -.06Z';
-  curve(c, leg, p.base, 0.08, 0.08);
-  crack(c, [[-0.5, -0.44, -0.4, -0.32, -0.46, -0.18], [-0.22, -0.3, -0.16, -0.2, -0.2, -0.1]], p.dark);
-  line(c, [[-0.64, -0.03], [-0.06, -0.03]], p.dark, 0.05);
-  // Tronco: um bloco só, largo em cima
-  const body = 'M-.98 -1.5C-.9 -1.98 -.3 -2.08 .1 -2 .62 -1.98 .9 -1.7 .84 -1.24 .78 -.72 .4 -.5 -.08 -.5 -.6 -.5 -1.04 -.86 -.98 -1.5Z';
-  curve(c, body, p.base, 0.085, 0.12);
-  within(c, body, () => {
-    // Faces do bloco: luz em cima, sombra embaixo
-    poly(c, [[-1, -2.1], [0.9, -2.1], [0.5, -1.72], [-0.6, -1.66], [-0.86, -1.36]], p.light, 0, 0);
-    poly(c, [[-1, -0.9], [-0.5, -0.76], [0.2, -0.72], [0.9, -1], [0.7, -0.4], [-0.9, -0.4]], tone(p.base, -0.18), 0, 0);
-    crack(c, [[-0.7, -1.3, -0.52, -1.16, -0.6, -0.92], [-0.52, -1.16, -0.38, -1.14, -0.3, -1.02], [0.44, -1.78, 0.36, -1.6, 0.5, -1.46], [0.62, -1.1, 0.5, -0.98, 0.56, -0.8]], p.dark);
-    if (ice) for (const [x, y] of [[-0.3, -1.8], [0.2, -1.56], [-0.7, -1.62]] as const) strands(c, [[x, y, x + 0.1, y + 0.08, x + 0.24, y + 0.06]], '#FFFFFF', 0.045);
-  });
-  curve(c, body, null, 0.085);
-  // Coração aceso no peito, com veios
-  strands(c, [[0.1, -1.1, 0.28, -1.0, 0.34, -0.84], [-0.02, -1.0, -0.12, -0.86, -0.06, -0.7], [-0.1, -1.18, -0.3, -1.22, -0.36, -1.36]], glow, 0.05);
-  oval(c, 0.02, -1.14, 0.2, 0.2, INK, 0);
-  oval(c, 0.02, -1.14, 0.15, 0.15, glow, 0);
-  oval(c, 0.02, -1.14, 0.075, 0.075, '#FFFDF0', 0);
-  // Cabeça enterrada nos ombros
-  const head = 'M.18 -1.78C.2 -2.22 .52 -2.32 .84 -2.26 1.16 -2.2 1.24 -1.94 1.16 -1.66 1.04 -1.46 .3 -1.46 .18 -1.78Z';
-  curve(c, head, p.base, 0.08, 0.08);
-  within(c, head, () => poly(c, [[0.1, -2.4], [1.3, -2.4], [1.1, -2.06], [0.36, -2.04]], p.light, 0, 0));
-  curve(c, head, null, 0.08);
-  // Testa pesada e olhos acesos
-  for (const [x, r] of [[0.68, 0.1], [1.0, 0.085]] as const) {
-    oval(c, x, -1.86, r * 1.25, r * 1.1, INK, 0);
-    oval(c, x, -1.85, r * 0.8, r * 0.72, glow, 0);
-    gleam(c, x - 0.02, -1.875, r * 0.32, r * 0.28, 0, 1);
-  }
-  if (look) strands(c, [[0.66, -1.62, 0.82, -1.55, 0.98, -1.63]], INK, 0.05);
-  else {
-    line(c, [[0.5, -2.02], [0.82, -1.93]], INK, 0.085);
-    line(c, [[1.14, -2.0], [0.92, -1.93]], INK, 0.085);
-    poly(c, [[0.6, -1.68], [1.06, -1.68], [1.0, -1.57], [0.68, -1.57]], INK, 0, 0);
-    for (const x of [0.68, 0.82, 0.95]) poly(c, [[x - 0.05, -1.68], [x + 0.05, -1.68], [x, -1.615]], p.light, 0, 0);
-  }
-  // O que cresce nos ombros e na cabeça
+  const p = ice ? ICE : STONE;
+  const glow = look ? look.color : p.glow;
+  const core = look ? look.light : p.core;
+  const deep = tone(p.dark, -0.25);
+
+  // O que nasce nas costas fica por trás de tudo.
   if (ice) {
-    for (const [x, y, h, lean] of [[-0.78, -1.72, 0.62, -0.24], [-0.5, -1.92, 0.76, -0.08], [-0.2, -1.98, 0.5, 0.1], [0.5, -2.2, 0.36, -0.08], [0.78, -2.24, 0.44, 0.06]] as const) {
-      curve(c, `M${x - 0.15} ${y + 0.08}L${x + lean} ${y - h} ${x + 0.16} ${y + 0.06}Z`, p.top, 0.06, 0.03);
-      line(c, [[x + lean * 0.8, y - h * 0.72], [x - 0.02, y - 0.02]], p.base, 0.045);
-    }
-  } else {
-    const moss = 'M-.96 -1.56C-.94 -2.02 -.36 -2.16 .1 -2.04 .06 -1.9 -.04 -1.92 -.12 -1.8 -.2 -1.94 -.34 -1.86 -.4 -1.7 -.52 -1.82 -.62 -1.72 -.7 -1.54 -.8 -1.64 -.9 -1.6 -.96 -1.56Z';
-    curve(c, moss, p.top, 0.06, 0.05);
-    tufts(c, [[-0.7, -1.86, -0.05, -0.16, 0.07], [-0.44, -2.02, 0, -0.18, 0.07], [-0.14, -2.06, 0.06, -0.16, 0.07]], p.top, 0.045);
-    dots(c, [[-0.62, -1.78, 0.03], [-0.3, -1.94, 0.028]], '#FFE08A');
-    curve(c, 'M.42 -2.2C.5 -2.4 .96 -2.42 1.04 -2.2 .94 -2.12 .84 -2.18 .74 -2.1 .64 -2.18 .52 -2.12 .42 -2.2Z', p.top, 0.055, 0.03);
+    for (const [x, y, tx, ty, w] of [[-0.98, -1.5, -1.5, -2.1, 0.17], [-0.7, -1.78, -1.02, -2.5, 0.2], [-0.3, -1.9, -0.36, -2.48, 0.18]] as const) crystal(c, x, y, tx, ty, w);
+  } else sapling(c, -0.34, -1.98);
+
+  // Braço de trás, mais escuro
+  joint(c, 0.98, -1.3, 0.17, glow, core);
+  block(c, 'M.66 -1.78C.84 -1.92 1.16 -1.82 1.26 -1.58L1.2 -1.28 .84 -1.2 .62 -1.42Z', p.dark, [[p.base, [[0.6, -2], [1.3, -2], [1.2, -1.62], [0.7, -1.58]]]]);
+  block(c, 'M.8 -1.14L1.28 -1.2C1.5 -1.06 1.6 -.72 1.54 -.42 1.46 -.18 1.02 -.14 .86 -.34 .74 -.6 .7 -.92 .8 -1.14Z', p.dark, [
+    [p.base, [[0.7, -1.3], [1.6, -1.3], [1.5, -0.92], [0.86, -0.86]]],
+    [deep, [[0.7, -0.36], [1.6, -0.5], [1.6, 0], [0.7, 0]]],
+  ]);
+  // Perna de trás
+  block(c, 'M.12 -.72L.66 -.7 .8 -.12C.72 .04 .2 .06 .12 -.06Z', p.dark, [[p.base, [[0.1, -0.8], [0.7, -0.8], [0.74, -0.42], [0.16, -0.4]]]]);
+  line(c, [[0.18, -0.04], [0.74, -0.06]], deep, 0.06);
+  // Perna da frente
+  block(c, 'M-.68 -.74L-.04 -.72 .06 -.1C-.02 .08 -.66 .08 -.78 -.08Z', p.base, [
+    [p.light, [[-0.8, -0.9], [0.1, -0.9], [-0.1, -0.46], [-0.6, -0.4]]],
+    [p.dark, [[-0.12, -0.7], [0.2, -0.7], [0.2, 0.1], [-0.06, 0.1]]],
+  ]);
+  // Unhas de pedra
+  for (const x of [-0.58, -0.37, -0.16]) curve(c, `M${x - 0.08} .0C${x - 0.09} -.13 ${x + 0.09} -.13 ${x + 0.08} .0 ${x + 0.04} .04 ${x - 0.04} .04 ${x - 0.08} .0Z`, p.shine, 0.045, 0.02);
+
+  // Barriga e peito: dois blocos, o de cima muito mais largo
+  block(c, 'M-.7 -1.02L.6 -1.02C.66 -.8 .56 -.56 .4 -.5L-.44 -.48C-.64 -.56 -.76 -.8 -.7 -1.02Z', p.dark, [[p.base, [[-0.8, -1.1], [0.2, -1.1], [0.1, -0.72], [-0.6, -0.66]]]]);
+  const chest = 'M-1.06 -1.62C-.98 -1.92 -.62 -2.06 -.24 -2.06L.36 -2.02C.72 -1.96 .94 -1.72 .9 -1.42L.74 -1.08C.6 -.92 -.6 -.88 -.84 -1.04 -1 -1.2 -1.1 -1.4 -1.06 -1.62Z';
+  block(c, chest, p.base, [
+    [p.light, [[-1.2, -2.2], [1, -2.2], [0.5, -1.74], [-0.2, -1.7], [-0.74, -1.54], [-1.1, -1.3]]],
+    [p.shine, [[-0.9, -1.86], [-0.3, -2.02], [0.1, -2.0], [-0.24, -1.88], [-0.7, -1.74]]],
+    [p.dark, [[0.56, -1.72], [1, -1.9], [1, -0.8], [0.32, -0.8], [0.62, -1.2]]],
+    [tone(p.base, -0.22), [[-1.1, -1.12], [-0.3, -1.06], [0.4, -1.08], [0.3, -0.8], [-1, -0.8]]],
+  ]);
+  // A runa do peito: um losango aceso, com raios gravados na pedra
+  strands(c, [[-0.36, -1.44, -0.52, -1.5, -0.62, -1.62], [-0.36, -1.24, -0.54, -1.2, -0.68, -1.26], [0.34, -1.44, 0.48, -1.54, 0.5, -1.7], [0.34, -1.24, 0.5, -1.2, 0.6, -1.3], [0, -1.02, -0.02, -0.86, 0.06, -0.7]], INK, 0.105);
+  strands(c, [[-0.36, -1.44, -0.52, -1.5, -0.62, -1.62], [-0.36, -1.24, -0.54, -1.2, -0.68, -1.26], [0.34, -1.44, 0.48, -1.54, 0.5, -1.7], [0.34, -1.24, 0.5, -1.2, 0.6, -1.3], [0, -1.02, -0.02, -0.86, 0.06, -0.7]], glow, 0.05);
+  poly(c, [[-0.01, -1.7], [0.32, -1.35], [-0.01, -1.0], [-0.34, -1.35]], glow, 0.08, 0.05);
+  poly(c, [[-0.01, -1.58], [0.1, -1.36], [-0.01, -1.14], [-0.12, -1.36]], core, 0, 0);
+  gleam(c, -0.13, -1.46, 0.035, 0.07, 0.7, 0.85);
+
+  // Cabeça: capacete de pedra com testa pesada, na frente do peito
+  const head = 'M.24 -1.84L.3 -2.2C.42 -2.4 .72 -2.48 1.02 -2.4L1.26 -2.16 1.3 -1.8C1.22 -1.56 1 -1.44 .72 -1.46 .44 -1.48 .26 -1.62 .24 -1.84Z';
+  block(c, head, p.base, [
+    [p.light, [[0.2, -2.6], [1.4, -2.6], [1.24, -2.16], [0.84, -2.1], [0.36, -2.08]]],
+    [p.shine, [[0.42, -2.3], [0.72, -2.42], [0.94, -2.4], [0.7, -2.28], [0.46, -2.18]]],
+    [p.dark, [[0.2, -1.74], [0.5, -1.64], [1.1, -1.62], [1.4, -1.8], [1.4, -1.3], [0.2, -1.3]]],
+  ]);
+  // O vão escuro dos olhos, com o brilho dentro
+  curve(c, 'M.48 -2.02C.7 -2.08 1.06 -2.06 1.24 -1.98L1.22 -1.76C1.04 -1.7 .72 -1.7 .52 -1.76Z', INK, 0);
+  for (const [x, r] of [[0.7, 0.092], [1.05, 0.082]] as const) {
+    oval(c, x, -1.88, r * 1.2, r, glow, 0);
+    oval(c, x + 0.01, -1.885, r * 0.62, r * 0.6, core, 0);
+    gleam(c, x - 0.03, -1.915, r * 0.28, r * 0.22, 0, 1);
   }
-  // Braço da frente, com punho enorme
-  const arm = 'M-1.02 -1.6C-1.34 -1.5 -1.52 -1.16 -1.44 -.8L-1.06 -.76C-1.04 -1.02 -.86 -1.2 -.66 -1.26Z';
-  curve(c, arm, p.base, 0.08, 0.08);
-  if (look) poly(c, [[-1.5, -1.12], [-0.98, -0.98], [-1.04, -0.8], [-1.5, -0.92]], look.color, 0.055);
-  const fist = 'M-1.52 -.84C-1.4 -1 -1 -1 -.88 -.8 -.72 -.52 -.8 -.18 -1.06 -.1 -1.36 -.04 -1.62 -.22 -1.64 -.5 -1.64 -.66 -1.6 -.76 -1.52 -.84Z';
-  curve(c, fist, p.base, 0.085, 0.1);
-  within(c, fist, () => poly(c, [[-1.7, -1.1], [-0.8, -1.1], [-0.94, -0.74], [-1.5, -0.66]], p.light, 0, 0));
-  curve(c, fist, null, 0.085);
-  crack(c, [[-1.3, -0.36, -1.28, -0.24, -1.32, -0.14], [-1.1, -0.36, -1.08, -0.26, -1.1, -0.14], [-1.5, -0.42, -1.48, -0.32, -1.5, -0.22]], p.dark);
+  if (look) {
+    // Amansado: sorriso e a faixa do império na testa
+    strands(c, [[0.72, -1.62, 0.88, -1.54, 1.04, -1.63]], INK, 0.055);
+    poly(c, [[0.28, -2.26], [1.24, -2.24], [1.27, -2.08], [0.27, -2.1]], look.color, 0.05);
+  } else {
+    // Sobrancelha de pedra, inclinada, e a boca de presas
+    curve(c, 'M.4 -2.16L.88 -1.98 1.32 -2.12 1.28 -2.24C1 -2.18 .7 -2.24 .42 -2.3Z', p.light, 0.06, 0.03);
+    curve(c, 'M.62 -1.66L1.12 -1.66 1.06 -1.53 .7 -1.53Z', INK, 0);
+    for (const x of [0.7, 0.86, 1.02]) poly(c, [[x - 0.055, -1.67], [x + 0.055, -1.67], [x, -1.58]], p.shine, 0, 0);
+  }
+
+  // Ombro da frente, braço e um punho enorme
+  joint(c, -1.12, -1.12, 0.2, glow, core);
+  block(c, 'M-1.52 -.94C-1.4 -1.08 -1 -1.1 -.82 -.92 -.68 -.7 -.7 -.3 -.86 -.12 -1.06 .02 -1.4 .02 -1.58 -.12 -1.74 -.36 -1.7 -.74 -1.52 -.94Z', p.base, [
+    [p.light, [[-1.8, -1.2], [-0.7, -1.2], [-0.94, -0.74], [-1.48, -0.62], [-1.66, -0.4]]],
+    [p.shine, [[-1.48, -0.94], [-1.2, -1.02], [-1.0, -1.0], [-1.2, -0.9], [-1.44, -0.78]]],
+    [p.dark, [[-0.98, -0.76], [-0.6, -1], [-0.6, 0.1], [-1.4, 0.1], [-1.06, -0.2]]],
+  ]);
+  // Dedos
+  for (const x of [-1.46, -1.22, -0.98]) {
+    curve(c, `M${x - 0.13} -.34C${x - 0.12} -.44 ${x + 0.1} -.44 ${x + 0.12} -.34L${x + 0.1} -.04C${x + 0.06} .04 ${x - 0.08} .04 ${x - 0.11} -.04Z`, p.light, 0.058, 0.04);
+  }
+  if (look) {
+    curve(c, 'M-1.62 -.82C-1.36 -.92 -.96 -.92 -.74 -.8L-.72 -.62C-.96 -.72 -1.38 -.72 -1.66 -.62Z', look.color, 0.055, 0.03);
+    dots(c, [[-1.4, -0.77, 0.035], [-1.18, -0.79, 0.035], [-0.96, -0.77, 0.035]], look.light);
+  }
+  const pad = 'M-1.6 -1.5C-1.6 -1.84 -1.3 -2.06 -.98 -2 -.7 -1.94 -.56 -1.7 -.62 -1.42 -.7 -1.2 -1 -1.1 -1.28 -1.16 -1.46 -1.2 -1.58 -1.32 -1.6 -1.5Z';
+  block(c, pad, p.base, [
+    [p.light, [[-1.7, -2.2], [-0.5, -2.2], [-0.76, -1.66], [-1.2, -1.54], [-1.56, -1.36]]],
+    [p.shine, [[-1.44, -1.78], [-1.16, -1.94], [-0.94, -1.9], [-1.14, -1.76], [-1.42, -1.6]]],
+    [p.dark, [[-0.8, -1.6], [-0.5, -1.8], [-0.5, -1], [-1.3, -1], [-0.98, -1.28]]],
+  ]);
+  strands(c, [[-1.38, -1.42, -1.22, -1.34, -1.2, -1.22], [-1.22, -1.34, -1.1, -1.38, -1.02, -1.34]], p.dark, 0.045);
+
+  if (ice) {
+    // Gelo: lascas no ombro e na cabeça, pingentes embaixo do peito
+    for (const [x, y, tx, ty, w] of [[-1.32, -1.74, -1.56, -2.14, 0.13], [-1.06, -1.88, -1.1, -2.36, 0.15], [0.56, -2.34, 0.44, -2.52, 0.09], [0.82, -2.4, 0.86, -2.54, 0.1]] as const) crystal(c, x, y, tx, ty, w);
+    for (const [x, h] of [[-0.62, 0.2], [-0.42, 0.13], [0.3, 0.16], [0.5, 0.24]] as const) poly(c, [[x - 0.07, -1.02], [x + 0.07, -1.02], [x, -1.0 + h]], p.shine, 0.045, 0.02);
+    return;
+  }
+  // Pedra: manto de musgo caindo do ombro, flores e cogumelos
+  curve(c, 'M-1.6 -1.6C-1.58 -1.94 -1.28 -2.12 -.96 -2.06 -.76 -2.02 -.64 -1.9 -.62 -1.74 -.68 -1.66 -.74 -1.7 -.78 -1.58 -.86 -1.46 -.92 -1.62 -1 -1.66 -1.06 -1.54 -1.1 -1.4 -1.18 -1.42 -1.26 -1.46 -1.22 -1.62 -1.3 -1.66 -1.38 -1.6 -1.36 -1.46 -1.44 -1.44 -1.54 -1.44 -1.52 -1.56 -1.6 -1.6Z', MOSS, 0.065, 0.055);
+  tufts(c, [[-1.36, -1.86, -0.05, -0.13, 0.06], [-1.1, -1.98, 0, -0.14, 0.06], [-0.84, -1.96, 0.05, -0.12, 0.06]], MOSS, 0.045);
+  strands(c, [[-1.42, -1.72, -1.3, -1.86, -1.14, -1.9], [-0.96, -1.76, -0.88, -1.84, -0.76, -1.82]], tone(MOSS, 0.4), 0.036);
+  flower(c, -1.22, -1.74, 0.085);
+  flower(c, -0.82, -1.86, 0.07);
+  curve(c, 'M.3 -2.2C.34 -2.5 .72 -2.56 1 -2.46 1.16 -2.4 1.26 -2.3 1.28 -2.18 1.18 -2.14 1.14 -2.24 1.04 -2.24 .96 -2.12 .86 -2.26 .76 -2.24 .66 -2.1 .56 -2.24 .46 -2.18 .4 -2.08 .32 -2.1 .3 -2.2Z', MOSS, 0.06, 0.04);
+  for (const [x, y, k] of [[0.12, -2.03, 1], [-0.03, -2.02, 0.7]] as const) mushroom(c, x, y, k);
+  // Trepadeira no peito
+  strands(c, [[-0.56, -1.9, -0.66, -1.7, -0.56, -1.56]], MOSS_DARK, 0.05);
+  for (const [x, y, r] of [[-0.62, -1.74, 0.5], [-0.55, -1.56, -0.6]] as const) oval(c, x, y, 0.07, 0.04, MOSS, 0.03, r);
 }
 
-function crack(c: C, list: readonly (readonly [number, number, number, number, number, number])[], color: string): void {
-  strands(c, list, color, 0.045);
+function crystal(c: C, x: number, y: number, tx: number, ty: number, w: number): void {
+  const nx = -(ty - y);
+  const ny = tx - x;
+  const l = Math.hypot(nx, ny);
+  const ax = (nx / l) * w;
+  const ay = (ny / l) * w;
+  const mx = x + (tx - x) * 0.68;
+  const my = y + (ty - y) * 0.68;
+  poly(c, [[x + ax, y + ay], [mx + ax * 0.8, my + ay * 0.8], [tx, ty], [mx - ax * 0.8, my - ay * 0.8], [x - ax, y - ay]], '#8FDDFB', 0.06, 0.03);
+  poly(c, [[x, y], [mx, my], [tx, ty], [mx - ax * 0.66, my - ay * 0.66], [x - ax * 0.8, y - ay * 0.8]], '#E9FBFF', 0, 0);
+}
+
+/** A arvorezinha que cresceu nas costas dele. */
+function sapling(c: C, x: number, y: number): void {
+  c.save();
+  c.translate(x, y);
+  rod(c, [[0.04, 0.1], [-0.02, -0.16], [-0.1, -0.34]], '#A8693C', 0.075, 0.05);
+  rod(c, [[-0.02, -0.14], [0.14, -0.3]], '#A8693C', 0.05, 0.05);
+  curve(c, 'M-.42 -.36C-.5 -.56 -.3 -.7 -.14 -.66 0 -.76 .24 -.7 .28 -.54 .44 -.48 .42 -.28 .26 -.26 .1 -.18 -.02 -.24 -.1 -.26 -.24 -.18 -.4 -.22 -.42 -.36Z', '#4FAE45', 0.06, 0.06);
+  strands(c, [[-0.26, -0.5, -0.14, -0.6, 0.0, -0.58], [0.06, -0.54, 0.18, -0.58, 0.26, -0.48]], tone(MOSS, 0.45), 0.04);
+  dots(c, [[-0.22, -0.36, 0.045], [0.12, -0.38, 0.045], [0.28, -0.36, 0.035]], '#F2545B');
+  c.restore();
+}
+
+function flower(c: C, x: number, y: number, r: number): void {
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+    oval(c, x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.72, r * 0.5, r * 0.5, INK, 0);
+  }
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+    oval(c, x + Math.cos(a) * r * 0.66, y + Math.sin(a) * r * 0.66, r * 0.36, r * 0.36, '#FFF6FB', 0);
+  }
+  oval(c, x, y, r * 0.34, r * 0.34, '#FFC21A', 0);
+}
+
+function mushroom(c: C, x: number, y: number, k: number): void {
+  rod(c, [[x, y + 0.04], [x, y - 0.1 * k]], '#FFF3DE', 0.055 * k, 0.04);
+  curve(c, `M${x - 0.12 * k} ${y - 0.08 * k}C${x - 0.12 * k} ${y - 0.26 * k} ${x + 0.12 * k} ${y - 0.26 * k} ${x + 0.12 * k} ${y - 0.08 * k}Z`, '#E8453C', 0.045, 0.02);
+  dots(c, [[x - 0.04 * k, y - 0.15 * k, 0.022 * k], [x + 0.05 * k, y - 0.13 * k, 0.018 * k]], '#FFFFFF');
 }
 
 /** Coroa e faixa do Rei Dragão, por cima do dragão. */

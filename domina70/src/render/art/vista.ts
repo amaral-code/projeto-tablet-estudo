@@ -1,9 +1,9 @@
 import { ANCIENT, DESERT, FIELD, JUNGLE, SNOW } from '../../config/biomes';
 import { EMPIRE_LOOKS } from '../../config/empires';
-import type { HeroId } from '../../config/heroes';
+import { HERO_IDS, type HeroId } from '../../config/heroes';
 import { beast } from './beasts';
-import { drawSymbol, hero, soldier } from './people';
-import { house, raft, shadow, tower } from './pieces';
+import { drawSymbol, heroPart, rower, soldier, WAVE_ELBOW, type HeroPart } from './people';
+import { CASTLE_FLAG, flag, house, raft, shadow, tower, TOWER_FLAG } from './pieces';
 import { bush, deco, tree } from './nature';
 import { INK } from './icons';
 import { tone, type C } from './brush';
@@ -13,11 +13,13 @@ const SHARP = 2;
 
 /**
  * O cenário da tela de início: o herói da pessoa na terra dela, com o castelo, um rival de cada lado e as ilhas ao
- * longe. É pintado uma vez com os mesmos desenhos do jogo e fica parado; só as nuvens passam, devagar, por CSS.
+ * longe. Tudo é pintado uma vez com os mesmos desenhos do jogo. O que tem vida (herói, tropa, lobo, bandeiras, jangada,
+ * fumaça) sai em peças soltas, e quem mexe cada uma é a folha de estilo, devagar: nenhuma conta por quadro.
  */
 export class Vista {
   readonly root = document.createElement('div');
   private readonly land = document.createElement('canvas');
+  private readonly cast = document.createElement('div');
   private readonly clouds: HTMLCanvasElement[];
   private me: { hero: HeroId; outfit: number } | null = null;
   private over: HTMLElement | null = null;
@@ -33,7 +35,8 @@ export class Vista {
       c.className = `cloud ${name}`;
       return c;
     });
-    this.root.append(rays, ...this.clouds, this.land);
+    this.cast.className = 'cast';
+    this.root.append(rays, ...this.clouds, this.land, this.cast);
     new ResizeObserver(() => this.paint()).observe(this.root);
     // A letra chega depois do primeiro desenho e muda a altura da marca e dos botões.
     void document.fonts.ready.then(() => this.paint());
@@ -53,6 +56,11 @@ export class Vista {
     this.done = '';
     this.root.classList.remove('done');
     for (const c of [this.land, ...this.clouds]) c.width = 0;
+    this.clear();
+  }
+  private clear(): void {
+    for (const c of this.cast.querySelectorAll('canvas')) c.width = 0;
+    this.cast.replaceChildren();
   }
 
   private paint(): void {
@@ -73,7 +81,10 @@ export class Vista {
     land.height = Math.round(h * k);
     const c = land.getContext('2d')!;
     c.scale(k, k);
-    scene(c, w, h, gap, me);
+    const spot = spotOf(w, h, gap);
+    scene(c, w, h, spot);
+    this.clear();
+    people(this.cast, spot, k, me);
     for (const cloud of this.clouds) puffs(cloud, k);
     this.root.classList.add('done');
   }
@@ -124,23 +135,141 @@ interface Gap {
   to: number;
 }
 
-function scene(c: C, w: number, h: number, { tall, from, to }: Gap, me: { hero: HeroId; outfit: number }): void {
+/** Onde o herói pisa, o tamanho de uma unidade de desenho e a linha do mar. */
+interface Spot {
+  tall: boolean;
+  x: number;
+  y: number;
+  u: number;
+  sky: number;
+}
+
+function spotOf(w: number, h: number, { tall, from, to }: Gap): Spot {
   const room = to - from;
   const u = tall ? Math.min(w * 0.31, room / 2.12) : Math.min(h * 0.27, w * 0.125, room / 2.3);
   const x = tall ? w * 0.5 : from + room * 0.47;
   const y = tall ? to - u * 0.14 : h * 0.9;
-  const sky = tall ? y - u * 1.75 : y - u * 1.7;
+  return { tall, x, y, u, sky: tall ? y - u * 1.75 : y - u * 1.7 };
+}
 
+type Box = readonly [number, number, number, number];
+/** Peça solta: `box` é o quanto ela ocupa em volta do pé (x, y) e `pivot` o ponto em que ela gira. */
+function piece(to: HTMLElement, k: number, name: string, x: number, y: number, u: number, box: Box, pivot: readonly [number, number], paint: (c: C) => void): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  const wide = box[2] - box[0];
+  const high = box[3] - box[1];
+  canvas.className = name;
+  canvas.width = Math.ceil(wide * u * k);
+  canvas.height = Math.ceil(high * u * k);
+  canvas.style.cssText = `left:${x + box[0] * u}px;top:${y + box[1] * u}px;width:${wide * u}px;height:${high * u}px;transform-origin:${(pivot[0] - box[0]) * u}px ${(pivot[1] - box[1]) * u}px`;
+  const c = canvas.getContext('2d')!;
+  c.scale(u * k, u * k);
+  c.translate(-box[0], -box[1]);
+  paint(c);
+  to.append(canvas);
+  return canvas;
+}
+
+/** Os dois soldados: lado, frente e tamanho. */
+const TROOP = [[-1.16, 0.0, 0.42], [-0.74, 0.1, 0.45]] as const;
+/** Os pedaços do herói, de trás para a frente. */
+const BODY: readonly (readonly [HeroPart, Box, readonly [number, number]])[] = [
+  ['back', [-1.08, -1.75, 1.08, 0.1], [0, -0.8]],
+  ['legs', [-0.5, -0.4, 0.5, 0.12], [0, 0]],
+  ['body', [-0.72, -1.02, 0.72, 0.06], [0, -0.1]],
+  ['left', [-0.76, -0.95, 0.02, -0.12], [-0.27, -0.7]],
+  ['fore', [0.36, -1.52, 1.12, -0.58], WAVE_ELBOW],
+  ['upper', [0.04, -1, 0.82, -0.48], [0.29, -0.7]],
+  ['pads', [-0.76, -1.05, 0.76, -0.4], [0, -0.1]],
+  ['head', [-1.08, -2.45, 1.08, -0.5], [0.02, -0.82]],
+  ['lids', [-0.32, -1.32, 0.42, -0.94], [0, -1.12]],
+];
+
+/** Tudo que se mexe, do fundo para a frente. */
+function people(to: HTMLElement, { tall, x, y, u, sky }: Spot, k: number, me: { hero: HeroId; outfit: number }): void {
+  const mine = EMPIRE_LOOKS[0];
+  const span = (name: string, left: number, top: number, w: number, h: number) => {
+    const b = document.createElement('b');
+    b.className = name;
+    b.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px`;
+    to.append(b);
+  };
+  // Fumaça do vulcão: três bolas que sobem e somem, uma depois da outra.
+  const vx = x + u * (tall ? 1.12 : 2.5);
+  const vy = sky + u * 0.07 - u * 0.8;
+  for (let i = 0; i < 4; i++) span(`smoke s${i}`, vx - u * 0.15, vy - u * 0.2, u * 0.32, u * 0.32);
+  // Brilho do sol na água.
+  for (let i = 0; i < 7; i++) span(`glint s${i % 4}`, x + u * (-0.5 + ((i * 0.618) % 1) * 1.7), sky + u * (0.09 + (i % 4) * 0.09), u * (0.1 + (i % 3) * 0.05), 2.5);
+  // Um rival passando de jangada, e gaivotas.
+  const far = HERO_IDS.find((id) => id !== me.hero && id === 'pirata') ?? 'pescadora';
+  piece(to, k, 'boat', x + u * (tall ? 0.6 : 1.3), sky + u * 0.4, u * 0.2, [-1.3, -2.5, 1.3, 0.75], [0, 0.3], (c) => {
+    raft(c);
+    c.translate(0, -0.12);
+    c.scale(0.92, 0.92);
+    rower(c, EMPIRE_LOOKS[4], far, 0);
+  });
+  for (const i of [0, 1]) piece(to, k, `gull g${i}`, x + u * (i ? 0.2 : -0.5), sky - u * (i ? 0.62 : 0.4), u * (i ? 0.13 : 0.17), [-1.1, -0.6, 1.1, 0.4], [0, 0], gull);
+  // Bandeiras do castelo e da torre.
+  const pole = (px: number, py: number, s: number, [fx, fy, fh, size]: readonly [number, number, number, number], name: string) =>
+    piece(to, k, `flag ${name}`, px, py, s, [fx - 0.12, fy - fh - 0.12, fx + size * 1.25 + 0.12, fy + 0.05], [fx, fy - fh * 0.6], (c) => flag(c, mine, fx, fy, fh, size));
+  pole(x - u * 0.86, y - u * 0.26, u * 0.56, CASTLE_FLAG, 'f0');
+  pole(x + u * 1.02, y - u * 0.36, u * 0.42, TOWER_FLAG, 'f1');
+  TROOP.forEach(([dx, dy, s], i) => {
+    piece(to, k, `troop t${i}`, x + u * dx, y + u * dy, u * s, [-0.68, -1.55, 0.74, 0.12], [0, 0], (c) => soldier(c, mine));
+  });
+  piece(to, k, 'wolf', x + u * 0.98, y + u * 0.13, u * 0.6, [-1.35, -1.6, 1.35, 0.2], [0, 0.05], (c) => beast(c, 'lobo', mine));
+  const doll = document.createElement('div');
+  doll.className = 'doll';
+  doll.style.cssText = `left:${x}px;top:${y}px`;
+  to.append(doll);
+  // O tronco e tudo que vai preso nele respiram juntos; as pernas ficam no chão.
+  const chest = document.createElement('div');
+  chest.className = 'chest';
+  const arm = document.createElement('div');
+  arm.className = 'arm';
+  arm.style.transformOrigin = `${0.29 * u}px ${-0.7 * u}px`;
+  const face = document.createElement('div');
+  face.className = 'skull';
+  face.style.transformOrigin = `0 ${-0.82 * u}px`;
+  for (const [part, box, pivot] of BODY) {
+    const home = part === 'legs' ? doll : part === 'fore' || part === 'upper' ? arm : part === 'head' || part === 'lids' ? face : chest;
+    if (part === 'legs') {
+      // A capa fica atrás das pernas.
+      const cape = document.createElement('div');
+      cape.className = 'chest';
+      cape.append(chest.firstChild!);
+      doll.append(cape);
+    }
+    piece(home, k, `p-${part}`, 0, 0, u, box, pivot, (c) => heroPart(c, mine, me.hero, me.outfit, part));
+    if (part === 'left') chest.append(arm);
+    if (part === 'pads') chest.append(face);
+  }
+  doll.append(chest);
+}
+
+/** Gaivota de longe: dois arcos. */
+function gull(c: C): void {
+  const p = new Path2D('M-1 -.1C-.8 -.5 -.3 -.5 0 .1 .3 -.5 .8 -.5 1 -.1');
+  c.lineCap = c.lineJoin = 'round';
+  c.strokeStyle = INK;
+  c.lineWidth = 0.3;
+  c.stroke(p);
+  c.strokeStyle = '#FFFFFF';
+  c.lineWidth = 0.14;
+  c.stroke(p);
+}
+
+/** O que não se mexe, num desenho só. */
+function scene(c: C, w: number, h: number, { tall, x, y, u, sky }: Spot): void {
   sea(c, w, h, sky);
   peaks(c, x - u * (tall ? 1.05 : 2.1), sky + u * 0.06, u * 0.95);
   volcano(c, x + u * (tall ? 1.12 : 2.5), sky + u * 0.07, u * 0.8);
-  // Uma ilhota no meio do caminho e alguém remando.
+  // Uma ilhota no meio do caminho.
   c.fillStyle = '#F3DFA6';
   c.beginPath();
   c.ellipse(x + u * 0.16, sky + u * 0.3, u * 0.3, u * 0.07, 0, 0, Math.PI * 2);
   c.fill();
   put(c, x + u * 0.12, sky + u * 0.3, u * 0.3, (d) => tree(d, DESERT, 0));
-  put(c, x + u * 0.62, sky + u * 0.42, u * 0.17, raft);
 
   // As terras dos rivais, cada uma da cor do dono.
   hill(c, x - u * (tall ? 1.72 : 2.75), y - u * 0.18, u * 1.5, u * 1.08, 1);
@@ -155,20 +284,17 @@ function scene(c: C, w: number, h: number, { tall, from, to }: Gap, me: { hero: 
   put(c, x + u * 1.5, y - u * 0.5, u * 0.5, (d) => tree(d, JUNGLE, 1));
   put(c, x - u * 1.62, y - u * 0.44, u * 0.5, (d) => tree(d, ANCIENT, 0));
   shade(c, x - u * 0.86, y - u * 0.24, u * 0.74);
-  put(c, x - u * 0.86, y - u * 0.26, u * 0.56, (d) => house(d, mine, 5));
+  put(c, x - u * 0.86, y - u * 0.26, u * 0.56, (d) => house(d, mine, 5, false));
   shade(c, x + u * 1.02, y - u * 0.3, u * 0.42);
-  put(c, x + u * 1.02, y - u * 0.36, u * 0.42, (d) => tower(d, mine));
+  put(c, x + u * 1.02, y - u * 0.36, u * 0.42, (d) => tower(d, mine, false));
   put(c, x - u * 1.52, y + u * 0.06, u * 0.44, (d) => bush(d, FIELD, 0));
   put(c, x + u * 1.62, y + u * 0.02, u * 0.44, (d) => bush(d, FIELD, 1));
-  for (const [dx, dy, s] of [[-0.62, 0.02, 0.44], [0.56, -0.14, 0.42]] as const) {
+  for (const [dx, dy, s] of TROOP) {
     put(c, x + u * dx, y + u * dy, u * s, shadow);
-    put(c, x + u * dx, y + u * dy, u * s, (d) => soldier(d, mine));
   }
   for (const [dx, dy, v] of [[-0.98, 0.18, 0], [1.44, 0.2, 0], [0.3, 0.2, 1], [-1.3, 0.3, 1]] as const) put(c, x + u * dx, y + u * dy, u * 0.44, (d) => deco(d, FIELD, v));
   shade(c, x + u * 0.98, y + u * 0.12, u * 0.5);
-  put(c, x + u * 0.98, y + u * 0.13, u * 0.6, (d) => beast(d, 'lobo', mine));
   shade(c, x, y + u * 0.02, u * 0.52);
-  put(c, x, y, u, (d) => hero(d, mine, me.hero, me.outfit));
 }
 
 function sea(c: C, w: number, h: number, sky: number): void {
@@ -217,17 +343,9 @@ function peaks(c: C, x: number, y: number, u: number): void {
   });
 }
 
-/** Vulcão aceso do outro lado, com a fumaça subindo. */
+/** Vulcão aceso do outro lado. A fumaça é da folha de estilo. */
 function volcano(c: C, x: number, y: number, u: number): void {
   put(c, x, y, u, (d) => {
-    d.globalAlpha = 0.85;
-    for (const [px, py, r] of [[0.02, -1.06, 0.14], [0.14, -1.24, 0.19], [0.34, -1.4, 0.23], [0.62, -1.5, 0.2]] as const) {
-      d.fillStyle = '#F1E4EE';
-      d.beginPath();
-      d.arc(px, py, r, 0, Math.PI * 2);
-      d.fill();
-    }
-    d.globalAlpha = 1;
     shape(d, 'M-1.1 .06C-.7 -.04 .7 -.04 1.1 .06Z', '#6B5566');
     shape(d, 'M-1 0C-.6-.14-.36-.5-.24-.94L.24-.94C.36-.5 .6-.14 1 0Z', '#8A6A8C', 0.04);
     shape(d, 'M.04-.94 .24-.94C.36-.5 .6-.14 1 0L.3 0C.2-.3 .1-.6 .04-.94Z', '#6E5072');

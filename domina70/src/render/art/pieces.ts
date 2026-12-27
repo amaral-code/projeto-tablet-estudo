@@ -34,7 +34,10 @@ function brick(c: C, x: number, y: number, w: number): void {
   c.stroke();
 }
 
-function flag(c: C, look: EmpireLook, x: number, y: number, h: number, size: number): void {
+/** Mastro no pé (x, y), altura e tamanho do pano: a tela de início pinta estas duas à parte, para balançarem. */
+export const CASTLE_FLAG = [0, -2.8, 0.62, 0.5] as const;
+export const TOWER_FLAG = [0.3, -1.72, 0.86, 0.5] as const;
+export function flag(c: C, look: EmpireLook, x: number, y: number, h: number, size: number): void {
   c.beginPath();
   c.moveTo(x, y);
   c.lineTo(x, y - h);
@@ -76,7 +79,7 @@ export function post(c: C, look: EmpireLook): void {
 }
 
 /** Torre: o posto cresce em pedra, com ameias e vigia. */
-export function tower(c: C, look: EmpireLook): void {
+export function tower(c: C, look: EmpireLook, flags = true): void {
   poly(c, [[-0.92, 0.34], [-0.8, -0.1], [0.8, -0.1], [0.92, 0.34]], CLAY_DARK);
   poly(c, [[-0.7, 0.06], [-0.54, -1.42], [0.54, -1.42], [0.7, 0.06]], CLAY);
   inside(c, () => c.rect(-0.8, -1.5, 0.42, 1.6), () => poly(c, [[-0.7, 0.06], [-0.54, -1.42], [0.54, -1.42], [0.7, 0.06]], CLAY_DARK, 0));
@@ -97,7 +100,7 @@ export function tower(c: C, look: EmpireLook): void {
   brick(c, 0.12, -1.5, 0.3);
   brick(c, 0.4, -0.2, 0.16);
   brick(c, 0.38, -0.7, 0.14);
-  flag(c, look, 0.3, -1.72, 0.86, 0.5);
+  if (flags) flag(c, look, ...TOWER_FLAG);
 }
 
 const WOOD = '#B8713C';
@@ -108,12 +111,12 @@ const STONE_DARK = '#8E83A6';
 const STONE_LIGHT = '#E6E0F0';
 
 /** Casa do império, do barraco ao castelo. A cor do telhado é a do império. */
-export function house(c: C, look: EmpireLook, level: number): void {
+export function house(c: C, look: EmpireLook, level: number, flags = true): void {
   if (level === 1) return hut(c, look);
   if (level === 2) return cottage(c, look);
   if (level === 3) return manor(c, look);
   if (level === 4) return fort(c, look);
-  castle(c, look);
+  castle(c, look, flags);
 }
 
 function doorway(c: C, x: number, y: number, w: number, h: number): void {
@@ -227,7 +230,7 @@ function fort(c: C, look: EmpireLook): void {
 }
 
 /** Nível 5: castelo com telhados na cor do império e ouro. */
-function castle(c: C, look: EmpireLook): void {
+function castle(c: C, look: EmpireLook, flags: boolean): void {
   poly(c, [[-1.46, 0.42], [-1.38, 0.08], [1.38, 0.08], [1.46, 0.42]], STONE_DARK);
   poly(c, [[-0.46, -0.9], [-0.42, -1.96], [0.42, -1.96], [0.46, -0.9]], STONE);
   battlement(c, -0.54, 0.54, -1.96, 4, STONE_LIGHT);
@@ -239,7 +242,7 @@ function castle(c: C, look: EmpireLook): void {
   windowLit(c, 0, -1.5, 0.13);
   turret(c, look, -1.06, 0.36, -1.36, 0.86);
   turret(c, look, 1.06, 0.36, -1.36, 0.86);
-  flag(c, look, 0, -2.8, 0.62, 0.5);
+  if (flags) flag(c, look, ...CASTLE_FLAG);
 }
 
 /** Pedaço de muralha: 1 tora, 2 pedra, 3 pedra escura com ouro. `worn`: 0 inteira, até 3 quase caindo. */

@@ -1045,12 +1045,13 @@ export class Stage extends Phaser.Scene {
     const turn = u.tool === 'bow' ? -12 * swing : rest + swing * 88 - (v.lunge > 0.7 ? 40 : 0);
     const f = this.atlas.need(frame);
     v.tool
-      .setPosition((x + side * (0.42 + swing * 0.2) + v.lungeX * swing * 0.2) * CELL, (y - 0.42 + swing * 0.06) * CELL)
+      .setPosition((x + side * (0.42 + swing * 0.12) + v.lungeX * swing * 0.16) * CELL, (y - 0.42 + swing * 0.04) * CELL)
       .setFlipX(side < 0)
       .setOrigin(side < 0 ? 1 - f.ox : f.ox, f.oy)
       .setAngle(turn * side)
       .setScale(size * (armed ? 0.98 : 1.08))
-      .setDepth(depth + 0.05)
+      // Por trás do punho e na frente do contorno branco: a mão fecha no cabo e o rosto fica sempre livre.
+      .setDepth(depth - 0.01)
       .setVisible(this.onScreen(x, y, 2));
     if (!m.empires[u.owner].bot) return;
     const show = this.onScreen(x, y, 2);

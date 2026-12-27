@@ -1,14 +1,15 @@
 /**
  * Os momentos das capturas da loja. É sempre o jogo de verdade: o piloto de teste joga uma partida inteira da mesma
  * semente até o minuto pedido, a cena é arrumada (quem está perto de quê) e as regras correm dali em diante.
- * `stop`: quantos segundos de jogo depois da arrumação a foto é tirada.
+ * `stop`: quantos segundos de jogo depois da arrumação a foto é tirada; com `after`, depois que a casa cai ou o bicho
+ * entra para o bando.
  */
 export const SCENES = [
   { id: 'terra', pt: 'Tome 80% do mapa', en: 'Take 80% of the map', ink: 0, seed: 3, hero: 'gladiador', at: 641, stop: 2.4 },
   { id: 'chefe', pt: 'Um chefe secreto acorda no meio da partida', en: 'A secret boss wakes up mid-match', ink: 3, seed: 3, hero: 'gladiador', at: 452, play: 'boss', stop: 5.5 },
   { id: 'onda', pt: 'O tsunami vem aí. Corra!', en: 'Tsunami incoming. Run!', ink: 5, seed: 8, hero: 'cavaleira', at: 505, play: 'flee', stop: 0.7 },
-  { id: 'casa', pt: 'Derrube a casa dos rivais', en: 'Bring down rival houses', ink: 4, seed: 3, hero: 'gladiador', at: 603, play: 'pilot', stop: 2.5 },
-  { id: 'bicho', pt: 'Dome até um dragão gigante', en: 'Tame even a giant dragon', ink: 1, seed: 8, hero: 'cavaleira', at: 251, play: 'pilot', stop: 4 },
+  { id: 'casa', pt: 'Derrube a casa dos rivais', en: 'Bring down rival houses', ink: 4, seed: 3, hero: 'gladiador', at: 603, play: 'pilot', after: 'casa', stop: 0.45 },
+  { id: 'bicho', pt: 'Dome até um dragão gigante', en: 'Tame even a giant dragon', ink: 1, seed: 8, hero: 'cavaleira', at: 251, play: 'pilot', after: 'bicho', stop: 0.8 },
   { id: 'herois', pt: '17 personagens, cada um com seus poderes', en: '17 characters, each with their own powers', ink: 0, shop: 'maga' },
   { id: 'cartas', pt: 'Junte relíquias que se combinam', en: 'Stack relics that work together', ink: 2, seed: 3, hero: 'gladiador', at: 385, play: 'pilot', cards: true },
   { id: 'inicio', pt: 'Partida completa ou rápida, de 5 minutos', en: 'Full match, or a quick 5-minute one', ink: 1, title: true },
@@ -58,6 +59,10 @@ export async function stageScene(c) {
     pack.forEach((u, i) => put(u, x + Math.cos(i * 2.4) * (1.1 + i * 0.1), y + Math.sin(i * 2.4) * (0.9 + i * 0.09)));
   };
   let foe = null;
+  // Sem rival atrás do chefe: o jogo o deixa transparente quando ele tapa um.
+  const shoo = () => {
+    for (const u of m.units) if (foe && u.owner > 0 && Math.hypot(u.x - h.x, u.y - h.y + 3) < 8) put(u, u.x < h.x ? h.x - 13 : h.x + 13, u.y);
+  };
   let stop = m.tick + c.stop * 30;
   if (c.play === 'boss') {
     const { summon } = await import('/src/sim/boss.ts');
@@ -106,13 +111,21 @@ export async function stageScene(c) {
     document.querySelector('.combo-banner').classList.remove('on');
   };
   clear();
+  const count = () => (c.after === 'casa' ? -m.empires.filter((e) => e.alive).length : m.units.filter((u) => u.alive && u.owner === 0 && u.kind === 'beast').length);
+  let was = count();
+  if (c.after) stop = Infinity;
   d.stage.camX = h.x;
   d.stage.camY = h.y;
   d.stage.running = true;
   for (;;) {
     await wait(15);
+    shoo();
     if (c.cards ? document.querySelector('.relics.on') : m.tick >= stop) break;
-    if (!c.cards && m.tick < stop - 20) clear();
+    if (stop === Infinity) {
+      if (count() > was) stop = m.tick + c.stop * 30;
+      else clear();
+      was = Math.min(was, count());
+    } else if (!c.cards && !c.after && m.tick < stop - 20) clear();
   }
   if (c.cards) await wait(900);
   lap('cena');

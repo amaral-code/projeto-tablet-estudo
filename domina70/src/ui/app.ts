@@ -1075,7 +1075,7 @@ export class App {
           break;
         case 'bossWarn':
           shiver(BUZZ.down);
-          this.hud.alarm(t('bossWakes'), `${speciesName(e.boss, true)}: ${this.whereIs(e.x, e.y)}. ${t('bossRules')}`);
+          this.hud.alarm(e.boss, t('bossWakes'), `${speciesName(e.boss, true)}: ${this.whereIs(e.x, e.y)}. ${t('bossRules')}`);
           break;
         case 'bossWeak':
           shiver(BUZZ.built);

@@ -3,6 +3,7 @@ import { petName, powerName } from '../i18n/names';
 import { TICK_RATE } from '../config/balance';
 import { powerOf } from '../config/powers';
 import type { IconId } from '../render/art/icons';
+import { bossIcon } from '../render/art/itemIcons';
 import { basePads, leftOf } from '../sim/base';
 import { asleep, bedOf } from '../sim/bed';
 import { bossUnit } from '../sim/boss';
@@ -97,7 +98,7 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   const boss = bossUnit(m);
   if (boss && m.boss && (boss.x - hero.x) ** 2 + (boss.y - hero.y) ** 2 < BOSS_NEAR * BOSS_NEAR) {
     // Já bateu nele: entendeu. A dica sai da frente para dar para ver a luta.
-    if (boss.mood !== 'weak') return m.boss.hurt[empire] > 0 ? null : { text: 'hintBoss', icon: 'boss', at: null };
+    if (boss.mood !== 'weak') return m.boss.hurt[empire] > 0 ? null : { text: 'hintBoss', icon: bossIcon(m.boss.kind), at: null };
     const cost = tameCost(m, empire, boss);
     const left = cost - Math.floor(m.boss.tame[empire] * cost + 1e-6);
     return e.food >= left ? { text: 'hintBossTame', icon: 'heart', at: { x: boss.tameX, y: boss.tameY } } : { text: 'hintBossFood', icon: 'food', at: near(m.nodes.filter((n) => n.kind === 'food' && n.left > 0)), have: e.food, need: left };

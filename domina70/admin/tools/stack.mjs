@@ -16,7 +16,7 @@ async function bundle(entry) {
   return r.outputFiles[0].text;
 }
 
-/** @param {{country?: string, persist?: string, assets?: string, collectorPort?: number, accessPort?: number, origins?: string, panel?: Record<string,string>, collector?: Record<string,string>}} o */
+/** @param {{country?: string, persist?: string, assets?: string, collectorPort?: number, accessPort?: number, origins?: string, panel?: Record<string,string>, collector?: Record<string,string>, noLimits?: boolean}} o */
 export async function startStack(o = {}) {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk = { ...(await exportJWK(publicKey)), kid: 'local', alg: 'RS256', use: 'sig' };
@@ -75,7 +75,7 @@ export async function startStack(o = {}) {
         script: collector,
         bindings: { ORIGINS: o.origins ?? 'https://jogo.exemplo', MAX_EVENTS_DAY: '30000', ...o.collector },
         serviceBindings: { DESK: { name: 'painel', entrypoint: 'Desk' } },
-        ratelimits: { LIMIT: { namespace_id: '1001', simple: { limit: 60, period: 60 } } },
+        ratelimits: o.noLimits ? {} : { LIMIT: { namespace_id: '1001', simple: { limit: 60, period: 60 } }, LIMIT_PULSE: { namespace_id: '1002', simple: { limit: 60, period: 60 } } },
       },
       {
         ...shared,

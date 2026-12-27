@@ -39,9 +39,9 @@ describe('guardar e continuar a partida', () => {
     go(back, 60);
     expect(back.match.tick).toBe((at + 60) * TICK_RATE);
     expect(fingerprint(back.match)).toBe(fingerprint(whole.match));
-    expect(back.history.cell).toEqual(whole.history.cell);
-    // Cabe folgado no espaço que o navegador dá (5 MB).
-    expect(text.length).toBeLessThan(1_200_000);
+    for (const k of ['tick', 'cell', 'owner'] as const) expect(back.history[k]).toEqual(whole.history[k]);
+    // Cabe folgado no espaço que o navegador dá (5 MB), e gravar no meio da partida não engasga.
+    expect(text.length).toBeLessThan(450_000);
   });
 
   it.each([
@@ -65,6 +65,12 @@ describe('guardar e continuar a partida', () => {
     expect(unpack(text.slice(0, -40))).toBeNull();
     expect(unpack(text.replace('"units":', '"unidades":'))).toBeNull();
     expect(unpack(text)).not.toBeNull();
+    // Mapa guardado com pedaço a menos ou a mais.
+    for (const change of [(t: string) => t.slice(0, -8), (t: string) => t + t]) {
+      const d = JSON.parse(text);
+      d.cells.owner = change(d.cells.owner);
+      expect(unpack(JSON.stringify(d))).toBeNull();
+    }
   });
 });
 

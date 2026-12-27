@@ -32,6 +32,8 @@ function amount(m: Match, e: Empire, u: Unit | null, when: When): number {
       return u && u.mount >= 0 ? 1 : 0;
     case 'evolved':
       return u ? u.evolved : 0;
+    case 'elite':
+      return e.elite;
     case 'learned':
       return e.powers.length - 1;
     case 'home':

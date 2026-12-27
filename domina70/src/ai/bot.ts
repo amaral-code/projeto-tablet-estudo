@@ -6,7 +6,7 @@ import { bossUnit } from '../sim/boss';
 import { canStorm } from '../sim/items';
 import { DIFFICULTY, HABITS, REACT, type BotProfile, type Difficulty } from '../config/bots';
 import { autoTool } from '../sim/arsenal';
-import { basePads, type BasePad } from '../sim/base';
+import { basePads, payable, type BasePad } from '../sim/base';
 import { asleep, bedOf } from '../sim/bed';
 import { attackable, siege } from '../sim/combat';
 import { inside, refuge, timeLeft } from '../sim/disasters';
@@ -447,6 +447,11 @@ export class Bot {
     if (g.kind === 'bridge') return !m.bridges[g.id >> 1];
     if (g.kind === 'feast') return m.tick >= m.empires[this.empire].feastUntil;
     if (g.kind === 'evolve') return evolvable(m, this.empire) !== null;
+    if (g.kind === 'elite') {
+      const e = m.empires[this.empire];
+      const price = m.cfg.works.elite.coin[e.elite];
+      return price !== undefined && payable(e, 'coin', price, e.works.elite ?? 0);
+    }
     if (g.kind === 'ram') return this.ramAt(m, g.id) !== null;
     if (g.kind === 'shop') return this.shopPad(m, g.id) !== null;
     if (g.kind === 'flee') return timeLeft(m, heroOf(m, this.empire).x, heroOf(m, this.empire).y) !== Infinity;
@@ -754,6 +759,10 @@ export class Bot {
     if (e.food >= c.feast.food && e.soldiers + e.pets >= 8 && m.tick >= e.feastUntil && atHome < 16) consider('feast', 0, p.attack * (6.4 + clamp01(e.food / 200) * 3 - atHome * 0.16));
     const pet = e.pets > 0 ? evolvable(m, this.empire) : null;
     if (pet && e.food >= c.evolve.food[pet.evolved] + 10) consider('evolve', 0, p.tame * (7.2 - atHome * 0.12));
+    // Moeda na tropa ou na casa? Quem gosta de briga treina antes; quem constrói sobe a casa e treina com o que sobra.
+    if (e.house >= c.elite.fromHouse && e.elite < c.elite.coin.length && e.coin >= c.elite.coin[e.elite] && e.soldiers >= 3) {
+      consider('elite', 0, 3.2 + p.attack * 4.2 - atHome * 0.1);
+    }
     if (e.wood >= c.road.wood + cost) {
       for (const s of m.sites) {
         if (s.owner !== this.empire || s.road || !s.side || s.kind !== 'post') continue;
@@ -895,6 +904,10 @@ export class Bot {
       case 'evolve': {
         const s = m.sites[m.empires[this.empire].throneSite];
         return { x: s.x + (g.kind === 'feast' ? -1 : 1) * m.cfg.wall.padSide, y: s.y - m.cfg.wall.padUp, stop: 0.3 };
+      }
+      case 'elite': {
+        const s = m.sites[m.empires[this.empire].throneSite];
+        return { x: s.x + m.cfg.works.elite.x, y: s.y + m.cfg.works.elite.y, stop: 0.3 };
       }
       case 'tower':
       case 'recruit': {

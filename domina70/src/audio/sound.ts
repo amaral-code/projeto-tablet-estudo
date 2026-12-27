@@ -87,7 +87,9 @@ export class Sound {
   private greeted = false;
   /** Até quando a marca ou a frase do fim soa: a música espera. */
   private busyUntil = 0;
+  /** Última vez de cada som, à parte para os importantes: o golpe da tropa no mesmo instante não pode calar o da pessoa. */
   private readonly last = new Map<string, number>();
+  private readonly lastKey = new Map<string, number>();
   /** Instantes dos últimos sons, em roda: conta quantos há sem criar lista a cada golpe. */
   private readonly busy = new Float64Array(32);
   private busyAt = 0;
@@ -170,10 +172,11 @@ export class Sound {
     const ctx = this.ctx;
     if (!ctx || !this.sound || ctx.state !== 'running') return;
     const t = ctx.currentTime;
-    if (t - (this.last.get(id) ?? -9) < (GAP[id] ?? 0.03)) return;
     const key = o.key === true;
+    const last = key ? this.lastKey : this.last;
+    if (t - (last.get(id) ?? -9) < (GAP[id] ?? 0.03)) return;
     if (!this.room(t, key)) return;
-    this.last.set(id, t);
+    last.set(id, t);
     const out = this.out(o.vol ?? 1, o.pan ?? 0, o.pitch ?? 1, key, TUNED.has(id));
     out.at += o.delay ?? 0;
     (SOUNDS[id] as (o: Out, k?: number) => void)(out, o.k);
@@ -209,7 +212,7 @@ export class Sound {
       this.mine();
       // O arco já soa no tiro.
       if (tool !== 'bow') this.play('swing', { vol: tool === 'axe' ? 0.7 : 0.9, pitch: tool === 'axe' ? 0.8 : 1, key: true });
-      this.play(STRIKE[what], { pan: place.pan, key: true });
+      this.play(STRIKE[what], { vol: AUDIO.mine, pan: place.pan, key: true });
       return;
     }
     if (place.vol < 0.03 || t - this.bandAt < bandEverySec) return;
@@ -220,7 +223,7 @@ export class Sound {
   private mine(): void {
     if (!this.sound) return;
     this.mix.forward();
-    this.mix.duck(AUDIO.duck.hit, 0.12);
+    this.mix.duck(AUDIO.duck.hit, 0.1);
   }
   /** Passou de três quartos, metade ou um quarto da vida: racha uma vez, mais forte a cada degrau. */
   private crack(id: number, hp: number, maxHp: number, damage: number, what: Material, place: { vol: number; pan: number }): void {
@@ -278,8 +281,8 @@ export class Sound {
   /** Primeiro toque na tela de início: "Terra... BOOM!", e só então a música. */
   private greet(): void {
     this.greeted = true;
-    if (this.song !== 'home' || !this.music) return;
-    SOUNDS.brand({ ctx: this.ctx!, to: this.mix.layers.calm, at: this.ctx!.currentTime + 0.06, pitch: 1, lite: this.weak });
+    if (this.song !== 'home') return;
+    SOUNDS.brand(this.jingle(0.06));
     this.busyUntil = this.stepAt = this.ctx!.currentTime + AUDIO.brandSec;
   }
 
@@ -322,7 +325,7 @@ export class Sound {
     moment.storm = d ? d.kind : moment.storm;
     if (d && timeLeft(m, h.x, h.y) !== Infinity) want.storm = m.tick < d.from ? 0.7 : 1;
     want.boss = moment.boss ? 1 : 0;
-    want.drums = moment.boss ? 0 : fight ? 1 : moment.fast ? 0.8 : 0;
+    want.drums = moment.boss ? 0 : fight ? 0.8 : moment.fast ? 0.8 : 0;
     want.tension = moment.boss ? 0 : moment.fast ? 0.9 : t < this.warUntil ? 0.8 : 0;
   }
 
@@ -413,7 +416,7 @@ export class Sound {
             this.fight();
             this.mine();
             this.play('swing', { vol: h.tool === 'sword' ? 1 : 0.5, key: true });
-            this.play('thud', { pan: place(u.x, u.y).pan, key: true });
+            this.play('thud', { vol: AUDIO.mine, pan: place(u.x, u.y).pan, key: true });
           } else far('thud', u.x, u.y, 0.45, 1.2);
           break;
         }
@@ -554,10 +557,10 @@ export class Sound {
         case 'bossBorn': {
           const p = place(e.x, e.y);
           // O rugido chega ao mapa inteiro: longe fica mais baixo, mas nunca some. O chão racha primeiro.
-          const vol = Math.max(0.45, p.vol);
+          const vol = Math.max(0.6, Math.sqrt(p.vol));
           this.play('bossRise', { key: true, vol, pan: p.pan });
           if (this.sound) {
-            const roar = this.out(vol * 1.3, p.pan, 1, true);
+            const roar = this.out(vol * 1.7, p.pan, 1, true);
             roar.at += 0.28;
             beastVoice(roar, e.boss, true);
           }
@@ -570,12 +573,12 @@ export class Sound {
           far('impact', e.x, e.y, 1);
           break;
         case 'bossWeak':
-          this.play('bossFall', { key: true, vol: Math.max(0.4, place(e.x, e.y).vol) });
+          this.play('bossFall', { key: true, vol: Math.max(0.5, Math.sqrt(place(e.x, e.y).vol)) });
           this.play('offer', { key: true, delay: 1 });
           break;
         case 'bossOver':
           if (e.how === 'tame') this.play(e.empire === me ? 'friend' : 'offer', { key: true, vol: e.empire === me ? 1 : 0.5 });
-          else if (e.how === 'hunt') this.play('bossFall', { key: true, vol: Math.max(0.35, place(e.x, e.y).vol) });
+          else if (e.how === 'hunt') this.play('bossFall', { key: true, vol: Math.max(0.5, Math.sqrt(place(e.x, e.y).vol)) });
           if (e.empire === me && e.how === 'hunt') this.play('prize', { key: true, delay: 0.8 });
           break;
         case 'item':
@@ -685,11 +688,14 @@ export class Sound {
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime;
     this.mix.duck(0, AUDIO.endSec - 0.5);
-    // Quem deixou só a música ligada também ouve: a frase é das duas chaves.
-    const to = this.sound ? this.mix.front : this.mix.layers.calm;
-    SOUNDS[won ? 'win' : 'lose']({ ctx, to, at: t + AUDIO.endBreath, pitch: 1, lite: this.weak });
+    SOUNDS[won ? 'win' : 'lose'](this.jingle(AUDIO.endBreath));
     this.busyUntil = t + AUDIO.endSec;
     this.compose(AUDIO.endSec);
+  }
+  /** Marca e frase do fim: quem deixou ligada só uma das duas chaves também ouve. */
+  private jingle(after: number): Out {
+    const { ctx, mix } = this;
+    return { ctx: ctx!, to: this.sound ? mix.front : mix.musicBus, at: ctx!.currentTime + after, pitch: 1, lite: this.weak };
   }
   /** Segundos até a música poder começar: a marca ou a frase do fim ainda pode estar soando. */
   private pause(least: number): number {

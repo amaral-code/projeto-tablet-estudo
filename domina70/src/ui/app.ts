@@ -33,6 +33,7 @@ import { BALANCE } from '../config/balance';
 import { iconSvg } from '../render/art/icons';
 import { wareTag } from '../render/art/wares';
 import type { Engine } from '../render/engine';
+import { firstGuess } from '../render/pace';
 import type { Stage } from '../render/scene';
 import { NoAds, type RewardedAds } from '../services/ads';
 import type { Metrics } from '../services/metrics';
@@ -362,6 +363,8 @@ export class App {
     this.engine.setQuality(this.save.quality);
     this.sound.music = this.save.music;
     this.sound.sound = this.save.sound;
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    this.sound.lite = (this.save.quality === 'auto' ? firstGuess(nav.deviceMemory, nav.hardwareConcurrency) : this.save.quality) === 'low';
     this.sound.apply();
     this.controls.manual = !this.save.auto;
     this.hud.setManual(!this.save.auto);
@@ -986,7 +989,6 @@ export class App {
   private frame(dt: number): void {
     const m = this.session.match;
     const going = this.playing && this.stage.running;
-    this.sound.lite = this.engine.level === 'low';
     this.sound.frame(going ? m : null, ME);
     keepAwake(going);
     if (!this.playing) return;

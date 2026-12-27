@@ -1,7 +1,7 @@
 /** Volumes e limites do som. Tudo é gerado na hora por código: não há arquivo de áudio. */
 export const AUDIO = {
   master: 0.85,
-  music: 0.42,
+  music: 0.34,
   effects: 0.8,
   ambience: 0.16,
   /** Teto da saída: nada passa disto, por mais coisa junta que aconteça. */
@@ -10,10 +10,11 @@ export const AUDIO = {
   press: { from: -14, ratio: 5, knee: 30 },
   /** Sala: segundos de eco e quanto entra nela dos efeitos e da música. */
   room: { sec: 0.9, effects: 0.1, music: 0.3 },
-  /** Volume do resto do mapa no instante em que a pessoa bate. */
-  behind: 0.55,
-  /** Quanto a música abaixa: de leve num golpe, bastante num acontecimento, e some antes do momento grande. */
-  duck: { hit: 0.8, event: 0.45, breath: 0.02 },
+  /** Golpe da mão da pessoa, e o volume do resto do mapa no instante em que ele cai. */
+  mine: 1.7,
+  behind: 0.45,
+  /** Quanto a música abaixa: um instante num golpe, e some antes do momento grande. */
+  duck: { hit: 0.4, breath: 0.02 },
   /** Segundos de respiro antes de o chefe levantar e de o desastre chegar. */
   breathSec: { boss: 1.2, storm: 0.6 },
   /** Sons ao mesmo tempo. Passou disto, o novo só toca se for importante. O segundo é do aparelho fraco. */

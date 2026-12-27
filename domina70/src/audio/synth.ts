@@ -262,7 +262,7 @@ export const SOUNDS = {
   },
   // Chefe a caminho: passos de gigante, cada um mais perto, e uma trompa que sobe meio tom.
   bossWarn: (o: Out) => {
-    o = low(o, 0.75);
+    o = low(o, 0.95);
     [0, 0.55, 1.05, 1.45].forEach((delay, i) => {
       tone(o, { f: 230, to: 46, dur: 0.5, vol: 0.34 + i * 0.07, delay });
       tone(o, { f: 640, to: 240, dur: 0.1, vol: 0.2 + i * 0.05, delay });

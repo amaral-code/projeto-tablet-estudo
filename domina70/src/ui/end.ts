@@ -66,11 +66,10 @@ export function shareButton(m: Match, me: number, won: boolean, pct: number, don
     const notes: [IconId, string][] = [['clock', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`]];
     if (e.stats.thronesTaken) notes.push(['house', String(e.stats.thronesTaken)]);
     if (e.stats.tamed) notes.push(['wolf', String(e.stats.tamed)]);
-    const name = `${GAME_NAME.word}${GAME_NAME.number}`;
     let ok = false;
     try {
       const art = resultPoster(m, me, won, { main, notes, dare: t('shareDare') });
-      ok = await shareImage(way, art, `${name.toLowerCase()}.png`, `${main} ${name}`);
+      ok = await shareImage(way, art, `${GAME_NAME.full.toLowerCase()}.png`, `${main} ${GAME_NAME.full}`);
       art.width = 0;
     } catch {
       // Sem memória para a imagem: o botão diz, e a tela segue.

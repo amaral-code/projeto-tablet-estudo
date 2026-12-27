@@ -1,9 +1,9 @@
 import { EMPIRE_LOOKS } from '../../config/empires';
-import { GAME_NAME } from '../../config/game';
 import type { Match } from '../../sim/types';
 import { Miniature } from '../miniature';
 import { feelingPose } from './feeling';
-import { INK, paintIcon, SYMBOLS, type IconId } from './icons';
+import { INK, paintIcon, type IconId } from './icons';
+import { brand } from './brand';
 import type { C } from './brush';
 
 /** Retrato de celular em 4 por 5: aparece inteiro em conversa e em rede social. */
@@ -28,8 +28,8 @@ export function resultPoster(m: Match, me: number, won: boolean, text: PosterTex
   canvas.height = H;
   const c = canvas.getContext('2d')!;
   backdrop(c, won);
-  logo(c, W / 2, 176);
   map(c, m, me);
+  brand(c, W / 2, 34, 138);
   // O herói na frente do mapa, com um chão para pisar.
   c.save();
   c.translate(795, 1035);
@@ -62,47 +62,12 @@ function backdrop(c: C, won: boolean): void {
   }
 }
 
-function big(c: C, text: string, x: number, y: number, size: number, fill: string, line: number): void {
+function big(c: C, text: string, x: number, y: number, size: number, fill: string): void {
   c.font = `400 ${size}px Lalezar, 'Arial Black', sans-serif`;
   c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
-  if (line) {
-    c.lineJoin = 'round';
-    c.lineWidth = line;
-    c.strokeStyle = INK;
-    c.strokeText(text, x, y);
-  }
   c.fillStyle = fill;
   c.fillText(text, x, y);
-}
-
-function logo(c: C, x: number, y: number): void {
-  c.save();
-  c.translate(x, y);
-  c.rotate(-0.035);
-  c.font = "400 150px Lalezar, 'Arial Black', sans-serif";
-  const word = c.measureText(GAME_NAME.word).width;
-  const number = c.measureText(GAME_NAME.number).width;
-  const left = -(word + 34 + number) / 2;
-  for (const [text, at, fill] of [[GAME_NAME.word, left + word / 2, PAPER], [GAME_NAME.number, left + word + 34 + number / 2, '#5B8CFF']] as const) {
-    c.save();
-    c.translate(0, 9);
-    big(c, text, at, 0, 150, INK, 34);
-    c.restore();
-    big(c, text, at, 0, 150, fill, 30);
-  }
-  c.translate(left + word + 34 + number + 14, -92);
-  c.rotate(0.2);
-  c.scale(2.7, 2.7);
-  c.translate(-12, -12);
-  const star = new Path2D(SYMBOLS.estrela);
-  c.lineWidth = 5;
-  c.lineJoin = 'round';
-  c.strokeStyle = INK;
-  c.stroke(star);
-  c.fillStyle = GOLD;
-  c.fill(star);
-  c.restore();
 }
 
 /** O mapa no último instante, com a marca de cada casa que ficou de pé. */
@@ -114,11 +79,11 @@ function map(c: C, m: Match, me: number): void {
     const s = m.sites[e.throneSite];
     if (m.owner[s.cy * m.map.w + s.cx] === e.id) mini.mark(e.id, s.x, s.y, e.id === me ? 6.4 : 4.6);
   }
-  const high = 800;
+  const high = 740;
   const wide = Math.min(620, (high * small.width) / small.height);
   const tall = (wide * small.height) / small.width;
-  const x = 70;
-  const y = 250 + (high - tall) / 2;
+  const x = 76;
+  const y = 308 + (high - tall) / 2;
   c.save();
   c.translate(x + wide / 2, y + tall / 2);
   c.rotate(-0.025);
@@ -143,7 +108,7 @@ function plate(c: C, { main, notes, dare }: PosterText): void {
   let size = 92;
   c.font = `400 ${size}px Lalezar, 'Arial Black', sans-serif`;
   size = Math.min(size, (size * (W - 200)) / c.measureText(main).width);
-  big(c, main, W / 2, 1160, size, INK, 0);
+  big(c, main, W / 2, 1160, size, INK);
   // Ícone e texto lado a lado, tudo no meio; o convite fecha a linha.
   const font = 50;
   c.font = `400 ${font}px Lalezar, 'Arial Black', sans-serif`;
@@ -156,12 +121,12 @@ function plate(c: C, { main, notes, dare }: PosterText): void {
       c.scale(2.3, 2.3);
       paintIcon(c, icon);
       c.restore();
-      big(c, text, x + 66 + (w - 66) / 2, 1238, font, INK, 0);
+      big(c, text, x + 66 + (w - 66) / 2, 1238, font, INK);
     } else {
       c.fillStyle = GOLD;
       round(c, x, 1184, w, 74, 26);
       c.fill();
-      big(c, text, x + w / 2, 1238, font, INK, 0);
+      big(c, text, x + w / 2, 1238, font, INK);
     }
     x += w + 42;
   }

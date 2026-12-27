@@ -88,7 +88,7 @@ export class Pins {
     }
     if (p.last !== say) {
       p.last = say;
-      p.text.textContent = [wait === null ? '' : `${wait} s`, within ? '' : t('pinSteps', { n: far })].filter(Boolean).join(' · ');
+      p.text.textContent = [wait === null ? '' : `${wait} s`, within || far < 1 ? '' : far === 1 ? t('pinStep') : t('pinSteps', { n: far })].filter(Boolean).join(' · ');
       p.box.classList.toggle('soon', wait !== null);
       p.half = 0;
     }

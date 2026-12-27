@@ -127,14 +127,15 @@ export function hurt(m: Match, target: Unit, byEmpire: number, damage: number, b
   m.events.push({ type: 'hit', unit: target.id, by: byUnit, x, y, damage, relic });
   if (target.mount >= 0 && ++target.mountHits >= m.cfg.move.mount.hits) dismount(m, target, true);
   if (target.hp <= 0 && !secondChance(m, target)) {
-    knockOut(m, target, byEmpire);
+    knockOut(m, target, byEmpire, byUnit);
     // Só golpe comum acende a explosão: uma não puxa a outra sem fim.
     if (target.kind === 'soldier' && !relic) blast(m, target);
   }
   return true;
 }
 
-export function knockOut(m: Match, u: Unit, by: number): void {
+/** `foe`: quem deu o golpe final, quando foi uma criatura. */
+export function knockOut(m: Match, u: Unit, by: number, foe = -1): void {
   u.alive = false;
   u.hp = 0;
   u.path = null;
@@ -161,7 +162,7 @@ export function knockOut(m: Match, u: Unit, by: number): void {
   } else {
     e.soldiers--;
   }
-  m.events.push({ type: 'down', unit: u.id, kind: u.kind, empire: u.owner, by, x: u.x, y: u.y, returns });
+  m.events.push({ type: 'down', unit: u.id, kind: u.kind, empire: u.owner, by, foe, x: u.x, y: u.y, returns });
 }
 
 /** O animal se rende. Os dois terrenos de escolha surgem de lado, à mesma distância do herói. */

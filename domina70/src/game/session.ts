@@ -67,6 +67,7 @@ export class Session {
         merchant: on('merchant'),
         rares: on('rares'),
         boss: on('boss'),
+        gentle: plan.nth === 0,
       },
       MODES[plan.mode ?? 'normal'].cfg,
     );

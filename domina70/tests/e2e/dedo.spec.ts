@@ -38,14 +38,16 @@ test('a loja rola com o dedo até o último botão', async ({ page }) => {
   await expect.poll(() => page.locator('.shop').evaluate((e) => Math.ceil(e.scrollTop + e.clientHeight) >= e.scrollHeight - 2)).toBe(true);
 });
 
-test('pausa em celular pequeno rola até "Sair da partida"', async ({ page }) => {
+test('pausa em celular pequeno: sair está sempre à vista e as opções rolam até a última', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await play(page);
   await page.evaluate(() => (window as any).domina.app.pause());
-  await expect(page.locator('.pausebox.on .quit')).not.toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.pausebox.on .quit')).toBeInViewport({ ratio: 1 });
+  const last = page.locator('.pausebox.on .relic-notes li').last();
+  await expect(last).not.toBeInViewport({ ratio: 1 });
   const f = await finger(page);
   for (let i = 0; i < 3; i++) await f.drag(160, 480, 120);
-  await expect(page.locator('.pausebox.on .quit')).toBeInViewport({ ratio: 1 });
+  await expect(last).toBeInViewport({ ratio: 1 });
 });
 
 test('na partida o arrasto continua sendo do jogo, e o polegar segue valendo depois que o mapa fecha', async ({ page }) => {

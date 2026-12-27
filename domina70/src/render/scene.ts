@@ -17,7 +17,7 @@ import { comboOn, furious, has } from '../sim/relics';
 import { RELICS } from '../config/relics';
 import { AUDIO } from '../config/audio';
 import { SWEEP } from '../config/weapons';
-import { LAND, MOUNTAIN, NEUTRAL, WATER, type Match, type ResourceKind, type ResourceNode, type SimEvent, type Site, type Unit } from '../sim/types';
+import { LAND, MOUNTAIN, NEUTRAL, WATER, type Good, type Match, type ResourceKind, type ResourceNode, type SimEvent, type Site, type Unit } from '../sim/types';
 import { heroOf, ownerAt, ticks } from '../sim/units';
 import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
 import { worksNear, type WorkKind } from '../sim/works';
@@ -92,8 +92,8 @@ interface SiteView {
 interface PadView {
   pad: Phaser.GameObjects.Image;
   icon: Phaser.GameObjects.Image;
-  /** Moeda ao lado do preço, quando o ícone grande não é o que se paga. */
-  coin: Phaser.GameObjects.Image | null;
+  /** O que se paga, ao lado do preço, quando o ícone grande é outra coisa. */
+  good: Phaser.GameObjects.Image | null;
   cost: Label;
   seen: number;
 }
@@ -107,7 +107,7 @@ interface PadLook {
   can: boolean;
   full?: boolean;
   size: number;
-  coin?: boolean;
+  good?: Good;
 }
 interface ChoiceView {
   pads: Phaser.GameObjects.Image[];
@@ -146,6 +146,8 @@ export class Stage extends Phaser.Scene {
   private nodeShake: number[] = [];
   private sites: SiteView[] = [];
   private pads = new Map<string, PadView>();
+  private feet: { x: number; y: number } | null = null;
+  private padReach = 1;
   private walls = new Map<number, { img: Phaser.GameObjects.Image | null; shake: number; born: number; seen: number; look: number }>();
   private gates: Phaser.GameObjects.Image[] = [];
   /** As duas folhas da porta de cada base, e quanto estão abertas. */
@@ -687,7 +689,7 @@ export class Stage extends Phaser.Scene {
       if (!this.onScreen(p.x, p.y, 2)) continue;
       const progress = e.works[`shop-${p.ware}`] ?? 0;
       const left = Math.max(0, p.cost - Math.floor(progress * p.cost + 1e-6));
-      this.drawPad(`m${p.ware}`, { x: p.x, y: p.y, icon: wareIcon(p), text: String(left), progress, can: e.coin >= left, size: 0.92, coin: true });
+      this.drawPad(`m${p.ware}`, { x: p.x, y: p.y, icon: wareIcon(p), text: String(left), progress, can: e.coin >= left, size: 0.92, good: 'coin' });
     }
   }
 
@@ -1353,6 +1355,9 @@ export class Stage extends Phaser.Scene {
   /** Terrenos de obra perto da pessoa: postos, torres, recrutar, casa, porta e muralha. */
   private drawPads(m: Match): void {
     const e = this.human >= 0 ? m.empires[this.human] : null;
+    const hero = e ? heroOf(m, this.human) : null;
+    this.feet = hero?.alive && hero.mount < 0 ? hero : null;
+    this.padReach = 0.9 * m.cfg.pad.radius * m.cfg.pad.radius;
     // Na onda final não há mais o que construir: o mapa fica limpo.
     if (e?.alive && !m.wave) {
       for (const s of m.sites) {
@@ -1371,6 +1376,7 @@ export class Stage extends Phaser.Scene {
           can: !full && e[kind] >= left && (left > 0 || (pad.kind === 'post' && e.freePosts > 0)),
           full,
           size: pad.kind === 'post' ? 1 : 0.82,
+          good: full || (pad.kind !== 'recruit' && pad.kind !== 'corner') ? undefined : kind,
         });
       }
       let plan = false;
@@ -1386,6 +1392,7 @@ export class Stage extends Phaser.Scene {
           progress: p.progress,
           can: e[p.good] >= left,
           size: 0.86,
+          good: p.good,
         });
       }
       this.drawWorks(m);
@@ -1414,7 +1421,7 @@ export class Stage extends Phaser.Scene {
       const d = Math.abs(w.x - h.x) + Math.abs(w.y - h.y);
       if (w.kind === 'road' && (d > 6 || (!can && progress === 0))) continue;
       if (w.kind === 'bridge') doors.add(w.id >> 1);
-      this.drawPad(`w${w.key}${w.id}`, { x: w.x, y: w.y, icon: WORK_ICON[w.kind], text: String(left), progress, can, size: 0.78 });
+      this.drawPad(`w${w.key}${w.id}`, { x: w.x, y: w.y, icon: WORK_ICON[w.kind], text: String(left), progress, can, size: 0.78, good: w.good });
     }
     // Sombra tracejada de onde a ponte vai ficar.
     this.lines.lineStyle(CELL * 0.08, 0xfff8e7, 0.7);
@@ -1449,16 +1456,22 @@ export class Stage extends Phaser.Scene {
   private dropPad(v: PadView): void {
     this.pool.give(v.pad);
     this.pool.give(v.icon);
-    if (v.coin) this.pool.give(v.coin);
+    if (v.good) this.pool.give(v.good);
     v.cost.clear();
   }
 
   /** O terreno marcado mostra ícone, quanto falta e um anel que enche. */
   private drawPad(key: string, p: PadLook): void {
+    // O terreno do soldado troca de cara quando a tropa enche: aí não há preço.
     let v = this.pads.get(key);
     if (!v) {
-      v = { pad: this.pool.take('pad'), icon: this.pool.take(p.icon), coin: p.coin ? this.pool.take('i-coin') : null, cost: new Label(this.pool), seen: 0 };
+      v = { pad: this.pool.take('pad'), icon: this.pool.take(p.icon), good: null, cost: new Label(this.pool), seen: 0 };
       this.pads.set(key, v);
+    }
+    if (p.good && !v.good) v.good = this.pool.take(`i-${p.good}`);
+    else if (!p.good && v.good) {
+      this.pool.give(v.good);
+      v.good = null;
     }
     v.seen = this.frameNo;
     this.pool.dress(v.pad, p.can || p.progress > 0 ? 'padReady' : 'pad');
@@ -1467,10 +1480,18 @@ export class Stage extends Phaser.Scene {
     this.pool.dress(v.icon, p.icon);
     const lift = p.can ? (1 + Math.sin(this.clock * 2.6)) * 0.02 : 0;
     v.icon.setPosition(p.x * CELL, (p.y - 0.2 - lift) * CELL).setScale(SCALE * p.size).setDepth(-3).setAlpha(p.full ? 0.5 : 1);
-    const shift = v.coin ? 0.17 : 0;
-    v.coin?.setPosition((p.x - 0.15 * p.text.length - 0.12) * CELL, (p.y + 0.37) * CELL).setScale(SCALE * 0.5).setDepth(-2);
+    const shift = v.good ? 0.17 : 0;
+    v.good?.setPosition((p.x - 0.15 * p.text.length - 0.12) * CELL, (p.y + 0.37) * CELL).setScale(SCALE * 0.5).setDepth(-2);
     v.cost.set(p.text, (p.x + shift) * CELL, (p.y + 0.39) * CELL, (p.full ? 0.5 : 0.62) * p.size, -2, 1, p.full || p.can || p.progress > 0 ? 0xffffff : 0xffd9c9);
+    // Quem conta é o pé, e o corpo tapa o desenho: a borda acende quando a pessoa está mesmo dentro.
+    if (!p.full && this.standing(p.x, p.y)) this.ring(p.x, p.y, 1.06 * p.size, 1, 0xfff8e7);
     if (p.progress > 0) this.ring(p.x, p.y, 0.92 * p.size, p.progress, 0x2f5bea);
+  }
+
+  /** O herói da pessoa está dentro deste terreno, com a mesma conta da regra? */
+  private standing(x: number, y: number): boolean {
+    const h = this.feet;
+    return h !== null && (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y) <= this.padReach;
   }
 
   private ring(x: number, y: number, r: number, part: number, color: number): void {

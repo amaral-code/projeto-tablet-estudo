@@ -449,4 +449,6 @@ export const pt = {
   shareWon: 'Dominei {n}% do mapa!',
   shareLost: 'Cheguei a {n}% do mapa',
   shareDare: 'E você?',
+  // Festa da luta e da conquista
+  gainLand: '+terreno!',
 } as const;

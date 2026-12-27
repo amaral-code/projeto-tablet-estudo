@@ -26,6 +26,8 @@ import { ShopScreen, type Tab } from './shop';
 import { brandHtml } from '../render/art/brand';
 import { STORE } from '../config/store';
 import { FIRST, NEWS, type ModeId } from '../config/modes';
+import { AUDIO } from '../config/audio';
+import { FEEL } from '../config/feel';
 import { DRAWING } from '../config/quality';
 import { MeetScreen } from './meet';
 import { Talk } from './talk';
@@ -111,6 +113,8 @@ export class App {
   /** Por que a roda abriu, e quanto falta para ela se mostrar sozinha. Só a volta de graça se mostra. */
   private need: Need = 'house';
   private wheelIn = 0;
+  /** Cartas ganhas ao derrubar uma casa: abrem depois da queda, para ela ser vista. */
+  private offerIn = 0;
   /** Há quanto tempo está parado no ponto da arma, e o ponto onde já disse "agora não". */
   private armIn = 0;
   private armNo: { x: number; y: number } | null = null;
@@ -719,7 +723,7 @@ export class App {
     this.controls.command.spin = false;
     this.controls.command.item = undefined;
     this.controls.command.storm = undefined;
-    this.wheelIn = 0;
+    this.wheelIn = this.offerIn = 0;
     this.armory.drop();
     this.wheel.drop();
     this.bigMap.drop();
@@ -1000,7 +1004,7 @@ export class App {
     this.session.input = this.controls.read();
     this.hud.update(m, ME, dt);
     this.hud.flow(this.stage.running, dt);
-    this.hud.track(m, ME, (x, y) => this.stage.toScreen(x, y));
+    this.hud.track(m, ME, (x, y) => this.stage.toScreen(x, y), this.stage.running ? dt : 0);
     this.talk.update(this.session, ME, (x, y) => this.stage.toScreen(x, y), this.stage.running ? dt : 0);
     this.hud.setBag(this.wardrobe.bag, m.empires[ME].storms);
     if (this.relics.isOpen) {
@@ -1035,6 +1039,10 @@ export class App {
     this.hud.setDash(hero.mount >= 0 && still ? 'dismount' : still && hero.alive && !hero.raft && mountNear(m, hero) ? 'ride' : 'dash');
 
     this.visitArmory(m, hero, still, dt);
+    if (this.offerIn > 0 && this.stage.running) {
+      this.offerIn -= dt;
+      if (this.offerIn <= 0 && m.empires[ME].offer && !this.relics.isOpen) this.offer();
+    }
     if (this.wheelIn > 0 && this.stage.running) {
       this.wheelIn -= dt;
       if (this.wheelIn <= 0) this.openWheel();
@@ -1124,7 +1132,8 @@ export class App {
     for (const e of events) {
       switch (e.type) {
         case 'offer':
-          if (e.empire === ME) this.offer();
+          // Com hora marcada para escolher, não dá para esperar.
+          if (e.empire === ME && (this.offerIn <= 0 || m.empires[ME].offer?.until)) this.offer();
           break;
         case 'relic':
           if (e.empire !== ME || !e.combo) break;
@@ -1277,6 +1286,9 @@ export class App {
         case 'dash':
           if (e.empire === ME) shiver(BUZZ.dash);
           break;
+        case 'claim':
+          if (e.empire === ME && !e.wave) this.hud.gain.add(e.cells.length / m.map.conquerable, e.x, e.y);
+          break;
         case 'built':
           if (e.empire === ME) shiver(BUZZ.built);
           break;
@@ -1307,6 +1319,7 @@ export class App {
           if (e.empire === ME) this.hud.toast(t('evolved', { name: `<b>${petName(e.unit)}</b>` }), 'good');
           break;
         case 'down':
+          if (e.empire === ME && e.kind === 'soldier') this.hud.loss.add();
           if (e.empire === ME && e.kind === 'hero') shiver(BUZZ.down);
           if (e.empire === ME && e.kind === 'hero') {
             // Quem derrubou, e o que fazer da próxima vez quando a pessoa foi sozinha. Quanto falta para voltar é com o relógio do meio.
@@ -1352,6 +1365,8 @@ export class App {
           break;
         case 'eliminated':
           if (e.by === ME) shiver(BUZZ.fell);
+          if (e.by === ME) this.offerIn = FEEL.fall.offerSec;
+          if (e.by === ME) this.hud.gain.hold(AUDIO.fallSec);
           if (e.empire === ME) this.close({ won: false, cause: 'throne', by: e.by, fall: howFell(m, ME, e.by, events) });
           else if (e.by === ME) this.hud.toast(t('youTookThrone', { name: this.tag(e.empire) }), 'good');
           else this.hud.toast(t('empireFell', { name: this.tag(e.empire) }), 'info');

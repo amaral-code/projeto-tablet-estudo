@@ -90,10 +90,12 @@ export class Pins {
       p.icon.innerHTML = iconSvg(icon);
     }
     if (p.last !== say) {
+      const longer = p.last.length !== say.length;
       p.last = say;
       p.text.textContent = [wait === null ? '' : `${wait} s`, far < 1 ? '' : far === 1 ? t('pinStep') : t('pinSteps', { n: far })].filter(Boolean).join(' · ');
       p.box.classList.toggle('soon', wait !== null);
-      p.half = 0;
+      // Medir obriga o navegador a refazer a página: só quando o texto muda de tamanho.
+      if (longer) p.half = 0;
     }
     const edge = high < 520 ? EDGE_LOW : EDGE;
     const at = to(x, y);

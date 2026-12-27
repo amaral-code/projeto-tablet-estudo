@@ -1,0 +1,36 @@
+/* Aviso de desastre e de chefe: grande no meio, depois pequeno embaixo do placar. Tempos em porcentagem de 5,2 s. */
+.herald { display: none; }
+.herald.on { display: grid; justify-items: start; gap: 4px; margin-top: 9px; animation: herald var(--sec) both; }
+.herald > div { display: flex; align-items: center; gap: 6px; padding: 4px 14px 4px 7px; border-radius: 17px; border: 3px solid var(--ink); background: var(--bad); color: #fff; }
+.herald.on > div { position: relative; z-index: 1; animation: herald-title var(--sec) both; }
+.herald .ico { width: 38px; height: 38px; flex: none; }
+.herald b { font: 400 25px/1 var(--big); padding-top: 4px; white-space: nowrap; }
+.herald span { max-width: 280px; padding: 4px 12px; border-radius: 13px; background: var(--ink); color: var(--paper); font-size: 14.5px; line-height: 1.18; font-weight: 800; }
+.herald.on span { animation: herald-text var(--sec) both; }
+.herald.tsunami > div { background: #1f7fc4; }
+.herald.nevasca > div { background: #4a7fb8; }
+.herald.tornado > div { background: #6d55a8; }
+.herald.boss > div { background: #6b2a5c; }
+@keyframes herald { 0%, 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes herald-title {
+  0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(calc(var(--size) * .5)); }
+  3.5% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(calc(var(--size) * 1.08)); }
+  6%, 12.5% { transform: translate(var(--dx), var(--dy)) scale(var(--size)); animation-timing-function: cubic-bezier(.5, -.1, .3, 1); }
+  20% { transform: none; }
+}
+@keyframes herald-text { 0%, 18% { opacity: 0; transform: translateY(-8px); } 22% { opacity: 1; transform: none; } }
+/* A dica espera a vez, menos quando ela manda correr. */
+.hud:has(.herald.on) .hint:not(.danger) { display: none; }
+.hud:has(.herald.on) .fallen { display: none; }
+.hud.still .herald, .hud.still .herald * { animation-play-state: paused; }
+@media (orientation: landscape), (min-width: 760px) { .herald.on { justify-items: center; } }
+@media (max-width: 350px) and (orientation: portrait) { .herald b { font-size: 17px; } .herald .ico { width: 30px; height: 30px; } .herald > div { padding: 3px 9px 3px 5px; } .herald span { width: max-content; max-width: 296px; font-size: 13px; } }
+/* Deitado, nome e explicação lado a lado: embaixo deles está o herói. */
+@media (max-height: 480px) {
+  .herald.on { grid-auto-flow: column; align-items: center; margin-top: 5px; }
+  .herald b { font-size: 20px; }
+  .herald .ico { width: 30px; height: 30px; }
+  .herald span { max-width: 300px; font-size: 12.5px; }
+  .hud:has(.herald.on) .boss-bar { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .herald.on > div, .herald.on span { animation: none; } }

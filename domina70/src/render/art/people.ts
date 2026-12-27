@@ -3,6 +3,7 @@ import type { HeroId } from '../../config/heroes';
 import { curve, gleam, inside, line, oval, poly, rod, tone, type C } from './brush';
 import { INK, SYMBOLS } from './icons';
 import { finery, NEW_OUTFITS, newBack, newChest, newHead, wardrobe, type Mood, type Outfit } from './cast';
+import { scream, squint } from './pain';
 import { dots, fur, stitches, strands, within } from './textures';
 
 /**
@@ -84,6 +85,10 @@ function face(c: C, id: HeroId, skin: string, mood: Mood): void {
   });
   curve(c, FACE, null, 0.07);
   if (mood === 'sono') strands(c, [[-0.19, -1.13, -0.11, -1.06, -0.03, -1.13], [0.12, -1.13, 0.2, -1.06, 0.28, -1.13]], INK, 0.045);
+  else if (mood === 'dor') {
+    squint(c, -0.12, -1.13, 0.092, 1);
+    squint(c, 0.205, -1.13, 0.092, -1);
+  }
   else for (const [x, r] of [[-0.11, 1], [0.2, 1]] as const) {
     oval(c, x, -1.13, 0.076 * r, 0.112 * r, INK, 0);
     within(c, `M${x - 0.06} -1.2L${x + 0.06} -1.2 ${x + 0.06} -1.03 ${x - 0.06} -1.03Z`, () => oval(c, x, -1.09, 0.054, 0.055, IRIS[id], 0));
@@ -105,7 +110,8 @@ function face(c: C, id: HeroId, skin: string, mood: Mood): void {
     c.ellipse(0.06, -0.9, 0.045, 0.035, 0, 0, Math.PI * 2);
     c.fill();
     c.stroke();
-  } else if (mood === 'alegre') {
+  } else if (mood === 'dor') scream(c, 0.055, -0.885, 0.105, 0.078);
+  else if (mood === 'alegre') {
     c.moveTo(-0.045, -0.945);
     c.quadraticCurveTo(0.055, -0.83, 0.155, -0.945);
     c.closePath();
@@ -122,7 +128,7 @@ function face(c: C, id: HeroId, skin: string, mood: Mood): void {
   if (mood === 'bravo') {
     line(c, [[-0.22, -1.29], [-0.03, -1.235]], INK, 0.052);
     line(c, [[0.32, -1.29], [0.13, -1.235]], INK, 0.052);
-  } else {
+  } else if (mood !== 'dor') {
     strands(c, [[-0.19, -1.275, -0.11, -1.31, -0.04, -1.275], [0.13, -1.275, 0.2, -1.31, 0.27, -1.275]], tone(skin, -0.5), 0.03);
   }
 }
@@ -197,14 +203,14 @@ function arm(c: C, id: HeroId, o: Outfit, [sx, sy, ex, ey, hx, hy]: Joint): void
   sleeve(c, id, o, sx, sy, ex, ey);
 }
 
-export function hero(c: C, look: EmpireLook, id: HeroId, outfit: number, pose: Pose = 'rest'): void {
+export function hero(c: C, look: EmpireLook, id: HeroId, outfit: number, pose: Pose = 'rest', mood?: Mood): void {
   const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
   back(c, look, id, outfit, o);
   legs(c, o);
   trunk(c, look, id, outfit, o);
   for (const joint of ARMS[pose]) arm(c, id, o, joint);
   shoulders(c, id, outfit, o);
-  head(c, look, id, outfit, o);
+  head(c, look, id, outfit, o, mood);
 }
 
 /** As partes soltas, para a tela de início mexer cada uma. O braço da direita acena: a mão dele gira no cotovelo. */
@@ -650,8 +656,13 @@ function tone2(hex: string): string {
   return hex === '#FFC21A' ? '#E09A10' : hex === '#F0902E' ? '#C06A18' : '#A82028';
 }
 
+/** O herói com cara de dor. Só o rosto vira peça: `atlas.ts` recorta o resto. */
+export function heroOuch(c: C, look: EmpireLook, id: HeroId, outfit: number): void {
+  hero(c, look, id, outfit, 'tool', 'dor');
+}
+
 /** Soldado: capacete, escudo com o símbolo e lança. Aparece às centenas: detalhe grande e pouco. Tropa treinada usa metal dourado. */
-export function soldier(c: C, look: EmpireLook, elite = false): void {
+export function soldier(c: C, look: EmpireLook, elite = false, ouch = false): void {
   const metal = elite ? '#FFCB45' : STEEL;
   for (const [x0, x1, toe] of [[-0.17, -0.03, 0], [0.04, 0.18, 0.03]] as const) {
     poly(c, [[x0, -0.18], [x1, -0.18], [x1 + toe, 0], [x0 - (toe ? 0 : 0.03), 0]], LEATHER, 0.06);
@@ -668,7 +679,11 @@ export function soldier(c: C, look: EmpireLook, elite = false): void {
   oval(c, -0.36, -0.42, 0.08, 0.08, '#D99A66', 0.05);
   // Cabeça e capacete
   oval(c, 0, -0.84, 0.29, 0.28, '#D99A66', 0.065);
-  for (const x of [-0.06, 0.16]) {
+  if (ouch) {
+    squint(c, -0.09, -0.79, 0.075, 1);
+    squint(c, 0.16, -0.79, 0.075, -1);
+    scream(c, -0.1, -0.665, 0.075, 0.055);
+  } else for (const x of [-0.06, 0.16]) {
     oval(c, x, -0.775, 0.05, 0.072, INK, 0);
     oval(c, x, -0.755, 0.034, 0.036, '#7A4A22', 0);
     gleam(c, x - 0.012, -0.805, 0.019, 0.023, 0, 1);

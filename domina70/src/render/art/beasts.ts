@@ -3,28 +3,34 @@ import type { SpeciesId } from '../../config/species';
 import { curve, gleam, line, oval, poly, rod, tone, type C } from './brush';
 import { crown, golem } from './bosses';
 import { INK } from './icons';
+import { squint } from './pain';
 import { dots, fur, scales, strands, tufts, within } from './textures';
 
 /**
  * Os animais, sempre de lado e olhando para a direita. Domado, ganha coleira ou faixa na cor do império.
  * Cada um tem a pele do que é: pelo, casca, escama ou couro. A forma vem primeiro; a textura só confirma.
  */
-export function beast(c: C, id: SpeciesId, look: EmpireLook | null): void {
+export function beast(c: C, id: SpeciesId, look: EmpireLook | null, ouch = false): void {
+  wince = ouch;
   if (id === 'lobo') wolf(c, look);
   else if (id === 'escorpiao') scorpion(c, look);
   else if (id === 'urso') bear(c, look);
   else if (id === 'aranha') spider(c, look);
   else if (id === 'tricera') tricera(c, look);
   else if (id === 'rex') rex(c, look);
-  else if (id === 'colosso' || id === 'geleira') golem(c, id, look);
+  else if (id === 'colosso' || id === 'geleira') golem(c, id, look, ouch);
   else if (id === 'brasa') king(c, look);
   else dragon(c, look);
+  wince = false;
 }
+/** Pintando a cara de dor? Todo bicho usa o mesmo `eye`, então basta avisar aqui. */
+let wince = false;
 const GOLD = '#FFC21A';
 const BONE = '#FFF3D6';
 
 /** Olho com cor: âmbar no selvagem, da cor do bicho manso no domado. `r` é a meia largura. */
 function eye(c: C, x: number, y: number, r: number, look: EmpireLook | null, iris = look ? '#4FA8FF' : '#FFB01F'): void {
+  if (wince) return squint(c, x - r * 0.2, y, r * 1.7, 1);
   oval(c, x, y, r * 1.3, r * 1.62, INK, 0);
   within(c, ring(x, y + r * 0.35, r * 1.02, r * 1.02), () => oval(c, x, y + r * 0.7, r * 1.05, r * 0.75, iris, 0));
   oval(c, x + r * 0.08, y + r * 0.12, r * 0.52, r * 0.82, INK, 0);
@@ -233,7 +239,10 @@ function spider(c: C, look: EmpireLook | null): void {
   for (const x of [0.41, 0.55]) curve(c, `M${x - 0.055} -.37L${x + 0.055} -.37C${x + 0.05} -.28 ${x + 0.03} -.22 ${x - 0.01} -.17 ${x - 0.03} -.23 ${x - 0.05} -.3 ${x - 0.055} -.37Z`, '#FFFFFF', 0.035, 0.02);
   curve(c, 'M.545 -.18C.58 -.12 .58 -.08 .54 -.08 .5 -.08 .51 -.12 .545 -.18Z', look ? '#9BE05A' : '#B8F04A', 0.024, 0);
   // Olhos: dois grandes com cor e quatro miúdos em volta
-  for (const [x, y, r] of [[0.33, -0.6, 0.108], [0.55, -0.58, 0.095]] as const) {
+  if (wince) {
+    squint(c, 0.32, -0.6, 0.1, 1, '#FFFFFF');
+    squint(c, 0.56, -0.58, 0.09, -1, '#FFFFFF');
+  } else for (const [x, y, r] of [[0.33, -0.6, 0.108], [0.55, -0.58, 0.095]] as const) {
     oval(c, x, y, r, r * 1.12, '#FFFFFF', 0.035);
     oval(c, x + 0.022, y + 0.012, r * 0.62, r * 0.76, look ? '#7A55C8' : '#E8362F', 0);
     oval(c, x + 0.03, y + 0.016, r * 0.36, r * 0.5, INK, 0);

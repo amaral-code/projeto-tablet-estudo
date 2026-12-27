@@ -2,6 +2,7 @@ import type { EmpireLook } from '../../config/empires';
 import type { HeroId } from '../../config/heroes';
 import { curve, gleam, line, oval, poly, rod, tone, type C } from './brush';
 import { INK } from './icons';
+import { squint } from './pain';
 import { dots, stitches, strands, within } from './textures';
 
 /**
@@ -17,7 +18,7 @@ export interface Outfit {
   trim: string;
   cape: boolean;
 }
-export type Mood = 'bravo' | 'alegre' | 'calmo' | 'sono' | 'triste';
+export type Mood = 'bravo' | 'alegre' | 'calmo' | 'sono' | 'dor' | 'triste';
 export type FacePainter = (c: C, id: HeroId, skin: string, mood: Mood) => void;
 
 const GOLD = '#FFC21A';
@@ -318,6 +319,11 @@ export function newHead(c: C, look: EmpireLook, id: HeroId, o: Outfit, face: Fac
       dots(c, [[-0.36, -0.88, 0.022], [0.4, -0.88, 0.022], [-0.38, -1.62, 0.022], [0.42, -1.62, 0.022]], tone(o.skin, -0.4));
       curve(c, 'M-.34 -1.42C-.34 -1.5 .38 -1.5 .38 -1.42L.36 -1.02C.34 -.94 -.3 -.94 -.32 -1.02Z', '#1D2740', 0.05);
       if (as === 'sono') strands(c, [[-0.2, -1.2, -0.12, -1.14, -0.04, -1.2], [0.1, -1.2, 0.18, -1.14, 0.26, -1.2]], o.hair, 0.05);
+      else if (as === 'dor') {
+        squint(c, -0.12, -1.24, 0.08, 1, o.hair);
+        squint(c, 0.18, -1.24, 0.08, -1, o.hair);
+        line(c, [[-0.1, -1.04], [-0.04, -1.08], [0.02, -1.03], [0.08, -1.08], [0.15, -1.04]], o.hair, 0.04);
+      }
       else {
         for (const x of [-0.12, 0.18]) oval(c, x, -1.24, 0.065, 0.1, o.hair, 0);
         for (const x of [-0.14, 0.16]) gleam(c, x, -1.28, 0.02, 0.03, 0, 0.95);

@@ -449,4 +449,6 @@ export const en: Record<TextId, string> = {
   shareWon: 'I own {n}% of the map!',
   shareLost: 'I reached {n}% of the map',
   shareDare: 'Can you beat it?',
+  // Festa da luta e da conquista
+  gainLand: '+land!',
 };

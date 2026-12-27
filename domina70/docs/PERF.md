@@ -83,6 +83,25 @@ Mesma medida, com ilhas, cristais, cinco poderes e mapa inteiro.
 - **Cinco partidas seguidas:** 11,1 → 11,1 → 11,2 → 11,2 → 11,5 MB.
 - **A cena de início** ocupa 8,4 MB de desenho em 390 x 844 e é apagada quando a partida abre. As peças só se deslocam e giram.
 
+## Luta e conquista com peso (27/12/2026)
+
+Tempo de **processador** da linha principal por quadro, contado pelo sistema, no minuto 8 da mesma partida (114 unidades), com e sem esta mudança. O tempo de relógio não servia: a máquina estava com carga de 8 a 16 em 4 núcleos.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Alta: processador por quadro | 3,2 ms (de 2,8 a 3,7) | **1,9 ms** (de 1,6 a 2,3) |
+| Alta: a conta para um aparelho 6 vezes mais lento | 19 ms | **11 ms** |
+| Baixa: processador por quadro | 3,1 ms | **2,0 ms** |
+| Baixa: a conta para um aparelho 6 vezes mais lento | 18 ms | **12 ms** |
+| Imagens na placa de vídeo | 16,8 MB | 16,8 MB |
+| Memória do código | 11,0 MB | 11,1 MB |
+| Memória jogada fora por quadro | 181 KB | 188 KB |
+
+- **Pelo relógio, com `tools/perf.mjs` 6 vezes mais lento:** com a máquina carregada, 44 ms antes e 39 ms depois na mesma partida, dentro da variação. Os 14 ms em média (11,0, 18,3 e 13,3) saíram com a máquina mais livre. **Falta repetir com a máquina parada e em celular real.**
+- **O que mais pesava era obrigar o navegador a refazer a página no meio do quadro:** o pulinho dos números, o tamanho da tela lido a cada quadro e o Phaser medindo a página duas vezes por segundo.
+- **O minimapa** refaz só as linhas em que a terra mudou de dono.
+- **Próximo lugar para olhar:** guardar a partida (`keep`, a cada 15 s) leva uns 10 ms de uma vez, ou 60 ms num aparelho 6 vezes mais lento.
+
 ## Uma mudança de cada vez
 
 Todas com o processador 6 vezes mais lento. As linhas têm mapas e bases diferentes da primeira, porque as bases cresceram no meio do caminho.

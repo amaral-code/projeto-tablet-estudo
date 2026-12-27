@@ -384,4 +384,6 @@ export const pt = {
   accEraseInfo: 'A cópia guardada some para sempre. O que está neste aparelho continua nele.',
   accKeep: 'Não, voltar',
   noWebgl: 'Este navegador não abre o jogo: falta WebGL. Atualize o navegador ou tente outro.',
+  // Festa da luta e da conquista
+  gainLand: '+terreno!',
 } as const;

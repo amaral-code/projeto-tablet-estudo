@@ -722,11 +722,23 @@ export class Stage extends Phaser.Scene {
   private drawPulses(dt: number): void {
     keep(this.pulses, (p) => (p.age += dt) < 0.55);
     for (const p of this.pulses) {
+      if (p.age < 0) continue;
       const k = p.age / 0.55;
       const r = p.r * CELL * (1 - (1 - k) * (1 - k) * (1 - k));
       this.lines.fillStyle(p.color, 0.28 * (1 - k)).fillCircle(p.x * CELL, p.y * CELL, r);
       this.lines.lineStyle(CELL * 0.2 * (1 - k) + 2, p.color, 1 - k * 0.6).strokeCircle(p.x * CELL, p.y * CELL, r);
     }
+  }
+
+  /** Terra nova: a cor de quem ganhou sai do posto em ondas. A da pessoa é maior e vem em dobro. */
+  private claimWave(empire: number, x: number, y: number): void {
+    const c = FEEL.gain;
+    const color = parseInt(this.looks[empire].color.slice(1), 16);
+    const own = empire === this.human;
+    this.pulses.push({ x, y, r: own ? c.wave : c.wave * 0.6, age: 0, color });
+    if (!own || this.still) return;
+    this.pulses.push({ x, y, r: c.wave * 0.8, age: -c.waveGapSec, color: 0xfff4d6 }, { x, y, r: c.wave * 0.7, age: -2 * c.waveGapSec, color });
+    this.fx.burst('spark', x, y - 0.6, 14, { speed: 4.2, up: 2.4, gravity: 4, life: 0.8, from: 1.3, to: 0.1, tint: 0xffe27a });
   }
 
   // ------------------------------------------------------------ câmera
@@ -1704,6 +1716,7 @@ export class Stage extends Phaser.Scene {
       switch (e.type) {
         case 'claim':
           g.spread(e.cells, e.empire, e.x, e.y, e.wave);
+          if (!e.wave && this.onScreen(e.x, e.y, 3)) this.claimWave(e.empire, e.x, e.y);
           break;
         case 'free':
           g.spread(e.cells, NEUTRAL, e.x, e.y);

@@ -2,6 +2,7 @@ import { EMPIRE_LOOKS, type EmpireLook } from '../config/empires';
 import { t } from '../i18n';
 import { powerOf, type PowerId } from '../config/powers';
 import type { BossId } from '../config/species';
+import { Gain } from './gain';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { bossIcon } from '../render/art/itemIcons';
 import { bossUnit } from '../sim/boss';
@@ -92,6 +93,8 @@ export class Hud {
   private readonly banner = el('div', 'combo-banner');
   /** Herói caído: quanto falta para voltar, até o último segundo. */
   private readonly fallen = el('div', 'fallen', `<span></span><b></b>`);
+  /** Terra nova: a festa em cima do posto e a porcentagem que voa até o placar. */
+  readonly gain = new Gain();
   private readonly map = el('canvas', 'minimap');
   private mini: Miniature | null = null;
   private calm = false;
@@ -165,7 +168,7 @@ export class Hud {
     this.arsenal.append(this.picks, this.spare, this.power, this.dash);
     // Acabou o anúncio grande: a dica, que saiu da frente dele, volta.
     this.banner.addEventListener('animationend', () => this.banner.classList.remove('on'));
-    this.root.append(this.pins.root, this.race, row, this.banner, this.fallen, this.toasts, this.arsenal);
+    this.root.append(this.pins.root, this.race, row, this.banner, this.fallen, this.toasts, this.arsenal, this.gain.root);
   }
 
   /**
@@ -199,6 +202,7 @@ export class Hud {
     this.relics.replaceChildren();
     this.last = {};
     this.slow = 0;
+    this.gain.clear();
     this.setDash('dash');
     this.point(null);
     this.update(m, 0, 1);
@@ -221,7 +225,8 @@ export class Hud {
       if (e.posts > 1 || e.soldiers > 0) this.res.soldier.hidden = false;
     }
     const pct = String(Math.floor(share(m, me) * 100));
-    if (this.last.pct !== pct) {
+    // Com o ganho ainda no ar, o placar espera ele chegar.
+    if (!this.gain.flying && this.last.pct !== pct) {
       const up = Number(pct) > Number(this.last.pct ?? 0);
       this.last.pct = pct;
       this.pct.firstElementChild!.textContent = pct;
@@ -337,7 +342,8 @@ export class Hud {
     this.bagButton.querySelector('b')!.textContent = String(n + storms);
   }
   /** As placas andam a cada quadro, junto da câmera. */
-  track(m: Match, me: number, to: ToScreen): void {
+  track(m: Match, me: number, to: ToScreen, dt: number): void {
+    this.gain.update(dt, to, this.pct, this.hint);
     this.pins.update(m, heroOf(m, me), to, innerWidth, innerHeight, this.low);
   }
 

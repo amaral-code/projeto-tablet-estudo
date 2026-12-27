@@ -144,6 +144,8 @@ export interface Burst {
   tint?: number;
   /** Empurrão de lado, em células por segundo. */
   wind?: number;
+  /** A que distância do centro cada pedaço já nasce, em células: abre um anel em vez de uma bola na cara de alguém. */
+  spread?: number;
   /** Não gira: letra e o que precisa ser lido. */
   level?: boolean;
 }
@@ -169,8 +171,9 @@ export class Effects {
       const b = this.bits.add();
       b.img = this.pool.take(frame).setDepth(TOP);
       if (o.tint !== undefined) b.img.setTint(o.tint);
-      b.x = x * CELL;
-      b.y = y * CELL;
+      const out = (o.spread ?? 0) * CELL;
+      b.x = x * CELL + Math.cos(a) * out;
+      b.y = y * CELL + Math.sin(a) * out * 0.6;
       b.z = (o.height ?? 0) * CELL;
       b.vx = Math.cos(a) * v + (o.wind ?? 0) * CELL;
       b.vy = Math.sin(a) * v * 0.6;
@@ -295,4 +298,4 @@ export class Effects {
 }
 
 const DUST: Burst = { speed: 1.6, up: 0.8, life: 0.45, from: 1, to: 0.1 };
-const DUST_BIG: Burst = { speed: 3.2, up: 0.8, life: 0.75, from: 1.7, to: 0.1 };
+const DUST_BIG: Burst = { speed: 2.9, up: 0.6, life: 0.7, from: 1.25, to: 0.1, spread: 0.7 };

@@ -386,4 +386,6 @@ export const en: Record<TextId, string> = {
   accEraseInfo: 'The saved copy is gone for good. What is on this device stays here.',
   accKeep: 'No, go back',
   noWebgl: 'This browser cannot open the game: WebGL is missing. Update it or try another one.',
+  // Festa da luta e da conquista
+  gainLand: '+land!',
 };

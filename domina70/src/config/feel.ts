@@ -26,6 +26,11 @@ export const FEEL = {
   star: { sec: 0.18, size: 0.9 },
   /** Arco da arma: a transparência no golpe da pessoa e no dos outros heróis, e o tamanho de cada arma. */
   arc: { mine: 0.92, others: 0.42, work: 0.5, axe: 0.74, sword: 1, relic: 1.12 },
+  /**
+   * Terra nova da pessoa: a festa em cima do posto, a porcentagem voando até o placar e a onda de cor no chão.
+   * Uma por vez; o que chegar no meio soma na próxima. `lift` é a altura em cima do posto.
+   */
+  gain: { popSec: 0.24, holdSec: 0.62, flySec: 0.5, lift: 2.6, wave: 5.2, waveGapSec: 0.14 },
   /** Quem cai é jogado para trás, vira poeira e some. No máximo `most` de uma vez. */
   knock: { sec: 0.42, far: 1.15, high: 0.6, turn: 105, most: 14 },
 } as const;

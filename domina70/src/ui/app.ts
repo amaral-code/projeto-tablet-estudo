@@ -963,7 +963,7 @@ export class App {
     this.session.input = this.controls.read();
     this.hud.update(m, ME, dt);
     this.hud.flow(this.stage.running, dt);
-    this.hud.track(m, ME, (x, y) => this.stage.toScreen(x, y));
+    this.hud.track(m, ME, (x, y) => this.stage.toScreen(x, y), this.stage.running ? dt : 0);
     this.hud.setBag(this.wardrobe.bag, m.empires[ME].storms);
     if (this.relics.isOpen) {
       const o = m.empires[ME].offer;
@@ -1235,6 +1235,9 @@ export class App {
           break;
         case 'dash':
           if (e.empire === ME) shiver(BUZZ.dash);
+          break;
+        case 'claim':
+          if (e.empire === ME && !e.wave) this.hud.gain.add(e.cells.length / m.map.conquerable, e.x, e.y);
           break;
         case 'built':
           if (e.empire === ME) shiver(BUZZ.built);

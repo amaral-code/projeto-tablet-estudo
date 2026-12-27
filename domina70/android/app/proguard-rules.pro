@@ -8,4 +8,4 @@
 -renamesourcefileattribute SourceFile
 # Custa poucos KB e tira o risco de o encolhimento quebrar a abertura num aparelho que não deu para testar aqui.
 -keep class com.getcapacitor.** { *; }
--keep class app.domina80.teste.** { *; }
+-keep class app.jogo.** { *; }

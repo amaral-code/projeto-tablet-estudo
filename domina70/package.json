@@ -13,6 +13,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
     "apk": "VITE_CONTA_PREVIA=1 vite build && cap sync android && cd android && ./gradlew assembleRelease",
+    "loja": "node tools/loja.mjs",
+    "loja:chave": "node tools/loja-chave.mjs",
+    "loja:testar": "node tools/loja-testar.mjs",
     "simulate": "rolldown tools/simulate.ts --platform node --format esm --file out/simulate.mjs --log-level silent && node out/simulate.mjs",
     "tamanho": "node tools/tamanho.mjs",
     "check": "npm run typecheck && npm run test && npm run build && node tools/tamanho.mjs"

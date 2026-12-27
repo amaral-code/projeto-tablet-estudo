@@ -3,7 +3,9 @@ import type { Empire, Good, Match, Site, Unit } from './types';
 import { heroOf, ticks } from './units';
 
 /** Obras que dão destino ao que sobra: estrada, ponte, aríete, banquete e evolução de animal. */
-export type WorkKind = 'road' | 'bridge' | 'ram' | 'feast' | 'evolve';
+export type WorkKind = 'road' | 'bridge' | 'ram' | 'feast' | 'evolve' | 'elite';
+/** Terrenos do pátio: só aparecem, e só contam, quando dá para pagar. */
+export const HOME_WORKS: ReadonlySet<WorkKind> = new Set(['feast', 'evolve', 'elite']);
 export interface Work {
   kind: WorkKind;
   /** Guarda o que já foi pago em `Empire.works`. */
@@ -74,6 +76,11 @@ export function worksNear(m: Match, empire: number, x: number, y: number, r: num
     }
     const pet = e.pets > 0 ? evolvable(m, empire) : null;
     if (pet) out.push({ kind: 'evolve', key: 'evolve', id: pet.id, x: home.x + side, y: home.y - up, good: 'food', cost: c.evolve.food[pet.evolved], sec: c.evolve.sec });
+  }
+  const t = c.elite;
+  if (e.house >= t.fromHouse && e.elite < t.coin.length && near(home.x + t.x, home.y + t.y)) {
+    // O número é o nível: terminado um, o terreno espera de novo antes de cobrar o próximo.
+    out.push({ kind: 'elite', key: 'elite', id: e.elite, x: home.x + t.x, y: home.y + t.y, good: 'coin', cost: t.coin[e.elite], sec: t.sec });
   }
   // Estrada é para quem já tem o que ligar: antes disso só gastava a madeira do próximo posto de quem parou para olhar.
   for (const s of m.sites) {
@@ -157,6 +164,17 @@ export function finishWork(m: Match, e: Empire, w: Work): void {
       e.stats.feasts++;
       const h = heroOf(m, e.id);
       m.events.push({ type: 'feast', empire: e.id, x: h.x, y: h.y });
+      return;
+    }
+    case 'elite': {
+      e.elite++;
+      e.stats.drills++;
+      for (const u of m.units) {
+        if (u.owner !== e.id || u.kind !== 'soldier' || !u.alive) continue;
+        u.maxHp += m.cfg.soldier.hp * c.elite.hp;
+        u.hp += m.cfg.soldier.hp * c.elite.hp;
+      }
+      m.events.push({ type: 'elite', empire: e.id, level: e.elite, x: w.x, y: w.y });
       return;
     }
     case 'evolve': {

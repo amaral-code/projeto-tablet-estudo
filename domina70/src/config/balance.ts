@@ -197,6 +197,11 @@ export const BALANCE = {
     feast: { food: 30, sec: 1, lastSec: 20, bonus: 0.3, minBand: 3 },
     /** Evolução: o animal mais forte do bando sobe de nível, até dois. */
     evolve: { food: [24, 48], sec: 1.1, hp: 0.45, damage: 0.3 },
+    /**
+     * Tropa de elite: a moeda vira ataque, em vez de só virar casa. Vale para os soldados de agora e para os próximos.
+     * Aparece a partir do segundo nível da casa. `x` e `y` são o lugar do terreno a partir dela.
+     */
+    elite: { coin: [50, 100, 170, 260, 360], sec: 1.3, damage: 0.07, hp: 0.1, fromHouse: 2, x: -3.4, y: 3.7 },
   },
   /** A casa do império. Cair é perder tudo, então cada nível vale mais que um posto. */
   throne: {

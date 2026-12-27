@@ -481,6 +481,9 @@ export class Sound {
         case 'feast':
           if (e.empire === me) this.play('feast', { key: true });
           break;
+        case 'elite':
+          if (e.empire === me) this.play('evolve', { key: true });
+          break;
         case 'evolve':
           if (e.empire !== me) break;
           this.play('evolve', { key: true });

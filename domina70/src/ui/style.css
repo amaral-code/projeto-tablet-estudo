@@ -53,6 +53,14 @@ svg, .ico { display: block; }
 .res[hidden] { display: none; }
 .res .ico { width: 21px; height: 21px; margin: -4px 0; }
 .res b { font: 400 17px/1 var(--big); padding-top: 4px; min-width: 10px; font-variant-numeric: tabular-nums; }
+/* Tropa treinada: estrela com o nível, no canto do contador. */
+.res.soldier { position: relative; }
+.res em:empty { display: none; }
+.res.trained { padding-right: 15px; }
+.res em { position: absolute; right: -13px; top: -11px; width: 27px; height: 27px; display: grid; place-items: center; font-style: normal; }
+.res em > * { grid-area: 1 / 1; }
+.res em .ico { width: 27px; height: 27px; margin: 0; }
+.res em i { font: 400 14px/1 var(--big); padding-top: 5px; }
 /* Banquete: a barra dourada lembra que o bando está mais forte. */
 .res.fed { background: var(--gold); box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
 .res.bump .ico { animation: bump .25s; }
@@ -701,6 +709,11 @@ svg, .ico { display: block; }
 .back i { width: 14px; height: 14px; margin-left: 6px; border: solid var(--ink); border-width: 0 0 5px 5px; transform: rotate(45deg); }
 .shop-stage { display: grid; grid-template-columns: 41% minmax(0, 1fr); gap: 10px; align-items: end; }
 .figure { min-height: 236px; height: 100%; display: grid; place-items: end center; border-radius: 24px; border: 4px solid var(--ink); padding: 6px 0 14px; background: radial-gradient(ellipse 58px 13px at 50% calc(100% - 24px), rgba(42, 22, 54, .28) 98%, transparent), radial-gradient(circle at 50% 42%, #fff8e7 10%, var(--r) 105%); overflow: hidden; }
+/* Lendário: raios de sol parados atrás e estrelinhas que acendem e apagam devagar. */
+.legend .figure { position: relative; isolation: isolate; }
+.legend .figure::before { content: ''; position: absolute; inset: -30%; z-index: -1; background: repeating-conic-gradient(from 8deg at 50% 46%, rgba(255, 255, 255, .34) 0 12deg, transparent 12deg 30deg); -webkit-mask: radial-gradient(circle at 50% 46%, #000 12%, transparent 62%); mask: radial-gradient(circle at 50% 46%, #000 12%, transparent 62%); }
+.legend .figure::after { content: '\2726'; position: absolute; left: 14%; top: 16%; font-size: 17px; line-height: 1; color: #fff; text-shadow: 78px 14px 0 #fff, 88px 96px 0 #ffe9a8, -6px 84px 0 #ffe9a8; animation: twinkle 2.6s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: .25; } }
 .figure .portrait { height: 206px; margin: 0 -40px; animation: pop .3s cubic-bezier(.2, 1.5, .4, 1); }
 .shop-tabs { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 7px; }
 .shop-tabs button { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 15px; border: 3px solid var(--ink); background: var(--paper); font-size: 14px; font-weight: 800; }
@@ -817,6 +830,8 @@ svg, .ico { display: block; }
 }
 @media (max-width: 345px) and (orientation: portrait) {
   .round.to-account b { font-size: 11px; letter-spacing: -.02em; }
+  .shop-tabs button { font-size: 13px; }
+  .shop-tabs .ico { width: 21px; height: 21px; }
   .logo { font-size: 46px; }
   .logo strong { font-size: 104px; }
   .round { width: 46px; height: 46px; }

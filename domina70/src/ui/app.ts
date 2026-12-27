@@ -75,7 +75,7 @@ const ARM_STILL = 0.5;
 const ARM_AWAY = 2.6;
 /** A que distância o mercador parado vira aviso, em células. */
 const MERCHANT_NEAR = 16;
-const WORK_TEXT: Record<WorkKind, TextId> = { road: 'workRoad', bridge: 'workBridge', ram: 'workRam', feast: 'workFeast', evolve: 'workEvolve' };
+const WORK_TEXT: Record<WorkKind, TextId> = { road: 'workRoad', bridge: 'workBridge', ram: 'workRam', feast: 'workFeast', evolve: 'workEvolve', elite: 'workElite' };
 /** Vibração de cada momento, em milissegundos. */
 const BUZZ = { hurt: 18, built: 25, lost: [40, 50, 40], down: [90, 60, 90], power: 30, win: [60, 50, 60, 50, 160], lose: 220, dash: 12, strike: 9, crack: 24, fell: [70, 40, 30] };
 
@@ -1260,6 +1260,9 @@ export class App {
           break;
         case 'feast':
           if (e.empire === ME) this.hud.toast(t('feastOn', { sec: m.cfg.works.feast.lastSec }), 'good');
+          break;
+        case 'elite':
+          if (e.empire === ME) this.hud.toast(t('eliteOn', { n: e.level }), 'good');
           break;
         case 'evolve':
           if (e.empire === ME) this.hud.toast(t('evolved', { name: `<b>${petName(e.unit)}</b>` }), 'good');

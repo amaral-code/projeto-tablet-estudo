@@ -641,8 +641,9 @@ function tone2(hex: string): string {
   return hex === '#FFC21A' ? '#E09A10' : hex === '#F0902E' ? '#C06A18' : '#A82028';
 }
 
-/** Soldado: capacete, escudo com o símbolo e lança. Aparece às centenas: detalhe grande e pouco. */
-export function soldier(c: C, look: EmpireLook): void {
+/** Soldado: capacete, escudo com o símbolo e lança. Aparece às centenas: detalhe grande e pouco. Tropa treinada usa metal dourado. */
+export function soldier(c: C, look: EmpireLook, elite = false): void {
+  const metal = elite ? '#FFCB45' : STEEL;
   for (const [x0, x1, toe] of [[-0.17, -0.03, 0], [0.04, 0.18, 0.03]] as const) {
     poly(c, [[x0, -0.18], [x1, -0.18], [x1 + toe, 0], [x0 - (toe ? 0 : 0.03), 0]], LEATHER, 0.06);
     line(c, [[x0 + 0.01, -0.005], [x1 + toe - 0.01, -0.005]], '#4A2816', 0.028);
@@ -652,7 +653,7 @@ export function soldier(c: C, look: EmpireLook): void {
   strands(c, [[-0.2, -0.24, -0.2, -0.21, -0.22, -0.18], [-0.09, -0.24, -0.09, -0.21, -0.1, -0.18]], look.dark, 0.026);
   rod(c, [[-0.36, -0.02], [-0.36, -1.02]], '#C98446', 0.055);
   line(c, [[-0.375, -0.1], [-0.375, -0.9]], '#E8B075', 0.016);
-  poly(c, [[-0.36, -1.3], [-0.25, -1.05], [-0.36, -0.96], [-0.47, -1.05]], STEEL, 0.055);
+  poly(c, [[-0.36, -1.3], [-0.25, -1.05], [-0.36, -0.96], [-0.47, -1.05]], metal, 0.055);
   poly(c, [[-0.36, -1.24], [-0.36, -1], [-0.43, -1.05]], '#FFFFFF', 0, 0);
   line(c, [[-0.4, -0.93], [-0.32, -0.93]], look.color, 0.05);
   oval(c, -0.36, -0.42, 0.08, 0.08, '#D99A66', 0.05);
@@ -663,17 +664,17 @@ export function soldier(c: C, look: EmpireLook): void {
     oval(c, x, -0.755, 0.034, 0.036, '#7A4A22', 0);
     gleam(c, x - 0.012, -0.805, 0.019, 0.023, 0, 1);
   }
-  curve(c, 'M-.33 -.86C-.36 -1.32 .36 -1.32 .34 -.86L.2 -.9 -.18 -.9Z', STEEL, 0.065);
+  curve(c, 'M-.33 -.86C-.36 -1.32 .36 -1.32 .34 -.86L.2 -.9 -.18 -.9Z', metal, 0.065);
   gleam(c, -0.17, -1.09, 0.032, 0.062, 0.6, 0.85);
-  strands(c, [[0.0, -1.2, 0.02, -1.1, 0.0, -1.0]], '#8E99B8', 0.028);
+  strands(c, [[0.0, -1.2, 0.02, -1.1, 0.0, -1.0]], elite ? '#D98E1A' : '#8E99B8', 0.028);
   poly(c, [[-0.35, -0.98], [0.36, -0.98], [0.35, -0.86], [-0.34, -0.86]], look.color, 0.045);
   dots(c, [[-0.22, -0.92, 0.021], [0.0, -0.92, 0.021], [0.22, -0.92, 0.021]], GOLD);
   curve(c, 'M-.06 -1.16C-.1 -1.36 .1 -1.42 .2 -1.36 .16 -1.28 .14 -1.2 .1 -1.14Z', look.light, 0.045);
   strands(c, [[0.02, -1.18, 0.06, -1.27, 0.14, -1.33]], look.dark, 0.022);
   // Escudo com aro de metal
   const shield = 'M.26 -.72C.36 -.66 .46 -.64 .56 -.64 .58 -.34 .46 -.12 .26 -.02 .06 -.12 -.06 -.34 -.04 -.64 .06 -.64 .16 -.66 .26 -.72Z';
-  curve(c, shield, STEEL, 0.065);
-  dots(c, [[0.26, -0.665, 0.018], [0.51, -0.6, 0.018], [0.01, -0.6, 0.018], [0.26, -0.065, 0.018]], '#7C86A3');
+  curve(c, shield, metal, 0.065);
+  dots(c, [[0.26, -0.665, 0.018], [0.51, -0.6, 0.018], [0.01, -0.6, 0.018], [0.26, -0.065, 0.018]], elite ? '#B4700F' : '#7C86A3');
   const field = 'M.26 -.62C.34 -.58 .42 -.57 .49 -.57 .5 -.34 .4 -.18 .26 -.1 .12 -.18 .02 -.34 .03 -.57 .1 -.57 .18 -.58 .26 -.62Z';
   curve(c, field, look.color, 0.035, 0.03);
   within(c, field, () => {

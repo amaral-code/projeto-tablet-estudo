@@ -92,6 +92,8 @@ export class Hud {
   private readonly banner = el('div', 'combo-banner');
   /** Herói caído: quanto falta para voltar, até o último segundo. */
   private readonly fallen = el('div', 'fallen', `<span></span><b></b>`);
+  /** Nível da tropa de elite, numa estrela em cima do contador de soldados. */
+  private readonly elite = el('em', '');
   private readonly map = el('canvas', 'minimap');
   private mini: Miniature | null = null;
   private calm = false;
@@ -115,6 +117,7 @@ export class Hud {
   constructor(looks: readonly EmpireLook[]) {
     const box = (id: ResId) => el('div', `res ${id}`, `${iconSvg(id)}<b>0</b>`);
     this.res = { wood: box('wood'), stone: box('stone'), food: box('food'), coin: box('coin'), soldier: box('soldier'), wolf: box('wolf') };
+    this.res.soldier.append(this.elite);
     const left = el('div', 'left');
     left.append(this.res.wood, this.res.stone, this.res.food, this.res.coin, this.res.soldier, this.res.wolf, this.relics);
     const right = el('div', 'right');
@@ -273,6 +276,11 @@ export class Hud {
     this.dash.style.setProperty('--wait', `${Math.min(1, cool / m.cfg.move.dash.coolSec) * 360}deg`);
     this.dash.classList.toggle('ready', cool === 0 && !h0.raft);
     this.res.soldier.classList.toggle('fed', m.tick < e.feastUntil);
+    if (this.last.elite !== String(e.elite)) {
+      this.last.elite = String(e.elite);
+      this.res.soldier.classList.toggle('trained', e.elite > 0);
+      this.elite.innerHTML = e.elite > 0 ? `${iconSvg('star')}<i>${e.elite}</i>` : '';
+    }
     this.showRelics(m, e.relics, e.charge.chanceAt);
     if (this.wheelButton.hidden === e.spin.open) this.wheelButton.hidden = !e.spin.open;
     const d = m.disaster;

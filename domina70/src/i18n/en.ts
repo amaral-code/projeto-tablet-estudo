@@ -145,6 +145,8 @@ export const en: Record<TextId, string> = {
   workRam: '<b>Ram</b>: pounds the wall by itself until it breaks',
   workFeast: '<b>Feast</b>: your band hits 30% harder for 20 seconds',
   workEvolve: '<b>Evolve</b>: your strongest animal gains health and power',
+  workElite: '<b>Train your troops</b>: soldiers hit harder and last longer, until the end',
+  eliteOn: 'Troops level {n}! They hit harder and last longer',
   feastOn: 'Feast! Your band is stronger for {sec} s',
   evolved: '{name} evolved!',
   noTarget: 'No target nearby: your power is still ready',

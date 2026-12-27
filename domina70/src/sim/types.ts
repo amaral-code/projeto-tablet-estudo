@@ -256,6 +256,8 @@ export interface Empire {
   cast: Cast | null;
   /** Banquete: o bando bate mais forte até este passo. */
   feastUntil: number;
+  /** Nível da tropa de elite, de 0 a 5. */
+  elite: number;
   /** Obras pagas em parte, de 0 a 1, pela chave de `works.ts`. */
   works: Record<string, number>;
   throneSite: number;
@@ -452,6 +454,8 @@ export interface EmpireStats {
   rams: number;
   feasts: number;
   evolved: number;
+  /** Níveis que a tropa treinou. */
+  drills: number;
   dashes: number;
   rides: number;
   rafts: number;
@@ -498,6 +502,7 @@ export type SimEvent =
   | { type: 'ram'; empire: number; foe: number; x: number; y: number }
   | { type: 'ramHit'; empire: number; x: number; y: number }
   | { type: 'feast'; empire: number; x: number; y: number }
+  | { type: 'elite'; empire: number; level: number; x: number; y: number }
   | { type: 'evolve'; empire: number; unit: number; level: number; x: number; y: number }
   | { type: 'power'; empire: number; hero: HeroId; power: PowerId; x: number; y: number; radius: number }
   /** Pegou um cristal. `power` nulo: já tinha os cinco, então o poder só recarregou. */

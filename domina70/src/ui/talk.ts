@@ -45,7 +45,10 @@ export class Talk {
   /** Quem já estava vindo para cima da pessoa na última olhada, e há quanto tempo cada um falou. */
   private coming: boolean[] = [];
   private quiet: number[] = [];
+  /** Quem já avisou nesta investida. Só conta se a pessoa viu: quem fala fora da tela tenta de novo ao chegar perto. */
+  private told: boolean[] = [];
   private led = false;
+  private to: ToScreen | null = null;
 
   constructor() {
     this.root.append(this.box);
@@ -57,6 +60,7 @@ export class Talk {
     this.rest = 6;
     this.lookIn = 0;
     this.coming = [];
+    this.told = [];
     this.quiet = [];
     this.led = false;
   }
@@ -70,6 +74,7 @@ export class Talk {
   }
 
   update(s: Session, me: number, to: ToScreen, dt: number): void {
+    this.to = to;
     this.rest -= dt;
     this.lookIn -= dt;
     if (this.lookIn <= 0) {
@@ -78,7 +83,7 @@ export class Talk {
     }
     if (!this.now) return;
     this.left -= dt;
-    const spot = this.place(s, to);
+    const spot = this.place(this.now, s, to);
     if (this.left <= 0 || !spot) return this.hide();
     this.box.style.transform = `translate(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px)`;
   }
@@ -95,10 +100,12 @@ export class Talk {
       const near = site !== null && (site.x - h.x) * (site.x - h.x) + (site.y - h.y) * (site.y - h.y) < NEAR * NEAR;
       const comes = near && site!.owner === me && h.alive;
       const was = this.coming[i] === true;
-      if (comes && !was) {
+      if (!comes) this.told[i] = false;
+      if (comes && !this.told[i]) {
         // Com a pessoa disparada na frente, a aliança de todos contra o líder é dita com todas as letras.
         const all = b.target === me && !this.led;
-        if (this.want({ who: i, mood: 'angry', text: all ? t('sayLeader') : styleShout(s.styles[i]), at: null }, s) && all) this.led = true;
+        this.told[i] = this.want({ who: i, mood: 'angry', text: all ? t('sayLeader') : styleShout(s.styles[i]), at: null }, s);
+        if (all && this.told[i]) this.led = true;
       } else if (was && g.kind === 'home' && h.alive) this.want({ who: i, mood: 'scared', text: t('sayRetreat'), at: null }, s);
       // Quem só trocou de alvo dentro da mesma investida não começa outra.
       if (comes || g.kind !== 'attack') this.coming[i] = comes;
@@ -109,6 +116,8 @@ export class Talk {
   private want(say: Say, s: Session): boolean {
     const sec = s.match.tick / TICK_RATE;
     if (this.now || this.rest > 0 || !s.match.empires[say.who] || sec - (this.quiet[say.who] ?? -SAME) < SAME) return false;
+    // Fora da tela ninguém veria, e a fala gastaria o descanso à toa.
+    if (!this.to || !this.place(say, s, this.to)) return false;
     const look = EMPIRE_LOOKS[say.who];
     this.left = SHOW;
     this.rest = REST;
@@ -121,8 +130,7 @@ export class Talk {
   }
 
   /** Em cima da cabeça de quem fala, encostado no placar se ela estiver debaixo dele. Nulo se quem fala não está na tela. */
-  private place(s: Session, to: ToScreen): { x: number; y: number } | null {
-    const { who, at } = this.now!;
+  private place({ who, at }: Say, s: Session, to: ToScreen): { x: number; y: number } | null {
     const h = heroOf(s.match, who);
     if (!at && !h.alive) return null;
     const foot = at ?? h;

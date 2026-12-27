@@ -154,7 +154,7 @@ describe('jeito e nível dos rivais', () => {
     expect(back!.match.tick).toBeGreaterThan(at + 19 * TICK_RATE);
   });
 
-  it('o automático começa fácil, sobe com duas vitórias seguidas e alivia com derrotas seguidas', () => {
+  it('o automático começa fácil, sobe com duas vitórias seguidas e alivia quando a pessoa perde', () => {
     const save = { matches: 0, rivals: 'auto' as Difficulty | 'auto', form: { at: 'normal' as Difficulty, run: 0 } };
     const play = (won: boolean) => {
       save.matches++;
@@ -171,10 +171,10 @@ describe('jeito e nível dos rivais', () => {
     expect(play(true)).toBe('up');
     expect(levelOf(save)).toBe('dificil');
     expect(play(true)).toBeNull();
-    expect(play(false)).toBeNull();
+    // Quem perde no difícil volta um nível na hora; no normal, com duas seguidas.
     expect(play(false)).toBe('down');
     expect(levelOf(save)).toBe('normal');
-    for (const last of [null, null, 'down']) expect(play(false)).toBe(last);
+    for (const last of [null, 'down']) expect(play(false)).toBe(last);
     expect(levelOf(save)).toBe('facil');
     // Escolha da pessoa manda, e o automático fica parado enquanto isso.
     save.rivals = 'dificil';

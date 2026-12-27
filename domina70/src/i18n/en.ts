@@ -388,7 +388,7 @@ export const en: Record<TextId, string> = {
   levelNormal: 'Normal',
   levelHard: 'Hard',
   levelInfo: 'The level only changes how rivals think. It applies to your next match.',
-  levelInfoAuto: 'Automatic: goes up after 2 wins in a row and down after losses in a row. The level only changes how rivals think.',
+  levelInfoAuto: 'Automatic: goes up after 2 wins in a row and eases off when you lose. The level only changes how rivals think.',
   levelUp: '2 wins in a row: rivals are now on {level}',
   levelDown: 'Rivals eased off: now on {level}',
   sayLeader: 'Get the leader!',

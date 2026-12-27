@@ -386,7 +386,7 @@ export const pt = {
   levelNormal: 'Normal',
   levelHard: 'Difícil',
   levelInfo: 'O nível só muda como os rivais pensam. Vale na próxima partida.',
-  levelInfoAuto: 'Automático: sobe com 2 vitórias seguidas e desce com derrotas seguidas. O nível só muda como os rivais pensam.',
+  levelInfoAuto: 'Automático: sobe com 2 vitórias seguidas e alivia quando você perde. O nível só muda como os rivais pensam.',
   levelUp: 'Você venceu 2 seguidas: rivais no {level}',
   levelDown: 'Rivais aliviaram: agora no {level}',
   sayLeader: 'Todos no líder!',

@@ -32,17 +32,17 @@ export const BOT_PROFILES: Record<StyleId | 'equilibrado', BotProfile> = {
   /** Não para de erguer posto. */
   terras: { ...EVEN, id: 'terras', expand: 1.3, gather: 1.05, attack: 0.9, courage: 1.3 },
   /** Muralha, torre na fronteira e casa bem guardada. */
-  fortaleza: { ...EVEN, id: 'fortaleza', upgrade: 1.2, defend: 1.3, expand: 0.88, attack: 0.8, courage: 1.3, patienceSec: 540 },
+  fortaleza: { ...EVEN, id: 'fortaleza', upgrade: 1.02, defend: 1.25, expand: 0.88, attack: 0.8, courage: 1.3, patienceSec: 540 },
   /** Vive atrás de bicho para domar. */
-  bichos: { ...EVEN, id: 'bichos', tame: 1.45, recruit: 0.7, expand: 0.92, tameChance: 1 },
+  bichos: { ...EVEN, id: 'bichos', tame: 1.25, recruit: 0.65, expand: 0.9, tameChance: 1 },
   /** Vai cedo em cima do vizinho mais fraco. */
-  ataque: { ...EVEN, id: 'ataque', attack: 1.12, recruit: 1.2, courage: 1, patienceSec: 300 },
+  ataque: { ...EVEN, id: 'ataque', attack: 1.06, recruit: 1.1, upgrade: 1.1, courage: 1.08, patienceSec: 330 },
   /** Espera o outro se distrair. */
   emboscada: { ...EVEN, id: 'emboscada' },
   /** Não esquece quem bateu nele. */
   vinganca: { ...EVEN, id: 'vinganca', recruit: 1.1, defend: 1.15 },
   /** Toma as ilhas primeiro. */
-  ilhas: { ...EVEN, id: 'ilhas', expand: 1.1 },
+  ilhas: { ...EVEN, id: 'ilhas' },
 };
 export const STYLE_IDS = (Object.keys(BOT_PROFILES) as (StyleId | 'equilibrado')[]).filter((id): id is StyleId => id !== 'equilibrado');
 
@@ -51,17 +51,17 @@ export const HABITS = {
   /** Junta madeira para tantos postos antes de sair, e prefere o terreno com mais chão livre em volta. */
   terras: { posts: 2, open: 0.45, around: 11 },
   /** Torre primeiro no posto mais perto de um rival, e posto só até onde dá para voltar e defender. */
-  fortaleza: { border: 1.8, leash: 24 },
+  fortaleza: { border: 1.4, leash: 24 },
   /** Vai atrás de bicho mais longe, sem achar caro andar; encara gigante com menos bando e guarda comida para domar. */
-  bichos: { reach: 26, step: 0.15, giantBand: 5.5, larder: 1.5 },
+  bichos: { reach: 26, step: 0.18, giantBand: 6, larder: 1.3 },
   /** Escolhe uma presa e insiste nela: nota a mais para ela, a menos para os outros. */
-  ataque: { prey: 1.4, other: 2 },
+  ataque: { prey: 1.2, other: 2.2 },
   /** Quem está longe de casa, caído ou apanhando está distraído. Contra ele tem mais coragem; contra atento, menos e pouca vontade. */
   emboscada: { away: 24, bold: 0.75, shy: 1.2, prize: 1.2, calm: 2 },
   /** Mágoa por construção atacada, quanto ela some por minuto e a partir de quanto ele larga o resto para dar o troco. */
   vinganca: { hit: 1, top: 6, fade: 2, from: 3, prize: 1.6, bold: 0.8, other: 0.8 },
   /** O mar não assusta: custo de atravessar, quanto vale uma ilha e quanto quer ficar nela até tomar tudo. */
-  ilhas: { sail: 0, worth: 4.5, stay: 4 },
+  ilhas: { sail: 1, worth: 2.6, stay: 1.6 },
 } as const;
 
 /** O que todo rival faz, seja qual for o jeito. */
@@ -106,5 +106,5 @@ export const DIFFICULTY: Record<Difficulty, Level> = {
 
 /** As três primeiras partidas da pessoa são fáceis. */
 export const EASY_MATCHES = 3;
-/** No automático: sobe com tantas vitórias seguidas; desce do difícil e do normal com tantas derrotas seguidas. */
-export const LADDER = { up: 2, down: { dificil: 2, normal: 3 } } as const;
+/** No automático: sobe com tantas vitórias seguidas; perder uma no difícil já volta ao normal, e duas no normal voltam ao fácil. */
+export const LADDER = { up: 2, down: { dificil: 1, normal: 2 } } as const;

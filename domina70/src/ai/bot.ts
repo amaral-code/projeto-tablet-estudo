@@ -91,6 +91,8 @@ const GIANT_BAND = 7;
 const FAR = 1e6;
 /** Quanto fica longe da pessoa enquanto não procura briga com ela, em células. */
 const SPARE_NEAR = 9;
+/** O mesmo para as construções dela: a tropa bate sozinha no que estiver a 5 células do herói. */
+const SPARE_SITE = 7;
 /** Objetivos em que ficar no lugar é o certo: ninguém desiste deles por falta de avanço. */
 const STEADY: ReadonlySet<GoalKind> = new Set(['idle', 'home', 'defend', 'flee']);
 
@@ -337,8 +339,10 @@ export class Bot {
   private keepAway(m: Match, e: Match['empires'][number], hero: Unit): void {
     for (const o of m.empires) {
       if (o.bot || !this.spares(m, o.id)) continue;
+      if (this.goal.kind === 'home') continue;
       const u = heroOf(m, o.id);
-      if (!u.alive || this.goal.kind === 'home' || (u.x - hero.x) * (u.x - hero.x) + (u.y - hero.y) * (u.y - hero.y) > SPARE_NEAR * SPARE_NEAR) continue;
+      const close = (p: { x: number; y: number }, r: number) => (p.x - hero.x) * (p.x - hero.x) + (p.y - hero.y) * (p.y - hero.y) < r * r;
+      if (!(u.alive && close(u, SPARE_NEAR)) && !m.sites.some((s) => s.owner === o.id && s.level > 0 && close(s, SPARE_SITE))) continue;
       this.putOff(m, this.goal.kind, this.goal.id, 8);
       this.aimAt(m, { kind: 'home', id: e.throneSite, value: 12 });
       this.thinkAt = m.tick + TICK_RATE;

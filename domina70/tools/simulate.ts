@@ -115,6 +115,8 @@ interface Result {
   heroes: string[];
   /** Jeito de cada império, tempo bobo e tempo de vida somados, em meios segundos. */
   styles?: string[];
+  /** O que cada império fez, e por quantos minutos viveu: é onde se vê a diferença entre os jeitos. */
+  deeds?: Record<string, number>[];
   folly?: Record<Folly, number>;
   life?: number;
   /** Fatia do mapa que trocou de dono em cada minuto. */
@@ -188,6 +190,8 @@ function play(seed: number, job: Job): Result {
   const touched = new Set<number>();
   const minute = 60 * TICK_RATE;
   let spent = 0;
+  r.deeds = m.empires.map(() => ({ min: 0, isle: 0, early: 0 }));
+  const goalTicks = m.empires.map(() => 0);
   while (!m.over) {
     if (job.armed && m.tick === 120 * TICK_RATE) m.empires[0].armed = true;
     // O relógio só conta rivais e regras: as medidas daqui não entram.
@@ -198,6 +202,9 @@ function play(seed: number, job: Job): Result {
     spent += performance.now() - t0;
     bots.forEach((b, i) => (goals[i] = b.goal));
     watch.look(m, orders, goals);
+    bots.forEach((b, i) => {
+      if (b.goal.kind === 'attack' || b.goal.kind === 'ram') goalTicks[i]++;
+    });
     const sec = m.tick / TICK_RATE;
     for (const ev of m.events) {
       if (ev.type === 'built' && !r.firstPost && ev.empire === 0) r.firstPost = sec;
@@ -210,7 +217,12 @@ function play(seed: number, job: Job): Result {
         if (!r.firstFall) r.firstFall = sec;
         if (ev.empire === 0) r.playerOut = sec;
       }
-      if (ev.type === 'built' && m.paths.landAt(m.sites[ev.site].x, m.sites[ev.site].y) > 1) abroad.add(ev.empire);
+      if (ev.type === 'built' && m.paths.landAt(m.sites[ev.site].x, m.sites[ev.site].y) > 1) {
+        abroad.add(ev.empire);
+        r.deeds![ev.empire].isle++;
+      }
+      if (ev.type === 'postDown' && sec < 300) r.deeds![ev.by].early++;
+      if (ev.type === 'eliminated') r.deeds![ev.empire].min = sec / 60;
       if (ev.type === 'power') r.used[ev.power] = (r.used[ev.power] ?? 0) + 1;
       else if (ev.type === 'orb' && ev.power) r.learnAt[ev.empire].push(sec);
       if (ev.type === 'warn') r.storms[ev.disaster] = (r.storms[ev.disaster] ?? 0) + 1;
@@ -263,6 +275,11 @@ function play(seed: number, job: Job): Result {
   const live = m.empires.filter((e) => e.alive);
   for (const g of GOODS) r.left[g] = live.reduce((a, e) => a + e[g], 0) / live.length;
   for (const e of m.empires) for (const [k, v] of Object.entries(e.stats)) if (typeof v === 'number') r.stats[k] = (r.stats[k] ?? 0) + v;
+  m.empires.forEach((e, i) => {
+    const d = r.deeds![i];
+    d.min ||= r.sec / 60;
+    Object.assign(d, { posts: e.stats.postsBuilt, towers: e.stats.towersBuilt, tamed: e.stats.tamed, downed: e.stats.postsTaken, houses: e.stats.thronesTaken, wall: e.wall, attack: goalTicks[i] / m.tick });
+  });
   r.heroDeaths = r.stats.heroDeaths;
   r.house = Math.max(...m.empires.map((e) => e.house));
   r.wall = walls / m.empires.length;
@@ -342,6 +359,13 @@ function styleTable(rs: Result[], empires: number): void {
     return [`${id} ${((seats.filter(Boolean).length / seats.length) * 100).toFixed(1)}% de ${seats.length} (±${(200 * Math.sqrt((fair * (1 - fair)) / seats.length)).toFixed(1)})`];
   });
   if (rows.length) console.log(`  vitórias por jeito: ${rows.join(', ')}`);
+  if (!rs[0].deeds) return;
+  for (const id of STYLE_IDS) {
+    const d = rs.flatMap((r) => r.deeds!.filter((_, i) => r.styles![i] === id));
+    if (d.length === 0) continue;
+    const per = (k: string) => (d.reduce((a, x) => a + x[k], 0) / d.reduce((a, x) => a + x.min, 0)).toFixed(2);
+    console.log(`    ${id.padEnd(10)} por minuto: postos ${per('posts')}, em ilha ${per('isle')}, torres ${per('towers')}, animais ${per('tamed')}, postos derrubados ${per('downed')}, casas ${per('houses')}; até o minuto 5 derrubou ${avg(d.map((x) => x.early)).toFixed(1)}; atacando ${pct(avg(d.map((x) => x.attack)))} do tempo; vive ${avg(d.map((x) => x.min)).toFixed(1)} min`);
+  }
 }
 
 /** Vitórias por relíquia, por par ou, na partida de verdade, por quem terminou com ela. */

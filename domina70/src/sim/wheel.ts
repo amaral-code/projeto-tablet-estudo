@@ -1,7 +1,7 @@
 import { PRIZE_IDS, type PrizeId } from '../config/disasters';
 import { missing } from './orbs';
 import type { Command, Empire, Match } from './types';
-import { heroOf, spawnUnit, ticks } from './units';
+import { heroOf, shield, spawnUnit, ticks } from './units';
 
 /**
  * Roda da sorte: só da pessoa e só contra o computador. Abre quando ela precisa (o herói caiu, um desastre levou um
@@ -102,8 +102,7 @@ function give(m: Match, e: Empire, prize: PrizeId): void {
     case 'escudo':
       for (const u of m.units) {
         if (u.owner !== e.id || (!u.alive && u !== hero)) continue;
-        u.wardUntil = m.tick + ticks(c.shieldSec);
-        u.ward = c.shield;
+        shield(m, u, c.shield, c.shieldSec);
       }
       break;
     case 'poder': {

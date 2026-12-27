@@ -45,6 +45,10 @@ function quick(): Balance {
   c.disasters.firstSec = 75;
   c.disasters.gapSec = [35, 50];
   c.wheel.perMatch = 1;
+  // Tudo custa metade: cesta e prêmio da roda também valem metade, senão um item pagava dois postos.
+  c.items.goods = 9;
+  c.wheel.goods = 12;
+  c.wheel.coin = 30;
   // O chefe precisa de tempo para ser a história da partida: fica só na normal.
   c.boss.on = false;
   return c;

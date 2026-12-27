@@ -328,7 +328,6 @@ function revive(m: Match): void {
     u.nap = 0;
     u.sail = false;
     u.kx = u.ky = 0;
-    u.wardUntil = -1;
     u.dashUntil = 0;
     u.straight = 0;
     m.events.push({ type: 'back', unit: u.id, empire: u.owner });

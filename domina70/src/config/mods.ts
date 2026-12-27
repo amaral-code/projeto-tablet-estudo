@@ -35,7 +35,7 @@ export function commonMods(c: Balance, perk: number): Mod[] {
     { stat: 'damage', who: 'beast', add: c.works.evolve.damage, when: 'evolved' },
     { stat: 'damage', who: 'band', add: c.works.feast.bonus, when: 'feast' },
     { stat: 'cooldown', who: 'hero', add: -c.orbs.faster, when: 'learned' },
-    { stat: 'damage', who: 'hero', add: 1, when: 'rank' },
+    { stat: 'damage', who: 'all', add: 1, when: 'rank' },
     { stat: 'cooldown', who: 'hero', add: -1, when: 'rank' },
     { stat: 'damage', who: 'all', add: c.rares.might, when: 'might' },
   ];

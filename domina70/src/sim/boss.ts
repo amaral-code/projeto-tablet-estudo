@@ -104,7 +104,8 @@ export function stepBossUnit(m: Match, u: Unit): void {
     u.mood = 'angry';
     u.hp = u.maxHp * c.wakeAt;
     b.tame.fill(0);
-    b.until = Math.max(b.until, m.tick + ticks(30));
+    // Ganha mais um tempo de pé, mas nunca passa do teto: cair e levantar não pode prendê-lo no mapa a partida toda.
+    b.until = Math.min(b.from + ticks(c.staySec + c.extraSec), Math.max(b.until, m.tick + ticks(30)));
     m.events.push({ type: 'recovered', unit: u.id });
     return;
   }

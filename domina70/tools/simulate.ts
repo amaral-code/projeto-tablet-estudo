@@ -18,9 +18,9 @@ import { availableParallelism } from 'node:os';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { BALANCE, TICK_RATE } from '../src/config/balance';
+import { TICK_RATE } from '../src/config/balance';
 import { BOT_PROFILES, type Difficulty } from '../src/config/bots';
-import { MAPS, PHASE1 } from '../src/config/empires';
+import { MODES, type ModeId } from '../src/config/modes';
 import { HERO_IDS } from '../src/config/heroes';
 import { powersOf } from '../src/config/powers';
 import { COMBOS, COMBO_IDS, RELIC_IDS, RELICS, type RelicId } from '../src/config/relics';
@@ -28,6 +28,7 @@ import { Bot } from '../src/ai/bot';
 import { createMatch, step } from '../src/sim/match';
 
 interface Job {
+  mode: ModeId;
   empires: number;
   /** Nulo: um mapa por semente. */
   mapSeed: number | null;
@@ -46,11 +47,11 @@ interface Job {
   only: string;
 }
 
-function override(list: string): void {
+function override(list: string, mode: ModeId): void {
   for (const item of list.split(',').filter(Boolean)) {
     const [path, value] = item.split('=');
     const keys = path.split('.');
-    let at = (keys[0] === 'relics' ? { relics: RELICS } : keys[0] === 'combos' ? { combos: COMBOS } : BALANCE) as any;
+    let at = (keys[0] === 'relics' ? { relics: RELICS } : keys[0] === 'combos' ? { combos: COMBOS } : MODES[mode].cfg) as any;
     for (const k of keys.slice(0, -1)) at = at[k];
     const last = keys[keys.length - 1];
     if (at?.[last] === undefined) throw new Error(`não existe na configuração: ${path}`);
@@ -145,14 +146,15 @@ interface Result {
 
 function play(seed: number, job: Job): Result {
   const gift = gifts(seed, job);
+  const { maps, cfg } = MODES[job.mode];
   const m = createMatch({
     choices: job.relics === '',
     wheel: job.wheel > 0,
-    mapSeed: job.official ? MAPS[seed % MAPS.length] : (job.mapSeed ?? seed),
+    mapSeed: job.official ? maps[seed % maps.length] : (job.mapSeed ?? seed),
     seed,
     // Troca de herói a cada volta completa pelos mapas, para mapa e herói não andarem juntos.
     empires: Array.from({ length: job.empires }, (_, i) => ({ civ: 'egito' as const, bot: !(job.player && i === 0), hero: HERO_IDS[(seed + Math.floor(seed / 8) + i) % HERO_IDS.length], gift: gift[i] })),
-  });
+  }, cfg);
   const bots = m.empires.map((e) => new Bot(e.id, BOT_PROFILES.equilibrado, e.id === 0 && job.player ? job.player : job.bots, seed));
   const r: Result = {
     relics: [], tradesByWare: {}, seed, sec: 0, cause: '', winner: 0, share: 0, hero: '', heroes: m.empires.map((e) => e.hero), moved: [], leadAt: [], neutralAt: [], armyAt: [],
@@ -354,7 +356,7 @@ function relicTable(rs: Result[], mode: Job['relics']): void {
 }
 
 function report(rs: Result[], job: Job, before: Result[] | null): void {
-  const maps = job.official ? `${MAPS.length} mapas oficiais` : job.mapSeed === null ? 'um mapa por partida' : `mapa ${job.mapSeed}`;
+  const maps = job.official ? `${MODES[job.mode].maps.length} mapas oficiais` : job.mapSeed === null ? 'um mapa por partida' : `mapa ${job.mapSeed}`;
   console.log(`${rs.length} partidas, ${job.empires} impérios, ${maps}, bots ${job.bots}${job.player ? `, lugar da pessoa ${job.player}` : ''}\n`);
   const now = table(rs);
   const old = before ? table(before) : null;
@@ -379,8 +381,10 @@ if (isMainThread) {
   const matches = Number(arg('matches', '64'));
   const from = Number(arg('from', '1'));
   const map = arg('map', 'oficiais');
+  const mode = arg('mode', 'normal') as ModeId;
   const job: Job = {
-    empires: Number(arg('empires', String(PHASE1.empires))),
+    mode,
+    empires: Number(arg('empires', String(MODES[mode].empires))),
     official: map === 'oficiais',
     mapSeed: map === 'random' || map === 'oficiais' ? null : Number(map),
     player: (arg('player', '') || null) as Difficulty | null,
@@ -427,6 +431,6 @@ if (isMainThread) {
   report(rs, job, vs ? (JSON.parse(readFileSync(vs, 'utf8')) as Result[]).filter((r) => seeds.has(r.seed)) : null);
 } else {
   const job = workerData as Job;
-  override(job.set);
+  override(job.set, job.mode);
   parentPort!.on('message', (seed: number) => parentPort!.postMessage(play(seed, job)));
 }

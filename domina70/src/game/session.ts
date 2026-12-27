@@ -1,8 +1,8 @@
 import { Bot } from '../ai/bot';
 import { TICK_RATE } from '../config/balance';
 import { BOT_PROFILES, type Difficulty } from '../config/bots';
-import { MAPS, PHASE1 } from '../config/empires';
 import { HERO_IDS, HEROES, isSecret, OUTFITS, type HeroId } from '../config/heroes';
+import { MODES, NEWS, type ModeId } from '../config/modes';
 import { NICKS } from '../config/nicks';
 import { Rng } from '../sim/rng';
 import { createMatch, step } from '../sim/match';
@@ -32,10 +32,15 @@ export interface Plan {
   empires: number;
   /** Escolha de relíquia sem pausa, em segundos. Guardado para partidas entre pessoas; contra bots a partida para. */
   choiceSec?: number;
+  /** Sem isto, a partida normal: é o caso das guardadas por versões antigas. */
+  mode?: ModeId;
+  /** Quantas partidas a pessoa já jogou. Sem isto, tudo está liberado. */
+  nth?: number;
 }
 
-export function planMatch(seed: number, difficulty: Difficulty, me: Loadout | null, mapSeed = MAPS[(seed >>> 0) % MAPS.length]): Plan {
-  return { seed, mapSeed, castSeed: seed, difficulty, me, empires: PHASE1.empires };
+export function planMatch(seed: number, difficulty: Difficulty, me: Loadout | null, mapSeed?: number, mode: ModeId = 'normal'): Plan {
+  const { maps, empires } = MODES[mode];
+  return { seed, mapSeed: mapSeed ?? maps[(seed >>> 0) % maps.length], castSeed: seed, difficulty, me, empires, mode };
 }
 
 /** Uma partida em andamento: regras, bots e gravação. Não sabe nada de tela. */
@@ -50,7 +55,21 @@ export class Session {
   private debt = 0;
 
   constructor(readonly plan: Plan) {
-    this.match = createMatch({ mapSeed: plan.mapSeed, seed: plan.seed, empires: cast(plan.castSeed, plan.me, plan.empires, plan.difficulty), choiceSec: plan.choiceSec, weapons: plan.me !== null, wheel: plan.me !== null });
+    const on = (what: keyof typeof NEWS) => (plan.nth ?? Infinity) >= NEWS[what];
+    this.match = createMatch(
+      {
+        mapSeed: plan.mapSeed,
+        seed: plan.seed,
+        empires: cast(plan.castSeed, plan.me, plan.empires, plan.difficulty),
+        choiceSec: plan.choiceSec,
+        weapons: plan.me !== null && on('weapons'),
+        wheel: plan.me !== null && on('wheel'),
+        merchant: on('merchant'),
+        rares: on('rares'),
+        boss: on('boss'),
+      },
+      MODES[plan.mode ?? 'normal'].cfg,
+    );
     this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES.equilibrado, plan.difficulty, plan.seed) : null));
     this.history = new History(this.match);
     this.names = new Rng(plan.castSeed * 31 + 11).shuffle([...NICKS]).slice(0, this.match.empires.length);

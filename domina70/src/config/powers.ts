@@ -72,9 +72,9 @@ export const POWERS = {
   bolo: { hero: 'padeiro', kind: 'heal', icon: 'lanche', cooldownSec: 23, radius: 4.5, amount: 50, durationSec: 0, ...calm },
 
   // Pescadora: a rede prende, a maré empurra.
-  rede: { hero: 'pescadora', kind: 'blow', icon: 'armadilha', cooldownSec: 21, radius: 3.8, amount: 10, durationSec: 2.6, ...danger },
-  mare: { hero: 'pescadora', kind: 'blow', icon: 'empurrao', cooldownSec: 17, radius: 3.6, amount: 20, durationSec: 0, push: 2, ...danger },
-  peixada: { hero: 'pescadora', kind: 'heal', icon: 'panela', cooldownSec: 23, radius: 5, amount: 45, durationSec: 0, ...calm },
+  rede: { hero: 'pescadora', kind: 'blow', icon: 'armadilha', cooldownSec: 19, radius: 3.9, amount: 20, durationSec: 2.6, ...danger },
+  mare: { hero: 'pescadora', kind: 'blow', icon: 'empurrao', cooldownSec: 16, radius: 3.8, amount: 27, durationSec: 0, push: 2, ...danger },
+  peixada: { hero: 'pescadora', kind: 'heal', icon: 'panela', cooldownSec: 21, radius: 5.5, amount: 55, durationSec: 0, ...calm },
 
   // Carteiro: chega antes e nunca chega sozinho.
   entrega: { hero: 'carteiro', kind: 'haste', icon: 'vento', cooldownSec: 19, radius: 0, amount: 1.55, durationSec: 5, ...calm },
@@ -87,21 +87,21 @@ export const POWERS = {
   remendo: { hero: 'ferreira', kind: 'mend', icon: 'conserto', cooldownSec: 22, radius: 6.5, amount: 0.5, durationSec: 0, ...calm },
 
   // Pirata: canhão, gancho e tripulação.
-  canhao: { hero: 'pirata', kind: 'rain', icon: 'bomba', cooldownSec: 19, radius: 7.5, amount: 44, durationSec: 0, marks: 2, spot: 1.4, ...danger },
+  canhao: { hero: 'pirata', kind: 'rain', icon: 'bomba', cooldownSec: 19, radius: 7.5, amount: 38, durationSec: 0, marks: 2, spot: 1.4, ...danger },
   gancho: { hero: 'pirata', kind: 'blow', icon: 'redemoinho', cooldownSec: 18, radius: 4.6, amount: 20, durationSec: 0, push: -2, ...danger },
-  tripulacao: { hero: 'pirata', kind: 'call', icon: 'turma', cooldownSec: 28, radius: 5, amount: 3, durationSec: 0, ...calm },
+  tripulacao: { hero: 'pirata', kind: 'call', icon: 'turma', cooldownSec: 32, radius: 5, amount: 3, durationSec: 0, ...calm },
 
   // Alquimista: um frasco para cada aperto.
-  frasco: { hero: 'alquimista', kind: 'fire', icon: 'fogo', cooldownSec: 19, radius: 2.8, amount: 8, durationSec: 0, ...danger },
-  gelatina: { hero: 'alquimista', kind: 'blow', icon: 'armadilha', cooldownSec: 21, radius: 4.3, amount: 13, durationSec: 2.5, ...danger },
+  frasco: { hero: 'alquimista', kind: 'fire', icon: 'fogo', cooldownSec: 17, radius: 3, amount: 9, durationSec: 0, ...danger },
+  gelatina: { hero: 'alquimista', kind: 'blow', icon: 'armadilha', cooldownSec: 19, radius: 4.3, amount: 18, durationSec: 2.5, ...danger },
   elixir: { hero: 'alquimista', kind: 'heal', icon: 'mel', cooldownSec: 22, radius: 5, amount: 55, durationSec: 0, ...calm },
   fumaca: { hero: 'alquimista', kind: 'shield', icon: 'escudo', cooldownSec: 22, radius: 4.8, amount: 0.58, durationSec: 5, ...calm },
 
   // Cavaleira: ataca na frente e segura a linha.
-  carga: { hero: 'cavaleira', kind: 'haste', icon: 'vento', cooldownSec: 18, radius: 0, amount: 1.6, durationSec: 4.5, ...calm },
-  escudao: { hero: 'cavaleira', kind: 'shield', icon: 'escudo', cooldownSec: 22, radius: 5, amount: 0.6, durationSec: 5, ...calm },
-  lanca: { hero: 'cavaleira', kind: 'blow', icon: 'rajada', cooldownSec: 17, radius: 3.3, amount: 33, durationSec: 0, push: 2, ...danger },
-  estandarte: { hero: 'cavaleira', kind: 'rally', icon: 'corneta', cooldownSec: 22, radius: 0, amount: 0, durationSec: 10, ...calm },
+  lanca: { hero: 'cavaleira', kind: 'blow', icon: 'rajada', cooldownSec: 15, radius: 3.3, amount: 38, durationSec: 0, push: 2, ...danger },
+  carga: { hero: 'cavaleira', kind: 'haste', icon: 'vento', cooldownSec: 17, radius: 0, amount: 1.6, durationSec: 5, ...calm },
+  escudao: { hero: 'cavaleira', kind: 'shield', icon: 'escudo', cooldownSec: 20, radius: 5, amount: 0.6, durationSec: 5, ...calm },
+  estandarte: { hero: 'cavaleira', kind: 'rally', icon: 'corneta', cooldownSec: 21, radius: 0, amount: 0, durationSec: 12, ...calm },
 
   // Lenhadora: a floresta trabalha para ela.
   machadada: { hero: 'lenhadora', kind: 'chop', icon: 'machado', cooldownSec: 24, radius: 3.8, amount: 3, durationSec: 0, ...calm },

@@ -10,15 +10,15 @@ export type HeroId =
 export type Rarity = 'comum' | 'incomum' | 'raro' | 'epico' | 'lendario';
 export const RARITIES: readonly Rarity[] = ['comum', 'incomum', 'raro', 'epico', 'lendario'];
 /**
- * O que a raridade dá ao personagem, à vista na loja: mais dano da mão dele, menos dano nele e poder que volta mais cedo. Vale igual para
+ * O que a raridade dá ao personagem, à vista na loja: mais dano dele e do bando, menos dano nele e poder que volta mais cedo. Vale igual para
  * pessoa e rival. Partida entre pessoas desliga (`MatchSetup.ranks`): lá o que se compra não decide nada.
  */
 export const RARITY: Record<Rarity, { bonus: number; color: string }> = {
   comum: { bonus: 0, color: '#9FB0C0' },
-  incomum: { bonus: 0.04, color: '#4CC36A' },
-  raro: { bonus: 0.08, color: '#3FA0F2' },
-  epico: { bonus: 0.12, color: '#A45CF0' },
-  lendario: { bonus: 0.16, color: '#FFB21A' },
+  incomum: { bonus: 0.05, color: '#4CC36A' },
+  raro: { bonus: 0.1, color: '#3FA0F2' },
+  epico: { bonus: 0.15, color: '#A45CF0' },
+  lendario: { bonus: 0.2, color: '#FFB21A' },
 };
 
 /** Façanha que libera um secreto: a primeira vale numa partida, a segunda na vida inteira. */

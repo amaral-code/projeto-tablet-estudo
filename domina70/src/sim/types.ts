@@ -587,6 +587,8 @@ export interface MatchSetup {
   /** Falso tira o chefe secreto, e falso tira os itens fortes do mapa. */
   boss?: boolean;
   rares?: boolean;
+  /** Falso tira o mercador. */
+  merchant?: boolean;
   /** Falso tira o bônus de raridade dos personagens: é assim entre pessoas. */
   ranks?: boolean;
   /** Liga a roda da sorte. Só faz sentido com uma pessoa contra o computador. */

@@ -289,9 +289,10 @@ function choosePad(m: Match, e: Empire, hero: Unit): boolean {
     const onTame = (hero.x - w.tameX) * (hero.x - w.tameX) + (hero.y - w.tameY) * (hero.y - w.tameY) <= r2;
     if (!onHunt && !onTame) continue;
     if (!armed(m, e, 100000 + w.id * 2 + (onTame ? 1 : 0))) return true;
-    // Enquanto alguém decide, o lobo não se recupera.
-    w.moodUntil = Math.max(w.moodUntil, m.tick + ticks(1.5));
+    // Enquanto alguém caça ou paga a comida, o bicho não se recupera. Parado sem comida não segura ninguém no chão.
+    const hold = () => (w.moodUntil = Math.max(w.moodUntil, m.tick + ticks(1.5)));
     if (onHunt) {
+      hold();
       w.hunt += 1 / ticks(c.huntSec);
       if (w.hunt < 1) return true;
       w.alive = false;
@@ -310,10 +311,13 @@ function choosePad(m: Match, e: Empire, hero: Unit): boolean {
     if (boss && m.boss) {
       // Cada um paga a sua conta: o que um já pôs não serve para outro.
       const part = advance(m, e, 'food', tameCost(m, e.id, w), m.cfg.boss.tameSec, m.boss.tame[e.id], w.x, w.y);
+      if (part > m.boss.tame[e.id]) hold();
       m.boss.tame[e.id] = part;
       if (part < 1) return true;
     } else {
-      w.tame = advance(m, e, 'food', tameCost(m, e.id, w), c.tameSec * (w.giant ? 1.8 : 1), w.tame, w.x, w.y);
+      const part = advance(m, e, 'food', tameCost(m, e.id, w), c.tameSec * (w.giant ? 1.8 : 1), w.tame, w.x, w.y);
+      if (part > w.tame) hold();
+      w.tame = part;
       if (w.tame < 1) return true;
     }
     w.owner = e.id;

@@ -175,7 +175,7 @@ export class Wardrobe {
   }
   private worth(m: Match, me: number, won: boolean): number {
     const e = m.empires[me];
-    return Math.round(SHOP.goldBase + e.bestShare * 100 * SHOP.goldPerPercent + e.stats.thronesTaken * SHOP.goldPerHouse + (won ? SHOP.goldWin : 0));
+    return Math.round((SHOP.goldBase + e.bestShare * 100 * SHOP.goldPerPercent + e.stats.thronesTaken * SHOP.goldPerHouse + (won ? SHOP.goldWin : 0)) * m.cfg.match.pay);
   }
 }
 

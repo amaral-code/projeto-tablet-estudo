@@ -8,12 +8,16 @@ export const BALANCE = {
     /** Hora do cerco: a partir daqui o dano em construção cresce até `siegeMax`, e a partida caminha para o fim. */
     /** No começo as casas são mais firmes: ninguém é eliminado antes de aprender a jogar. */
     siegeStart: 0.45,
-    siegeFromSec: 510,
+    siegeFromSec: 560,
     siegeFullSec: 900,
     siegeMax: 4,
+    /** Parte do ouro que a partida paga: a rápida paga menos, porque dura menos. */
+    pay: 1,
     minEmpires: 2,
     maxEmpires: 30,
   },
+  /** O que cada império já tem no bolso no primeiro passo. */
+  start: { wood: 0, stone: 0, food: 0, coin: 0 },
   map: {
     /** Área por império: o mapa cresce com o número de impérios. */
     cellsPerEmpire: 950,
@@ -194,7 +198,7 @@ export const BALANCE = {
   },
   /** A casa do império. Cair é perder tudo, então cada nível vale mais que um posto. */
   throne: {
-    hp: [920, 1380, 1950, 2650, 3450],
+    hp: [1050, 1580, 2230, 3030, 3950],
     damage: [12, 14, 17, 20, 24],
     costCoin: [30, 80, 170, 300],
     buildSec: 1.4,
@@ -317,9 +321,11 @@ export const BALANCE = {
     on: true,
     /** Chance de aparecer numa partida e entre que segundos. */
     chance: 0.6,
-    fromSec: [270, 450],
+    fromSec: [300, 480],
     warnSec: 10,
     staySec: 190,
+    /** Teto do tempo a mais de quem caiu, não foi levado e levantou. */
+    extraSec: 40,
     /** Distância das casas ao nascer. */
     clear: 9,
     hp: { colosso: 4200, geleira: 3600, brasa: 3200 },

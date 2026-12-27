@@ -197,6 +197,16 @@ describe('chefe secreto', () => {
     expect(fingerprint(back.match)).toBe(fingerprint(s.match));
   });
 
+  it('quem fica em cima dele sem comida não o segura no chão: ele levanta na hora marcada', () => {
+    const { m, boss } = withBoss();
+    weaken(m, boss);
+    expect(boss.mood).toBe('weak');
+    teleport(m, 0, boss.tameX, boss.tameY);
+    m.empires[0].food = 0;
+    run(m, sec(m.cfg.boss.weakSec) + 2);
+    expect(boss.mood).not.toBe('weak');
+  });
+
   it('os rivais vão até ele, batem e às vezes o levam', () => {
     let helped = 0;
     let ended = 0;
@@ -214,7 +224,7 @@ describe('chefe secreto', () => {
       };
       all(sec(260));
       summon(m, BOSS_IDS[seed - 1]);
-      for (const e of all(sec(230))) {
+      for (const e of all(sec(m.cfg.boss.warnSec + m.cfg.boss.staySec + m.cfg.boss.extraSec + m.cfg.boss.weakSec) + 10)) {
         if (e.type === 'bossShare') helped++;
         if (e.type === 'bossOver') ended++;
       }

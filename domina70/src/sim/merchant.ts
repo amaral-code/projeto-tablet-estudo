@@ -61,7 +61,7 @@ export function sell(m: Match, e: Empire, pad: ShopPad): void {
 
 export function stepMerchant(m: Match): void {
   const c = m.cfg.merchant;
-  if (m.wave) return;
+  if (m.wave || m.setup.merchant === false) return;
   if (!m.merchant) {
     if (m.tick !== ticks(c.firstSec)) return;
     const from = findStop(m, null);

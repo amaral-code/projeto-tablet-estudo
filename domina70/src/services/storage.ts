@@ -31,6 +31,14 @@ export interface SaveData {
   auto: boolean;
   /** Explicações curtas que já apareceram: cada uma só uma vez na vida. */
   seen: string[];
+  /** Missões abertas e qual é a próxima da fila. Ficam no aparelho; o ouro que elas pagam entra no progresso. */
+  missions: { next: number; open: MissionState[] };
+}
+
+export interface MissionState {
+  id: string;
+  /** Quanto já fez. */
+  n: number;
 }
 
 export interface Storage {
@@ -45,8 +53,18 @@ const KEY = 'domina70';
 const MATCH = 'domina70-partida';
 const EMPTY: SaveData = {
   v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, items: {},
-  music: true, sound: true, vibrate: true, auto: true, seen: [],
+  music: true, sound: true, vibrate: true, auto: true, seen: [], missions: { next: 0, open: [] },
 };
+
+function cleanMissions(raw: unknown, count: (v: unknown) => number): SaveData['missions'] {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { next?: unknown; open?: unknown };
+  const open = Array.isArray(r.open) ? r.open.slice(0, 6) : [];
+  const ids = new Set<string>();
+  return {
+    next: count(r.next),
+    open: open.flatMap((o: { id?: unknown; n?: unknown } | null) => (o && typeof o.id === 'string' && o.id.length <= 24 && !ids.has(o.id) && ids.add(o.id) ? [{ id: o.id, n: count(o.n) }] : [])),
+  };
+}
 
 /** Aceita qualquer versão antiga: o que falta nasce com o valor de fábrica e nada do que a pessoa ganhou se perde. */
 export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): SaveData {
@@ -73,6 +91,7 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     vibrate: raw.vibrate !== false,
     auto: raw.auto !== false,
     seen: words(raw.seen, []),
+    missions: cleanMissions(raw.missions, count),
   };
 }
 

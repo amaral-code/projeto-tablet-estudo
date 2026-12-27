@@ -130,7 +130,7 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
 
   // Quem começa em qual trono muda a cada partida, mesmo com o mapa igual.
   const seats = rng.shuffle(map.thrones.slice());
-  setup.empires.forEach((e, id) => m.empires.push(newEmpire(id, e, seats[id])));
+  setup.empires.forEach((e, id) => m.empires.push(newEmpire(id, e, seats[id], cfg.start)));
   for (const e of m.empires) {
     const s = m.sites[e.throneSite];
     s.owner = e.id;
@@ -174,7 +174,7 @@ function indexCells(m: Match): void {
   }
 }
 
-function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
+function newEmpire(id: number, setup: EmpireSetup, throneSite: number, start: Balance['start']): Empire {
   const hero = setup.hero ?? 'novato';
   const [power] = powersOf(hero);
   return {
@@ -205,10 +205,7 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number): Empire {
     alive: true,
     heroId: -1,
     throneSite,
-    wood: 0,
-    stone: 0,
-    food: 0,
-    coin: 0,
+    ...start,
     house: 1,
     wall: 0,
     door: 1,

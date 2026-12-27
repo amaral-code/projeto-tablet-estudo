@@ -77,7 +77,7 @@ export function bonus(m: Match, stat: Stat, e: Empire, kind: Who, u: Unit | null
   const cap = MOD_CAP[stat];
   if (cap !== undefined && sum > cap) {
     // A raridade soma por fora do teto: sem isto a arma de um herói lendário entregaria menos do que a carta diz.
-    const rank = stat === 'damage' && kind === 'hero' ? amount(m, e, u, 'rank') : 0;
+    const rank = stat === 'damage' && kind !== 'tower' ? amount(m, e, u, 'rank') : 0;
     return Math.min(sum, cap + rank);
   }
   const floor = MOD_FLOOR[stat];

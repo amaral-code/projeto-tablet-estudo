@@ -31,6 +31,15 @@ export const FEEL = {
    * Uma por vez; o que chegar no meio soma na próxima. `lift` é a altura em cima do posto.
    */
   gain: { popSec: 0.24, holdSec: 0.62, flySec: 0.5, lift: 2.6, wave: 5.2, waveGapSec: 0.14 },
+  /**
+   * Casa que cai: prende o ar, racha em `cols` x `rows` pedaços e rola para fora. O tempo todo é o do som (`AUDIO.fallSec`).
+   * `offerSec`: quanto as cartas de relíquia esperam para não tapar a queda.
+   */
+  fall: { prepSec: 0.22, cols: 3, rows: 3, out: 1.7, up: 2.6, gravity: 15, wave: 7, offerSec: 2.4 },
+  /** A câmera respira: sobe um pouco e volta, sem ir para lado nenhum. */
+  breath: { sec: 1.3, zoom: 0.09 },
+  /** O herói caído voa mais alto, quica e fica no chão. A câmera espera por ele antes de ir para casa. */
+  hero: { sec: 0.85, far: 1.7, high: 1.15, turn: 92, lingerSec: 1 },
   /** Quem cai é jogado para trás, vira poeira e some. No máximo `most` de uma vez. */
   knock: { sec: 0.42, far: 1.15, high: 0.6, turn: 105, most: 14 },
 } as const;

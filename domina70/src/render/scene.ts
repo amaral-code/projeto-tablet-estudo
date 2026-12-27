@@ -25,6 +25,7 @@ import { worksNear, type WorkKind } from '../sim/works';
 import { ART, Atlas } from './art/atlas';
 import { nickPlate } from './art/pieces';
 import { Blows } from './blow';
+import { Falls } from './fall';
 import { Effects, Label, pageKey, Pool, SCALE } from './fx';
 import { canvasTexture, CELL, Ground, patchTexture } from './ground';
 import { Scenery, type Prop } from './scenery';
@@ -102,6 +103,8 @@ interface SiteView {
   /** Dono, nível e casa num número só: enquanto não muda, o nome da peça é o mesmo. */
   look: number;
   pop: number;
+  /** Segundos que a construção nova espera a antiga acabar de cair. */
+  late: number;
   shake: number;
 }
 interface PadView {
@@ -172,7 +175,7 @@ export class Stage extends Phaser.Scene {
   private doors: { leaves: Phaser.GameObjects.Image[]; open: number }[] = [];
   private roads = new Set<number>();
   /** Casas que estão vindo abaixo. */
-  private falls: { img: Phaser.GameObjects.Image; x: number; y: number; age: number; tint: number }[] = [];
+  private falls!: Falls;
   /** O bando que derrubou a casa pula de alegria daqui a `wait` segundos. */
   private cheers: { empire: number; x: number; y: number; wait: number }[] = [];
   private rams = new Map<string, { img: Phaser.GameObjects.Image; push: number; seen: number }>();
@@ -196,6 +199,9 @@ export class Stage extends Phaser.Scene {
   private leanX = 0;
   private leanY = 0;
   private zoomKick = 0;
+  /** Quanto falta do respiro da câmera, e quanto ela ainda fica onde o herói caiu. */
+  private breath = 0;
+  private linger = 0;
   /** Dano que a pessoa levou e ainda não virou número, e quanto falta para o próximo. */
   private ache = 0;
   private acheWait = 0;
@@ -245,6 +251,7 @@ export class Stage extends Phaser.Scene {
     this.trail = new Trail(this.pool, this.still);
     this.fx = new Effects(this.pool);
     this.blows = new Blows(this.pool, this.atlas, this.fx, this.still);
+    this.falls = new Falls(this.pool, this.atlas, this.fx, this.still);
     this.scenery = new Scenery(this.pool);
     this.lines = this.add.graphics().setDepth(-5);
     this.sky = this.add.graphics().setDepth(TOP + 4);
@@ -281,7 +288,7 @@ export class Stage extends Phaser.Scene {
       this.nodeShake.push(0);
     }
     for (let i = 0; i < m.sites.length; i++) {
-      this.sites.push({ building: null, crack: null, alpha: 1, frame: '', look: -1, pop: 9, shake: 9 });
+      this.sites.push({ building: null, crack: null, alpha: 1, frame: '', look: -1, pop: 9, late: 0, shake: 9 });
     }
     // Partida retomada já vem com estrada e ponte.
     for (let c = 0; c < m.road.length; c++) if (m.road[c]) this.layRoad(c);
@@ -304,6 +311,8 @@ export class Stage extends Phaser.Scene {
     for (let i = 0; i < this.looks.length; i++) for (let level = 2; level <= 5; level++) this.atlas.release(`house${i}-${level}`);
     this.fx.clear();
     this.blows.clear();
+    this.falls.clear();
+    this.breath = 0;
     this.ache = 0;
     this.wake.clear();
     for (const b of this.beds) if (b) this.pool.give(b);
@@ -333,8 +342,6 @@ export class Stage extends Phaser.Scene {
     this.nodeShake = [];
     this.markers = [];
     for (const s of this.sites) for (const img of [s.building, s.crack]) if (img) this.pool.give(img);
-    for (const f of this.falls) this.pool.give(f.img);
-    this.falls = [];
     this.cheers = [];
     this.sites = [];
     this.pulses = [];
@@ -431,7 +438,8 @@ export class Stage extends Phaser.Scene {
     this.drawSites(m, dt);
     this.drawBeds(m);
     this.drawWalls(m, dt);
-    this.drawFalls(m, dt);
+    this.falls.update(dt);
+    this.drawCheers(m, dt);
     this.drawRams(m, dt);
     this.drawAims(m, alpha);
     this.drawBoss(m, alpha);
@@ -738,7 +746,6 @@ export class Stage extends Phaser.Scene {
     this.pulses.push({ x, y, r: own ? c.wave : c.wave * 0.6, age: 0, color });
     if (!own || this.still) return;
     this.pulses.push({ x, y, r: c.wave * 0.8, age: -c.waveGapSec, color: 0xfff4d6 }, { x, y, r: c.wave * 0.7, age: -2 * c.waveGapSec, color });
-    this.fx.burst('spark', x, y - 0.6, 14, { speed: 4.2, up: 2.4, gravity: 4, life: 0.8, from: 1.3, to: 0.1, tint: 0xffe27a });
   }
 
   // ------------------------------------------------------------ câmera
@@ -756,7 +763,9 @@ export class Stage extends Phaser.Scene {
       const yard = e.alive && inYard(m.cfg.wall, m.sites[e.throneSite], Math.floor(h.x), Math.floor(h.y)) ? VIEW.yard : 1;
       this.zoomYard += (yard - this.zoomYard) * (1 - Math.exp(-1.6 * dt));
     }
-    const near = base * (this.human < 0 ? 0.62 : this.zoomBand * this.zoomYard) * (1 + this.zoomKick);
+    this.breath = Math.max(0, this.breath - dt);
+    const sigh = this.still ? 0 : FEEL.breath.zoom * Math.sin((this.breath / FEEL.breath.sec) * Math.PI);
+    const near = base * (this.human < 0 ? 0.62 : this.zoomBand * this.zoomYard) * (1 + this.zoomKick) * (1 - sigh);
     // Onda final: sobe até o mapa caber inteiro embaixo do placar.
     const up = this.finale * this.finale * (3 - 2 * this.finale);
     const top = cam.width > cam.height ? 0.28 : 0.17;
@@ -773,7 +782,9 @@ export class Stage extends Phaser.Scene {
       ty = h.y;
     } else {
       const h = heroOf(m, this.human);
-      const at = h.alive || !m.empires[this.human].alive ? h : m.sites[m.empires[this.human].throneSite];
+      // Caiu: a câmera fica um instante com ele e só então vai para casa, onde ele volta.
+      this.linger = h.alive ? FEEL.hero.lingerSec : Math.max(0, this.linger - dt);
+      const at = h.alive || this.linger > 0 || !m.empires[this.human].alive ? h : m.sites[m.empires[this.human].throneSite];
       tx = at === h ? h.px + (h.x - h.px) * alpha + h.vx * 0.16 : at.x;
       ty = at === h ? h.py + (h.y - h.py) * alpha + h.vy * 0.16 : at.y;
       // Chefe é alto e o placar ocupa o topo: perto dele a câmera sobe um pouco, para o rosto não ficar tapado.
@@ -1275,7 +1286,10 @@ export class Stage extends Phaser.Scene {
       v.look = look;
       if (frame !== v.frame || far === (v.building !== null)) {
         const old = v.frame;
-        if (frame !== old) v.pop = far ? 9 : 0;
+        if (frame !== old) {
+          v.pop = far ? 9 : -v.late;
+          v.late = 0;
+        }
         v.frame = frame;
         for (const img of [v.building, v.crack]) if (img) this.pool.give(img);
         // A casa subiu de nível: o desenho antigo não volta mais.
@@ -1286,6 +1300,8 @@ export class Stage extends Phaser.Scene {
       if (v.building) {
         v.pop += dt;
         v.shake = Math.max(0, v.shake - dt * 5);
+        v.building.setVisible(v.pop >= 0);
+        if (v.pop < 0) continue;
         const k = v.pop < 0.42 ? v.pop / 0.42 : 1;
         const drop = k < 0.45 ? (1 - k / 0.45) * 1.6 : 0;
         const squash = k < 0.45 ? 1 : 1 + Math.sin(((k - 0.45) / 0.55) * Math.PI * 2) * 0.13 * (1 - k);
@@ -1346,26 +1362,9 @@ export class Stage extends Phaser.Scene {
     this.fx.burst(what === 'wood' ? 'chipWood' : 'chipStone', x, y, n, { speed: hard ? 3 : 1.9, up: hard ? 3.4 : 2.5, gravity: 9, life: hard ? 0.7 : 0.45, from: hard ? 1.6 : 1.1, to: 0.4, tint: CHIP_TINT[what] });
     if (hard) this.fx.dust(x, y + 0.2);
   }
-  /** A casa derrubada afunda na própria poeira, enquanto o som dela ainda ronca. */
-  private drawFalls(m: Match, dt: number): void {
-    this.falls = this.falls.filter((f) => {
-      const was = f.age;
-      f.age += dt;
-      const k = f.age / AUDIO.fallSec;
-      if (k >= 1) {
-        this.fx.dust(f.x, f.y + 0.2, true);
-        this.pool.give(f.img);
-        return false;
-      }
-      // A cada quinto da queda, uma leva de pedaços.
-      if (Math.floor(k * 5) !== Math.floor((was / AUDIO.fallSec) * 5)) {
-        const x = f.x + (Math.random() - 0.5) * 1.6;
-        for (const side of [-1, 1]) this.fx.burst('puff', f.x + side * 1.1, f.y + 0.35, 2, { speed: 1.2, up: 0.5, life: 0.5, from: 1, to: 0.1 });
-        this.fx.burst('chipStone', x, f.y - 0.9 * (1 - k), 6, { speed: 3.4, up: 3.6, gravity: 9, life: 0.8, from: 1.8, to: 0.5, tint: f.tint });
-      }
-      f.img.setScale(SCALE * (1 + k * 0.12), SCALE * (1 - k * k * 0.92)).setAngle(k * 5).setAlpha(k > 0.8 ? (1 - k) * 5 : 1);
-      return true;
-    });
+  /** O bando que derrubou a casa comemora depois do silêncio. */
+  private drawCheers(m: Match, dt: number): void {
+    if (this.cheers.length === 0) return;
     this.cheers = this.cheers.filter((c) => {
       c.wait -= dt;
       if (c.wait > 0) return true;
@@ -2133,15 +2132,27 @@ export class Stage extends Phaser.Scene {
     if (!this.onScreen(e.x, e.y)) return;
     const from = m.byId.get(e.foe) ?? (e.by >= 0 ? heroOf(m, e.by) : null);
     const dir = v && v.kick > 0 && v.kickX ? Math.sign(v.kickX) : from ? (e.x >= from.x ? 1 : -1) : 1;
-    if (v?.body && this.blows.knock(v.body, v.ouch, dir)) v.body = null;
-    else this.fx.dust(e.x, e.y - 0.4, e.kind === 'hero');
+    const hero = e.kind === 'hero';
+    if (v?.body && this.blows.knock(v.body, v.ouch, dir, hero)) v.body = null;
+    else this.fx.dust(e.x, e.y - 0.4, hero);
+    if (!hero) return;
+    // Herói que cai tem fecho: onda na cor de quem derrubou e faíscas.
+    this.fx.dust(e.x, e.y - 0.1);
+    this.pulses.push({ x: e.x, y: e.y, r: 2.6, age: 0, color: e.by >= 0 ? parseInt(this.looks[e.by].color.slice(1), 16) : 0xfff4d6 });
+    if (e.empire === this.human || e.by === this.human) this.fx.burst('spark', e.x, e.y - 0.7, 16, { speed: 4.6, up: 2.6, gravity: 5, life: 0.75, from: 1.4, to: 0.2, tint: 0xffe27a });
   }
 
   /** Guarda o desenho da casa para ela cair devagar: na regra ela já não existe. */
   private collapse(m: Match, empire: number, by: number, x: number, y: number): void {
     if (!this.onScreen(x, y, 3)) return;
-    const img = this.pool.take(`house${empire}-${m.empires[empire].house}`).setPosition(x * CELL, (y + 0.35) * CELL).setDepth(depthAt(y + 0.35));
-    this.falls.push({ img, x, y, age: 0, tint: parseInt(this.looks[empire].color.slice(1), 16) });
+    const color = (id: number) => parseInt(this.looks[id].color.slice(1), 16);
+    this.falls.start(`house${empire}-${m.empires[empire].house}`, x, y, depthAt(y + 0.35) + 0.1, color(empire));
+    const c = FEEL.fall;
+    const site = m.sites.find((s) => s.x === x && s.y === y);
+    if (site) this.sites[site.id].late = AUDIO.fallSec * 0.7;
+    // A cor de quem derrubou sai de dentro da poeira.
+    if (by >= 0) this.pulses.push({ x, y, r: c.wave, age: -c.prepSec, color: color(by) }, { x, y, r: c.wave * 0.7, age: -c.prepSec - FEEL.gain.waveGapSec, color: 0xfff4d6 });
+    if (by === this.human || empire === this.human) this.breath = FEEL.breath.sec;
     if (!m.wave) this.cheers.push({ empire: by, x, y, wait: AUDIO.fallSec + AUDIO.hushSec });
   }
 

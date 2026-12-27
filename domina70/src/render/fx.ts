@@ -171,7 +171,7 @@ export class Effects {
       const b = this.bits.add();
       b.img = this.pool.take(frame).setDepth(TOP);
       if (o.tint !== undefined) b.img.setTint(o.tint);
-      const out = (o.spread ?? 0) * CELL;
+      const out = (o.spread ?? 0) * CELL * (0.4 + Math.random() * 0.8);
       b.x = x * CELL + Math.cos(a) * out;
       b.y = y * CELL + Math.sin(a) * out * 0.6;
       b.z = (o.height ?? 0) * CELL;
@@ -187,7 +187,7 @@ export class Effects {
     }
   }
   dust(x: number, y: number, big = false): void {
-    this.burst('puff', x, y, big ? 14 : 6, big ? DUST_BIG : DUST);
+    this.burst('puff', x, y, big ? 11 : 6, big ? DUST_BIG : DUST);
   }
   number(text: string, x: number, y: number, icon: string | null, size = 0.62, tint = 0xffffff): void {
     if (this.floats.live > 26) return;

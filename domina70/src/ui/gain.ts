@@ -13,6 +13,7 @@ export class Gain {
   private readonly part = document.createElement('span');
   /** O que ainda vai aparecer: fração do mapa e onde foi. */
   private due = 0;
+  private wait = 0;
   private x = 0;
   private y = 0;
   /** Segundos desde que esta começou, ou -1 com nada na tela. */
@@ -36,6 +37,11 @@ export class Gain {
     this.y = y;
   }
 
+  /** A casa ainda está caindo: a festa espera ela terminar. */
+  hold(sec: number): void {
+    this.wait = sec;
+  }
+
   /** O placar espera: o ganho ainda não chegou nele. */
   get flying(): boolean {
     return !this.still && (this.age >= 0 || this.due > 0);
@@ -44,7 +50,8 @@ export class Gain {
   /** `under`: o que está no topo da tela e não pode ser tapado, além do placar. */
   update(dt: number, to: ToScreen, score: HTMLElement, under: HTMLElement): void {
     if (this.age < 0) {
-      if (this.due <= 0) return;
+      this.wait = Math.max(0, this.wait - dt);
+      if (this.due <= 0 || this.wait > 0) return;
       const p = this.due * 100;
       this.word.textContent = t('gainLand');
       // Menos de um por cento também conta: sai com uma casa, para não prometer mais do que veio.
@@ -99,7 +106,7 @@ export class Gain {
   }
 
   clear(): void {
-    this.due = 0;
+    this.due = this.wait = 0;
     this.age = -1;
     this.root.classList.remove('on');
   }

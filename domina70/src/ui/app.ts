@@ -21,6 +21,8 @@ import { DemoAds } from './demo-ad';
 import { ShopScreen, type Tab } from './shop';
 import { GAME_NAME } from '../config/game';
 import { FIRST, NEWS, type ModeId } from '../config/modes';
+import { AUDIO } from '../config/audio';
+import { FEEL } from '../config/feel';
 import { DRAWING } from '../config/quality';
 import { MeetScreen } from './meet';
 import { missionList } from './missions';
@@ -99,6 +101,8 @@ export class App {
   /** Por que a roda abriu, e quanto falta para ela se mostrar sozinha. Só a volta de graça se mostra. */
   private need: Need = 'house';
   private wheelIn = 0;
+  /** Cartas ganhas ao derrubar uma casa: abrem depois da queda, para ela ser vista. */
+  private offerIn = 0;
   /** Há quanto tempo está parado no ponto da arma, e o ponto onde já disse "agora não". */
   private armIn = 0;
   private armNo: { x: number; y: number } | null = null;
@@ -689,7 +693,7 @@ export class App {
     this.controls.command.spin = false;
     this.controls.command.item = undefined;
     this.controls.command.storm = undefined;
-    this.wheelIn = 0;
+    this.wheelIn = this.offerIn = 0;
     this.armory.drop();
     this.wheel.drop();
     this.bigMap.drop();
@@ -996,6 +1000,10 @@ export class App {
     this.hud.setDash(hero.mount >= 0 && still ? 'dismount' : still && hero.alive && !hero.raft && mountNear(m, hero) ? 'ride' : 'dash');
 
     this.visitArmory(m, hero, still, dt);
+    if (this.offerIn > 0 && this.stage.running) {
+      this.offerIn -= dt;
+      if (this.offerIn <= 0 && m.empires[ME].offer && !this.relics.isOpen) this.offer();
+    }
     if (this.wheelIn > 0 && this.stage.running) {
       this.wheelIn -= dt;
       if (this.wheelIn <= 0) this.openWheel();
@@ -1083,7 +1091,8 @@ export class App {
     for (const e of events) {
       switch (e.type) {
         case 'offer':
-          if (e.empire === ME) this.offer();
+          // Com hora marcada para escolher, não dá para esperar.
+          if (e.empire === ME && (this.offerIn <= 0 || m.empires[ME].offer?.until)) this.offer();
           break;
         case 'relic':
           if (e.empire !== ME || !e.combo) break;
@@ -1311,6 +1320,8 @@ export class App {
           break;
         case 'eliminated':
           if (e.by === ME) shiver(BUZZ.fell);
+          if (e.by === ME) this.offerIn = FEEL.fall.offerSec;
+          if (e.by === ME) this.hud.gain.hold(AUDIO.fallSec);
           if (e.empire === ME) this.close({ won: false, cause: 'throne', by: e.by });
           else if (e.by === ME) this.hud.toast(t('youTookThrone', { name: this.tag(e.empire) }), 'good');
           else this.hud.toast(t('empireFell', { name: this.tag(e.empire) }), 'info');

@@ -21,6 +21,8 @@ class Fallen {
   age = 0;
   sx = 1;
   sy = 1;
+  hero = false;
+  hit = false;
 }
 
 /**
@@ -55,20 +57,22 @@ export class Blows {
   }
 
   /** O corpo sai da mão da cena e vira cena própria. Devolve falso quando já há gente demais no ar. */
-  knock(body: Img, ouch: string, dir: number): boolean {
+  knock(body: Img, ouch: string, dir: number, hero = false): boolean {
     let live = 0;
     let f: Fallen | null = null;
     for (const k of this.fallen) {
       if (k.body) live++;
       else f = k;
     }
-    if (live >= FEEL.knock.most) return false;
+    if (live >= FEEL.knock.most && !hero) return false;
     if (!f) this.fallen.push((f = new Fallen()));
     f.body = body;
     f.x = body.x;
     f.y = body.y;
     f.dir = dir;
     f.age = 0;
+    f.hero = hero;
+    f.hit = false;
     f.sx = body.scaleX;
     f.sy = body.scaleY;
     body.clearTint();
@@ -90,9 +94,9 @@ export class Blows {
       // Já nasce grande, cresce um tanto e some: é o instante do contato.
       s.img.setScale(SCALE * s.size * (0.75 + 0.5 * k)).setAlpha(k > 0.5 ? (1 - k) * 2 : 1);
     }
-    const c = FEEL.knock;
     for (const f of this.fallen) {
       if (!f.body || !f.face) continue;
+      const c = f.hero ? FEEL.hero : FEEL.knock;
       f.age += dt;
       const k = Math.min(1, f.age / c.sec);
       if (k >= 1) {
@@ -102,10 +106,19 @@ export class Blows {
         f.body = f.face = null;
         continue;
       }
-      const go = this.still ? 0 : 1 - (1 - k) * (1 - k);
+      // O herói chega ao chão antes do fim, quica uma vez e fica deitado; os outros somem quando pousam.
+      const air = f.hero ? 0.52 : 1;
+      const p = Math.min(1, k / air);
+      const go = this.still ? 0 : 1 - (1 - p) * (1 - p);
+      const hop = k < air ? Math.sin(p * Math.PI) * c.high : k < air + 0.2 ? Math.sin(((k - air) / 0.2) * Math.PI) * c.high * 0.2 : 0;
       const x = f.x + f.dir * go * c.far * CELL;
-      const y = f.y - (this.still ? 0 : Math.sin(k * Math.PI) * c.high * CELL);
-      const alpha = k > 0.72 ? (1 - k) / 0.28 : 1;
+      const y = f.y - (this.still ? 0 : hop * CELL);
+      const fade = f.hero ? 0.14 : 0.28;
+      const alpha = k > 1 - fade ? (1 - k) / fade : 1;
+      if (f.hero && !f.hit && k >= air) {
+        f.hit = true;
+        this.fx.dust(x / CELL, f.y / CELL);
+      }
       for (const img of [f.body, f.face]) img.setPosition(x, y).setAngle(f.dir * go * c.turn).setScale(f.sx, f.sy).setAlpha(alpha);
     }
   }

@@ -1801,7 +1801,7 @@ export class Stage extends Phaser.Scene {
         case 'postDown': {
           const s = m.sites[e.site];
           if (!this.onScreen(s.x, s.y, 2)) break;
-          this.fx.dust(s.x, s.y, true);
+          this.fx.dust(s.x, s.y, true, depthAt(s.y + 0.4));
           this.fx.burst('chipWood', s.x, s.y - 0.5, 14, { speed: 3.2, up: 3.4, gravity: 9, life: 0.7, from: 1.3, to: 0.4 });
           if (mine(e.by) || mine(e.empire)) this.shake(0.3);
           break;
@@ -1830,7 +1830,7 @@ export class Stage extends Phaser.Scene {
         case 'built': {
           const s = m.sites[e.site];
           if (!this.onScreen(s.x, s.y)) break;
-          this.fx.dust(s.x, s.y + 0.2, true);
+          this.fx.dust(s.x, s.y + 0.2, true, depthAt(s.y + 0.4));
           if (mine(e.empire)) {
             this.shake(0.3);
             this.fx.burst('spark', s.x, s.y - 0.8, 10, { speed: 3.4, up: 1.2, life: 0.6, from: 1, to: 0.1 });

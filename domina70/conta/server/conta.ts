@@ -14,6 +14,8 @@ const SESSION_LIFE = 180 * DAY;
 /** Faltando menos que isto, a visita renova a entrada. */
 const SESSION_RENEW = 150 * DAY;
 const MAX_BODY = 24_000;
+/** Parte do teto de e-mails que quem ainda não tem conta pode gastar. O resto fica para quem já joga conseguir entrar. */
+const NEW_SHARE = 2 / 3;
 const OPS_KEPT = 40;
 /** Aparelhos ligados à mesma conta. O décimo primeiro tira o que está parado há mais tempo. */
 const DEVICES = 10;
@@ -75,6 +77,7 @@ export default {
     if (request.method === 'OPTIONS') return answer(204);
     // Sem a chave, o embaralhado seria adivinhável: melhor ninguém entrar.
     if (!env.HASH_KEY || env.HASH_KEY.length < 32) return answer(503);
+    if (env.FREIO === '1' && !(env.LIMIT && env.LIMIT_MAIL)) return answer(503);
 
     const now = Date.now();
     const route = `${request.method} ${pathname}`;
@@ -205,8 +208,12 @@ async function askCode(env: Env, body: Record<string, unknown>, now: number, ans
     return answer(429, { wait: Math.max(1, Math.ceil((until - now) / 1000)) });
   }
   const day = new Date(now).toISOString().slice(0, 10);
-  const n = await env.DB.prepare('INSERT INTO mails VALUES (?, 1) ON CONFLICT DO UPDATE SET n = n + 1 RETURNING n').bind(day).first<number>('n');
-  if ((n ?? 0) <= Number(env.MAX_MAILS_DAY) && (await sendCode(env, mail, code, body.lang === 'en' ? 'en' : 'pt'))) return answer(204);
+  // Pedir código para endereços inventados não tranca a porta de quem já tem conta.
+  const has = await env.DB.prepare('SELECT 1 AS y FROM logins WHERE who = ?').bind(who).first();
+  const max = Math.ceil(Number(env.MAX_MAILS_DAY) * (has ? 1 : NEW_SHARE));
+  // Só conta o que vai mesmo sair: passado o teto, a soma para e a parte guardada continua lá.
+  const n = await env.DB.prepare('INSERT INTO mails SELECT ?1, 1 WHERE ?2 > 0 ON CONFLICT DO UPDATE SET n = n + 1 WHERE n < ?2 RETURNING n').bind(day, max).first<number>('n');
+  if (n !== null && (await sendCode(env, mail, code, body.lang === 'en' ? 'en' : 'pt'))) return answer(204);
   // Não saiu: a pessoa pode tentar de novo já, e o código que ninguém recebeu não vale.
   await env.DB.prepare('UPDATE codes SET expires = 0, last = 0 WHERE who = ?').bind(who).run();
   return answer(502);

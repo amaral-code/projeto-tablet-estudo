@@ -36,6 +36,8 @@ export const FEEL = {
    * `offerSec`: quanto as cartas de relíquia esperam para não tapar a queda.
    */
   fall: { prepSec: 0.22, cols: 3, rows: 3, out: 1.7, up: 2.6, gravity: 15, wave: 7, offerSec: 2.4 },
+  /** Nome do desastre ou do chefe: até quantas vezes maior aparece, em que altura da tela (em pé e deitada), e quanto o aviso dura. */
+  herald: { size: 2, at: [0.36, 0.27], sec: 5.2 },
   /** A câmera respira: sobe um pouco e volta, sem ir para lado nenhum. */
   breath: { sec: 1.3, zoom: 0.09 },
   /** O herói caído voa mais alto, quica e fica no chão. A câmera espera por ele antes de ir para casa. */

@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { powerOf, type PowerId } from '../config/powers';
 import type { BossId } from '../config/species';
 import { Gain } from './gain';
+import { Herald } from './herald';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { bossIcon } from '../render/art/itemIcons';
 import { bossUnit } from '../sim/boss';
@@ -91,6 +92,8 @@ export class Hud {
   /** Relíquias da partida, na ordem em que chegaram. */
   private readonly relics = el('div', 'my-relics');
   private readonly banner = el('div', 'combo-banner');
+  /** Desastre ou chefe a caminho: grande no meio e depois pequeno embaixo do placar. */
+  private readonly herald = new Herald();
   /** Herói caído: quanto falta para voltar, até o último segundo. */
   private readonly fallen = el('div', 'fallen', `<span></span><b></b>`);
   /** Terra nova: a festa em cima do posto e a porcentagem que voa até o placar. */
@@ -127,7 +130,7 @@ export class Hud {
     right.append(this.pauseButton, this.mapButton);
     const { middle } = this;
     middle.append(this.pct, this.goal);
-    this.below.append(this.boss, this.buffs, this.hint);
+    this.below.append(this.boss, this.buffs, this.herald.root, this.hint);
     const row = el('div', 'row');
     row.append(left, middle, this.below, right);
     for (const l of looks) {
@@ -199,6 +202,7 @@ export class Hud {
     this.hint.className = 'hint';
     this.hintKey = '';
     this.banner.className = 'combo-banner';
+    this.herald.hide();
     this.relics.replaceChildren();
     this.last = {};
     this.slow = 0;
@@ -409,20 +413,16 @@ export class Hud {
 
   /** Duas relíquias que se completam: nome grande e o que mudou, por alguns segundos. */
   combo(id: ComboId): void {
-    this.shout(iconSvg(`c-${id}`, 6), `${comboName(id)}!`, comboText(id), '');
+    this.banner.innerHTML = `${iconSvg(`c-${id}`, 6)}<b>${comboName(id)}!</b><span>${comboText(id)}</span>`;
+    replay(this.banner, 'on');
   }
   /** Um desastre a caminho: nome grande, o que vem e para onde ir. Fica na tela por alguns segundos, sem parar a partida. */
   storm(id: DisasterId, text: string): void {
-    this.shout(iconSvg(`d-${id}`, 6), `${disasterName(id)}!`, text, ` storm ${id}`);
+    this.herald.show(`storm ${id}`, iconSvg(`d-${id}`, 6), `${disasterName(id)}!`, text);
   }
   /** Chefe secreto a caminho. */
   alarm(kind: BossId, big: string, small: string): void {
-    this.shout(iconSvg(bossIcon(kind), 6), big, small, ' storm boss');
-  }
-  private shout(icon: string, big: string, small: string, kind: string): void {
-    this.banner.innerHTML = `${icon}<b>${big}</b><span>${small}</span>`;
-    this.banner.className = `combo-banner${kind}`;
-    replay(this.banner, 'on');
+    this.herald.show('storm boss', iconSvg(bossIcon(kind), 6), big, small);
   }
 
   /** Mostra os três botões de ferramenta só no modo manual. */

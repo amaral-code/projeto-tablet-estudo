@@ -36,6 +36,7 @@ Pedido de quem é dono do jogo: tirar os erros, avaliar com honestidade e melhor
 - **Personagem com braço de verdade:** ombro, cotovelo e mão, com pose para parado, ferramenta e remo.
 - **Tela de início em peças que se mexem devagar:** o herói acena e pisca, bandeiras, barco, fumaça e lobo. Só desloca e gira, sem redesenhar, e para quando a pessoa pede menos movimento no aparelho.
 - **Colosso de Pedra e Titã de Gelo refeitos** em blocos com luz, musgo, flores e cristal.
+- **Perto do chefe a câmera sobe um pouco.** O placar e a dica tapavam a cabeça dele bem na hora da luta.
 - **Itens e pacotes da loja têm cena própria** (`src/render/art/wares.ts`) no lugar de símbolo.
 
 ### Equilíbrio e erros

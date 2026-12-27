@@ -64,6 +64,25 @@ Mesma medida, com ilhas, cristais, cinco poderes e mapa inteiro.
 - **Três partidas seguidas:** 12,9 → 13,1 → 12,8 MB.
 - **O que segurou o peso:** peça nova vai sozinha para a placa de vídeo. Antes ia a folha inteira de 4 MB, e o minuto 4 dava de 14 a 21 ms, com picos de 34 a 62 ms.
 
+## Versão 0.11.0: loja, chefe, cena animada e partida rápida
+
+| Medida | v0.8.0, alta | v0.11.0, alta | v0.11.0, baixa |
+|---|---|---|---|
+| Abrir até o menu | 1,8 s | 2,3 s | 2,4 s |
+| Tocar em jogar até a partida | 1,3 s | 1,9 s | 1,7 s |
+| Quadro no minuto 4, em média | 13,0 ms | 12,3 ms | 11,7 ms |
+| Quadro, o pior de cada 20 | 31,6 ms | 25,8 ms | 22,8 ms |
+| Quadro no minuto 8 | 14,5 ms (pior: 32,2) | 18,8 ms (pior: 29,9) | 23,2 ms (pior: 36,0) |
+| Imagens na placa de vídeo | 20,8 MB | **12,8 MB** | 16,8 MB |
+| Memória jogada fora por quadro | 238 KB | 200 KB | 199 KB |
+| Memória do processo da página | 155 MB | 154 MB | 156 MB |
+| Arquivos do jogo | 2,09 MB | **1,05 MB** | 1,05 MB |
+
+- **O menu abre meio segundo mais tarde** que na 0.8.0: há uma cena pintada e uma loja na frente. A meta é 4 s.
+- **O minuto 8 está no limite** no processador 6 vezes mais lento: 1 quadro em cada 20 passa de 33 ms. É o primeiro lugar para olhar em celular real.
+- **Cinco partidas seguidas:** 11,1 → 11,1 → 11,2 → 11,2 → 11,5 MB.
+- **A cena de início** ocupa 8,4 MB de desenho em 390 x 844 e é apagada quando a partida abre. As peças só se deslocam e giram.
+
 ## Uma mudança de cada vez
 
 Todas com o processador 6 vezes mais lento. As linhas têm mapas e bases diferentes da primeira, porque as bases cresceram no meio do caminho.

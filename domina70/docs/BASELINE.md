@@ -1,5 +1,25 @@
 # Medições de base
 
+## Versão 0.11.0, com partida rápida
+
+Bots contra bots. Normal: 640 partidas, sementes 1 a 640, 80 por mapa. Rápida: 320 partidas, 40 por mapa.
+
+| Medida | 0.10.0, normal | 0.11.0, normal | 0.11.0, rápida |
+|---|---|---|---|
+| Duração média | 11:02 | **11:55** | **4:48** |
+| A mais curta e a mais longa | | 6:35 e 16:01 | 3:10 e 7:00 |
+| Acabam pelo relógio | 2% | 5% | 4% |
+| Primeira luta entre impérios | | 1:07 | 0:46 |
+| Primeira casa cai | 5:50 | 6:28 | 3:12 |
+| Fatia do líder no minuto 10 | 41% | 38% | |
+| Cálculo de cada passo | 0,17 ms | 0,15 ms | 0,09 ms |
+
+**Vitórias por personagem na normal** (o justo é 17%, a meta é de 12% a 22%, margem de uns 5 pontos): Novato 18%, Padeiro 12%, Pescadora 13%, Carteiro 23%, Ferreira 20%, Pirata 16%, Alquimista 14%, Cavaleira 14%, Lenhadora 16%, Gladiador 15%, Arqueira 17%, Maga 19%, Domador 17%, Demolidor 19%, Ventania 16%, Rei Cogumelo 17%, Robô Antigo 19%.
+
+- **Pescadora:** 11% antes, 13% depois do reforço nos três poderes, nas mesmas sementes. O Carteiro ficou em 23%, um ponto acima da meta. Ele não mudou, e na rodada anterior, com as mesmas sementes, deu 17%: é a margem do acaso.
+- **Na rápida o justo é 25%** e cada um aparece perto de 75 vezes, com margem de uns 10 pontos: vai de 17% (Pirata) a 33% (Novato e Arqueira). Ainda não dá para dizer que alguém é forte demais nela.
+- **Conserto do chefe caído:** não mudou o equilíbrio (11:52 antes, 11:53 depois).
+
 ## Versão 0.10.0, com raridade, chefe secreto e itens fortes
 
 640 partidas só de bots, sementes 1 a 640, 80 por mapa. "Antes" é a 0.8.0 nas 160 primeiras das mesmas sementes: as regras da 0.9.0 são as mesmas dela.

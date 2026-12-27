@@ -1,6 +1,6 @@
 # Segurança
 
-Revisão feita na versão 0.8.0, lendo o código do jogo, da conta (`conta/`), do painel (`admin/`) e do Android, procurando chaves no histórico do repositório e peças com falha conhecida. Nada está no ar ainda: a conta e o painel só rodaram na máquina. Conferida de novo na 0.10.0.
+Revisão feita na versão 0.8.0, lendo o código do jogo, da conta (`conta/`), do painel (`admin/`) e do Android, procurando chaves no histórico do repositório e peças com falha conhecida. Nada está no ar ainda: a conta e o painel só rodaram na máquina. Conferida de novo na 0.10.0 e na 0.11.0: zero falhas conhecidas nas peças usadas e nenhuma chave no código.
 
 ## O que já estava certo
 

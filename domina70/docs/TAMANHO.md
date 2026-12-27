@@ -21,7 +21,16 @@ O Google mediu na Play, em 2017, que abaixo de 100 MB cada **6 MB a mais** tiram
 
 ## Como está
 
-@@TABELA@@
+| O quê | 0.8.0 | 0.11.0 | Máximo sugerido |
+|---|---|---|---|
+| Jogo inteiro, comprimido | 683 KB | **359 KB** | 2 MB |
+| Motor gráfico | 1,5 MB (sem comprimir) | 396 KB (108 KB comprimido) | |
+| Letras | 114 KB | 30 KB | |
+| Aplicativo de teste | 5,0 MB | **1,2 MB** | 15 MB |
+| Memória da página na partida | 155 MB | 154 MB | 250 MB |
+| Desenhos na placa de vídeo | 20,8 MB | 12,8 MB | 32 MB |
+
+O jogo ganhou 9 personagens, chefes, loja, missões e uma segunda partida e mesmo assim ficou perto da metade do tamanho. O aplicativo da 0.8.0 ainda levava as peças de depuração.
 
 ## O que encolheu, sem tirar nada da tela
 

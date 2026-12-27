@@ -9,6 +9,7 @@ import { ITEMS, RARES } from '../config/items';
 import { weaponIdOf } from '../config/weapons';
 import type { Session } from '../game/session';
 import { basePads, inYard, leftOf, payable } from '../sim/base';
+import { bossUnit } from '../sim/boss';
 import { asleep, bedOf } from '../sim/bed';
 import { shopPads, type ShopPad } from '../sim/merchant';
 import { huntPrize, padBill, padShown, sitePad, soldierCap, tameCost } from '../sim/pads';
@@ -32,6 +33,8 @@ import { coast } from './coast';
 
 /** Quanto do mapa cabe na tela: células na largura (celular) e na altura (computador). */
 const VIEW = { across: 11.5, down: 16, yard: 0.86 };
+/** A quantas células do chefe a câmera começa a mostrar os dois. */
+const BOSS_VIEW = 9;
 /** A folha da porta aberta fica quase de lado; a porta abre quando alguém chega a esta distância. */
 const DOOR = { side: 0.2, near: 3.6, perSec: 3.4 };
 const TOP = 1e6;
@@ -168,6 +171,9 @@ export class Stage extends Phaser.Scene {
   private frameNo = 0;
   private camX = 0;
   private camY = 0;
+  /** Quanto a câmera está inclinada para o chefe secreto, em células. */
+  private leanX = 0;
+  private leanY = 0;
   private zoomKick = 0;
   /** Bando grande afasta a câmera, devagar. */
   private zoomBand = 1;
@@ -255,6 +261,7 @@ export class Stage extends Phaser.Scene {
     this.zoomYard = 1;
     this.finale = 0;
     const start = heroOf(m, Math.max(0, human));
+    this.leanX = this.leanY = 0;
     this.camX = start.x;
     this.camY = start.y;
   }
@@ -722,6 +729,14 @@ export class Stage extends Phaser.Scene {
       const at = h.alive || !m.empires[this.human].alive ? h : m.sites[m.empires[this.human].throneSite];
       tx = at === h ? h.px + (h.x - h.px) * alpha + h.vx * 0.16 : at.x;
       ty = at === h ? h.py + (h.y - h.py) * alpha + h.vy * 0.16 : at.y;
+      // Chefe é alto e o placar ocupa o topo: perto dele a câmera sobe um pouco, para o rosto não ficar tapado.
+      const boss = at === h ? bossUnit(m) : null;
+      const close = boss !== null && (boss.x - h.x) * (boss.x - h.x) + (boss.y - h.y) * (boss.y - h.y) < BOSS_VIEW * BOSS_VIEW;
+      const slow = 1 - Math.exp(-1.8 * dt);
+      this.leanX += ((boss && close ? clamp((boss.x - h.x) * 0.4, -1.5, 1.5) : 0) - this.leanX) * slow;
+      this.leanY += ((boss && close ? clamp((boss.y - 3.4 - h.y) * 0.5, -2.9, 0.8) : 0) - this.leanY) * slow;
+      tx += this.leanX;
+      ty += this.leanY;
     }
     const k = 1 - Math.pow(this.human < 0 ? 0.55 : 0.0009, dt);
     this.camX += (tx - this.camX) * k;

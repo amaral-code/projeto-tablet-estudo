@@ -978,6 +978,8 @@ svg, .ico { display: block; }
   .cloud.far { left: 40%; }
 }
 @media (max-height: 340px) and (orientation: landscape) {
+  /* Coluna estreita e baixa: só o aviso mais novo, senão o de cima sai da tela. */
+  .toast:not(:last-child) { display: none; }
   .card.arm-card { grid-template-columns: 150px minmax(0, 1fr); gap: 5px 14px; padding: 10px 14px; }
   .arm-say h2 { font-size: 24px; }
   .arm-say ul { font-size: 14.5px; line-height: 1.2; }

@@ -84,7 +84,7 @@ export const en: Record<TextId, string> = {
   hintRecruit: 'Recruit in front of your house',
   hintWolf: 'Attack the animal to weaken it',
   hintChoose: 'Hunt or tame?',
-  hintBoss: 'Hit the boss with everyone and dodge the red circles',
+  hintBoss: 'Hit the boss, dodge the red',
   hintBossTame: 'Stand on the heart to tame the boss',
   hintBossFood: 'You need more food to tame the boss',
   hintTameFood: 'Gather food to tame it',

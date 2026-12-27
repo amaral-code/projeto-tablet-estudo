@@ -82,7 +82,7 @@ export const pt = {
   hintRecruit: 'Recrute na frente da sua casa',
   hintWolf: 'Ataque o animal para enfraquecer',
   hintChoose: 'Caçar ou domar?',
-  hintBoss: 'Bata no chefe com todo mundo e fuja dos círculos vermelhos',
+  hintBoss: 'Bata no chefe e fuja do vermelho',
   hintBossTame: 'Fique no coração para domar o chefe',
   hintBossFood: 'Falta comida para domar o chefe',
   hintTameFood: 'Junte comida para domar',

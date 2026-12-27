@@ -61,6 +61,8 @@ export const EVENTS = {
   purchase_start: { item: slug },
   purchase_result: { item: slug, result: one('ok', 'cancel', 'fail') },
   ad_complete: { demo: flag, reward: slug },
+  /** Imagem do resultado, feita no aparelho: a pessoa abriu o compartilhar do sistema ou baixou o arquivo. Para onde foi não se sabe. */
+  result_share: { way: one('sistema', 'baixar'), won: flag },
   update_result: { result: one('ok', 'fail', 'back'), to: slug },
   /** `fatal`: o jogo não abriu. */
   error: { kind: one('boot', 'error', 'promise'), fatal: flag, where: text(80), message: text(160) },

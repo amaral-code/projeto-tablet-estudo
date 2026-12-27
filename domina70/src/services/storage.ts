@@ -43,6 +43,8 @@ export interface MissionState {
   id: string;
   /** Quanto já fez. */
   n: number;
+  /** Em que volta da lista ela abriu: diz o número que ela pede. Sem isto é a primeira. */
+  turn?: number;
 }
 
 export interface Storage {
@@ -76,7 +78,9 @@ function cleanMissions(raw: unknown, count: (v: unknown) => number): SaveData['m
   const ids = new Set<string>();
   return {
     next: count(r.next),
-    open: open.flatMap((o: { id?: unknown; n?: unknown } | null) => (o && typeof o.id === 'string' && o.id.length <= 24 && !ids.has(o.id) && ids.add(o.id) ? [{ id: o.id, n: count(o.n) }] : [])),
+    open: open.flatMap((o: { id?: unknown; n?: unknown; turn?: unknown } | null) =>
+      o && typeof o.id === 'string' && o.id.length <= 24 && !ids.has(o.id) && ids.add(o.id) ? [{ id: o.id, n: count(o.n), ...(count(o.turn) ? { turn: count(o.turn) } : {}) }] : [],
+    ),
   };
 }
 

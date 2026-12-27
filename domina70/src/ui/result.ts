@@ -1,6 +1,7 @@
 import { TICK_RATE } from '../config/balance';
 import { EMPIRE_LOOKS } from '../config/empires';
 import type { HeroId } from '../config/heroes';
+import type { Fall } from '../game/fall';
 import type { History } from '../game/history';
 import type { MissionRow } from '../game/missions';
 import { t } from '../i18n';
@@ -10,6 +11,7 @@ import { iconSvg } from '../render/art/icons';
 import { Miniature } from '../render/miniature';
 import type { EndCause, Match } from '../sim/types';
 import { el, empireTag } from './hud';
+import { fallText, prizeRow, scoreBox, shareButton, type EndExtra } from './end';
 import { missionList } from './missions';
 
 export interface Outcome {
@@ -17,6 +19,8 @@ export interface Outcome {
   cause: EndCause;
   /** Quem venceu ou quem derrubou o trono da pessoa. */
   by: number;
+  /** Como a casa da pessoa caiu, quando foi assim que acabou. */
+  fall?: Fall;
 }
 
 const REPLAY_SEC = 7;
@@ -27,11 +31,14 @@ export class ResultScreen {
   onAgain: () => void = () => {};
   onShop: () => void = () => {};
   onFresh: () => void = () => {};
+  /** Tocou no próximo personagem. */
+  onPrize: (hero: HeroId, outfit: number) => void = () => {};
+  onShared: (way: 'sistema' | 'baixar') => void = () => {};
   private raf = 0;
   private readonly gallery = new Gallery();
 
   /** `names`: apelido de cada império, com "Você" no lugar da pessoa. */
-  show(m: Match, names: readonly string[], history: History, me: number, out: Outcome, record: boolean, gold: number, secrets: readonly HeroId[] = [], missions: readonly MissionRow[] = [], news = ''): void {
+  show(m: Match, names: readonly string[], history: History, me: number, out: Outcome, record: boolean, gold: number, secrets: readonly HeroId[], missions: readonly MissionRow[], news: string, extra: EndExtra): void {
     const e = m.empires[me];
     const best = Math.floor(e.bestShare * 100);
     const sec = Math.floor(m.tick / TICK_RATE);
@@ -48,9 +55,11 @@ export class ResultScreen {
     const again = el('button', 'cta', t(rematch ? 'rematch' : 'again'));
     again.onclick = () => this.onAgain();
     card.append(
-      el('h1', '', title(out, e.place, names)),
-      el('div', 'best', `<strong>${best}<span>%</span></strong><small>${record ? t('record') : t('best')}</small>`),
+      el('h1', '', `${title(out, e.place, names)}${out.fall ? `<small>${fallText(out.fall)}</small>` : ''}`),
+      scoreBox(e, out.won, best, record, extra.old),
     );
+    const share = shareButton(m, me, out.won, best, (way) => this.onShared(way));
+    if (share) card.querySelector('.best')!.append(share);
     const mid = el('div', 'mid');
     const stats = el(
       'div',
@@ -67,11 +76,11 @@ export class ResultScreen {
     const side = el('div', 'side');
     side.append(el('ol', 'rank', rank), stats);
     mid.append(canvas, side);
-    // As que fecharam e, se sobrar lugar, a que ficou mais perto: a tela não vira lista.
+    // As que fecharam; sem nenhuma, a que ficou mais perto: a tela não vira lista.
     const near = missions.filter((r) => !r.done).sort((a, b) => b.now / b.goal - a.now / a.goal);
     const full = missions.filter((r) => r.done);
     // Nas primeiras partidas, o que vem de novo na próxima vale mais do que a missão que ainda falta.
-    const shown = news ? full : [...full, ...near].slice(0, Math.max(2, full.length));
+    const shown = news ? full : [...full, ...near].slice(0, Math.max(1, full.length));
     const shop = el('button', 'plain', t('shopOpen'));
     shop.onclick = () => this.onShop();
     const links = el('div', 'links');
@@ -82,10 +91,11 @@ export class ResultScreen {
       links.append(fresh);
     }
     links.append(shop);
-    card.append(mid, el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), ...secrets.map((id) => el('p', 'secret-won', `<span>${portraitTag(id, 0)}</span><b>${heroName(id)}</b>${t('secretWon')}`)), ...(shown.length ? [missionList(shown)] : []), ...(news ? [el('p', 'news', `<b>${t('newsNext')}</b>${news}`)] : []), again, links);
+    const { prize } = extra;
+    card.append(mid, el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), ...(prize ? [prizeRow(prize, extra.gained, () => this.onPrize(prize.hero, prize.outfit))] : []), ...secrets.map((id) => el('p', 'secret-won', `<span>${portraitTag(id, 0)}</span><b>${heroName(id)}</b>${t('secretWon')}`)), ...(shown.length ? [missionList(shown)] : []), ...(news ? [el('p', 'news', `<b>${t('newsNext')}</b>${news}`)] : []), again, links);
     this.root.replaceChildren(card);
     this.root.classList.add('on');
-    if (secrets.length) this.gallery.hang(this.root);
+    this.gallery.hang(this.root);
     this.play(m, history, canvas);
     again.focus({ preventScroll: true });
     // Espaço também é a arrancada: quem ainda estava jogando não pode pular o resultado sem ver.

@@ -1,9 +1,9 @@
 {
-  "name": "domina-70",
+  "name": "terraboom",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.11.1",
   "type": "module",
-  "description": "Domina 80 (nome provisório): tome 80% do mapa em até 15 minutos.",
+  "description": "Terraboom: tome 80% do mapa em até 15 minutos.",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",

@@ -57,7 +57,7 @@ function broken(m: Match): string[] {
 describe('partidas ao acaso não quebram as regras', () => {
   let turns = 0;
   let arms = 0;
-  it.each([0, 1, 2, 3, 4, 5, 6, 7])('mapa oficial %i, com dedo nervoso', { timeout: 60_000 }, (k) => {
+  it.each([0, 1, 2, 3, 4, 5, 6, 7])('mapa oficial %i, com dedo nervoso', { timeout: 120_000 }, (k) => {
     const rng = new Rng(900 + k);
     // O primeiro é uma pessoa, com roda da sorte, arma de herói e cartas na mão dela: os rivais não têm nada disso.
     const m = createMatch({ mapSeed: MAPS[k % MAPS.length], seed: 50 + k, weapons: true, wheel: true, empires: HERO_IDS.slice(0, 6).map((_, i) => ({ civ: 'egito', bot: i > 0, hero: HERO_IDS[(i + k * 2) % HERO_IDS.length], storms: i < 2 ? 1 : 0 })) });

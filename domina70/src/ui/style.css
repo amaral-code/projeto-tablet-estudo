@@ -369,7 +369,7 @@ svg, .ico { display: block; }
 .spin-card .arm-pair { width: 100%; gap: 8px; }
 .spin-card small { margin-top: 3px; font-size: 12.5px; font-weight: 700; line-height: 1.25; opacity: .85; }
 .turning :is(.arm-pair, .odds) { opacity: .35; pointer-events: none; }
-.won :is(.odds, small) { display: none; }
+.spin-card.won :is(.odds, small) { display: none; }
 .won .take { background: var(--good); color: #fff; }
 .burst { position: absolute; inset: 0; display: grid; place-items: center; visibility: hidden; }
 .won .burst { visibility: visible; }
@@ -501,11 +501,15 @@ svg, .ico { display: block; }
 .round.flip { padding-top: 5px; }
 .round .ico { width: 30px; height: 30px; }
 .round:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
-.logo { font: 400 76px/.74 var(--big); color: var(--paper); text-align: center; -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 7px 0 var(--ink)); transform: rotate(-3deg); }
+/* A marca escala inteira pelo tamanho de `.logo`. As medidas da explosão são as de `render/art/brand.ts`. */
+.logo { padding: 0 .1em .26em; font: 400 62px/.74 var(--big); color: var(--paper); text-align: center; -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; filter: drop-shadow(0 .07em 0 var(--ink)); transform: rotate(-3deg); }
 .logo span { display: block; }
-.logo strong { position: relative; display: inline-block; font-weight: 400; font-size: 176px; line-height: .74; color: var(--you); padding-top: 12px; -webkit-text-stroke-width: 20px; }
-.logo svg { position: absolute; right: -44px; top: -6px; width: 62px; height: 62px; overflow: visible; transform: rotate(12deg); }
+.logo strong { position: relative; display: inline-block; font-weight: 400; font-size: 1.38em; color: var(--gold); padding-top: .06em; -webkit-text-stroke-width: .14em; }
+.logo svg { position: absolute; overflow: visible; }
 .logo path { fill: var(--gold); stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+.logo .blast { z-index: -1; left: -0.21em; top: -0.27em; width: 2.85em; height: 1.34em; }
+.logo .blast path { fill: var(--you); stroke-width: 10; }
+.logo .spark { right: -.22em; top: -.1em; width: .36em; height: .36em; }
 /* A pergunta fica no espaço livre do meio: a marca em cima e o botão de jogar embaixo continuam à vista. */
 .ask { width: 100%; max-width: 340px; padding: 12px 14px 14px; background: var(--paper); border: 4px solid var(--ink); border-radius: 18px; font-size: 14px; line-height: 1.25; }
 .ask b { font: 400 22px/1 var(--big); }
@@ -807,8 +811,7 @@ svg, .ico { display: block; }
 @keyframes toast { 0% { transform: translateY(14px) scale(.8); opacity: 0; } 8%, 85% { transform: none; opacity: 1; } 100% { opacity: 0; } }
 
 @media (max-height: 700px) {
-  .logo { font-size: 56px; -webkit-text-stroke-width: 12px; }
-  .logo strong { font-size: 126px; -webkit-text-stroke-width: 16px; }
+  .logo { font-size: 53px; }
   .meet { gap: 2.2vh; }
   .meet .mine .portrait { height: 19vh; }
   .meet .mine b { font-size: 27px; }
@@ -817,9 +820,7 @@ svg, .ico { display: block; }
   .meet h2 { font-size: 32px; }
   .meet b { padding-top: 1px; }
   .foes b { font-size: 18px; }
-  .title:has(.ask) .logo { font-size: 46px; -webkit-text-stroke-width: 10px; }
-  .title:has(.ask) .logo strong { font-size: 100px; padding-top: 8px; -webkit-text-stroke-width: 14px; }
-  .title:has(.ask) .logo svg { width: 42px; height: 42px; right: -30px; }
+  .title:has(.ask) .logo { font-size: 50px; }
   .face { padding: calc(var(--top) + 1vh) 20px calc(var(--bottom) + 1vh); }
   .bottom { gap: 9px; }
   .bottom p { font-size: 15px; padding: 5px 14px; }
@@ -834,8 +835,7 @@ svg, .ico { display: block; }
   .round.to-account b { font-size: 11px; letter-spacing: -.02em; }
   .shop-tabs button { font-size: 13px; }
   .shop-tabs .ico { width: 21px; height: 21px; }
-  .logo { font-size: 46px; }
-  .logo strong { font-size: 104px; }
+  .logo, .title:has(.ask) .logo { font-size: 45px; }
   .round { width: 46px; height: 46px; }
   .play.go-on { font-size: 28px; padding: 15px 16px 9px; white-space: nowrap; }
   .shelf > div button { height: 64px; }
@@ -848,8 +848,7 @@ svg, .ico { display: block; }
 }
 /* Computador: placar nos cantos, para o meio da tela ser só do mapa. */
 @media (min-width: 900px) and (min-height: 521px) and (orientation: landscape) {
-  .logo { font-size: 92px; }
-  .logo strong { font-size: 212px; }
+  .logo { font-size: 116px; }
 }
 @media (min-width: 900px) and (min-height: 521px) {
   /* Resultado no computador: mais largo que alto, para o botão caber numa tela de 720. */
@@ -934,8 +933,7 @@ svg, .ico { display: block; }
   .relic-mine small { display: none; }
   .relics.hurry { left: var(--stick); right: 200px; bottom: var(--bottom); }
   .face { flex-direction: row; padding: 12px calc(var(--side) + 10px); }
-  .logo { font-size: 54px; }
-  .logo strong { font-size: 124px; }
+  .logo { font-size: min(60px, 8vw); }
   .bottom { gap: 9px; }
   .shelf > div button { height: 74px; }
   .shelf .portrait { height: 50px; }
@@ -948,9 +946,7 @@ svg, .ico { display: block; }
   .go .cta.quick { font-size: 22px; padding: 5px 11px 3px; }
   .play.go-on { font-size: 30px; }
   .ask { position: absolute; left: var(--side); bottom: var(--bottom); max-width: 300px; z-index: 1; }
-  .title:has(.ask) .logo { align-self: flex-start; font-size: 40px; -webkit-text-stroke-width: 9px; margin-top: 8px; }
-  .title:has(.ask) .logo strong { font-size: 96px; padding-top: 7px; -webkit-text-stroke-width: 13px; }
-  .title:has(.ask) .logo svg { width: 40px; height: 40px; right: -28px; }
+  .title:has(.ask) .logo { align-self: flex-start; font-size: 50px; margin-top: 8px; }
   .meet .mine .portrait { height: 36vh; margin-top: -10px; }
   .foes .portrait { height: 26vh; }
   .meet h2 { font-size: 26px; }

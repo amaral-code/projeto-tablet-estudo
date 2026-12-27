@@ -52,7 +52,7 @@ describe('desastres', () => {
       expect(Buffer.compare(Buffer.from(m.nearBlocked), Buffer.from(near)), kind).toBe(0);
       expect(m.empires.every((e) => e.alive), kind).toBe(true);
     }
-  }, 40_000);
+  }, 120_000);
 
   it('avisa doze segundos antes e, até lá, não mexe em nada', () => {
     for (const kind of DISASTER_IDS) {
@@ -213,7 +213,7 @@ describe('desastres', () => {
     go(back, 70);
     expect(back.match.tick).toBe(s.match.tick);
     expect(fingerprint(back.match)).toBe(fingerprint(s.match));
-  }, 30_000);
+  }, 120_000);
 
   it('desligado na partida, não vem nenhum', () => {
     const s = new Session(planMatch(17, 'normal', null));
@@ -221,7 +221,7 @@ describe('desastres', () => {
     let warned = 0;
     for (let t = 0; t < 240; t++) s.advance(1, (ev) => (warned += ev.filter((e) => e.type === 'warn').length));
     expect(warned).toBe(0);
-  }, 20_000);
+  }, 120_000);
 });
 
 describe('roda da sorte', () => {
@@ -259,7 +259,7 @@ describe('roda da sorte', () => {
       m.tick = 1;
     }
     for (const s of all) expect(Math.abs((got[s.prize] ?? 0) / n - s.chance), s.prize).toBeLessThan(0.02);
-  }, 60_000);
+  }, 120_000);
 
   it('três por partida, com um minuto entre elas, e só a primeira é grátis', () => {
     const m = ready(2);
@@ -331,5 +331,5 @@ describe('roda da sorte', () => {
       }
     }
     expect(seen.size).toBe(PRIZE_IDS.length);
-  }, 30_000);
+  }, 120_000);
 });

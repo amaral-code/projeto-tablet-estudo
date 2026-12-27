@@ -1,7 +1,7 @@
 // Coletor público. Recebe eventos do jogo e mais nada: não tem chave nem segredo.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "domina-coletor",
+  "name": "terraboom-coletor",
   "main": "server/collector.ts",
   "compatibility_date": "2026-12-01",
   "preview_urls": false,
@@ -11,8 +11,8 @@
     "teste": {
       "workers_dev": true,
       "vars": { "ORIGINS": "http://localhost:5173", "MAX_EVENTS_DAY": "5000", "MAX_PULSES": "200", "FREIO": "1" },
-      "d1_databases": [{ "binding": "DB", "database_name": "domina-teste", "database_id": "PREENCHER-TESTE", "migrations_dir": "migrations" }],
-      "services": [{ "binding": "DESK", "service": "domina-painel-teste", "entrypoint": "Desk" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "terraboom-teste", "database_id": "PREENCHER-TESTE", "migrations_dir": "migrations" }],
+      "services": [{ "binding": "DESK", "service": "terraboom-painel-teste", "entrypoint": "Desk" }],
       "ratelimits": [
         { "name": "LIMIT", "namespace_id": "8001", "simple": { "limit": 60, "period": 60 } },
         { "name": "LIMIT_PULSE", "namespace_id": "8003", "simple": { "limit": 60, "period": 60 } }
@@ -22,8 +22,8 @@
       "workers_dev": true,
       // Endereço do jogo no navegador e, no aplicativo, os do Capacitor (Android e iPhone).
       "vars": { "ORIGINS": "https://localhost,capacitor://localhost", "MAX_EVENTS_DAY": "30000", "MAX_PULSES": "200", "FREIO": "1" },
-      "d1_databases": [{ "binding": "DB", "database_name": "domina-producao", "database_id": "PREENCHER-PRODUCAO", "migrations_dir": "migrations" }],
-      "services": [{ "binding": "DESK", "service": "domina-painel-producao", "entrypoint": "Desk" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "terraboom-producao", "database_id": "PREENCHER-PRODUCAO", "migrations_dir": "migrations" }],
+      "services": [{ "binding": "DESK", "service": "terraboom-painel-producao", "entrypoint": "Desk" }],
       "ratelimits": [
         { "name": "LIMIT", "namespace_id": "8002", "simple": { "limit": 60, "period": 60 } },
         { "name": "LIMIT_PULSE", "namespace_id": "8004", "simple": { "limit": 60, "period": 60 } }

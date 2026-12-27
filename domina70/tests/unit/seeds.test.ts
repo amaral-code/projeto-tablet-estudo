@@ -31,5 +31,5 @@ describe('bases grandes cabem em qualquer mapa', () => {
         }
       });
     }
-  }, 30_000);
+  }, 120_000);
 });

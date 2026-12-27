@@ -62,7 +62,7 @@ export async function startStack(o = {}) {
   }
 
   const [collector, panel] = await Promise.all([bundle('collector'), bundle('panel')]);
-  const shared = { modules: true, compatibilityDate: '2026-12-01', d1Databases: { DB: 'domina' } };
+  const shared = { modules: true, compatibilityDate: '2026-12-01', d1Databases: { DB: 'terraboom' } };
   const options = convertV4MiniflareOptions({
     host: '127.0.0.1',
     port: o.collectorPort ?? 0,

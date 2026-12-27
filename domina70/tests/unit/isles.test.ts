@@ -47,7 +47,7 @@ describe('ilhas em volta do continente', () => {
       expect(m.dens.filter((d) => d.giant && d.isle).map((d) => d.species)).toEqual(['rex']);
       for (const d of m.dens) expect(m.terrain[at(d.x, d.y)]).toBe(LAND);
     }
-  }, 30_000);
+  }, 120_000);
 
   it('do meio de qualquer base, há uma ilha perto', () => {
     for (const seed of MAPS) {

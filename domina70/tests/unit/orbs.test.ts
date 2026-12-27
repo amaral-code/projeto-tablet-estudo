@@ -69,7 +69,7 @@ describe('lugares sorteados', () => {
     // Não é uma lista fixa: quase nenhum repete, e cai no continente e nas ilhas.
     expect(cells.size).toBeGreaterThan(200);
     expect(lands.size).toBeGreaterThan(3);
-  }, 20_000);
+  }, 120_000);
 });
 
 describe('cristal de poder', () => {

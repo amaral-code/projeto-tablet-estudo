@@ -39,6 +39,8 @@ const BOSS_VIEW = 9;
 /** A folha da porta aberta fica quase de lado; a porta abre quando alguém chega a esta distância. */
 const DOOR = { side: 0.2, near: 3.6, perSec: 3.4 };
 const TOP = 1e6;
+/** Altura do preço por cima da cabeça do herói que está pagando, em células: logo acima da barra de vida. */
+const PRICE_UP = 2.7;
 
 /** Cristal (anel e gema) ou ponto de arma (pedra, arma e plaquinha do anúncio). */
 interface OrbView {
@@ -107,6 +109,9 @@ interface PadLook {
   can: boolean;
   full?: boolean;
   size: number;
+  /** O que se paga. Vai ao lado do preço quando a pessoa está em cima do terreno. */
+  pay: Good;
+  /** O mesmo, sempre à vista: para terrenos em que o ícone grande é outra coisa. */
   good?: Good;
 }
 interface ChoiceView {
@@ -689,7 +694,7 @@ export class Stage extends Phaser.Scene {
       if (!this.onScreen(p.x, p.y, 2)) continue;
       const progress = e.works[`shop-${p.ware}`] ?? 0;
       const left = Math.max(0, p.cost - Math.floor(progress * p.cost + 1e-6));
-      this.drawPad(`m${p.ware}`, { x: p.x, y: p.y, icon: wareIcon(p), text: String(left), progress, can: e.coin >= left, size: 0.92, good: 'coin' });
+      this.drawPad(`m${p.ware}`, { x: p.x, y: p.y, icon: wareIcon(p), text: String(left), progress, can: e.coin >= left, size: 0.92, good: 'coin', pay: 'coin' });
     }
   }
 
@@ -1377,6 +1382,7 @@ export class Stage extends Phaser.Scene {
           full,
           size: pad.kind === 'post' ? 1 : 0.82,
           good: full || (pad.kind !== 'recruit' && pad.kind !== 'corner') ? undefined : kind,
+          pay: kind,
         });
       }
       let plan = false;
@@ -1393,6 +1399,7 @@ export class Stage extends Phaser.Scene {
           can: e[p.good] >= left,
           size: 0.86,
           good: p.good,
+          pay: p.good,
         });
       }
       this.drawWorks(m);
@@ -1421,7 +1428,7 @@ export class Stage extends Phaser.Scene {
       const d = Math.abs(w.x - h.x) + Math.abs(w.y - h.y);
       if (w.kind === 'road' && (d > 6 || (!can && progress === 0))) continue;
       if (w.kind === 'bridge') doors.add(w.id >> 1);
-      this.drawPad(`w${w.key}${w.id}`, { x: w.x, y: w.y, icon: WORK_ICON[w.kind], text: String(left), progress, can, size: 0.78, good: w.good });
+      this.drawPad(`w${w.key}${w.id}`, { x: w.x, y: w.y, icon: WORK_ICON[w.kind], text: String(left), progress, can, size: 0.78, good: w.good, pay: w.good });
     }
     // Sombra tracejada de onde a ponte vai ficar.
     this.lines.lineStyle(CELL * 0.08, 0xfff8e7, 0.7);
@@ -1468,8 +1475,11 @@ export class Stage extends Phaser.Scene {
       v = { pad: this.pool.take('pad'), icon: this.pool.take(p.icon), good: null, cost: new Label(this.pool), seen: 0 };
       this.pads.set(key, v);
     }
-    if (p.good && !v.good) v.good = this.pool.take(`i-${p.good}`);
-    else if (!p.good && v.good) {
+    // Com a pessoa em cima, o corpo dela e a tropa tapam o preço: ele sobe para cima da cabeça, junto do que se paga.
+    const head = !p.full && this.standing(p.x, p.y);
+    const good = p.good ?? (head ? p.pay : undefined);
+    if (good && !v.good) v.good = this.pool.take(`i-${good}`);
+    else if (!good && v.good) {
       this.pool.give(v.good);
       v.good = null;
     }
@@ -1481,10 +1491,14 @@ export class Stage extends Phaser.Scene {
     const lift = p.can ? (1 + Math.sin(this.clock * 2.6)) * 0.02 : 0;
     v.icon.setPosition(p.x * CELL, (p.y - 0.2 - lift) * CELL).setScale(SCALE * p.size).setDepth(-3).setAlpha(p.full ? 0.5 : 1);
     const shift = v.good ? 0.17 : 0;
-    v.good?.setPosition((p.x - 0.15 * p.text.length - 0.12) * CELL, (p.y + 0.37) * CELL).setScale(SCALE * 0.5).setDepth(-2);
-    v.cost.set(p.text, (p.x + shift) * CELL, (p.y + 0.39) * CELL, (p.full ? 0.5 : 0.62) * p.size, -2, 1, p.full || p.can || p.progress > 0 ? 0xffffff : 0xffd9c9);
+    const x = head ? this.feet!.x : p.x;
+    const y = head ? this.feet!.y - PRICE_UP : p.y + 0.39;
+    const big = head ? 1.3 : 1;
+    const deep = head ? TOP - 5 : -2;
+    v.good?.setPosition((x - (0.15 * p.text.length + 0.12) * big) * CELL, (y - 0.02) * CELL).setScale(SCALE * 0.5 * big).setDepth(deep);
+    v.cost.set(p.text, (x + shift * big) * CELL, y * CELL, head ? 0.78 : (p.full ? 0.5 : 0.62) * p.size, deep, 1, p.full || p.can || p.progress > 0 ? 0xffffff : 0xffd9c9);
     // Quem conta é o pé, e o corpo tapa o desenho: a borda acende quando a pessoa está mesmo dentro.
-    if (!p.full && this.standing(p.x, p.y)) this.ring(p.x, p.y, 1.06 * p.size, 1, 0xfff8e7);
+    if (head) this.ring(p.x, p.y, 1.06 * p.size, 1, 0xfff8e7);
     if (p.progress > 0) this.ring(p.x, p.y, 0.92 * p.size, p.progress, 0x2f5bea);
   }
 

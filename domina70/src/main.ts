@@ -1,4 +1,5 @@
 import './ui/style.css';
+import './services/compat';
 import { EMPIRE_LOOKS } from './config/empires';
 import { detectLang, setLang, t } from './i18n';
 import { startEngine } from './render/engine';

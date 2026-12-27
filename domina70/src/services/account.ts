@@ -1,3 +1,4 @@
+import { giveUp, newId } from './compat';
 import { cleanProgress, mergeProgress, progressOf, sameProgress, START, type Progress } from './progress';
 
 /** O que fica no aparelho. Nunca o e-mail inteiro. */
@@ -178,7 +179,7 @@ export class Account {
           continue;
         }
         pull = false;
-        k.pending = { op: crypto.randomUUID(), save: p.get() };
+        k.pending = { op: newId(), save: p.get() };
         this.persist();
       }
       const sent = k.pending;
@@ -235,7 +236,7 @@ export class Account {
         body: body && JSON.stringify(body),
         referrerPolicy: 'no-referrer',
         credentials: 'omit',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: giveUp(TIMEOUT_MS),
       });
       const text = await r.text();
       return { status: r.status, data: text ? JSON.parse(text) : null };

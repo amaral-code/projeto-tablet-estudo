@@ -142,7 +142,8 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     s.hp = s.maxHp;
     claimAround(m, s);
     const p = padOf(m, s);
-    e.heroId = spawnUnit(m, 'hero', e.id, p.x, p.y + 0.9).id;
+    // Fora do terreno de recrutar: quem começava com comida gastava tudo antes de tocar na tela.
+    e.heroId = spawnUnit(m, 'hero', e.id, p.x, p.y + 1.4).id;
   }
   recountPosts(m);
   const small = map.dens.filter((d) => !d.giant && !d.isle).slice(0, Math.round(n * cfg.beast.perEmpire));

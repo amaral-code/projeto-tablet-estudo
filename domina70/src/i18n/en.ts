@@ -3,7 +3,7 @@ import type { TextId } from './index';
 export const en: Record<TextId, string> = {
   play: 'Play',
   quick: 'Quick',
-  quickInfo: '5 minutes',
+  quickInfo: 'about 5 min',
   quickSay: 'Quick match, about 5 minutes',
   newsNow: 'New in this match',
   newsNext: 'In your next match',
@@ -35,9 +35,9 @@ export const en: Record<TextId, string> = {
   qMid: 'Medium',
   qHigh: 'High',
   options: 'Options',
-  missions: 'Missions',
+  missions: 'Quests',
   missionsInfo: 'No deadline. What you do in one match adds to the next.',
-  missionDone: 'Mission complete!',
+  missionDone: 'Quest complete!',
   missionJoga: 'Finish 1 match',
   missionPostos: 'Build 60 outposts',
   missionDoma: 'Tame 8 animals',
@@ -251,6 +251,7 @@ export const en: Record<TextId, string> = {
 
   relicTitle: 'Choose a relic',
   relicSub: 'Lasts until the match ends',
+  relicFirst: 'Tap one: you stay stronger until the end',
   relicMakes: 'Makes {combo}',
   relicSwap: 'Swap all three',
   relicSwapNeed: 'Swapping all three costs {n} coins',

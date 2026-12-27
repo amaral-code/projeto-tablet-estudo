@@ -1,7 +1,7 @@
 export const pt = {
   play: 'Jogar',
   quick: 'Rápida',
-  quickInfo: '5 minutos',
+  quickInfo: 'uns 5 min',
   quickSay: 'Partida rápida, uns 5 minutos',
   newsNow: 'Novidade nesta partida',
   newsNext: 'Na próxima partida',
@@ -249,6 +249,7 @@ export const pt = {
 
   relicTitle: 'Escolha uma relíquia',
   relicSub: 'Vale até o fim da partida',
+  relicFirst: 'Toque em uma: você fica mais forte até o fim',
   relicMakes: 'Forma {combo}',
   relicSwap: 'Trocar as três',
   relicSwapNeed: 'Trocar as três custa {n} moedas',

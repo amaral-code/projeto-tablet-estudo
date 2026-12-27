@@ -816,7 +816,7 @@ svg, .ico { display: block; }
   .replay { max-height: 40vh; width: auto; max-width: 100%; justify-self: center; align-self: center; }
 }
 @media (max-width: 345px) and (orientation: portrait) {
-  .round.to-account b { font-size: 10px; }
+  .round.to-account b { font-size: 11px; letter-spacing: -.02em; }
   .logo { font-size: 46px; }
   .logo strong { font-size: 104px; }
   .round { width: 46px; height: 46px; }

@@ -29,6 +29,8 @@ export function settingsList(save: SaveData, onChange: (id: Switch | 'quality') 
     box.append(b);
   };
   for (const [id, text] of ROWS) {
+    // iPhone e computador não vibram: chave que não faz nada confunde.
+    if (id === 'vibrate' && typeof navigator.vibrate !== 'function') continue;
     row(id, text, () => save[id], () => {
       save[id] = !save[id];
       onChange(id);

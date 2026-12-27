@@ -369,7 +369,25 @@ function back(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): vo
     });
     curve(c, scarf, null);
   }
+  if (id === 'lenhadora') {
+    // Machado preso nas costas: é ele que conta quem ela é, até em sombra.
+    rod(c, [[0.34, -0.3], [-0.52, -1.3]], '#B9793F', 0.075, 0.05);
+    curve(c, 'M-.44 -1.3C-.34 -1.44 -.36 -1.62 -.5 -1.72 -.72 -1.68 -.92 -1.5 -.96 -1.26 -.82 -1.14 -.66 -1.14 -.56 -1.2Z', '#DCE6F2', 0.055, 0.05);
+    strands(c, [[-0.55, -1.6, -0.74, -1.52, -0.84, -1.3]], '#8FA3BC', 0.032);
+    poly(c, [[-0.54, -1.42], [-0.4, -1.28], [-0.5, -1.18], [-0.64, -1.32]], look.color, 0.045);
+  }
+  if (id === 'gladiador') {
+    // Escudo redondo de bronze, com a cor do império no meio.
+    oval(c, -0.44, -0.62, 0.36, 0.38, '#D9963F', 0.065);
+    oval(c, -0.44, -0.62, 0.24, 0.26, look.color, 0.045);
+    oval(c, -0.44, -0.62, 0.09, 0.1, GOLD, 0.04);
+    gleam(c, -0.58, -0.82, 0.05, 0.1, 0.7, 0.6);
+  }
   if (id === 'arqueira') {
+    // Arco atravessado, saindo por cima do ombro.
+    line(c, [[0.36, -1.5], [0.78, -0.24]], '#FFFFFF', 0.03);
+    strands(c, [[0.36, -1.5, 1.12, -1.2, 0.78, -0.24]], INK, 0.17);
+    strands(c, [[0.36, -1.5, 1.12, -1.2, 0.78, -0.24]], '#C98A4B', 0.085);
     poly(c, [[-0.52, -0.44], [-0.3, -0.36], [-0.12, -0.92], [-0.34, -1]], LEATHER, 0.06);
     stitches(c, [-0.47, -0.46], [-0.31, -0.95], '#F3CE92', 0.024);
     for (const x of [-0.42, -0.32, -0.22]) {

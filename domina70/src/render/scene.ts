@@ -1785,6 +1785,7 @@ export class Stage extends Phaser.Scene {
           this.pulses.push({ x: e.x, y: e.y, r: e.radius, age: 0, color: p.color });
           this.fx.burst(p.piece, e.x, e.y - 0.5, p.count, { speed: Math.min(7, 1.6 + e.radius * 1.3), up: 1.6, gravity: 3, life: 0.7, from: 1.5, to: 0.2 });
           this.lungeTo(m.empires[e.empire].heroId, e.x + 1);
+          if (what.kind === 'heal' && mine(e.empire)) this.fx.number(`+${what.amount}`, e.x, e.y - 2.4, 'i-heart', 0.95, 0xa8f08a);
           if (what.wreck) {
             this.fx.dust(e.x, e.y, true);
             this.shake(0.5);

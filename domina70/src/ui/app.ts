@@ -973,6 +973,7 @@ export class App {
 
     if (m.wave) {
       this.stage.guide = null;
+      this.hud.setHint(null);
       if (this.endIn < 0) return;
     }
     if (this.endIn >= 0) {

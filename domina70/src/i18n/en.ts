@@ -275,6 +275,8 @@ export const en: Record<TextId, string> = {
   rankNote: 'Counts against the computer. Between people, everyone is equal.',
   itemsInfo: 'Bring them to a match and use them from the backpack, up to {n} times each match.',
   have: 'you have {n}',
+  bagDown: 'You are down. Wait to get up before using items.',
+  halfQuick: ' (+{n} in a quick match)',
   itemBought: '{name} is in your backpack!',
   packTitle: 'All the heroes',
   packText: 'The {n} legendary heroes in the shop at once, {off}% off.',

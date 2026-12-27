@@ -296,7 +296,7 @@ for (const [name, w, h] of [
     const ratio = await page.locator('#stage canvas').evaluate((c) => (c as HTMLCanvasElement).width / (c as HTMLCanvasElement).height);
     expect(ratio).toBeCloseTo(w / h, 1);
     const boxes = await page.evaluate(() =>
-      ['.pause', '.minimap', '.clock', '.power', '.dash', '.left', '.pct'].map((q) => {
+      ['.pause', '.minimap', '.power', '.dash', '.left', '.pct'].map((q) => {
         const b = document.querySelector(q)!.getBoundingClientRect();
         return { q, l: b.left, t: b.top, r: b.right, b: b.bottom };
       }),

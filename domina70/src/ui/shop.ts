@@ -2,6 +2,7 @@ import { BALANCE } from '../config/balance';
 import { DISASTER_IDS } from '../config/disasters';
 import { FEAT_WINS, HERO_IDS, HEROES, isSecret, OUTFITS, PACK, RARITIES, RARITY, SPEED_PERK, type HeroId } from '../config/heroes';
 import { ITEM_IDS, ITEM_MAX, ITEMS } from '../config/items';
+import { MODES } from '../config/modes';
 import { powerOf, powersOf, type PowerId } from '../config/powers';
 import { SHOP } from '../config/shop';
 import type { Wardrobe } from '../game/wardrobe';
@@ -60,6 +61,10 @@ export class ShopScreen {
   }
   get isOpen(): boolean {
     return this.root.classList.contains('on');
+  }
+  /** Botão voltar: com anúncio na frente, a loja espera ele acabar. */
+  back(): void {
+    if (!this.busy) this.close();
   }
   close(): void {
     this.root.classList.remove('on');
@@ -189,7 +194,7 @@ export class ShopScreen {
     const list = el('ul', 'shop-items');
     for (const id of ITEM_IDS) {
       const { price, color } = ITEMS[id];
-      const li = el('li', '', `<span class="slot" style="--r:${color}">${wareTag(id)}</span><span><b>${itemName(id)}</b>${itemText(id)}<em>${t('have', { n: w.count(id) })}</em></span>`);
+      const li = el('li', '', `<span class="slot" style="--r:${color}">${wareTag(id)}</span><span><b>${itemName(id)}</b>${itemText(id)}${id === 'cesta' ? t('halfQuick', { n: MODES.rapida.cfg.items.goods }) : ''}<em>${t('have', { n: w.count(id) })}</em></span>`);
       const b = this.price(price, () => w.buyItem(id), () => t('itemBought', { name: itemName(id) }), w.count(id) < ITEM_MAX);
       b.dataset.item = id;
       li.append(b);

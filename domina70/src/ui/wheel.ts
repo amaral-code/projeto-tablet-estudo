@@ -1,3 +1,4 @@
+import type { Balance } from '../config/balance';
 import type { PrizeId } from '../config/disasters';
 import { t, type TextId } from '../i18n';
 import { prizeName, prizeText } from '../i18n/names';
@@ -27,6 +28,8 @@ export interface WheelView {
   free: boolean;
   /** Voltas que restam na partida, contando esta. */
   left: number;
+  /** Números desta partida: na rápida o prêmio é menor. */
+  cfg: Balance['wheel'];
 }
 
 /**
@@ -148,7 +151,7 @@ export class WheelScreen {
     this.card.classList.add('won');
     this.card.style.setProperty('--c', color);
     this.card.querySelector('.burst')!.innerHTML = `${iconSvg(icon, 7)}${Array.from({ length: 16 }, (_, i) => `<i style="--a:${i * 22.5}deg;--k:${i % 4}"></i>`).join('')}`;
-    this.card.querySelector('.spin-say')!.innerHTML = `<h2>${prizeName(prize)}</h2><p>${prizeText(prize)}</p>`;
+    this.card.querySelector('.spin-say')!.innerHTML = `<h2>${prizeName(prize)}</h2><p>${prizeText(prize, this.view.cfg)}</p>`;
     const take = el('button', 'cta take', t('wheelTake'));
     take.onclick = () => this.shut(true);
     this.card.querySelector('.arm-pair')!.replaceChildren(take);

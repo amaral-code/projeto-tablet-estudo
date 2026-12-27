@@ -1,4 +1,4 @@
-import { BALANCE } from '../config/balance';
+import { BALANCE, type Balance } from '../config/balance';
 import type { DisasterId, PrizeId } from '../config/disasters';
 import type { HeroId, Rarity } from '../config/heroes';
 import type { PowerId } from '../config/powers';
@@ -341,9 +341,8 @@ const DISASTER_NAME: Record<'pt' | 'en', Record<DisasterId, string>> = {
 };
 export const disasterName = (id: DisasterId): string => DISASTER_NAME[getLang()][id];
 
-/** Prêmios da roda: nome curto e o que entrega. Os números vêm da configuração. */
-const W = BALANCE.wheel;
-const PRIZE_TEXT: Record<'pt' | 'en', Record<PrizeId, [string, string]>> = {
+/** Prêmios da roda: nome curto e o que entrega. Os números vêm da configuração da partida (na rápida são menores). */
+const PRIZE_TEXT = (W: Balance['wheel']): Record<'pt' | 'en', Record<PrizeId, [string, string]>> => ({
   pt: {
     tropa: ['Reforço', `${W.soldiers} ajudantes chegam do seu lado`],
     carga: ['Carga', `+${W.goods} de madeira, pedra e comida`],
@@ -364,9 +363,9 @@ const PRIZE_TEXT: Record<'pt' | 'en', Record<PrizeId, [string, string]>> = {
     postos: ['Free posts', `Your next ${W.posts} posts cost nothing`],
     gigante: ['T-Rex!', 'A giant dinosaur now fights for you'],
   },
-};
-export const prizeName = (id: PrizeId): string => PRIZE_TEXT[getLang()][id][0];
-export const prizeText = (id: PrizeId): string => PRIZE_TEXT[getLang()][id][1];
+});
+export const prizeName = (id: PrizeId): string => PRIZE_TEXT(BALANCE.wheel)[getLang()][id][0];
+export const prizeText = (id: PrizeId, cfg: Balance['wheel']): string => PRIZE_TEXT(cfg)[getLang()][id][1];
 
 const RARITY_NAME: Record<'pt' | 'en', Record<Rarity, string>> = {
   pt: { comum: 'Comum', incomum: 'Incomum', raro: 'Raro', epico: 'Épico', lendario: 'Lendário' },
@@ -374,9 +373,8 @@ const RARITY_NAME: Record<'pt' | 'en', Record<Rarity, string>> = {
 };
 export const rarityName = (id: Rarity): string => RARITY_NAME[getLang()][id];
 
-/** Consumíveis: o nome e o que fazem, com o número da configuração. */
-const I = BALANCE.items;
-const ITEM_TEXT: Record<'pt' | 'en', Record<ItemId, [name: string, text: string]>> = {
+/** Consumíveis: o nome e o que fazem, com o número da configuração da partida. */
+const ITEM_TEXT = (I: Balance['items']): Record<'pt' | 'en', Record<ItemId, [name: string, text: string]>> => ({
   pt: {
     pocao: ['Poção de vida', `Cura ${pc(I.heal)}% da vida, sua e do bando`],
     tonico: ['Tônico de força', `Você e o bando batem mais forte por ${I.rallySec} s`],
@@ -393,9 +391,9 @@ const ITEM_TEXT: Record<'pt' | 'en', Record<ItemId, [name: string, text: string]
     corneta: ['Horn', `${I.soldiers} soldiers show up at once`],
     isca: ['Magic bait', 'The nearest animal becomes your friend'],
   },
-};
-export const itemName = (id: ItemId): string => ITEM_TEXT[getLang()][id][0];
-export const itemText = (id: ItemId): string => ITEM_TEXT[getLang()][id][1];
+});
+export const itemName = (id: ItemId): string => ITEM_TEXT(BALANCE.items)[getLang()][id][0];
+export const itemText = (id: ItemId, cfg: Balance['items'] = BALANCE.items): string => ITEM_TEXT(cfg)[getLang()][id][1];
 
 const R = BALANCE.rares;
 const RARE_TEXT: Record<'pt' | 'en', Record<RareId, [name: string, text: string]>> = {

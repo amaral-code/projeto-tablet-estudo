@@ -28,7 +28,7 @@ export class BagScreen {
     const left = m.cfg.items.perMatch - e.items.used;
     const wait = Math.ceil((e.items.readyAt - m.tick) / TICK_RATE);
     const can = canUse(m, e);
-    const card = el('div', 'card bag-card', `<h2>${t('bag')}</h2><p>${left <= 0 ? t('bagDone', { n: m.cfg.items.perMatch }) : wait > 0 ? t('bagWait', { sec: wait }) : t('bagInfo', { n: left })}</p>`);
+    const card = el('div', 'card bag-card', `<h2>${t('bag')}</h2><p>${!heroOf(m, me).alive ? t('bagDown') : left <= 0 ? t('bagDone', { n: m.cfg.items.perMatch }) : wait > 0 ? t('bagWait', { sec: wait }) : t('bagInfo', { n: left })}</p>`);
     const list = el('ul', 'bag-list');
     const row = (icon: string, name: string, text: string, n: number, label: string, on: boolean, go: () => void, id: string) => {
       const li = el('li', '', `<span class="slot">${icon}<em>${n}</em></span><span><b>${name}</b>${text}</span>`);
@@ -50,7 +50,7 @@ export class BagScreen {
       if (n === 0) continue;
       // Isca sem animal por perto não serve para nada: diz antes de a pessoa tentar.
       const idle = id === 'isca' && !nearestWild(m, heroOf(m, me), m.cfg.items.baitRadius);
-      row(wareTag(id), itemName(id), idle ? t('bagNoWild') : itemText(id), n, t('bagNow'), can && !idle, () => {
+      row(wareTag(id), itemName(id), idle ? t('bagNoWild') : itemText(id, m.cfg.items), n, t('bagNow'), can && !idle, () => {
         this.drop();
         this.onUse(id);
       }, id);

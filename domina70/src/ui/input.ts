@@ -30,8 +30,14 @@ export class Controls {
   set enabled(on: boolean) {
     this.on = on;
     this.show();
+    // O polegar que ficou no analógico enquanto um painel abriu e fechou continua valendo.
+    if (on && this.finger >= 0) this.push(this.lastX, this.lastY);
   }
   private finger = -1;
+  private lastX = 0;
+  private lastY = 0;
+  /** O toque nasceu num painel que rola: aí o dedo é da página, não do jogo. */
+  private scrolling = false;
   private baseX = 0;
   private baseY = 0;
   private mouse: { x: number; y: number } | null = null;
@@ -57,6 +63,8 @@ export class Controls {
       this.mode = 'touch';
       this.mouse = null;
       this.show();
+      // Primeiro dedo na tela: se havia outro guardado, o aviso de que ele subiu se perdeu.
+      if (e.isPrimary) this.finger = -1;
       if (this.finger >= 0 || !this.enabled) return;
       e.preventDefault();
       // O elemento tem tamanho zero: a caixa dele é o centro do analógico, onde quer que a tela o ponha.
@@ -68,7 +76,6 @@ export class Controls {
       this.finger = e.pointerId;
       this.baseX = at.x;
       this.baseY = at.y;
-      this.ring.classList.add('held');
       this.ring.classList.remove('fresh');
       this.push(e.clientX, e.clientY);
     });
@@ -76,14 +83,19 @@ export class Controls {
       if (e.pointerType === 'mouse') this.aim(e);
       else if (e.pointerId === this.finger) this.push(e.clientX, e.clientY);
     });
+    const drop = () => {
+      this.finger = -1;
+      this.release();
+    };
     const lift = (e: PointerEvent) => {
-      if (e.pointerId === this.finger) this.release();
+      if (e.pointerId === this.finger) drop();
     };
     window.addEventListener('pointerup', lift);
     window.addEventListener('pointercancel', lift);
     document.addEventListener('pointerleave', () => (this.mouse = null));
+    document.addEventListener('visibilitychange', () => document.hidden && drop());
     window.addEventListener('blur', () => {
-      this.release();
+      drop();
       this.keys.clear();
       this.mouse = null;
     });
@@ -107,9 +119,10 @@ export class Controls {
       }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    // Segurar o dedo não pode abrir menu nem rolar a página.
+    // Segurar o dedo não pode abrir menu nem arrastar a página. Painel que não cabe na tela (loja, pausa, mochila) rola.
     area.addEventListener('contextmenu', (e) => e.preventDefault());
-    area.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    area.addEventListener('touchstart', (e) => (this.scrolling = scrolls(e.target as Element, area)), { capture: true, passive: true });
+    area.addEventListener('touchmove', (e) => !this.scrolling && e.preventDefault(), { passive: false });
   }
 
   /** Atualiza o comando uma vez por quadro. */
@@ -145,8 +158,8 @@ export class Controls {
     return this.command;
   }
 
+  /** Para de andar. O dedo que ainda está no analógico volta a valer quando os comandos voltarem. */
   release(): void {
-    this.finger = -1;
     this.command.dx = this.command.dy = 0;
     this.ring.classList.remove('held');
     this.knob.style.transform = '';
@@ -165,6 +178,10 @@ export class Controls {
   }
 
   private push(x: number, y: number): void {
+    this.lastX = x;
+    this.lastY = y;
+    if (!this.on) return;
+    this.ring.classList.add('held');
     let dx = x - this.baseX;
     let dy = y - this.baseY;
     const d = Math.sqrt(dx * dx + dy * dy);
@@ -182,6 +199,12 @@ export class Controls {
     }
     this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
   }
+}
+
+/** Algum pai deste elemento, até o jogo, tem conteúdo que passa da altura e rola? */
+function scrolls(from: Element | null, area: Element): boolean {
+  for (let e = from; e && e !== area; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return true;
+  return false;
 }
 
 const KEYS: Record<string, [number, number]> = {

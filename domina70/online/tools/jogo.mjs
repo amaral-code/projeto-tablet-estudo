@@ -43,6 +43,8 @@ async function open(ctx, base = url) {
 }
 async function enter(p, region) {
   await p.locator('.net').dispatchEvent('click');
+  // Sem nome guardado, o cartão do nome vem antes: volta com a sugestão.
+  if (await p.locator('.accounts.on').count()) await p.keyboard.press('Escape');
   const keys = p.locator('.steer .keys');
   if (await keys.count()) await keys.dispatchEvent('click');
   await p.locator(`.netbox [data-r=${region}]`).dispatchEvent('click');

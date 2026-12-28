@@ -324,7 +324,7 @@ function dragon(c: C, look: EmpireLook | null, skin?: readonly [string, string, 
   gleam(c, -0.2, -1.2, 0.03, 0.09, -0.6, 0.35);
   // Cabeça, chifres com anéis e focinho
   poly(c, [[0.28, -1.18], [0.12, -1.52], [0.44, -1.3]], BONE, 0.055);
-  collar(c, look, 0.12, -0.86, 0.18, -0.57, 0.54, -0.6);
+  collar(c, look, 0.12, -0.84, 0.17, -0.56, 0.47, -0.58);
   const skull = 'M.16 -.9C.14 -1.22 .36 -1.32 .58 -1.26 .8 -1.22 .84 -1.08 1.02 -1.02 1.1 -.84 .96 -.7 .74 -.68 .52 -.58 .2 -.6 .16 -.9Z';
   curve(c, skull, scale, 0.07, 0.07);
   scales(c, 'M.16 -.9C.14 -1.22 .36 -1.32 .5 -1.26L.46 -.62C.3 -.58 .2 -.64 .16 -.9Z', scale, { gap: 0.14, edge: 0 });
@@ -332,13 +332,14 @@ function dragon(c: C, look: EmpireLook | null, skin?: readonly [string, string, 
   strands(c, [[0.45, -1.36, 0.51, -1.33, 0.57, -1.35], [0.44, -1.46, 0.47, -1.44, 0.5, -1.45], [0.2, -1.37, 0.27, -1.35, 0.33, -1.38]], tone(BONE, -0.3), 0.024);
   // Papo claro e bochecha com espinho
   curve(c, 'M.5 -.72C.62 -.8 .84 -.76 .98 -.78 .92 -.68 .8 -.66 .72 -.66 .62 -.62 .52 -.62 .44 -.64Z', belly, 0);
-  tufts(c, [[0.3, -0.76, -0.13, 0.07, 0.055], [0.3, -0.9, -0.15, -0.01, 0.055]], belly, 0.04);
+  // Só o selvagem tem espinho na bochecha: no manso ele cobriria a coleira.
+  if (!look) tufts(c, [[0.3, -0.76, -0.13, 0.07, 0.055], [0.3, -0.9, -0.15, -0.01, 0.055]], belly, 0.04);
   curve(c, 'M.6 -.8C.76 -.71 .92 -.73 1.05 -.85', null, 0.042);
   poly(c, [[0.83, -0.765], [0.92, -0.78], [0.885, -0.65]], '#FFFFFF', 0.03, 0);
   poly(c, [[0.7, -0.76], [0.76, -0.755], [0.73, -0.69]], '#FFFFFF', 0.024, 0);
   oval(c, 0.98, -0.98, 0.04, 0.032, INK, 0);
   eye(c, 0.63, -1.05, 0.06, look, look ? '#9BE05A' : '#FFD23A');
-  tag(c, look, 0.42, -0.46);
+  tag(c, look, 0.36, -0.47);
 }
 
 /** Três chifres e gola: o bicho de carga da ilha pré-histórica. */

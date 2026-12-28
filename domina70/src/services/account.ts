@@ -11,19 +11,21 @@ interface Kept {
   /** E-mail com o meio tapado, só para a pessoa reconhecer. */
   mail: string;
   rev: number;
+  /** Conta de quem é dono do jogo. Quem diz é o servidor. */
+  owner: boolean;
   /** Último ponto em que aparelho e conta eram iguais. */
   base: Progress;
   /** Envio que ainda não teve resposta. Vai de novo igual, com o mesmo número, para não contar duas vezes. */
   pending: { op: string; save: Progress } | null;
 }
-type Entered = { token: string; player: string; rev: number; save: unknown };
+type Entered = { token: string; player: string; rev: number; save: unknown; owner?: unknown };
 export type Trouble = 'net' | 'wait' | 'badMail' | 'badCode' | 'lateCode' | 'busy' | 'google';
 export type Result = { ok: true } | { ok: false; why: Trouble; wait?: number; left?: number };
 
 const KEY = 'domina80-conta';
 const WAIT_MS = 2500;
 const TIMEOUT_MS = 12_000;
-const fresh = (asked: boolean): Kept => ({ asked, token: null, player: null, by: null, mail: '', rev: 0, base: progressOf(START), pending: null });
+const fresh = (asked: boolean): Kept => ({ asked, token: null, player: null, by: null, mail: '', rev: 0, owner: false, base: progressOf(START), pending: null });
 
 export function maskMail(mail: string): string {
   const [name, home] = mail.trim().toLowerCase().split('@');
@@ -63,6 +65,10 @@ export class Account {
   }
   get inside(): boolean {
     return this.mode === 'on' && !!this.kept.token;
+  }
+  /** Tudo liberado: a conta de quem é dono, ou o jogo montado só para essa pessoa (`npm run apk:dono`). Nas outras versões a segunda parte nem é compilada. */
+  get owner(): boolean {
+    return !!import.meta.env.VITE_DONO || (this.inside && this.kept.owner);
   }
   /** Entrou um dia e o servidor não reconhece mais: falta entrar de novo. */
   get lapsed(): boolean {
@@ -175,6 +181,10 @@ export class Account {
           const r = await this.call('GET', '/progresso');
           if (this.kept.token !== token) return false;
           if (r.status !== 200) return this.refused(r.status);
+          if (k.owner !== (r.data?.owner === true)) {
+            k.owner = !k.owner;
+            this.persist();
+          }
           if (r.data?.rev !== k.rev) this.take(k.base, r.data);
           continue;
         }
@@ -221,7 +231,7 @@ export class Account {
   private async enter(e: Entered, by: 'google' | 'mail', mail: string): Promise<Result> {
     // Voltou para a mesma conta: segue do ponto em que parou, sem somar de novo o que já estava lá.
     const same = this.kept.player === e.player;
-    this.kept = { ...(same ? this.kept : fresh(true)), asked: true, token: e.token, player: e.player, by, mail };
+    this.kept = { ...(same ? this.kept : fresh(true)), asked: true, token: e.token, player: e.player, by, mail, owner: e.owner === true };
     this.persist();
     if (!same) this.take(progressOf(START), e);
     await this.sync(true);
@@ -261,6 +271,7 @@ export class Account {
         by: raw.by === 'google' ? 'google' : 'mail',
         mail: typeof raw.mail === 'string' ? raw.mail : '',
         rev: Number(raw.rev) || 0,
+        owner: raw.owner === true,
         base,
         pending: save && typeof raw.pending?.op === 'string' ? { op: raw.pending.op, save } : null,
       };

@@ -141,7 +141,7 @@ export default {
     if (route === 'GET /progresso') {
       if (s.expires - now < SESSION_RENEW) await env.DB.prepare('UPDATE sessions SET expires = ? WHERE token = ?').bind(now + SESSION_LIFE, token).run();
       const p = await player(env, s.player);
-      return p ? answer(200, { rev: p.rev, save: p.save && JSON.parse(p.save) }) : answer(401);
+      return p ? answer(200, { rev: p.rev, save: p.save && JSON.parse(p.save), ...(await owns(env, p.id)) }) : answer(401);
     }
     if (route === 'PUT /progresso') {
       const save = cleanProgress(body.save);
@@ -186,6 +186,13 @@ export default {
 };
 
 const player = (env: Env, id: string) => env.DB.prepare('SELECT id, rev, save, ops FROM players WHERE id = ?').bind(id).first<Player>();
+
+/** A conta é de quem é dono do jogo? Só pergunta ao banco quando há dono cadastrado. */
+async function owns(env: Env, id: string): Promise<{ owner?: true }> {
+  const mails = (env.DONOS ?? '').split(',').flatMap((m) => cleanMail(m) ?? []).slice(0, 5);
+  for (const m of mails) if (await env.DB.prepare('SELECT 1 AS y FROM logins WHERE who = ? AND player = ?').bind(await seal(env, `mail:${m}`), id).first()) return { owner: true };
+  return {};
+}
 
 async function askCode(env: Env, body: Record<string, unknown>, now: number, answer: (status: number, body?: object) => Response): Promise<Response> {
   const mail = cleanMail(body.mail);
@@ -237,5 +244,5 @@ async function enter(env: Env, who: string[], now: number): Promise<object> {
     env.DB.prepare('DELETE FROM sessions WHERE player = ?1 AND token NOT IN (SELECT token FROM sessions WHERE player = ?1 ORDER BY expires DESC, rowid DESC LIMIT ?2)').bind(id, DEVICES),
   ]);
   const p = await player(env, id);
-  return { token, player: id, rev: p?.rev ?? 0, save: p?.save ? JSON.parse(p.save) : null };
+  return { token, player: id, rev: p?.rev ?? 0, save: p?.save ? JSON.parse(p.save) : null, ...(await owns(env, id)) };
 }

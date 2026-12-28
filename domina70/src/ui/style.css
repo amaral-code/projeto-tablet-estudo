@@ -509,15 +509,11 @@ svg, .ico { display: block; }
 @keyframes smoke { 0% { transform: scale(.45); opacity: 0; } 12% { opacity: .9; } 100% { transform: translate(170%, -210%) scale(1.7); opacity: 0; } }
 @keyframes glint { 0%, 100% { transform: scaleX(.3); opacity: 0; } 50% { transform: none; opacity: .85; } }
 @keyframes drift { from { transform: translateX(-230px); } to { transform: translateX(calc(100vw + 20px)); } }
-.face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: calc(var(--top) + 5vh) 20px calc(var(--bottom) + 2vh); }
-.face nav { position: absolute; top: var(--top); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
-.face nav span { display: grid; gap: 9px; }
-.round.to-account { grid-template-rows: 1fr auto; justify-items: center; }
-.round.to-account .ico { width: 22px; height: 22px; margin-top: 3px; }
-.round.to-account b { font: 800 10.5px/1 var(--small); padding-bottom: 5px; }
+.face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: calc(var(--top) + 74px) 20px calc(var(--bottom) + 2vh); }
+.face > nav { position: absolute; top: var(--top); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
+.face > nav > span { display: flex; gap: 9px; }
 .round { width: 50px; height: 50px; display: grid; place-items: center; padding: 0; font: 400 22px/1 var(--big); background: var(--paper); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); pointer-events: auto; }
 .round.flip { padding-top: 5px; }
-:lang(es) .round.to-account b { font-size: 9.5px !important; }
 .round .ico { width: 30px; height: 30px; }
 .round:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 /* A marca escala inteira pelo tamanho de `.logo`. As medidas da explosão são as de `render/art/brand.ts`. */
@@ -565,21 +561,8 @@ svg, .ico { display: block; }
 /* O que entra de novo, na apresentação e no resultado das primeiras partidas. */
 .news { padding: 8px 14px; border-radius: 14px; background: #cfe9ff; color: var(--ink); font-size: 15px; font-weight: 800; line-height: 1.25; text-align: center; text-wrap: balance; }
 .news b { display: block; font-size: 13px; color: #1d4fb8; }
-/* Banca da loja: toldo listrado em cima, quatro coisas à venda embaixo. */
-.shelf { width: min(100%, 360px); border: 4px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); background: #e9c98d; overflow: hidden; }
-.shelf .open-shop { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-bottom: 4px solid var(--ink); background: repeating-linear-gradient(90deg, #e8483f 0 26px, #fff3dc 26px 52px); }
-.shelf .open-shop b { font: 400 23px/1 var(--big); padding: 6px 12px 0; border-radius: 10px; background: var(--ink); color: var(--paper); }
-.open-shop em, .gold { display: inline-flex; align-items: center; gap: 4px; font: 400 22px/1 var(--big); padding-top: 4px; }
-.shelf .open-shop em { padding: 6px 9px 0 5px; border-radius: 10px; background: var(--ink); color: var(--gold); }
-.open-shop em .ico, .gold .ico { width: 26px; height: 26px; margin-top: -4px; }
-.shelf .open-shop em .ico { width: 22px; height: 22px; }
-.shelf > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; padding: 7px; }
-.shelf > div button { height: 88px; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; overflow: hidden; border: 3px solid var(--ink); border-radius: 13px; background: radial-gradient(circle at 50% 38%, #fff8e7 12%, var(--r) 118%); }
-.shelf > div button:active { transform: translateY(2px); }
-.shelf .portrait { height: 62px; }
-.shelf > div .ico { width: 46px; height: 46px; }
-.shelf > div em { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; font: 400 17px/1 var(--big); padding-top: 4px; background: var(--ink); color: var(--gold); }
-.shelf > div em .ico { width: 16px; height: 16px; margin-top: -4px; }
+.gold { display: inline-flex; align-items: center; gap: 4px; font: 400 22px/1 var(--big); padding-top: 4px; }
+.gold .ico { width: 26px; height: 26px; margin-top: -4px; }
 .pair { display: flex; gap: 10px; }
 .lang { min-height: 44px; padding: 0 18px; font-weight: 800; font-size: 16px; color: var(--ink); background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; }
 
@@ -595,7 +578,8 @@ svg, .ico { display: block; }
 .meet small { font-size: 13px; line-height: 1.1; opacity: .92; }
 .meet .mine li { padding: 0 26px 9px; }
 .meet .mine .portrait { height: min(26vh, 220px); margin-top: -3vh; }
-.meet .mine b { font-size: 34px; }
+.meet .mine b { font-size: 34px; max-width: 76vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meet .mine b.long { font-size: 26px !important; }
 .meet .mine small { font-size: 16px; }
 .meet h2 { font: 400 40px/.8 var(--big); color: var(--gold); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; }
 /* Com o aviso de novidade são duas faixas a mais: o cartão da pessoa cede o lugar. */
@@ -619,6 +603,11 @@ svg, .ico { display: block; }
 @keyframes fill { from { transform: scaleX(0); } }
 
 /* ---------------------------------------------------------------- conta */
+.name-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; text-align: left; }
+.name-row span { grid-column: 1 / -1; font-size: 14px; font-weight: 800; }
+.account .name-row input { min-height: 54px; font: 400 25px/1 var(--big); padding-top: 6px; }
+.name-row .other-name { width: 54px; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 15px; background: #cfe9ff; }
+.name-row .other-name .ico { width: 30px; height: 30px; }
 .account { max-width: 372px; padding: 20px 20px 18px; gap: 11px; text-align: center; transition: opacity .15s; }
 .account h2 { font-size: 33px; text-wrap: balance; }
 .account .why { font-size: 16px; line-height: 1.25; text-wrap: balance; }
@@ -868,7 +857,7 @@ svg, .ico { display: block; }
   .meet:has(.news) .foes .portrait { height: 9vh; }
   .meet:has(.news) footer { gap: 5px; }
   .title:has(.ask) .logo { font-size: 50px; }
-  .face { padding: calc(var(--top) + 1vh) 20px calc(var(--bottom) + 1vh); }
+  .face { padding: calc(var(--top) + 62px) 20px calc(var(--bottom) + 1vh); }
   .bottom { gap: 9px; }
   .bottom p { font-size: 15px; padding: 5px 14px; }
   .bottom p small { font-size: 13px; }
@@ -881,7 +870,7 @@ svg, .ico { display: block; }
 }
 @media (max-height: 600px) and (orientation: portrait) {
   /* Tela mínima: o nível fica nas opções e o tempo, só no botão largo, para sobrar paisagem. */
-  .face { padding-block: calc(var(--top) + 2px) calc(var(--bottom) + 2px); }
+  .face { padding-block: calc(var(--top) + 54px) calc(var(--bottom) + 2px); }
   .bottom { gap: 7px; }
   .bottom .level, .mode:not(:first-child) small { display: none; }
   .mode:not(:first-child) { min-height: 44px; padding-block: 2px 0; }
@@ -890,15 +879,10 @@ svg, .ico { display: block; }
   .modes { gap: 8px; }
 }
 @media (max-width: 345px) and (orientation: portrait) {
-  .round.to-account b { font-size: 10px; letter-spacing: -.03em; }
   .shop-tabs button { font-size: 13px; }
   .shop-tabs .ico { width: 21px; height: 21px; }
   .logo, .title:has(.ask) .logo { font-size: 42px; }
   .round { width: 46px; height: 46px; }
-  .shelf > div button { height: 64px; }
-  .shelf > div .ico { width: 34px; height: 34px; }
-  .shelf > div em .ico { width: 16px; height: 16px; }
-  .shelf .portrait { height: 42px; }
 }
 @media (min-width: 760px) {
   .minimap { width: 96px; }
@@ -1003,11 +987,9 @@ svg, .ico { display: block; }
   .logo { font-size: min(60px, 8vw); }
   .bottom { gap: 9px; }
   .bottom { width: min(360px, 44vw); flex: none; }
-  .shelf > div button { height: 74px; }
-  .shelf .portrait { height: 50px; }
   /* Deitado, os botões do canto ficam todos à esquerda: à direita mora a coluna de jogar e da loja. */
-  .face nav { justify-content: flex-start; gap: 9px; }
-  .face nav span { display: flex; }
+  .face > nav { justify-content: flex-start; gap: 9px; }
+  .face > nav > span { display: flex; }
   .bottom p { font-size: 15px; padding: 4px 12px; }
   .mode:first-child { font-size: 32px; padding-block: 6px 4px; }
   .mode:first-child .ico { width: 42px; height: 42px; }
@@ -1025,6 +1007,11 @@ svg, .ico { display: block; }
   .account.door { grid-template-columns: 1fr 1fr; align-items: center; }
   .account.door > :is(h2, .why, .or, .google-box, small, .say-so) { grid-column: 1 / -1; }
   .account.door .google-box ~ .by-mail, .account.door > .by-mail:not(.by-google ~ .by-mail) { grid-column: 1 / -1; }
+  .account .name-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .account .name-row span { grid-column: auto; }
+  .account .name-row input { min-height: 46px; }
+  .name-row .other-name { height: 46px; }
+  .account.door .name-row { grid-column: 1 / -1; }
   .account.door .or { display: none; }
   .account.door .guest { grid-column: 1 / -1; }
   .account form { grid-template-columns: 1fr auto; align-items: center; }
@@ -1121,4 +1108,20 @@ svg, .ico { display: block; }
   .meet:has(.news) .mine small { display: none; }
   .meet:has(.news) .foes { gap: 5px 8px; }
   .meet:has(.news) .foes .portrait { height: 8vh; }
+}
+
+/* Celular bem pequeno: o cartão do nome e da conta cabe inteiro, sem a explicação comprida. */
+@media (max-height: 660px) and (orientation: portrait) {
+  .account.door { gap: 7px; padding: 13px 16px 10px; }
+  .account.door h2 { font-size: 25px; }
+  .account.door :is(.why, small) { font-size: 12.5px; line-height: 1.2; }
+  .account.door .or { line-height: 1; }
+  .account.door .wide { min-height: 46px; font-size: 16.5px; }
+  .account.door .name-row input { min-height: 46px; font-size: 22px; }
+}
+@media (max-height: 400px) and (orientation: landscape) {
+  .account.door { gap: 6px; padding-block: 7px 8px; }
+  .account.door h2 { font-size: 23px; }
+  .account.door :is(.why, small) { font-size: 12.5px; line-height: 1.15; }
+  .account.door .name-row input, .account.door .name-row .other-name { min-height: 44px; height: 44px; }
 }

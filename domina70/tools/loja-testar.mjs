@@ -35,7 +35,11 @@ async function check(name, page, lang) {
 
   // Conta: na de teste a tela se apresenta; na da loja ela não existe, nem o botão.
   assert.equal(await page.locator('.accounts.on').count(), store ? 0 : 1);
-  assert.equal(await page.locator('.to-account:not(.to-missions)').count(), store ? 0 : 1);
+  if (store) {
+    await page.locator('.whoami').tap();
+    assert.equal(await page.locator('.accounts :is(.guest, .by-mail, .by-google, .google-box)').count(), 0);
+    await page.evaluate(() => window.domina.app.accounts.back());
+  }
   if (!store) await page.evaluate(() => window.domina.app.accounts.back());
   await shot('inicio');
   ok(store ? 'sem tela nem botão de conta' : 'a prévia da conta continua aparecendo');

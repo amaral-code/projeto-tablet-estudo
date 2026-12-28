@@ -83,7 +83,7 @@ test('apresentação com aviso de novidade cabe inteira, do celular pequeno ao g
     const out = await page.evaluate(() => {
       const { app } = (window as any).domina;
       if (!app.current) app.start(3);
-      app.meet.open(app.current, 0, 'Mercador com ofertas e a roda da sorte', 'down');
+      app.meet.open(app.current, 0, 'Mercador com ofertas e a roda da sorte', 'down', 'WWWWWWWWWWWW');
       clearTimeout(app.meet.timer);
       document.querySelectorAll('.meet *').forEach((e) => e.getAnimations().forEach((a) => a.finish()));
       return [...document.querySelectorAll('.meet :is(.mine li, .mine .portrait, h2, .foes li, .news, footer em)')].filter((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth; }).map((e) => `${e.className || e.tagName}`);

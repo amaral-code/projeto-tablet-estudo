@@ -43,7 +43,9 @@ async function boot(): Promise<void> {
   const app = new App(root, engine, storage, metrics, account, loading);
   // Porta de teste: só existe em desenvolvimento e no `npm run build:teste`. No jogo das pessoas este trecho nem é compilado:
   // as lojas não aceitam função escondida.
-  if ((import.meta.env.DEV || import.meta.env.VITE_PORTA_TESTE) && new URLSearchParams(location.search).has('teste')) {
+  const door = (import.meta.env.DEV || import.meta.env.VITE_PORTA_TESTE) && new URLSearchParams(location.search).has('teste');
+  if (!door || new URLSearchParams(location.search).has('nome')) app.greet();
+  if (door) {
     // `?teste&escolha=8` experimenta a escolha sem pausa, que é para partidas entre pessoas.
     app.choiceSec = Number(new URLSearchParams(location.search).get('escolha')) || 0;
     const { Bot } = await import('./ai/bot');

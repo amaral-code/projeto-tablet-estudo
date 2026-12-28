@@ -3,6 +3,12 @@
 .trip.on { opacity: 1; visibility: visible; }
 .trip canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .trip p { position: absolute; left: 0; right: 0; bottom: calc(var(--bottom) + 16px); text-align: center; color: var(--paper); font: 400 22px/1 var(--big); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; animation: trip-say .4s 1s both; }
+/* O título da festa, no alto, fora do caminho de quem voa. */
+.trip h1 { position: absolute; left: 0; right: 0; top: calc(var(--top) + 14px); text-align: center; color: var(--gold); font: 400 clamp(46px, 14vw, 84px)/1 var(--big); -webkit-text-stroke: .17em var(--ink); paint-order: stroke fill; transform: rotate(-3deg); }
+.trip h1:empty { display: none; }
+.trip.on h1 { animation: trip-won .5s 1.2s cubic-bezier(.2, 1.5, .4, 1) both; }
+@media (orientation: landscape) { .trip h1 { right: auto; left: calc(var(--side, 12px) + 14px); font-size: clamp(40px, 7vw, 92px); } }
+@keyframes trip-won { from { opacity: 0; transform: rotate(-3deg) scale(.4); } }
 @keyframes trip-say { from { opacity: 0; } }
 
 /* Esperando a mesa: a cena passa por trás, e o aviso fica embaixo, pequeno. */

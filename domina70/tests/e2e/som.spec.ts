@@ -230,7 +230,7 @@ test('na loja, personagem novo toca conforme a raridade e consumível cai no bal
     app.sound.play = (id: string, o: any = {}) => (heard.push(id + (o.k ?? '')), play(id, o));
   });
   const heard = () => page.evaluate(() => (window as any).ouvido.splice(0));
-  await page.locator('.open-shop').click();
+  await page.locator('.to-heroes').click();
   await page.locator('.shop [data-hero=padeiro]').click();
   await heard();
   await page.locator('.shop-act .cta').click();
@@ -240,7 +240,7 @@ test('na loja, personagem novo toca conforme a raridade e consumível cai no bal
   await page.locator('.shop-act .cta').click();
   expect(await heard()).toEqual(['reveal4']);
   await page.locator('.shop .back').click();
-  await page.locator('.shelf [data-tab=items]').click();
+  await page.locator('.dock [data-tab=items]').click();
   await heard();
   await page.locator('.shop [data-item=pocao]').click();
   expect(await heard()).toEqual(['buy']);

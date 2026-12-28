@@ -148,3 +148,22 @@ describe('loja', () => {
     expect(new Wardrobe(s).loadout).toMatchObject({ hero: 'maga', outfit: 2 });
   });
 });
+
+describe('conta de quem é dono do jogo', () => {
+  it('tem todos os heróis, secretos e roupas, o passe, o pé ligeiro e ouro sem fim, sem mexer no progresso de verdade', () => {
+    const s = migrate({ gold: 12, owned: ['novato-0'] });
+    let on = true;
+    const w = new Wardrobe(s, () => on);
+    for (const id of HERO_IDS) for (let o = 0; o < OUTFITS; o++) expect(w.has(id, o), `${id}-${o}`).toBe(true);
+    expect([w.pass, w.fast, w.purse, w.nextHero]).toEqual([true, true, '∞', null]);
+    const secret = HERO_IDS.find(isSecret)!;
+    expect(w.wear(secret, 2)).toBe(true);
+    expect(w.loadout).toMatchObject({ hero: secret, outfit: 2, fast: true });
+    for (const id of ITEM_IDS) expect(w.buyItem(id)).toBe(true);
+    expect([s.gold, s.owned]).toEqual([12, ['novato-0']]);
+    // Saiu da conta: volta a ter só o que ganhou.
+    on = false;
+    w.mend();
+    expect([w.purse, s.hero, w.has(secret)]).toEqual(['12', 'novato', false]);
+  });
+});

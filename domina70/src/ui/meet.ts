@@ -53,12 +53,12 @@ export class MeetScreen {
   }
 
   /** `shift`: por que o automático mudou o nível, quando mudou. */
-  open(session: Session, me: number, news = '', shift: 'up' | 'down' | null = null): void {
+  open(session: Session, me: number, news = '', shift: 'up' | 'down' | null = null, name = ''): void {
     const { empires } = session.match;
     const face = (i: number) => {
       const look = EMPIRE_LOOKS[i];
       const mine = i === me;
-      return `<li class="${mine ? 'me' : ''}" style="--c:${look.color};--d:${look.dark};--l:${look.light};--i:${i}"><i>${symbolSvg(look.symbol)}</i>${portraitTag(empires[i].hero, empires[i].outfit, i)}<b>${mine ? t('you') : session.names[i]}</b><small>${heroName(empires[i].hero)}</small>${mine || session.plan.seats ? '' : `<span class="way">${styleName(session.styles[i])}</span>`}</li>`;
+      return `<li class="${mine ? 'me' : ''}" style="--c:${look.color};--d:${look.dark};--l:${look.light};--i:${i}"><i>${symbolSvg(look.symbol)}</i>${portraitTag(empires[i].hero, empires[i].outfit, i)}<b${mine && name.length > 8 ? ' class="long"' : ''}>${mine ? name || t('you') : session.names[i]}</b><small>${mine && name ? `${t('you')} · ` : ''}${heroName(empires[i].hero)}</small>${mine || session.plan.seats ? '' : `<span class="way">${styleName(session.styles[i])}</span>`}</li>`;
     };
     const rivals = empires.filter((e) => e.id !== me).map((e) => face(e.id));
     const level = levelName(session.plan.difficulty);

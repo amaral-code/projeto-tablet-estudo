@@ -11,6 +11,17 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Nome, tela de início e festa da vitória (28/12/2026, versão 0.17.0)
+
+Pedidos da pessoa dona do jogo: nadar melhor, escolher o nome ao entrar, Google e e-mail na entrada, online só com conta, tela de início menos cheia e uma festa quando se vence.
+
+- **Tela de início só para jogar.** Em cima, quem é a pessoa (retrato, nome e conta); no meio, a marca e o herói; embaixo, os modos e quatro portas: Loja, Heróis, Itens e Missões. A banca com quatro produtos saiu. O selo mostra o ouro e a coleção; a bolinha verde só acende quando o ouro já paga um herói novo.
+- **Nome escolhido na entrada,** com sugestão pronta: quem tem pressa só confirma. Troca a regra antiga de que ninguém escrevia texto livre, por isso o filtro. O alfabeto é só o latino, para ninguém imitar letra com outra parecida.
+- **Online pede conta só quando houver servidor de contas.** Veja `CONTA.md`.
+- **Festa da vitória** (`render/art/victory.ts`): depois do mapa inteiro, a câmera volta ao herói com a taça, a tropa que terminou a partida com ele aparece atrás (soldados e bichos de verdade, até 62 e 17) e o joga para o alto quatro vezes. Quem venceu quase sozinho festeja com a gente da casa: 11 soldados. Dura 11 segundos, um toque pula, e a mesma chave das cenas desliga. O ouro e a vitória são guardados antes de ela começar.
+- **Conta de quem é dono do jogo, com tudo liberado,** separada das outras: o servidor é quem diz, por um segredo; até ele existir, há um aplicativo à parte. Nenhum botão ou código escondido no jogo das outras pessoas. Veja `CONTA.md`.
+- **Nado refeito:** corpo deitado, braçada completa e pernas batendo, com respingo e esteira; antes ele ficava em pé na água.
+
 ## Tela de fim em janela quase quadrada (28/12/2026)
 
 - Em janela de computador com 521 ou mais de altura e até 1060 de largura, o mapa do fim encolhe com a largura. Antes ficava com 430 de altura e espremia o texto, e o botão Compartilhar cobria a porcentagem. Com 720 ou menos, o mapa sai.
@@ -29,7 +40,7 @@ Pedido da pessoa dona do jogo: uma animação ao tocar em jogar, com o personage
 
 - **Quatro cenas que se revezam** (`render/art/trip.ts`): correr, pular dois blocos, nadar e voar no dragão até a montanha; atravessar a mata no lobo e ver as montanhas do penhasco; acordar com o despertador, trocar o pijama e pegar a espada; remar fugindo do tubarão até a base. Usam o herói e a roupa da pessoa e os mesmos pincéis do jogo, sem vídeo nem imagem baixada.
 - **Nunca atrasam ninguém.** Contra o computador a partida espera parada e um toque, uma tecla ou o voltar do celular pula; o mesmo toque não aperta nada do que vem depois. No online a cena passa atrás do aviso de espera, e a partida começa quando a mesa fecha, no meio da cena ou não.
-- **Dá para desligar** em Opções ("Cena ao entrar na partida"). Quem pediu menos movimento no aparelho não vê.
+- **Dá para desligar** em Opções ("Cenas de entrada e de vitória"). Quem pediu menos movimento no aparelho não vê.
 - **Tudo é função do tempo.** Nenhum valor sorteado por quadro: nada treme.
 - **Memória:** os desenhos são feitos na hora, de 3 a 13 MB conforme a tela, e devolvidos quando a cena acaba. O mapa não é desenhado enquanto ela passa.
 

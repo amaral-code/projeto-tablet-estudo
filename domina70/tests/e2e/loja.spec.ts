@@ -39,7 +39,7 @@ const until = (page: Page, cond: string, max = 20000) =>
 
 test('personagem comprado fica no inventário, desconta uma vez só, e é ele que entra na partida', async ({ page }) => {
   await rich(page, { gold: 500 });
-  await page.locator('.open-shop').click();
+  await page.locator('.to-heroes').click();
   await expect(page.locator('.shop.on .card-hero')).toHaveCount(17);
   await page.locator('.shop [data-hero=lenhadora]').click();
   await expect(page.locator('.rarity')).toHaveText('Lendário');
@@ -71,7 +71,7 @@ test('cada pessoa tem o seu inventário: o que se compra num aparelho não apare
     return page;
   }));
   await rich(a, { gold: 100 });
-  await a.locator('.shelf [data-tab=items]').click();
+  await a.locator('.dock [data-tab=items]').click();
   await a.locator('.shop [data-item=pocao]').click();
   await expect(a.locator('.shop .note')).toHaveText('Poção de vida na mochila!');
   expect((await saved(a)).items).toEqual({ pocao: 1 });
@@ -84,7 +84,7 @@ test('cada pessoa tem o seu inventário: o que se compra num aparelho não apare
 
 test('consumível: compra, usa pela mochila com o jogo parado, faz efeito e sai do inventário uma vez', async ({ page }) => {
   await rich(page, { gold: 90 });
-  await page.locator('.shelf [data-tab=items]').click();
+  await page.locator('.dock [data-tab=items]').click();
   await page.locator('.shop [data-item=cesta]').click();
   await page.locator('.shop [data-item=cesta]').click();
   await page.locator('.shop [data-item=corneta]').click();
@@ -119,7 +119,7 @@ test('consumível: compra, usa pela mochila com o jogo parado, faz efeito e sai 
 
 test('pacote cobra só pelos heróis que faltam, e o passe põe um desastre na mochila de toda partida', async ({ page }) => {
   await rich(page, { gold: 3000 });
-  await page.locator('.shelf [data-tab=offers]').click();
+  await page.locator('.dock [data-tab=offers]').click();
   await expect(page.locator('.offer')).toHaveCount(2);
   const price = Number((await page.locator('[data-item=pack]').textContent())!.trim().split(/\s+/).pop());
   await page.locator('[data-item=pack]').click();
@@ -156,7 +156,7 @@ test('pacote cobra só pelos heróis que faltam, e o passe põe um desastre na m
 
 test('secreto não tem preço: aparece só a sombra até a façanha, e ganhar a terceira partida entrega', async ({ page }) => {
   await rich(page, { gold: 9000, wins: 2 });
-  await page.locator('.open-shop').click();
+  await page.locator('.to-heroes').click();
   await page.locator('.shop [data-hero=robo]').click();
   await expect(page.locator('.about h3')).toHaveText('???');
   await expect(page.locator('.how')).toHaveText('Ganhe 3 partidas. Faltam 1.');
@@ -236,7 +236,7 @@ test('chefe secreto: aviso com direção, barra de vida, e domar libera o Rei Co
 
 test('a loja cabe em todas as telas, sem botão pequeno nem coisa cortada', async ({ page }) => {
   await rich(page, { gold: 400, items: { pocao: 12, isca: 3 } });
-  await page.locator('.open-shop').click();
+  await page.locator('.to-heroes').click();
   for (const [w, h] of [[390, 844], [320, 568], [844, 390], [1280, 720]]) {
     await page.setViewportSize({ width: w, height: h });
     for (const tab of ['heroes', 'items', 'offers']) {

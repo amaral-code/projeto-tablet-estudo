@@ -15,7 +15,7 @@ test('jogar sem conta: um toque, nada sai do aparelho e a pergunta não volta', 
   await page.waitForSelector('.title.on');
   await page.waitForTimeout(300);
   await expect(page.locator('.accounts')).not.toHaveClass(/on/);
-  await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible();
+  await expect(page.locator('.whoami small')).toHaveText('Entrar');
   await w.stop();
 });
 
@@ -44,7 +44,7 @@ test('e-mail: código errado explica, código certo entra, e outro aparelho rece
   await expect(page.locator('.why b')).toHaveText('fu•••@exemplo.com');
   await shot(page, 'conta-4-dentro');
   await page.getByRole('button', { name: 'Pronto' }).click();
-  await expect(page.getByRole('button', { name: 'Conta', exact: true })).toBeVisible();
+  await expect(page.locator('.whoami small')).toHaveText('Conta ligada');
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('fulana@');
 
   await w.s.db.prepare('UPDATE codes SET last = 0').run();
@@ -81,7 +81,7 @@ test('Google: entra; o que se ganha depois vai sozinho; sair devolve o aparelho 
     app.save.gold += 5;
     app.shop.onChange();
   });
-  await page.getByRole('button', { name: 'Conta', exact: true }).click();
+  await page.locator('.whoami').click();
   await expect(page.locator('.state')).toHaveText('Esperando a internet para guardar');
   await page.getByRole('button', { name: 'Sair da conta' }).click();
   await page.locator('.sure').click();
@@ -92,6 +92,27 @@ test('Google: entra; o que se ganha depois vai sozinho; sair devolve o aparelho 
   await expect(page.getByRole('heading', { name: 'Como você quer jogar?' })).toBeVisible();
   expect((await saved(page)).gold).toBe(0);
   expect((await cloud()).gold).toBe(405);
+  await w.stop();
+});
+
+test('online pede conta; depois de entrar segue para lá sozinho, com o nome escolhido', async ({ browser }) => {
+  const w = await world();
+  const { page, calls } = await phone(browser, w, { save: RICH });
+  await page.locator('.my-name').fill('Capitã Bia');
+  await page.getByRole('button', { name: 'Jogar sem conta' }).click();
+  await expect(page.locator('.whoami b')).toHaveText('Capitã Bia');
+  await page.locator('.net').dispatchEvent('click');
+  await expect(page.getByRole('heading', { name: 'Entre para jogar online' })).toBeVisible();
+  await shot(page, 'conta-6-online');
+  // Desistir volta para o início, e o jogo contra o computador continua livre.
+  await page.getByRole('button', { name: 'Agora não' }).click();
+  await expect(page.locator('.netbox')).not.toHaveClass(/on/);
+  await page.locator('.net').dispatchEvent('click');
+  await page.getByRole('button', { name: 'Continuar com o Google' }).click();
+  await expect(page.locator('.netbox.on .nick b')).toHaveText('Capitã Bia');
+  // O nome não vai para a conta.
+  expect(calls.length).toBeGreaterThan(0);
+  expect(JSON.stringify(await w.s.db.prepare('SELECT * FROM players').all())).not.toContain('Bia');
   await w.stop();
 });
 

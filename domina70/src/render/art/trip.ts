@@ -60,7 +60,7 @@ export class Props {
     this.made.clear();
   }
 }
-interface Prop {
+export interface Prop {
   id: string;
   box: Box;
   /** Nitidez: 1 é a da tela. Fundo grande e distante usa menos. */
@@ -150,33 +150,33 @@ export interface Scene {
 // ---------------------------------------------------------------- contas
 
 type Sounds = Scene['sounds'];
-const inOrder = (list: Sounds): Sounds => [...list].sort((a, b) => a[0] - b[0]);
+export const inOrder = (list: Sounds): Sounds => [...list].sort((a, b) => a[0] - b[0]);
 
-const clamp = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v));
+export const clamp = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v));
 /** De 0 a 1 entre dois instantes, com partida e chegada macias. */
-const ease = (t: number, a: number, b: number): number => {
+export const ease = (t: number, a: number, b: number): number => {
   const k = clamp((t - a) / (b - a));
   return k * k * (3 - 2 * k);
 };
-const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
+export const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 /** Altura de um pulo entre dois instantes. */
-const hop = (t: number, a: number, b: number, h: number): number => {
+export const hop = (t: number, a: number, b: number, h: number): number => {
   const k = (t - a) / (b - a);
   return k <= 0 || k >= 1 ? 0 : 4 * h * k * (1 - k);
 };
 /** Quadro de um movimento que se repete. */
-const beat = (t: number, perSec: number, frames: number): number => ((Math.floor(t * perSec) % frames) + frames) % frames;
+export const beat = (t: number, perSec: number, frames: number): number => ((Math.floor(t * perSec) % frames) + frames) % frames;
 /** Número repetível entre 0 e 1. */
-const chance = (n: number): number => {
+export const chance = (n: number): number => {
   const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
   return v - Math.floor(v);
 };
 
 // ---------------------------------------------------------------- peças
 
-const HERO: Box = [-1.05, -2.6, 1.35, 0.14];
-const prop = (id: string, box: Box, paint: Prop['paint'], fine = 1): Prop => ({ id, box, paint, fine });
-const strip = (n: number, make: (i: number) => Prop): Prop[] => Array.from({ length: n }, (_, i) => make(i));
+export const HERO: Box = [-1.05, -2.6, 1.35, 0.14];
+export const prop = (id: string, box: Box, paint: Prop['paint'], fine = 1): Prop => ({ id, box, paint, fine });
+export const strip = (n: number, make: (i: number) => Prop): Prop[] => Array.from({ length: n }, (_, i) => make(i));
 
 const RUN = strip(STRIDE, (k) => prop(`run${k}`, HERO, (c, p) => runner(c, p.look, p.hero, p.outfit, k)));
 const WIN = prop('win', HERO, (c, p) => victor(c, p.look, p.hero, p.outfit));
@@ -205,11 +205,11 @@ const YAWN = prop('yawn', HERO, (c, p) => sleeper(c, p.look, p.hero, p.outfit, '
 const UP = prop('up', HERO, (c, p) => sleeper(c, p.look, p.hero, p.outfit, 'rest'));
 const SLEEPY = strip(STRIDE, (k) => prop(`pj${k}`, HERO, (c, p) => sleeper(c, p.look, p.hero, p.outfit, k)));
 
-const PUFF = prop('puff', [-0.5, -0.5, 0.5, 0.5], puff);
-const STAR = prop('star', [-0.6, -0.6, 0.6, 0.6], star);
+export const PUFF = prop('puff', [-0.5, -0.5, 0.5, 0.5], puff);
+export const STAR = prop('star', [-0.6, -0.6, 0.6, 0.6], star);
 const ZED = prop('zed', [-0.32, -0.32, 0.32, 0.32], zed);
 const FOAM = prop('foam', [-0.5, -0.3, 0.5, 0.3], foam);
-const SHADE = prop('shade', [-0.6, -0.2, 0.6, 0.2], (c) => oval(c, 0, 0, 0.56, 0.15, 'rgba(42,22,54,.28)', 0));
+export const SHADE = prop('shade', [-0.6, -0.2, 0.6, 0.2], (c) => oval(c, 0, 0, 0.56, 0.15, 'rgba(42,22,54,.28)', 0));
 /** Gota comprida, clara e sem contorno preto: muitas juntas não viram um cacho. A ponta vai para trás. */
 const DROP = prop('drop', [-0.12, -0.24, 0.12, 0.14], (c) => {
   curve(c, 'M0 -.22C.03 -.1 .1 -.05 .1 .03 .1 .15 -.1 .15 -.1 .03 -.1 -.05 -.03 -.1 0 -.22Z', '#4FB4D8', 0, 0);
@@ -220,17 +220,17 @@ const SHEET = prop('sheet', [-0.2, -1.05, 0.75, 0.12], (c) => {
   curve(c, 'M-.14 .06C-.1 -.45 .1 -.9 .44 -.98 .66 -1 .7 -.76 .54 -.72 .44 -.7 .46 -.36 .4 .06Z', '#8FDCEC', 0, 0);
   curve(c, 'M-.04 .06C0 -.34 .14 -.7 .4 -.82 .54 -.86 .56 -.72 .45 -.68 .34 -.64 .3 -.3 .24 .06Z', '#F4FDFF', 0, 0);
 });
-const OAK = strip(2, (v) => prop(`oak${v}`, [-1.0, -2.0, 1.0, 0.16], (c) => tree(c, 0, v), 1.4));
+export const OAK = strip(2, (v) => prop(`oak${v}`, [-1.0, -2.0, 1.0, 0.16], (c) => tree(c, 0, v), 1.4));
 const PINE = strip(2, (v) => prop(`pine${v}`, [-0.95, -2.1, 0.95, 0.16], (c) => tree(c, 2, v), 1.3));
 const PALM = strip(2, (v) => prop(`palm${v}`, [-1.3, -2.1, 1.3, 0.16], (c) => tree(c, 1, v), 1.5));
 const BUSH = strip(2, (v) => prop(`bush${v}`, [-0.75, -0.9, 0.75, 0.2], (c) => bush(c, 0, v), 1.1));
-const TUFT = strip(2, (v) => prop(`tuft${v}`, [-0.4, -0.35, 0.4, 0.22], (c) => deco(c, 0, v), 1.4));
+export const TUFT = strip(2, (v) => prop(`tuft${v}`, [-0.4, -0.35, 0.4, 0.22], (c) => deco(c, 0, v), 1.4));
 const ROCK = prop('rock', [-0.8, -1.0, 0.8, 0.2], (c) => rock(c, 0, 0));
 const STUMP = prop('stump', [-0.6, -0.8, 0.6, 0.22], stump);
 const FLAG = prop('flag', [-0.4, -2.2, 1.3, 0.2], (c, p) => flag(c, p.look, 0, 0.08, 1.9, 0.9));
-const HOUSE = prop('house', [-1.8, -3.2, 1.8, 0.8], (c, p) => house(c, p.look, 2), 1.2);
-const TOWER = prop('tower', [-1.1, -3, 1.1, 0.5], (c, p) => tower(c, p.look));
-const CLOUD = prop('cloud', [-1.5, -0.85, 1.5, 0.55], (c) => {
+export const HOUSE = prop('house', [-1.8, -3.2, 1.8, 0.8], (c, p) => house(c, p.look, 2), 1.2);
+export const TOWER = prop('tower', [-1.1, -3, 1.1, 0.5], (c, p) => tower(c, p.look));
+export const CLOUD = prop('cloud', [-1.5, -0.85, 1.5, 0.55], (c) => {
   for (const [dy, f] of [[0, '#CFE8F4'], [-0.1, '#FFFFFF']] as const) for (const [x, y, r] of [[-0.95, 0.12, 0.34], [-0.45, -0.12, 0.5], [0.15, -0.2, 0.55], [0.7, 0, 0.42], [1.05, 0.18, 0.28]] as const) oval(c, x, y + dy, r, r * 0.86, f, 0);
 }, 0.8);
 
@@ -256,7 +256,7 @@ function peak(c: C, x: number, w: number, h: number, stone: string, snow = '#FFF
   poly(c, [[x, -h], [x + w * 0.13, -h * 0.7], [x + w * 0.075, -h * 0.62], [x + w * 0.035, -h * 0.71]], '#D3E2F6', 0, 0);
   if (edge) line(c, [[l, 0.3], [x - w * 0.27, -h * 0.5], [x - w * 0.15, -h * 0.62], [x, -h], [x + w * 0.13, -h * 0.7], [x + w * 0.25, -h * 0.46], [r, 0.3]], INK, edge);
 }
-const FAR_RANGE = prop('serra', [-1.2, -3.4, 15.2, 0.3], (c) => {
+export const FAR_RANGE = prop('serra', [-1.2, -3.4, 15.2, 0.3], (c) => {
   for (const [x, w, h] of [[1.2, 4.4, 1.9], [4.4, 5.6, 2.6], [7.8, 5, 2.1], [10.6, 5.4, 2.8], [13, 4, 1.8]] as const) peak(c, x, w, h, '#9DB9E2', '#F2F8FF', 0);
 }, 0.7);
 /** A serra alta que se vê do penhasco. */
@@ -439,16 +439,16 @@ function splash(s: Stage, x: number, y: number, t: number, at: number, size = 1)
   s.put(FOAM, x, y, { s: size * (0.8 + k * 1.5), a: 1 - k });
 }
 /** Poeirinha de quem corre ou cai. */
-function dust(s: Stage, x: number, y: number, t: number, at: number, size = 1): void {
+export function dust(s: Stage, x: number, y: number, t: number, at: number, size = 1): void {
   const k = (t - at) / 0.45;
   if (k <= 0 || k >= 1) return;
   for (const side of [-1, 1]) s.put(PUFF, x + side * (0.18 + k * 0.42) * size, y - k * 0.14, { s: (0.34 + k * 0.3) * size, a: 1 - k });
 }
 /** Uma camada que se repete para os lados. */
-function tiled(s: Stage, p: Prop, y: number, w: number, o?: Put): void {
+export function tiled(s: Stage, p: Prop, y: number, w: number, o?: Put): void {
   for (let i = Math.floor(s.left / w) - 1; i <= Math.ceil(s.right / w); i++) s.put(p, i * w, y, o);
 }
-function clouds(s: Stage, x: number, y: number, t: number, top: number): void {
+export function clouds(s: Stage, x: number, y: number, t: number, top: number): void {
   s.look(x, y, 0.22);
   for (let i = Math.floor((s.left - 2) / 2.7); i <= Math.ceil((s.right + 2) / 2.7); i++) s.put(CLOUD, i * 2.7 + chance(i) * 1.2 + t * 0.05, top - chance(i + 4) * 2.6, { s: 0.55 + chance(i + 8) * 0.55, a: 0.95 });
 }

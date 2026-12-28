@@ -234,6 +234,8 @@ export const SOUNDS = {
     sing(o, horn, [[G4, last, 0.16, 0.2], [A4, last + 0.2, 0.16, 0.2], [C5, last + 0.44, 0.7, 0.2], [G5, last + 0.44, 0.7, 0.16], [C6, last + 0.44, 0.7, 0.12]]);
     boom(o, last + 0.44, 0.9);
   },
+  // A tropa festejando o herói.
+  hooray: (o: Out) => crowd(o, 0, 0.8, o.lite ? 3 : 8),
   // Missão cumprida: um carimbo e três notas, longa, curta, longa. Diferente do prêmio da roda, que é uma subida só.
   mission: (o: Out) => {
     tone(o, { f: 420, to: 160, dur: 0.1, vol: 0.4 });

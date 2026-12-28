@@ -31,7 +31,7 @@ const play = (page: Page, seed = 3) =>
   }, seed);
 
 test('a loja rola com o dedo até o último botão', async ({ page }) => {
-  await page.locator('.open-shop').dispatchEvent('click');
+  await page.locator('.to-heroes').dispatchEvent('click');
   await expect(page.locator('.shop.on')).toBeVisible();
   const f = await finger(page);
   for (let i = 0; i < 5; i++) await f.drag(195, 700, 200);

@@ -289,3 +289,23 @@ describe('proteções', () => {
     expect((await call('GET /progresso', undefined, a.token)).status).toBe(200);
   });
 });
+
+describe('conta de quem é dono do jogo', () => {
+  it('só a conta do e-mail cadastrado em segredo vem liberada; as outras, não', async () => {
+    const boss = someone();
+    const own = await startStack({ origins: GAME, env: { DONOS: ` ${boss.toUpperCase()} , lixo` } });
+    const join = async (mail: string) => {
+      await call('POST /codigo', { mail }, undefined, {}, own);
+      return (await call('POST /entrar', { mail, code: own.mails[0].code }, undefined, {}, own)).data;
+    };
+    const [a, b] = [await join(boss), await join(someone())];
+    expect(a.owner).toBe(true);
+    expect(b).not.toHaveProperty('owner');
+    expect((await call('GET /progresso', undefined, a.token, {}, own)).data.owner).toBe(true);
+    expect((await call('GET /progresso', undefined, b.token, {}, own)).data).not.toHaveProperty('owner');
+    // Pedir não adianta: quem diz é o servidor.
+    await call('PUT /progresso', { rev: 0, op: randomUUID(), save: rich, owner: true }, b.token, {}, own);
+    expect((await call('GET /progresso', undefined, b.token, {}, own)).data).not.toHaveProperty('owner');
+    await own.stop();
+  });
+});

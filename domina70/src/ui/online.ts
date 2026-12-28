@@ -31,6 +31,8 @@ const RETRIES = 3;
 export class OnlineScreen {
   readonly root = el('div', 'netbox');
   onReady: (go: Go, link: Link) => void = () => {};
+  /** Trocar o nome: abre o cartão da conta por cima. */
+  onName: () => void = () => {};
   /** Qual cena passa enquanto a mesa enche, ou nula para não passar nenhuma. */
   film: () => number | null = () => null;
   sound: (id: SoundId, o: { vol?: number; pitch?: number }) => void = () => {};
@@ -105,6 +107,14 @@ export class OnlineScreen {
     return timed[0] ?? REGIONS[0];
   }
 
+  private get called(): string {
+    return this.save.name || NICKS[this.save.nick];
+  }
+  /** O nome mudou com esta tela aberta. */
+  refresh(): void {
+    if (this.isOpen && !this.link) this.pick();
+  }
+
   private get offered(): readonly RegionId[] {
     return this.home ? [this.home] : REGIONS;
   }
@@ -124,7 +134,7 @@ export class OnlineScreen {
       'div',
       'card',
       `<h2>${t('netTitle')}</h2>${note}
-      <div class="nick"><span>${t('netNick')}</span><b>${NICKS[this.save.nick]}</b><button class="lang other">${t('netNickNew')}</button></div>
+      <div class="nick"><span>${t('netNick')}</span><b>${this.called}</b><button class="lang other">${t('netNickNew')}</button></div>
       ${this.home ? `<p class="hush">${t('netHome')}</p>` : ''}<div class="servers"${this.home ? '' : ` role="radiogroup" aria-label="${t('netRegion')}"`}>${rows.join('')}</div>
       <button class="cta go"${this.preview && !this.room ? ' disabled' : ''}>${t('netGo')}</button><p class="hush">${t('netFill')}</p><button class="plain leave">${t('back')}</button>`,
     );
@@ -139,9 +149,7 @@ export class OnlineScreen {
       };
     }
     card.querySelector<HTMLButtonElement>('.other')!.onclick = () => {
-      this.save.nick = (this.save.nick + 1 + Math.floor(Math.random() * (NICKS.length - 1))) % NICKS.length;
-      this.keep();
-      this.pick();
+      this.onName();
     };
     card.querySelector<HTMLButtonElement>('.go')!.onclick = () => {
       this.tries = 0;
@@ -163,7 +171,7 @@ export class OnlineScreen {
   }
 
   private search(): void {
-    const who: Seat = { hero: HERO_IDS.find((h) => h === this.save.hero) ?? ('novato' as HeroId), outfit: this.save.outfit, nick: this.save.nick };
+    const who: Seat = { hero: HERO_IDS.find((h) => h === this.save.hero) ?? ('novato' as HeroId), outfit: this.save.outfit, nick: this.save.nick, ...(this.save.name ? { name: this.save.name } : {}) };
     if (!NET_URL && !this.room) return this.pick();
     this.note = null;
     const wire = NET_URL ? new Socket(this.region, who) : new Nearby(this.room!, this.region, who);
@@ -202,7 +210,7 @@ export class OnlineScreen {
       line.textContent = text;
       return;
     }
-    const card = el('div', 'card wait', `<h2>${t('netWait')}</h2><span class="radar"><i></i><i></i><i></i></span><p class="where">${t(PLACE[this.region][0])} · <b>${NICKS[this.save.nick]}</b></p><p class="left" role="status">${text}</p><p class="hush">${t('netFill')}</p><button class="lang stop">${t('netCancel')}</button>`);
+    const card = el('div', 'card wait', `<h2>${t('netWait')}</h2><span class="radar"><i></i><i></i><i></i></span><p class="where">${t(PLACE[this.region][0])} · <b>${this.called}</b></p><p class="left" role="status">${text}</p><p class="hush">${t('netFill')}</p><button class="lang stop">${t('netCancel')}</button>`);
     card.querySelector<HTMLButtonElement>('.stop')!.onclick = () => this.back();
     if (this.reel.running) return this.root.replaceChildren(this.reel.canvas, card);
     this.root.replaceChildren(card);

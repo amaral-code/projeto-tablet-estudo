@@ -8,9 +8,12 @@ Pedido de 26/12/2026: entrar com o Google, com e-mail confirmado ou sem e-mail.
 |---|---|
 | Google | toca no botão do Google e escolhe a conta |
 | E-mail | digita o e-mail, recebe 6 números e digita no jogo. Sem senha |
-| Sem conta | um toque. Tudo fica no aparelho, e dá para criar a conta depois sem perder nada |
+| Sem conta | um toque. Vale para jogar contra o computador. Tudo fica no aparelho, e dá para criar a conta depois sem perder nada |
 
-A tela aparece uma vez, na primeira abertura. Depois fica no botão **Entrar** (ou **Conta**) do menu.
+A tela aparece uma vez, na primeira abertura, e começa pelo **nome no jogo**, que já vem com uma sugestão. Depois fica na placa com o nome, no canto de cima do menu.
+
+- **Online pede conta.** Com o servidor de contas ligado, tocar em Online sem conta abre esta tela, e quem entra segue direto para a partida. A trava é do aparelho: o servidor do online ainda não confere a conta. **Enquanto o servidor de contas não existir, o online continua aberto só com o nome**; senão ninguém jogaria.
+- **O nome não vai para a conta.** Fica no aparelho. As regras dele estão em `src/config/names.ts`.
 
 - **Para que serve:** guardar ouro, heróis, roupas e marcas, e trazer tudo de volta em outro celular.
 - **Dois celulares na mesma conta:** soma-se só o que mudou desde a última vez em que os dois eram iguais. Ouro não some nem conta duas vezes, mesmo se a internet cair no meio. É testado com três aparelhos e falhas sorteadas.
@@ -18,9 +21,16 @@ A tela aparece uma vez, na primeira abertura. Depois fica no botão **Entrar** (
 - **Apagar a conta:** some do servidor na hora. O que está no aparelho continua nele.
 - **Servidor fora do ar:** o jogo segue normal e envia depois.
 
+## Conta de quem é dono do jogo
+
+Tudo liberado: ouro sem fim, todos os heróis, secretos e roupas, Passe da Tempestade e pé ligeiro (+8% contra o computador). É uma camada por cima: o ouro e as peças ganhos de verdade continuam guardados como eram. No online não muda a força de ninguém, porque lá os bônus já ficam desligados.
+
+- **Pela conta:** o segredo `DONOS` do servidor (`wrangler secret put DONOS`) tem o e-mail da pessoa. Só o servidor diz quem é dono; o endereço não aparece no código. Qualquer outra conta segue com o que ganhou.
+- **Enquanto não há servidor de contas:** `npm run apk:dono` monta um aplicativo só para essa pessoa. **Não repasse esse arquivo:** quem instalar também tem tudo. Nas outras versões esse trecho nem é compilado, e `npm run loja` o desliga.
+
 ## Por que assim
 
-- **Sem conta é sempre possível.** Cadastro obrigatório afasta quem só quer jogar, e a App Store recusa jogo que exige conta sem precisar dela.
+- **Jogar contra o computador sem conta é sempre possível.** Cadastro obrigatório afasta quem só quer jogar, e a App Store recusa jogo que exige conta sem precisar dela.
 - **Código no lugar de senha.** Não há senha para vazar, esquecer ou repetir de outro site, e o e-mail já fica confirmado.
 - **O e-mail não é guardado.** O banco tem só uma marca embaralhada com uma chave secreta (HMAC), que reconhece a pessoa mas não vira e-mail de novo. Também não guarda nome, foto nem IP. No aparelho fica o e-mail com o meio tapado.
 - **Servidor e banco separados do painel.** O painel continua sem saber quem é ninguém.

@@ -12,7 +12,7 @@ import { STORM_ICONS, type StormIconId } from './stormIcons';
 export type IconId =
   | 'wood' | 'stone' | 'food' | 'coin' | 'soldier' | 'wolf' | 'hammer' | 'heart' | 'crown' | 'tower' | 'skull' | 'clock'
   | 'axe' | 'sword' | 'bow' | 'house' | 'wall' | 'door' | 'goal'
-  | 'mail' | 'gear' | 'person' | 'share' | 'globe'
+  | 'mail' | 'gear' | 'person' | 'share' | 'globe' | 'stall'
   | 'dash' | 'saddle' | 'bed' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve' | 'elite'
   | PowerIconId
   | RelicIconId
@@ -28,6 +28,13 @@ export const ICONS: Record<IconId, Part[]> = {
   ...POWER_ICONS,
   ...STORM_ICONS,
   ...ITEM_ICONS,
+  // Barraca com toldo listrado.
+  stall: [
+    ['#C98F55', 'M4 11L20 11 20 21.5 4 21.5Z'],
+    ['#7A4826', 'M9.4 14.2L14.6 14.2 14.6 21.5 9.4 21.5Z', 1.2],
+    ['#EF4B41', 'M4 3L20 3 22.4 9.6C22.4 11.6 19.2 12.6 17.6 10.6 16.2 12.6 13.4 12.6 12 10.6 10.6 12.6 7.8 12.6 6.4 10.6 4.8 12.6 1.6 11.6 1.6 9.6Z'],
+    ['#FFF3DC', 'M9 3L15 3 16.6 10C15.4 12 13 12 12 10.4 11 12 8.6 12 7.4 10Z', 1],
+  ],
   // Planeta com duas terras.
   globe: [
     ['#3FA9F5', 'M12 2C17.6 2 22 6.4 22 12 22 17.6 17.6 22 12 22 6.4 22 2 17.6 2 12 2 6.4 6.4 2 12 2Z'],

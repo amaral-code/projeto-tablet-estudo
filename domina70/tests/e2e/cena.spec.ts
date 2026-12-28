@@ -95,3 +95,51 @@ test('quem pediu menos movimento no aparelho não vê a cena', async ({ page }) 
   await expect(page.locator('.meet.on')).toBeVisible();
   await expect(trip(page)).toHaveCount(0);
 });
+
+/** Termina a partida de agora, ganhando ou perdendo, com alguns soldados e um lobo ao lado do herói. */
+const finish = (page: Page, won: boolean) =>
+  page.evaluate((won) => {
+    const { app } = (window as any).domina;
+    app.start();
+    app.tripBox.end();
+    app.meet.close?.();
+    const m = app.current.match;
+    const h = m.units.find((u: any) => u.kind === 'hero' && u.owner === 0);
+    const wolf = m.units.find((u: any) => u.kind === 'beast');
+    if (wolf) wolf.owner = 0;
+    for (let i = 0; i < 6; i++) m.units.push({ ...h, id: 9000 + i, kind: 'soldier', x: h.x + i, tool: 'none' });
+    app.close({ won, cause: 'share', by: won ? 0 : 1 });
+    app.endIn = 0.1;
+  }, won);
+
+test('vencer volta do mapa para o herói: a festa passa, e depois vem o resultado, já com tudo guardado', async ({ page }) => {
+  const errors = await open(page, { matches: 4, wins: 1 });
+  await finish(page, true);
+  await expect(trip(page)).toBeVisible();
+  await expect(trip(page).locator('h1')).toHaveText('Vitória!');
+  await expect(page.locator('.result.on')).toHaveCount(0);
+  // Fechar o jogo no meio da festa não perde a vitória.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('domina70')!).wins)).toBe(2);
+  await expect.poll(() => at(page)).toBeGreaterThan(0.5);
+  await expect(page.locator('.result.on')).toBeVisible({ timeout: 60_000 });
+  await expect(trip(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a festa também se pula com um toque; perder e cenas desligadas vão direto ao resultado', async ({ page, context }) => {
+  await open(page, { matches: 4 });
+  await finish(page, true);
+  await expect(trip(page)).toBeVisible();
+  await page.touchscreen.tap(195, 700);
+  await expect(page.locator('.result.on')).toBeVisible();
+  await expect(trip(page)).toHaveCount(0);
+  const lost = await context.newPage();
+  await open(lost, { matches: 4 });
+  await finish(lost, false);
+  await expect(lost.locator('.result.on')).toBeVisible();
+  await expect(trip(lost)).toHaveCount(0);
+  await lost.evaluate(() => ((window as any).domina.app.save.trip = false));
+  await finish(lost, true);
+  await expect(trip(lost)).toHaveCount(0);
+  await expect(lost.locator('.result.on')).toBeVisible();
+});

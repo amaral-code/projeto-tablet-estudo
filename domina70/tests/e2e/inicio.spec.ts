@@ -38,7 +38,7 @@ for (const kept of [false, true]) test(`tela de início${kept ? ' com partida gu
   for (const [w, h] of SIZES) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(120);
-    expect(await clash(page, ['.round', '.bottom p', '.play', '.bottom .fresh', '.bottom .quick', '.shelf']), `${w}x${h}`).toEqual([]);
+    expect(await clash(page, ['.whoami', '.round', '.logo strong', '.bottom p', '.play', '.bottom .fresh', '.bottom .quick', '.dock button']), `${w}x${h}`).toEqual([]);
     // O herói tem lugar entre a marca e os botões.
     const room = await page.evaluate(() => {
       const a = document.querySelector('.logo')!.getBoundingClientRect();
@@ -86,7 +86,7 @@ test('sem toque nenhum a apresentação fecha sozinha e a partida começa', asyn
 });
 
 test('esquecida sem toque, a tela de início para de se mexer; um toque acorda', async ({ page }) => {
-  const moving = () => page.evaluate(() => document.querySelector('.title')!.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length);
+  const moving = () => page.evaluate(() => document.querySelector('.title')!.getAnimations({ subtree: true }).filter((a) => a.playState === 'running' && a instanceof CSSAnimation).length);
   await expect(page.locator('.vista.done')).toHaveCount(1);
   expect(await moving()).toBeGreaterThan(5);
   await page.clock.install();
@@ -119,7 +119,7 @@ test('trocar de herói na loja troca a partida preparada', async ({ page }) => {
     app.save.gold = 1000;
     app.save.owned.push('maga-0');
   });
-  await page.locator('.open-shop').click();
+  await page.locator('.to-heroes').click();
   await page.locator('[data-hero=maga]').click();
   await page.locator('.shop-act .cta').click();
   await page.locator('.shop .back').click();
@@ -288,4 +288,44 @@ test('janelas estranhas (tela dividida, dobrável, relógio) abrem a tela de in�
     await expect(page.locator('.bottom .play'), `${w}x${h}`).toBeInViewport();
   }
   expect(errors).toEqual([]);
+});
+
+test('sem conta para ligar, o jogo pergunta só o nome: guarda, explica o que não serve e mostra na tela', async ({ page }) => {
+  await page.goto('/?teste&nome');
+  const card = page.locator('.accounts .card');
+  await expect(card.getByRole('heading')).toHaveText('Qual é o seu nome no jogo?');
+  // Já vem com uma sugestão: quem tem pressa só confirma.
+  await expect(card.locator('.my-name')).not.toHaveValue('');
+  await expect(card.locator('.guest, .by-mail, .google-box')).toHaveCount(0);
+  await card.locator('.my-name').fill('p0rr@@');
+  await card.locator('.done').click();
+  await expect(card.locator('.say-so')).toContainText('Use de 2 a 12');
+  await card.locator('.my-name').fill('Capitã Bia');
+  await card.locator('.done').click();
+  await expect(page.locator('.accounts')).not.toHaveClass(/on/);
+  await expect(page.locator('.whoami b')).toHaveText('Capitã Bia');
+  await page.reload();
+  await page.waitForSelector('.vista.done');
+  await expect(page.locator('.accounts')).not.toHaveClass(/on/);
+  await expect(page.locator('.whoami b')).toHaveText('Capitã Bia');
+  await page.locator('.whoami').click();
+  await expect(card.locator('.my-name')).toHaveValue('Capitã Bia');
+});
+
+test('fechar sem escolher também dá um nome', async ({ page }) => {
+  await page.goto('/?teste&nome');
+  const said = await page.locator('.my-name').inputValue();
+  await page.evaluate(() => window.dispatchEvent(new Event('voltar', { cancelable: true })));
+  await expect(page.locator('.whoami b')).toHaveText(said);
+});
+
+test('cada porta da tela de início abre a sua tela', async ({ page }) => {
+  for (const [door, tab] of [['open-shop', 'offers'], ['to-heroes', 'heroes'], ['to-items', 'items']]) {
+    await page.locator(`.dock .${door}`).click();
+    await expect(page.locator(`.shop.on .shop-tabs [data-tab=${tab}]`)).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.shop .back').click();
+    await expect(page.locator('.title.on')).toBeVisible();
+  }
+  await page.locator('.dock .to-missions').click();
+  await expect(page.locator('.pausebox.on h2')).toHaveText('Missões');
 });

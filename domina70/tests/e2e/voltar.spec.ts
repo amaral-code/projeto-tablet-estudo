@@ -134,15 +134,15 @@ test.describe('dentro de um aplicativo Android', () => {
 
 test('ao voltar: o que está mais perto de ganhar, só depois da primeira partida e só quando é verdade', async ({ page, context }) => {
   await open(page, { matches: 0, gold: 35 });
-  await expect(page.locator('.bottom .near, .shelf .owned')).toHaveCount(0);
-  await page.locator('.open-shop').click();
+  await expect(page.locator('.bottom .near, .dock .owned')).toHaveCount(0);
+  await page.locator('.to-heroes').click();
   await expect(page.locator('.shop.on')).toBeVisible();
   await expect(page.locator('.collection')).toHaveCount(0);
 
   const next = await context.newPage();
   await open(next, { matches: 7, gold: 35, owned: ['novato-0', 'maga-0'] });
   await expect(next.locator('.bottom .near')).toHaveText('Falta 1 partida para o Padeiro');
-  await expect(next.locator('.shelf .owned')).toHaveText('2/17');
+  await expect(next.locator('.dock .owned')).toHaveText('2/17');
   await next.close();
 
   const far = await context.newPage();

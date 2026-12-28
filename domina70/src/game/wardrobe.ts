@@ -11,13 +11,17 @@ const PASS = 'passe-0';
 
 /** Regras da loja: o que a pessoa tem, quanto custa e o que cada anúncio libera. Não sabe nada de tela. */
 export class Wardrobe {
-  constructor(private readonly save: SaveData) {
+  /** `full`: conta de quem é dono do jogo. Tudo liberado e ouro sem fim, por cima do progresso de verdade, que continua o mesmo por baixo. */
+  constructor(
+    private readonly save: SaveData,
+    private readonly full: () => boolean = () => false,
+  ) {
     this.mend();
   }
   /** Salvamento estragado, antigo ou vindo de outro aparelho nunca deixa a pessoa sem herói. */
   mend(): void {
     const { save } = this;
-    if (!this.has('novato', 0)) save.owned.push(key('novato', 0));
+    if (!save.owned.includes(key('novato', 0))) save.owned.push(key('novato', 0));
     // Quem já tinha as vitórias antes de o secreto existir também leva.
     if (save.wins >= FEAT_WINS) this.feat('vitorias');
     if (!HERO_IDS.includes(save.hero as HeroId) || !this.has(save.hero as HeroId, save.outfit)) {
@@ -30,32 +34,44 @@ export class Wardrobe {
   get played(): boolean {
     return this.save.matches > 0;
   }
+  get free(): boolean {
+    return this.full();
+  }
   get gold(): number {
-    return this.save.gold;
+    return this.free ? Infinity : this.save.gold;
+  }
+  /** O ouro como aparece na tela. */
+  get purse(): string {
+    return this.free ? '∞' : String(this.save.gold);
+  }
+  private pay(price: number): boolean {
+    if (this.gold < price) return false;
+    if (!this.free) this.save.gold -= price;
+    return true;
   }
   get ads(): number {
     return this.save.ads;
   }
   get fast(): boolean {
-    return this.save.ads >= SHOP.adsForSkin + SHOP.adsForSpeed;
+    return this.free || this.save.ads >= SHOP.adsForSkin + SHOP.adsForSpeed;
   }
   get loadout(): Loadout {
     return { hero: this.save.hero as HeroId, outfit: this.save.outfit, fast: this.fast, storms: this.pass ? 1 : 0 };
   }
 
   has(hero: HeroId, outfit = 0): boolean {
-    return this.save.owned.includes(key(hero, outfit));
+    return this.save.owned.includes(key(hero, outfit)) || (this.free && HERO_IDS.includes(hero) && outfit >= 0 && outfit < OUTFITS);
   }
   price(hero: HeroId, outfit: number): number {
     return outfit === 0 ? HEROES[hero].price : SHOP.outfitPrice[outfit];
   }
   /** Roupa extra só depois de ter o personagem. Secreto não se compra: só as roupas dele. */
   canBuy(hero: HeroId, outfit: number): boolean {
-    return !this.has(hero, outfit) && !(outfit === 0 && isSecret(hero)) && (outfit === 0 || this.has(hero)) && this.save.gold >= this.price(hero, outfit);
+    return !this.has(hero, outfit) && !(outfit === 0 && isSecret(hero)) && (outfit === 0 || this.has(hero)) && this.gold >= this.price(hero, outfit);
   }
   buy(hero: HeroId, outfit: number): boolean {
     if (outfit < 0 || outfit >= OUTFITS || !this.canBuy(hero, outfit)) return false;
-    this.save.gold -= this.price(hero, outfit);
+    this.pay(this.price(hero, outfit));
     this.save.owned.push(key(hero, outfit));
     return this.wear(hero, outfit);
   }
@@ -98,19 +114,17 @@ export class Wardrobe {
   }
   buyPack(): boolean {
     const left = this.packLeft;
-    if (left.length === 0 || this.save.gold < this.packPrice) return false;
-    this.save.gold -= this.packPrice;
+    if (left.length === 0 || !this.pay(this.packPrice)) return false;
     this.save.owned.push(...left.map((id) => key(id, 0)));
     return true;
   }
 
   /** Passe da Tempestade: um desastre guardado em toda partida. */
   get pass(): boolean {
-    return this.save.owned.includes(PASS);
+    return this.free || this.save.owned.includes(PASS);
   }
   buyPass(): boolean {
-    if (this.pass || this.save.gold < SHOP.passPrice) return false;
-    this.save.gold -= SHOP.passPrice;
+    if (this.pass || !this.pay(SHOP.passPrice)) return false;
     this.save.owned.push(PASS);
     return true;
   }
@@ -126,8 +140,7 @@ export class Wardrobe {
   }
   buyItem(item: ItemId): boolean {
     const { price } = ITEMS[item];
-    if (this.save.gold < price || this.count(item) >= ITEM_MAX) return false;
-    this.save.gold -= price;
+    if (this.count(item) >= ITEM_MAX || !this.pay(price)) return false;
     this.save.items[item] = this.count(item) + 1;
     return true;
   }
@@ -140,9 +153,9 @@ export class Wardrobe {
 
   /** Façanha cumprida: libera os secretos dela e devolve só os que são novidade. */
   feat(kind: Feat): HeroId[] {
-    const won = HERO_IDS.filter((id) => HEROES[id].feat === kind && !this.has(id));
+    const won = HERO_IDS.filter((id) => HEROES[id].feat === kind && !this.save.owned.includes(key(id, 0)));
     this.save.owned.push(...won.map((id) => key(id, 0)));
-    return won;
+    return this.free ? [] : won;
   }
   /** Vitórias que ainda faltam para o secreto das vitórias. */
   get winsLeft(): number {

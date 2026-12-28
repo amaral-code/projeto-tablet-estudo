@@ -19,7 +19,7 @@ import { hiss, tone, type Out } from './tones';
 /** O mesmo som não repete antes disto, em segundos. */
 const GAP: Partial<Record<SoundId, number>> = { thud: 0.06, hurt: 0.12, chop: 0.05, pick: 0.05, rustle: 0.05, gain: 0.05, bow: 0.06, claim: 0.3, coin: 0.12, recruit: 0.12, crash: 0.15, alarm: 5, swing: 0.1, zap: 0.12, pop: 0.09, fire: 0.3, bell: 3, tick: 0.04, impact: 0.12, gale: 1.8, lift: 0.3, whistle: 0.3, tsunamiWarn: 4, meteorosWarn: 4, tornadoWarn: 4, nevascaWarn: 4 };
 /** Sons com nota: ficam na escala da música, então não variam de tom. */
-const TUNED: ReadonlySet<SoundId> = new Set<SoundId>(['go', 'back', 'gain', 'built', 'claim', 'recruit', 'coin', 'upgrade', 'house', 'wallUp', 'offer', 'relic', 'combo', 'revive', 'bell', 'wave', 'nap', 'feast', 'evolve', 'prize', 'lost', 'buy', 'reveal', 'mission', 'crystal', 'treasure', 'potion', 'friend', 'bossWarn', 'cheer']);
+const TUNED: ReadonlySet<SoundId> = new Set<SoundId>(['go', 'back', 'gain', 'built', 'claim', 'recruit', 'coin', 'upgrade', 'house', 'wallUp', 'offer', 'relic', 'combo', 'revive', 'bell', 'wave', 'nap', 'feast', 'evolve', 'prize', 'lost', 'buy', 'reveal', 'mission', 'crystal', 'treasure', 'potion', 'friend', 'bossWarn', 'cheer', 'hooray']);
 /** Quanto a música abaixa para cada acontecimento aparecer, e por quantos segundos. */
 const DUCK: Partial<Record<SoundId, readonly [number, number]>> = {
   claim: [0.7, 0.35], house: [0.4, 1.1], relic: [0.6, 0.5], combo: [0.4, 1], prize: [0.35, 1.2], mission: [0.35, 0.9], reveal: [0.1, 1.6], friend: [0.35, 1.4], treasure: [0.5, 0.8],

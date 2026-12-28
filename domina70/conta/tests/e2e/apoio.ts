@@ -60,7 +60,7 @@ export async function phone(browser: Browser, w: { s: Stack; url: string }, o: {
 /** FOTOS=pasta guarda as capturas. */
 export async function shot(page: Page, name: string): Promise<void> {
   if (!process.env.FOTOS) return;
-  await page.waitForSelector('body.ready');
+  await page.waitForSelector('.vista.done');
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(process.env.FOTOS, `${name}.png`) });
 }

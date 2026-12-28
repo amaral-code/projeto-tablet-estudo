@@ -4,6 +4,7 @@ import { BOT_PROFILES, STYLE_IDS, type Difficulty, type StyleId } from '../confi
 import { HERO_IDS, HEROES, isSecret, OUTFITS, type HeroId } from '../config/heroes';
 import { MODES, NEWS, type ModeId } from '../config/modes';
 import { NICKS } from '../config/nicks';
+import { apart, cleanName } from '../config/names';
 import type { Seat } from '../net/table';
 import { Rng } from '../sim/rng';
 import { createMatch, step } from '../sim/match';
@@ -136,10 +137,11 @@ function table(seed: number, seats: readonly (Seat | null)[]): EmpireSetup[] {
   const pool = rng.shuffle(HERO_IDS.filter((h) => !isSecret(h) && !seats.some((s) => s?.hero === h)));
   return seats.map((s, i) => ({ civ: 'egito' as const, bot: false, hero: s?.hero ?? pool[i], outfit: s?.outfit ?? rng.int(OUTFITS) }));
 }
-/** O apelido escolhido por cada pessoa; os lugares vazios ficam com os sorteados que sobraram. */
+/** O nome de cada pessoa, conferido de novo por quem recebe; sem ele, o apelido da lista. Os lugares vazios ficam com os sorteados que sobraram. */
 function called(drawn: readonly string[], seats: readonly (Seat | null)[]): string[] {
-  const mine = seats.map((s) => (s ? NICKS[s.nick] : null));
-  const rest = [...drawn, ...NICKS].filter((n) => !mine.includes(n as (typeof NICKS)[number]));
+  const mine: (string | null)[] = [];
+  for (const s of seats) mine.push(s ? apart(cleanName(s.name) ?? NICKS[s.nick], mine.filter((n) => n !== null)) : null);
+  const rest = [...drawn, ...NICKS].filter((n) => !mine.includes(n));
   return mine.map((n) => n ?? rest.shift()!);
 }
 

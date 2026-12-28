@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SOUNDS } from '../../src/audio/synth';
 import { SCENES } from '../../src/render/art/trip';
+import { victoryScene } from '../../src/render/art/victory';
 import { NET } from '../../src/config/net';
 import { migrate } from '../../src/services/storage';
 
@@ -21,6 +22,21 @@ describe('cenas de entrada', () => {
         expect(at).toBeLessThan(s.sec);
         last = at;
       }
+    }
+  });
+  it('a festa da vitória aceita qualquer tropa, de ninguém a uma multidão, e não passa de 11 segundos', () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ species: (['lobo', 'dragao', 'colosso', 'rex'] as const)[i % 4], giant: i % 5 === 0 }));
+    for (const army of [{ soldiers: 0, elite: false, beasts: [] }, { soldiers: 300, elite: true, beasts: many }]) {
+      const s = victoryScene(army);
+      expect(s.sec).toBeLessThanOrEqual(11);
+      expect(new Set(s.cast.map((p) => p.id)).size).toBe(s.cast.length);
+      let last = 0;
+      for (const [at, id] of s.sounds) {
+        expect(id in SOUNDS, id).toBe(true);
+        expect(at).toBeGreaterThanOrEqual(last);
+        last = at;
+      }
+      expect(last).toBeLessThan(s.sec);
     }
   });
   it('quem já jogava recebe a cena ligada, e quem desligou continua sem ela', () => {

@@ -1,6 +1,7 @@
 import { LEVELS, type Difficulty } from '../config/bots';
 import { REGIONS, type RegionId } from '../config/net';
 import { NICKS } from '../config/nicks';
+import { cleanName } from '../config/names';
 import { QUALITY_IDS, type QualityId } from '../config/quality';
 import { cleanItems, MAX_COUNT, MAX_PIECES, PIECE } from './progress';
 
@@ -46,6 +47,8 @@ export interface SaveData {
   /** Partida entre pessoas: a fila escolhida (nula: a mais rápida) e o número do apelido (-1: ainda não sorteado). */
   region: RegionId | null;
   nick: number;
+  /** O nome que a pessoa escolheu. Vazio até ela escolher. Fica no aparelho e só sai na partida entre pessoas. */
+  name: string;
 }
 
 export interface MissionState {
@@ -79,7 +82,7 @@ const EMPTY: SaveData = {
   v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, trip: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, items: {},
   music: true, sound: true, vibrate: true, auto: true, steer: null, seen: [], missions: { next: 0, open: [] },
   rivals: 'auto', form: { at: 'normal', run: 0 },
-  region: null, nick: -1,
+  region: null, nick: -1, name: '',
 };
 
 function cleanMissions(raw: unknown, count: (v: unknown) => number): SaveData['missions'] {
@@ -126,6 +129,7 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     form: { at: LEVELS.find((l) => l === raw.form?.at) ?? 'normal', run: Math.max(-9, Math.min(9, Math.trunc(Number(raw.form?.run)) || 0)) },
     region: REGIONS.find((r) => r === raw.region) ?? null,
     nick: Number.isInteger(raw.nick) && raw.nick! >= 0 && raw.nick! < NICKS.length ? raw.nick! : -1,
+    name: cleanName(raw.name) ?? '',
   };
 }
 

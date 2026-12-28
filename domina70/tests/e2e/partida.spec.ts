@@ -187,7 +187,7 @@ test('a tela não treme: câmera parada com o herói parado, mesmo com tremor pe
 });
 
 test('loja: anúncio de demonstração veste o novato e tudo fica salvo', async ({ page }) => {
-  await page.locator('.open-shop').click();
+  await page.locator('.to-heroes').click();
   await expect(page.locator('.shop.on .card-hero')).toHaveCount(17);
   // Sem ouro não compra.
   await page.locator('.shop [data-hero=maga]').click();
@@ -342,7 +342,7 @@ test('trocar de idioma e voltar da loja não refaz a partida preparada; a loja a
   await page.locator('.flip').click();
   await page.locator('.langs [lang=en]').click();
   await expect(page.locator('.title .play b')).toHaveText('Play');
-  await page.locator('.open-shop').click();
+  await page.locator('.to-heroes').click();
   await page.locator('.shop .back').click();
   await expect(page.locator('.title.on')).toBeVisible();
   expect(await world()).toBe(true);
@@ -365,7 +365,7 @@ test('botão voltar do Android fecha o que está aberto, pausa a partida e só s
   await page.waitForSelector('.title.on');
   const back = () => page.evaluate(() => !window.dispatchEvent(new Event('voltar', { cancelable: true })));
   expect(await back()).toBe(false);
-  await page.locator('.open-shop').click();
+  await page.locator('.to-heroes').click();
   expect(await back()).toBe(true);
   await expect(page.locator('.shop')).not.toHaveClass(/on/);
   await page.locator('.play').dispatchEvent('click');

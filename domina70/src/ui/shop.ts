@@ -78,7 +78,7 @@ export class ShopScreen {
 
   private paint(): void {
     const { w } = this;
-    const top = el('header', 'shop-top', `<button class="back" aria-label="${t('back')}"><i></i></button><h2>${t('shop')}</h2><b class="gold">${iconSvg('coin')}${w.gold}</b>`);
+    const top = el('header', 'shop-top', `<button class="back" aria-label="${t('back')}"><i></i></button><h2>${t('shop')}</h2><b class="gold">${iconSvg('coin')}${w.purse}</b>`);
     top.querySelector('button')!.onclick = () => this.close();
     const tabs = el('nav', 'shop-tabs');
     for (const id of TABS) {

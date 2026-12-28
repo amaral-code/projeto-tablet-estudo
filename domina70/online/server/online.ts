@@ -118,7 +118,7 @@ export class Room extends DurableObject<Env> {
     server.addEventListener('close', gone);
     server.addEventListener('error', gone);
     const q = url.searchParams;
-    const seated = key ? table.back(id, key) : table.join(id, seatFrom(q.get('h'), q.get('o'), q.get('n')));
+    const seated = key ? table.back(id, key) : table.join(id, seatFrom(q.get('h'), q.get('o'), q.get('n'), q.get('a')));
     if (!seated) this.kick(id, 1000);
     return new Response(null, { status: 101, webSocket: client });
   }

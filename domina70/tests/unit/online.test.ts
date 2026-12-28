@@ -94,6 +94,33 @@ function same(players: Player[]): void {
   for (const m of marks) expect(m).toEqual(marks[0]);
 }
 
+describe('nome entre pessoas', () => {
+  it('chega a todos, igual para todos; o recusado e o repetido são resolvidos na mesa', () => {
+    const net = new Net();
+    const people = (['Bia', 'bia', 'caralho', undefined] as const).map((name, i) => {
+      const id = `p${i}`;
+      const wire = new Fake(net, id, 5);
+      net.wires.set(id, wire);
+      const link = new Link(wire);
+      const p: Player = { link, wire };
+      link.onGo = (go) => {
+        p.go = go;
+        p.s = new OnlineSession(go, link);
+      };
+      net.table.join(id, seatFrom('maga', 0, i, name));
+      return p;
+    });
+    run(net, people, 1, false);
+    const names = people.map((p) => p.s!.names.join());
+    expect(new Set(names).size).toBe(1);
+    const all = people[0].s!.names;
+    expect(all).toContain('Bia');
+    expect(all).toContain('bia2');
+    expect(all).not.toContain('caralho');
+    expect(new Set(all).size).toBe(all.length);
+  });
+});
+
 describe('partida entre pessoas', () => {
   it('duas pessoas, atrasos diferentes e recados perdidos: a mesma partida nos dois aparelhos', () => {
     const net = new Net();

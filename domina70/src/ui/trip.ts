@@ -3,7 +3,7 @@ import type { HeroId } from '../config/heroes';
 import type { SoundId } from '../audio/synth';
 import { t as say } from '../i18n';
 import { INK } from '../render/art/icons';
-import { Props, SCENES, Stage } from '../render/art/trip';
+import { Props, SCENES, Stage, type Scene } from '../render/art/trip';
 import { el } from './hud';
 import './trip.css';
 
@@ -34,6 +34,7 @@ export class Trip {
   /** Quanto o chão sobe com a tela em pé, quando há um aviso embaixo. */
   raise = 0;
   scene = 0;
+  private film: Scene = SCENES[0];
 
   constructor(private readonly play: (id: SoundId, o: { vol?: number; pitch?: number }) => void) {
     this.canvas.setAttribute('aria-hidden', 'true');
@@ -46,9 +47,11 @@ export class Trip {
     return this.props?.weight ?? 0;
   }
 
-  start(scene: number, look: number, hero: HeroId, outfit: number, done: () => void): void {
+  /** `scene`: o número de uma das cenas de entrada, ou uma cena feita na hora. */
+  start(scene: number | Scene, look: number, hero: HeroId, outfit: number, done: () => void): void {
     this.stop();
-    this.scene = scene % SCENES.length;
+    this.scene = typeof scene === 'number' ? scene % SCENES.length : -1;
+    this.film = typeof scene === 'number' ? SCENES[this.scene] : scene;
     this.done = done;
     this.at = 0;
     this.ready = 0;
@@ -84,7 +87,7 @@ export class Trip {
     this.last = now;
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (w && h && this.size !== `${w}x${h}`) this.fit();
-    const scene = SCENES[this.scene];
+    const scene = this.film;
     if (this.ready < scene.cast.length) {
       const until = performance.now() + PREPARE;
       while (this.ready < scene.cast.length && performance.now() < until) this.props!.make(scene.cast[this.ready++]);
@@ -108,7 +111,7 @@ export class Trip {
   /** Pinta um instante da cena. */
   draw(at: number): void {
     const s = this.stage!;
-    const scene = SCENES[this.scene];
+    const scene = this.film;
     scene.draw(s, at);
     const open = Math.min(1, at / CURTAIN, (scene.sec - at) / CURTAIN);
     if (open >= 1) return;
@@ -148,7 +151,7 @@ export class TripScreen {
 
   constructor(play: (id: SoundId, o: { vol?: number; pitch?: number }) => void) {
     this.trip = new Trip(play);
-    this.root.append(this.trip.canvas, el('p', '', say('tripSkip')));
+    this.root.append(this.trip.canvas, el('h1', ''), el('p', '', say('tripSkip')));
     const skip = (e: Event) => {
       if (!this.isOpen) return;
       // O toque que pula não aperta nada do que vem depois.
@@ -167,8 +170,9 @@ export class TripScreen {
     return this.root.classList.contains('on');
   }
   /** `after` é chamado quando a cena acaba ou a pessoa pula. */
-  open(scene: number, look: number, hero: HeroId, outfit: number, after: () => void): void {
+  open(scene: number | Scene, look: number, hero: HeroId, outfit: number, after: () => void, title = ''): void {
     this.after = after;
+    this.root.querySelector('h1')!.textContent = title;
     this.root.querySelector('p')!.textContent = say('tripSkip');
     this.root.classList.add('on');
     this.trip.start(scene, look, hero, outfit, () => this.end());

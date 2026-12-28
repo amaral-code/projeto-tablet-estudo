@@ -36,7 +36,7 @@ export class Socket implements Wire {
 
   constructor(region: RegionId, who: Seat, base = NET_URL) {
     this.root = base.replace(/^http/, 'ws');
-    this.open(`/jogar?r=${region}&v=${__RULES__}&h=${who.hero}&o=${who.outfit}&n=${who.nick}`);
+    this.open(`/jogar?r=${region}&v=${__RULES__}&h=${who.hero}&o=${who.outfit}&n=${who.nick}${who.name ? `&a=${encodeURIComponent(who.name)}` : ''}`);
   }
 
   private open(path: string): void {

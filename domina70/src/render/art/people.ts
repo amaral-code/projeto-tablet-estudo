@@ -1033,13 +1033,17 @@ export function soldier(c: C, look: EmpireLook, elite = false, ouch = false, ste
   drawSymbol(c, look, 0.26, -0.38, 0.27, '#fff');
 }
 
-function helm(c: C, look: EmpireLook, metal: string, elite: boolean, ouch: boolean): void {
+function helm(c: C, look: EmpireLook, metal: string, elite: boolean, ouch: boolean, joy = false): void {
   // Cabeça e capacete
   oval(c, 0, -0.84, 0.29, 0.28, '#D99A66', 0.065);
   if (ouch) {
     squint(c, -0.09, -0.79, 0.075, 1);
     squint(c, 0.16, -0.79, 0.075, -1);
     scream(c, -0.1, -0.665, 0.075, 0.055);
+  } else if (joy) {
+    // Olhos que riem e a boca aberta de quem grita viva.
+    for (const x of [-0.08, 0.17]) strands(c, [[x - 0.065, -0.745, x, -0.84, x + 0.065, -0.745]], INK, 0.042);
+    curve(c, 'M-.06 -.7L.15 -.7C.14 -.6 -.04 -.6 -.06 -.7Z', '#8E2A34', 0.035, 0);
   } else for (const x of [-0.06, 0.16]) {
     oval(c, x, -0.775, 0.05, 0.072, INK, 0);
     oval(c, x, -0.755, 0.034, 0.036, '#7A4A22', 0);
@@ -1052,6 +1056,86 @@ function helm(c: C, look: EmpireLook, metal: string, elite: boolean, ouch: boole
   dots(c, [[-0.22, -0.92, 0.021], [0.0, -0.92, 0.021], [0.22, -0.92, 0.021]], GOLD);
   curve(c, 'M-.06 -1.16C-.1 -1.36 .1 -1.42 .2 -1.36 .16 -1.28 .14 -1.2 .1 -1.14Z', look.light, 0.045);
   strands(c, [[0.02, -1.18, 0.06, -1.27, 0.14, -1.33]], look.dark, 0.022);
+}
+
+/** Soldado em festa, sem escudo: `up` é o quanto os braços já subiram, de 0 (na cintura) a 1 (esticados). Com `spear`, sacode a lança. */
+export function cheerer(c: C, look: EmpireLook, elite: boolean, up: number, spear = false): void {
+  const metal = elite ? '#FFCB45' : STEEL;
+  for (const [x0, x1, toe] of [[-0.2, -0.05, 0], [0.05, 0.2, 0.03]] as const) {
+    poly(c, [[x0, -0.18], [x1, -0.18], [x1 + toe, 0], [x0 - (toe ? 0 : 0.03), 0]], LEATHER, 0.06);
+    line(c, [[x0 + 0.01, -0.005], [x1 + toe - 0.01, -0.005]], '#4A2816', 0.028);
+  }
+  curve(c, 'M-.25 -.62 .25 -.62 .3 -.14 -.3 -.14Z', look.color, 0.065);
+  line(c, [[-0.27, -0.3], [0.28, -0.3]], LEATHER, 0.05);
+  drawSymbol(c, look, 0, -0.45, 0.2, '#fff');
+  if (!spear) helm(c, look, metal, elite, false, true);
+  for (const s of [-1, 1]) {
+    // Os braços sobem por fora do capacete.
+    const hx = s * (0.5 - up * 0.08);
+    const hy = -0.62 - up * 0.62;
+    const hold: Joint = [s * 0.2, -0.56, s * (0.46 - up * 0.02), -0.5 - up * 0.22, hx, hy];
+    if (spear && s < 0) {
+      rod(c, [[hx - 0.05, hy + 0.52], [hx + 0.05, hy - 0.52]], '#C98446', 0.055);
+      c.save();
+      c.translate(hx + 0.41, hy + 0.55);
+      poly(c, [[-0.36, -1.3], [-0.25, -1.05], [-0.36, -0.96], [-0.47, -1.05]], metal, 0.055);
+      poly(c, [[-0.36, -1.24], [-0.36, -1], [-0.43, -1.05]], '#FFFFFF', 0, 0);
+      c.restore();
+    }
+    bend(c, hold, 0, 1, INK, 0.25);
+    oval(c, hx, hy, 0.135, 0.13, INK, 0);
+    bend(c, hold, 0, 0.8, look.color, 0.15, 0, 'round');
+    bend(c, hold, 0.1, 0.75, look.light, 0.035, -0.035, 'round');
+    oval(c, hx, hy, 0.085, 0.08, '#D99A66', 0);
+  }
+  if (spear) helm(c, look, metal, elite, false, true);
+}
+
+/** Taça de ouro com duas alças, a estrela no meio e a fita do império. O apoio é a mão, na haste. */
+export function trophy(c: C, look: EmpireLook): void {
+  for (const s of [-1, 1]) curve(c, `M${s * 0.2} -.62C${s * 0.46} -.68 ${s * 0.46} -.3 ${s * 0.16} -.3`, null, 0.13, 0);
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(s * 0.2, -0.62);
+    c.bezierCurveTo(s * 0.46, -0.68, s * 0.46, -0.3, s * 0.16, -0.3);
+    c.strokeStyle = '#F0A91B';
+    c.lineWidth = 0.055;
+    c.stroke();
+  }
+  rod(c, [[0, -0.2], [0, 0.1]], '#E8A015', 0.1, 0.05);
+  poly(c, [[-0.2, 0.12], [0.2, 0.12], [0.24, 0.24], [-0.24, 0.24]], '#8A4E28', 0.055);
+  curve(c, 'M-.27 -.76L.27 -.76C.28 -.42 .18 -.16 0 -.15 -.18 -.16 -.28 -.42 -.27 -.76Z', GOLD, 0.06, 0.05);
+  curve(c, 'M.08 -.74L.24 -.74C.25 -.44 .16 -.22 .04 -.19 .12 -.34 .12 -.56 .08 -.74Z', '#E8930F', 0, 0);
+  gleam(c, -0.15, -0.55, 0.04, 0.13, 0.12, 0.85);
+  oval(c, 0, -0.76, 0.28, 0.06, '#FFE58A', 0.05);
+  drawSymbol(c, look, 0, -0.45, 0.22, '#fff');
+  curve(c, 'M-.03 .02C-.2 .1 -.22 .3 -.14 .42L-.06 .34 .02 .42C.02 .28 .04 .14 .05 .03Z', look.color, 0.045, 0.02);
+}
+/** O campeão, radiante, com a taça no alto. No ar, as pernas se abrem de alegria. */
+export function champion(c: C, look: EmpireLook, id: HeroId, outfit: number, air: boolean): void {
+  const o = outfitOf(id, outfit);
+  back(c, look, id, outfit, o);
+  if (air) {
+    for (const s of [-1, 1]) {
+      c.save();
+      c.translate(s * 0.12, -0.26);
+      c.rotate(-s * 0.55);
+      poly(c, [[-0.085, -0.04], [0.085, -0.04], [0.095, 0.2], [-0.095, 0.2]], o.second, 0.06);
+      c.translate(0, 0.26);
+      boot(c, -0.12, 0.12, s * 0.04);
+      c.restore();
+    }
+  } else legs(c, o);
+  trunk(c, look, id, outfit, o);
+  shoulders(c, id, outfit, o);
+  head(c, look, id, outfit, o, 'alegre');
+  arm(c, id, o, [-0.27, -0.7, -0.62, -0.66, -0.76, -1.0], false);
+  c.save();
+  c.translate(HIGH[4], HIGH[5]);
+  c.rotate(0.16);
+  trophy(c, look);
+  c.restore();
+  arm(c, id, o, HIGH);
 }
 
 /** Quanto o soldado desce ao se ajoelhar para remar. */

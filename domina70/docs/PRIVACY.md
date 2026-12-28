@@ -32,4 +32,11 @@ O resto desta página vale para a versão web de teste, quando os servidores for
 - **Quem processa:** Cloudflare (servidor), Resend (envio do código; ela costuma manter por um tempo o registro do que enviou, com o endereço: conferir o prazo ao contratar) e Google (só para quem escolhe entrar por ele).
 - **Separação:** a contagem anônima não sabe se a pessoa tem conta, e a conta não guarda a contagem.
 
+## Nome no jogo e partida entre pessoas
+
+- **O nome é escolhido pela pessoa** e fica no aparelho. O jogo sugere um apelido e pede que não se use o nome completo.
+- **Só sai do aparelho na partida entre pessoas:** o servidor repassa para quem está na mesma mesa e não guarda.
+- **Filtro** no aparelho, no servidor e em quem recebe: só letra latina e número, até 12, sem palavrão em português, inglês e espanhol, sem telefone, sem fingir ser da equipe. Nenhum filtro pega tudo.
+- **Antes da loja:** nome escrito por pessoas é conteúdo de usuário nas regras da Google Play e da App Store. Falta um jeito de denunciar e esconder um nome, e a política precisa citar isto.
+
 Para decidir com o advogado: base legal, contato do responsável, idade mínima, ECA Digital e os formulários da Google Play e da App Store.

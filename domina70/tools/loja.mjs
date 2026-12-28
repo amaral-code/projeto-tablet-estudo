@@ -25,7 +25,7 @@ if (!sdk || !existsSync(join(sdk, `platforms/android-${target}`))) stop(`falta o
 
 say('Jogo, na versão da loja');
 // Vazio vale mais que o .env: os formulários e a política dizem que nada sai do aparelho.
-const servers = { VITE_CONTA_URL: '', VITE_COLETOR_URL: '', VITE_GOOGLE_CLIENT_ID: '', VITE_CONTA_PREVIA: '', VITE_PORTA_TESTE: '', VITE_SEM_GUARDA: '' };
+const servers = { VITE_CONTA_URL: '', VITE_COLETOR_URL: '', VITE_GOOGLE_CLIENT_ID: '', VITE_CONTA_PREVIA: '', VITE_PORTA_TESTE: '', VITE_SEM_GUARDA: '', VITE_DONO: '' };
 run('npx', ['vite', 'build', '--logLevel', 'warn'], { ...servers, VITE_LOJA: '1', VITE_LOJA_CONTATO: who.contato ?? '', VITE_LOJA_POLITICA: who.politica ?? '' });
 const code = readdirSync(join(ROOT, 'dist/assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(ROOT, 'dist/assets', f), 'utf8')).join('\n');
 if (/choiceSec\s*=\s*Number/.test(code)) stop('a porta de teste entrou no jogo, e a loja não aceita função escondida.');

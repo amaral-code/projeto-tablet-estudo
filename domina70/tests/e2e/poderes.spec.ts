@@ -152,7 +152,7 @@ test('tocar no mapinha abre o mapa inteiro com a partida parada; voltar fecha', 
 });
 
 test('loja mostra os cinco poderes de cada herói e explica o que foi tocado', async ({ page }) => {
-  await page.locator('.open-shop').dispatchEvent('click');
+  await page.locator('.to-heroes').dispatchEvent('click');
   await expect(page.locator('.kit button')).toHaveCount(5);
   await expect(page.locator('.about .power b')).toHaveText('Lanche');
   await page.locator('.kit button').nth(1).click();

@@ -1,12 +1,14 @@
 import { HERO_IDS, OUTFITS, type HeroId } from '../config/heroes';
 import { NET } from '../config/net';
 import { NICKS } from '../config/nicks';
+import { apart, cleanName } from '../config/names';
 
-/** Quem senta: herói, roupa e o número do apelido na lista. Nada que a pessoa escreva passa por aqui. */
+/** Quem senta: herói, roupa e o nome que escolheu, já conferido. `nick` é o apelido da lista, para quem não tem nome ou teve o dele recusado. */
 export interface Seat {
   hero: HeroId;
   outfit: number;
   nick: number;
+  name?: string;
 }
 /** Direção de -64 a 64, ferramenta, toques (1 poder, 2 arrancada, 4 trocar cartas), poder escolhido e carta escolhida (-1: nenhum). */
 export type Cut = [dx: number, dy: number, tool: number, taps: number, use: number, pick: number];
@@ -53,8 +55,9 @@ const STILL: Cut = [0, 0, 0, 0, -1, -1];
 const LOG_MAX = 60;
 const whole = (v: unknown, from: number, to: number, or: number): number => (Number.isInteger(v) && (v as number) >= from && (v as number) <= to ? (v as number) : or);
 
-export function seatFrom(hero: unknown, outfit: unknown, nick: unknown): Seat {
-  return { hero: HERO_IDS.includes(hero as HeroId) ? (hero as HeroId) : 'novato', outfit: whole(Number(outfit), 0, OUTFITS - 1, 0), nick: whole(Number(nick), 0, NICKS.length - 1, 0) };
+export function seatFrom(hero: unknown, outfit: unknown, nick: unknown, name?: unknown): Seat {
+  const said = cleanName(name);
+  return { ...(said ? { name: said } : {}), hero: HERO_IDS.includes(hero as HeroId) ? (hero as HeroId) : 'novato', outfit: whole(Number(outfit), 0, OUTFITS - 1, 0), nick: whole(Number(nick), 0, NICKS.length - 1, 0) };
 }
 
 /**
@@ -104,7 +107,8 @@ export class Table {
     }
     let { nick } = who;
     while (this.guests.some((g) => g.who.nick === nick)) nick = (nick + 1) % NICKS.length;
-    this.guests.push({ id, seat: 0, who: { ...who, nick }, key: this.secret(), here: true, open: true, last: this.now(), cut: [...STILL], dirty: false, redoAt: -1e9 });
+    const name = who.name && apart(who.name, this.guests.flatMap((g) => g.who.name ?? []));
+    this.guests.push({ id, seat: 0, who: { ...who, nick, ...(name ? { name } : {}) }, key: this.secret(), here: true, open: true, last: this.now(), cut: [...STILL], dirty: false, redoAt: -1e9 });
     this.send(id, { k: 'sit', left: this.left });
     return true;
   }

@@ -132,7 +132,7 @@ export class Nearby implements Wire {
   private up(d: { to: string; id: string; who?: Seat; m?: Up }): void {
     if (d.to !== this.me || !this.table || typeof d.id !== 'string') return;
     if (d.who) {
-      if (this.table.join(d.id, seatFrom(d.who.hero, d.who.outfit, d.who.nick))) this.guests++;
+      if (this.table.join(d.id, seatFrom(d.who.hero, d.who.outfit, d.who.nick, d.who.name))) this.guests++;
     } else this.table.hear(d.id, d.m);
   }
 

@@ -15,5 +15,7 @@ export interface Env {
   FREIO?: string;
   /** Segredos. */
   HASH_KEY?: string;
+  /** E-mails de quem é dono do jogo, separados por vírgula: a conta deles tem tudo liberado. Segredo, para o endereço não aparecer no código. */
+  DONOS?: string;
   MAIL_KEY?: string;
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE, TICK_RATE } from '../../src/config/balance';
 import { BIOMES } from '../../src/config/biomes';
-import { basePads, hitWall, houseOf, raiseHouse, raiseWall, ring } from '../../src/sim/base';
+import { backOpen, basePads, hitWall, houseOf, raiseHouse, raiseWall, ring } from '../../src/sim/base';
+import { ramSpots } from '../../src/sim/works';
 import { SPECIES, SPECIES_IDS } from '../../src/config/species';
 import { HERO_IDS, HEROES, RARITY } from '../../src/config/heroes';
 import { POWER_IDS, powerOf, powersOf, type PowerKind } from '../../src/config/powers';
@@ -290,7 +291,7 @@ describe('herói', () => {
 });
 
 describe('base: casa, muralha e porta', () => {
-  it.each([0, 1, 2])('porta %i: a muralha fecha tudo menos a porta escolhida', (door) => {
+  it.each([0, 1, 2])('porta %i: a muralha fecha tudo menos a porta escolhida e a dos fundos', (door) => {
     const m = newMatch();
     const e = m.empires[0];
     const c = BALANCE.wall;
@@ -302,12 +303,42 @@ describe('base: casa, muralha e porta', () => {
     expect(e.wall).toBe(1);
     expect(e.door).toBe(door);
     const full = ring(c, s.cx, s.cy).length;
-    expect(m.walls.filter((w) => w.empire === 0)).toHaveLength(full - (c.doorHalf * 2 + 1));
+    expect(m.walls.filter((w) => w.empire === 0)).toHaveLength(full - (c.doorHalf * 2 + 1) - (c.backHalf * 2 + 1));
     // Pela porta passa; pelos outros lados não.
     const open = s.cx + c.doors[door];
     expect(m.paths.clear(open + 0.5, s.cy + c.down + 1.5, open + 0.5, s.cy + c.down - 0.5)).toBe(true);
     expect(m.paths.walkable(s.cx - c.side + 0.5, s.y)).toBe(false);
-    expect(m.paths.find(s.x, s.y + 3, s.x, s.cy - c.up - 1.5)!.length).toBeGreaterThan(c.up + c.down);
+    expect(m.paths.walkable(s.cx + c.side + 0.5, s.y)).toBe(false);
+    // Os fundos também: do meio da base para o lado de cima é reto.
+    expect(m.paths.clear(s.cx + 0.5, s.cy - c.up + 1.5, s.cx + 0.5, s.cy - c.up - 0.5)).toBe(true);
+    expect(backOpen(m, 0)).toBe(true);
+    // Inteira, não oferece conserto do vão das portas.
+    e.wall = c.hp.length;
+    expect(basePads(m, 0).some((p) => p.kind === 'wall')).toBe(false);
+  });
+
+  it('as duas portas dão para fora em todos os mapas e em sementes novas', () => {
+    const c = BALANCE.wall;
+    for (let seed = 1; seed <= 24; seed++) {
+      const m = newMatch(1, 6, seed);
+      for (const e of m.empires) {
+        raiseWall(m, e.id, 1, 1);
+        const s = houseOf(m, e.id);
+        for (const y of [s.cy + c.down + 1.5, s.cy - c.up - 0.5]) expect(m.paths.walkable(s.cx + 0.5, y), `semente ${seed}, base ${e.id}`).toBe(true);
+        // Por fora, com o quintal fechado, dá para ir de uma porta à outra: nenhuma das duas é beco sem saída.
+        for (let y = s.cy - c.up; y <= s.cy + c.down; y++) for (let x = s.cx - c.side; x <= s.cx + c.side; x++) m.paths.blocked[y * m.map.w + x] = 1;
+        expect(m.paths.find(s.cx + 0.5, s.cy - c.up - 0.5, s.cx + 0.5, s.cy + c.down + 1.5), `semente ${seed}, volta da base ${e.id}`).not.toBeNull();
+      }
+    }
+  });
+
+  it('muralha guardada de antes da porta dos fundos continua fechada em cima', () => {
+    const m = newMatch();
+    m.cfg = { ...m.cfg, wall: { ...m.cfg.wall, backHalf: -1 } };
+    raiseWall(m, 1, 1, 1);
+    m.cfg = { ...m.cfg, wall: { ...m.cfg.wall, backHalf: BALANCE.wall.backHalf } };
+    expect(backOpen(m, 1)).toBe(false);
+    expect(ramSpots(m, 1)).toHaveLength(3);
   });
 
   it('a muralha segura o herói e cede depois de apanhar', () => {
@@ -623,7 +654,7 @@ describe('poder do herói', () => {
 
 describe('repetição exata', () => {
   function play(seed: number, ticks: number) {
-    const m = newMatch(seed);
+    const m = newMatch(1, 6, seed);
     const bots = botsFor(m, seed);
     for (let i = 0; i < ticks && !m.over; i++) step(m, bots.map((b) => b.command(m)));
     return fingerprint(m);

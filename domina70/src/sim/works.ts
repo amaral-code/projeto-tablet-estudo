@@ -1,3 +1,4 @@
+import { backOpen } from './base';
 import { wreckPower } from './mods';
 import type { Empire, Good, Match, Site, Unit } from './types';
 import { heroOf, ticks } from './units';
@@ -45,7 +46,7 @@ export function roadTarget(m: Match, site: Site): Site | null {
   return best;
 }
 
-/** Os três pontos de fora da muralha onde cabe um aríete: em cima e dos lados. A porta fica embaixo. */
+/** Os pontos de fora da muralha onde cabe um aríete: dos lados, e em cima quando ali não há porta. */
 export function ramSpots(m: Match, foe: number): { x: number; y: number; dx: number; dy: number }[] {
   const e = m.empires[foe];
   if (!e.alive || e.wall === 0) return [];
@@ -53,11 +54,12 @@ export function ramSpots(m: Match, foe: number): { x: number; y: number; dx: num
   const c = m.cfg.wall;
   const g = m.cfg.works.ram.gap;
   const mid = (c.down - c.up) / 2;
-  return [
+  const spots = [
     { x: s.x - c.side - g, y: s.y + mid, dx: 1, dy: 0 },
     { x: s.x + c.side + g, y: s.y + mid, dx: -1, dy: 0 },
     { x: s.x, y: s.y - c.up - g, dx: 0, dy: 1 },
   ];
+  return backOpen(m, foe) ? spots.slice(0, 2) : spots;
 }
 
 /** Obras que este império pode fazer agora a até `r` células de um ponto. */

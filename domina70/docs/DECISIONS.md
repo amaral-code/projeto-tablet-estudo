@@ -11,6 +11,13 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Segunda porta na muralha (28/12/2026, versão 0.16.0)
+
+- **Toda muralha tem duas portas:** a da frente, embaixo, no lado que a pessoa escolhe, e a dos fundos, no meio do lado de cima. Não custa nada a mais e vale para todos, também no online. Dá para sair e fugir pelos dois lados, e o inimigo também pode entrar pelos dois.
+- **A guarda deixa os dois vãos livres**, e o aríete passa a ter dois lugares, dos lados.
+- **Partida guardada de antes** continua com a muralha fechada em cima.
+- **Medido** em 48 partidas com e sem a porta dos fundos, mesmas sementes: primeira casa cai em 6:19 e 6:09, duração 12:03 e 11:54, casas tomadas por partida 5 e 5, quedas de cada herói por minuto 0,29 e 0,27. A base não ficou mais fácil de invadir.
+
 ## Cenas ao entrar na partida (28/12/2026, versão 0.16.0)
 
 Pedido da pessoa dona do jogo: uma animação ao tocar em jogar, com o personagem dela.

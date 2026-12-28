@@ -133,7 +133,7 @@ export const pt = {
 
   hintAxe: 'Pegue o machado para cortar',
   hintCoin: 'Junte moedas para a muralha',
-  hintDoor: 'Escolha o lado da porta',
+  hintDoor: 'Escolha o lado da porta da frente',
   hintHouse: 'Suba sua casa de nível',
   needAxeWood: 'Troque para o machado para cortar a árvore',
   needAxeStone: 'Troque para o machado para quebrar a pedra',

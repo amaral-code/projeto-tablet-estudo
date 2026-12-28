@@ -3,7 +3,7 @@ import { recountPosts } from './territory';
 import { NEUTRAL, type Empire, type Good, type Match, type Site, type Unit, type Wall } from './types';
 
 /**
- * A base: casa com níveis, muralha em volta e uma porta sempre aberta no lado de baixo.
+ * A base: casa com níveis, muralha em volta e duas portas sempre abertas, uma embaixo e outra em cima.
  * Tudo em células relativas à casa. As medidas moram em `BALANCE.wall`.
  */
 export interface BasePad {
@@ -20,6 +20,13 @@ export interface BasePad {
 
 export function houseOf(m: Match, empire: number): Site {
   return m.sites[m.empires[empire].throneSite];
+}
+
+/** O vão de cima desta muralha está aberto? Partida guardada de antes da segunda porta tem parede ali. */
+export function backOpen(m: Match, empire: number): boolean {
+  const c = m.cfg.wall;
+  const s = houseOf(m, empire);
+  return c.backHalf >= 0 && m.empires[empire].wall > 0 && m.wallAt[(s.cy - c.up) * m.map.w + s.cx] < 0;
 }
 
 /** Células do contorno da muralha, em volta de (cx, cy). */
@@ -80,8 +87,8 @@ function missing(m: Match, empire: number): number {
   const c = m.cfg.wall;
   let have = 0;
   for (const w of m.walls) if (w.empire === empire) have++;
-  // Volta inteira, menos o vão da porta e o que ainda está de pé.
-  return (c.side * 2 + 1) * 2 + (c.up + c.down - 1) * 2 - (c.doorHalf * 2 + 1) - have;
+  // Volta inteira, menos os vãos das portas e o que ainda está de pé.
+  return (c.side * 2 + 1) * 2 + (c.up + c.down - 1) * 2 - (c.doorHalf * 2 + 1) - (c.backHalf * 2 + 1) - have;
 }
 
 /**
@@ -121,7 +128,7 @@ export function raiseWall(m: Match, empire: number, level: number, door: number)
   e.door = door;
   const max = c.hp[level - 1];
   for (const p of ring(c, s.cx, s.cy)) {
-    const open = p.y === s.cy + c.down && Math.abs(p.x - s.cx - c.doors[door]) <= c.doorHalf;
+    const open = (p.y === s.cy + c.down && Math.abs(p.x - s.cx - c.doors[door]) <= c.doorHalf) || (p.y === s.cy - c.up && Math.abs(p.x - s.cx) <= c.backHalf);
     if (open) continue;
     const cell = p.y * m.map.w + p.x;
     const old = m.wallAt[cell];

@@ -9,7 +9,7 @@ import { GIANT, isBoss, type BossId, type SpeciesId } from '../config/species';
 import { ITEMS, RARES } from '../config/items';
 import { weaponIdOf } from '../config/weapons';
 import type { Session } from '../game/session';
-import { basePads, inYard, leftOf, payable } from '../sim/base';
+import { backOpen, basePads, inYard, leftOf, payable } from '../sim/base';
 import { bossUnit } from '../sim/boss';
 import { asleep, bedOf } from '../sim/bed';
 import { shopPads, type ShopPad } from '../sim/merchant';
@@ -1573,7 +1573,7 @@ export class Stage extends Phaser.Scene {
     });
   }
 
-  /** Muralhas: uma imagem por pedaço, mais os dois batentes da porta. */
+  /** Muralhas: uma imagem por pedaço, mais os dois batentes de cada porta. */
   private drawWalls(m: Match, dt: number): void {
     for (const w of m.walls) {
       let v = this.walls.get(w.id);
@@ -1615,23 +1615,30 @@ export class Stage extends Phaser.Scene {
     for (const e of m.empires) {
       if (!e.alive || e.wall === 0) continue;
       const s = m.sites[e.throneSite];
-      for (const side of [-1, 1]) {
-        const x = s.x + c.doors[e.door] + side * (c.doorHalf + 0.62);
-        const y = s.y + c.down;
-        this.gates[n] ??= this.pool.take(`gate${e.id}`);
-        this.pool.dress(this.gates[n], `gate${e.id}`);
-        this.gates[n].setVisible(this.onScreen(x, y, 2)).setPosition(x * CELL, y * CELL).setDepth(depthAt(y + 0.34));
-        n++;
-      }
-      this.drawDoor(m, e.id, s.x + c.doors[e.door], s.y + c.down, dt);
+      const ways = [[s.x + c.doors[e.door], s.y + c.down, c.doorHalf]];
+      if (backOpen(m, e.id)) ways.push([s.x, s.y - c.up, c.backHalf]);
+      ways.forEach(([at, y, half], i) => {
+        for (const side of [-1, 1]) {
+          const x = at + side * (half + 0.62);
+          this.gates[n] ??= this.pool.take(`gate${e.id}`);
+          this.pool.dress(this.gates[n], `gate${e.id}`);
+          this.gates[n].setVisible(this.onScreen(x, y, 2)).setPosition(x * CELL, y * CELL).setDepth(depthAt(y + 0.34));
+          n++;
+        }
+        this.drawDoor(m, e.id, e.id * 2 + i, at, y, dt);
+      });
     }
     for (; n < this.gates.length; n++) this.gates[n].setVisible(false);
-    for (const e of m.empires) if ((!e.alive || e.wall === 0) && this.doors[e.id]) for (const l of this.doors[e.id].leaves) l.setVisible(false);
+    // Muralha que caiu leva as duas portas.
+    this.doors.forEach((d, i) => {
+      const e = m.empires[i >> 1];
+      if (!e.alive || e.wall === 0) for (const l of d.leaves) l.setVisible(false);
+    });
   }
 
   /** A porta abre sozinha para o dono e para a tropa. Na regra o vão é livre: rival que chega também a empurra. */
-  private drawDoor(m: Match, empire: number, x: number, y: number, dt: number): void {
-    const d = (this.doors[empire] ??= { leaves: [this.pool.take('leaf1'), this.pool.take('leaf1')], open: 0 });
+  private drawDoor(m: Match, empire: number, id: number, x: number, y: number, dt: number): void {
+    const d = (this.doors[id] ??= { leaves: [this.pool.take('leaf1'), this.pool.take('leaf1')], open: 0 });
     const show = this.onScreen(x, y, 4);
     for (const l of d.leaves) l.setVisible(show);
     if (!show) return;

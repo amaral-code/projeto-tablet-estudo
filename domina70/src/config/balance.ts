@@ -232,8 +232,8 @@ export const BALANCE = {
     burst: 0.12,
   },
   /**
-   * Muralha em volta da casa, em células a partir dela. A porta fica sempre aberta, no lado de baixo:
-   * esquerda, meio ou direita.
+   * Muralha em volta da casa, em células a partir dela. São duas portas, sempre abertas: a da frente fica no lado de baixo,
+   * à esquerda, no meio ou à direita, e a dos fundos no meio do lado de cima. `backHalf` negativo: sem porta dos fundos.
    */
   wall: {
     side: 7,
@@ -241,6 +241,7 @@ export const BALANCE = {
     down: 7,
     doorHalf: 2,
     doors: [-4, 0, 4],
+    backHalf: 2,
     hp: [180, 320, 520],
     /** A primeira muralha é paliçada e custa moeda. Reforçar é com pedra. */
     costCoin: 35,

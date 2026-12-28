@@ -25,7 +25,7 @@ export function onGuard(m: Match, e: Empire): boolean {
 }
 
 const known = new WeakMap<Balance, { x: number; y: number }[][]>();
-/** Posições em volta da casa, da mais importante para a menos: ao lado da porta, no resto da frente, dos lados e atrás. */
+/** Posições em volta da casa, da mais importante para a menos: ao lado da porta da frente, no resto dela, dos lados e atrás. */
 export function guardSpots(cfg: Balance, door: number): readonly { x: number; y: number }[] {
   let all = known.get(cfg);
   if (!all) {
@@ -49,7 +49,7 @@ function layOut(cfg: Balance, door: number): { x: number; y: number }[] {
     const x = -right + (i * right * 2) / n;
     // O vão da porta fica livre.
     if (Math.abs(x - door) > w.doorHalf + 0.7) front.push({ x, y: bottom });
-    if (clear(x, top)) back.push({ x, y: top });
+    if (clear(x, top) && (w.backHalf < 0 || Math.abs(x) > w.backHalf + 0.7)) back.push({ x, y: top });
   }
   front.sort((a, b) => Math.abs(a.x - door) - Math.abs(b.x - door) || a.x - b.x);
   back.sort((a, b) => Math.abs(a.x) - Math.abs(b.x) || a.x - b.x);

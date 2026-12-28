@@ -143,6 +143,11 @@ function scorpion(c: C, look: EmpireLook | null): void {
     }
     dots(c, [[-0.46, -0.44, 0.022], [-0.44, -0.33, 0.018], [-0.23, -0.4, 0.022], [-0.2, -0.29, 0.018], [0.02, -0.4, 0.022], [0.0, -0.29, 0.018], [0.26, -0.48, 0.022], [0.3, -0.3, 0.018]], tone(shell, -0.34));
   });
+  // Coleira logo atrás da cabeça, na curva das placas: recortada no corpo, com o contorno dele por cima.
+  if (look) {
+    within(c, body, () => collar(c, look, 0.1, -0.8, 0.22, -0.44, 0.1, -0.08));
+    curve(c, body, null, 0.07);
+  }
   // Garras com dentes por dentro
   for (const [dy, near] of [[-0.16, false], [0.02, true]] as const) {
     rod(c, [[0.46, -0.42 + dy], [0.7, -0.6 + dy], [0.84, -0.5 + dy]], dark, 0.09, 0.055);
@@ -158,12 +163,7 @@ function scorpion(c: C, look: EmpireLook | null): void {
   strands(c, [[0.4, -0.36, 0.46, -0.32, 0.52, -0.37]], INK, 0.026);
   eye(c, 0.34, -0.58, 0.055, look);
   eye(c, 0.51, -0.55, 0.047, look);
-  if (look) {
-    poly(c, [[-0.3, -0.76], [-0.08, -0.8], [-0.02, -0.14], [-0.26, -0.13]], look.color, 0.055);
-    line(c, [[-0.24, -0.72], [-0.2, -0.2]], look.light, 0.03);
-    oval(c, -0.17, -0.48, 0.09, 0.09, GOLD, 0.045);
-    gleam(c, -0.2, -0.51, 0.03, 0.022, -0.5, 0.9);
-  }
+  tag(c, look, 0.17, -0.2);
 }
 
 function bear(c: C, look: EmpireLook | null): void {
@@ -242,6 +242,7 @@ function spider(c: C, look: EmpireLook | null): void {
   poly(c, [[-0.52, -0.96], [-0.2, -0.96], [-0.31, -0.76], [-0.18, -0.54], [-0.54, -0.54], [-0.41, -0.76]], spot, 0.05);
   line(c, [[-0.45, -0.91], [-0.32, -0.91]], tone(spot, 0.6), 0.035);
   for (const [x, dx, h] of [[-0.06, -0.62, 0.72], [0.06, -0.2, 0.8], [0.22, 0.3, 0.8], [0.32, 0.62, 0.7]] as const) leg(x, -0.36, dx, h, 0, body, 0.072);
+  collar(c, look, 0.08, -0.82, -0.17, -0.52, 0.1, -0.25);
   oval(c, 0.32, -0.54, 0.34, 0.29, body, 0.07);
   fur(c, 'M0 -.54C0 -.9 .3 -.86 .3 -.7L.24 -.3C.1 -.3 0 -.4 0 -.54Z', body, { gap: 0.15, size: 0.06, edge: 0 });
   // Presas com gota de veneno
@@ -263,11 +264,7 @@ function spider(c: C, look: EmpireLook | null): void {
   }
   if (!look) line(c, [[0.2, -0.735], [0.41, -0.665]], INK, 0.04);
   gleam(c, -0.62, -0.88, 0.11, 0.05, -0.6, 0.5);
-  if (look) {
-    curve(c, 'M-.02 -.86C.1 -.74 .12 -.44 .02 -.26L.14 -.24C.26 -.44 .24 -.76 .12 -.88Z', look.color, 0.05);
-    oval(c, 0.16, -0.27, 0.085, 0.085, GOLD, 0.045);
-    gleam(c, 0.13, -0.3, 0.028, 0.02, -0.5, 0.9);
-  }
+  tag(c, look, 0.13, -0.2);
 }
 
 /** Rei Dragão: o mesmo bicho, maior, de escama escura e coroa. */

@@ -4,7 +4,7 @@ import { beast, flying, GALLOP, runningWolf } from './beasts';
 import { curve, gleam, line, oval, poly, rod, tone, type C, type Pt } from './brush';
 import { INK } from './icons';
 import { bush, deco, rock, stump, tree } from './nature';
-import { bed, BLADES, CRAWL, napper, PULL, rider, rower, ROWS, runner, sleeper, STRIDE, swimmer, victor } from './people';
+import { bed, BLADES, CATCH, CRAWL, napper, PULL, rider, rower, ROWS, runner, sleeper, STRIDE, swimmer, victor } from './people';
 import { flag, foam, house, puff, raft, star, toolSword, tower, zed } from './pieces';
 import { fin, shark } from './shark';
 import { strands } from './textures';
@@ -180,7 +180,8 @@ const strip = (n: number, make: (i: number) => Prop): Prop[] => Array.from({ len
 
 const RUN = strip(STRIDE, (k) => prop(`run${k}`, HERO, (c, p) => runner(c, p.look, p.hero, p.outfit, k)));
 const WIN = prop('win', HERO, (c, p) => victor(c, p.look, p.hero, p.outfit));
-const SWIM = strip(CRAWL, (k) => prop(`swim${k}`, [-1.05, -2.1, 1.35, 0.9], (c, p) => swimmer(c, p.look, p.hero, p.outfit, k)));
+const SWIM = strip(CRAWL, (k) => prop(`swim${k}`, [-1.5, -1.9, 1.45, 0.8], (c, p) => swimmer(c, p.look, p.hero, p.outfit, k)));
+const DIVER = prop('dive', [-1.5, -1.9, 1.45, 0.8], (c, p) => swimmer(c, p.look, p.hero, p.outfit, 'dive'));
 const RIDE = { hold: 0, sword: 1, up: 2 } as const;
 const RIDER = (['hold', 'sword', 'up'] as const).map((how) => prop(`ride-${how}`, [-1.55, -2.5, 1.35, 0.72], (c, p) => rider(c, p.look, p.hero, p.outfit, how)));
 const WINGS = [1.12, 0.62, 0.05, -0.45, -0.6, -0.2, 0.36, 0.86];
@@ -189,6 +190,7 @@ const DRAGON_SITS = prop('drag', [-1.35, -1.75, 1.2, 0.14], (c, p) => beast(c, '
 const WOLF = strip(GALLOP, (k) => prop(`wolf${k}`, [-1.15, -1.6, 1.2, 0.16], (c, p) => runningWolf(c, p.look, k), 1.25));
 const WOLF_STANDS = prop('wolf', [-1.15, -1.6, 1.2, 0.14], (c, p) => beast(c, 'lobo', p.look), 1.25);
 const ROW = strip(ROWS, (k) => prop(`row${k}`, [-1.35, -2.6, 1.35, 1.0], (c, p) => rower(c, p.look, p.hero, p.outfit, k)));
+const FRIGHT = strip(ROWS, (k) => prop(`medo${k}`, [-1.35, -2.6, 1.35, 1.0], (c, p) => rower(c, p.look, p.hero, p.outfit, k, true)));
 const RAFT = prop('raft', [-1.1, -0.45, 1.1, 0.55], raft);
 const FIN = strip(2, (k) => prop(`fin${k}`, [-1.42, -1.08, 1, 0.42], (c) => fin(c, k)));
 const SHARK = strip(2, (k) => prop(`shark${k}`, [-1.8, -1.2, 1.65, 0.92], (c) => shark(c, k === 1), 1.3));
@@ -208,7 +210,16 @@ const STAR = prop('star', [-0.6, -0.6, 0.6, 0.6], star);
 const ZED = prop('zed', [-0.32, -0.32, 0.32, 0.32], zed);
 const FOAM = prop('foam', [-0.5, -0.3, 0.5, 0.3], foam);
 const SHADE = prop('shade', [-0.6, -0.2, 0.6, 0.2], (c) => oval(c, 0, 0, 0.56, 0.15, 'rgba(42,22,54,.28)', 0));
-const DROP = prop('drop', [-0.14, -0.14, 0.14, 0.14], (c) => oval(c, 0, 0, 0.1, 0.1, '#FFFFFF', 0.035));
+/** Gota comprida, clara e sem contorno preto: muitas juntas não viram um cacho. A ponta vai para trás. */
+const DROP = prop('drop', [-0.12, -0.24, 0.12, 0.14], (c) => {
+  curve(c, 'M0 -.22C.03 -.1 .1 -.05 .1 .03 .1 .15 -.1 .15 -.1 .03 -.1 -.05 -.03 -.1 0 -.22Z', '#4FB4D8', 0, 0);
+  curve(c, 'M0 -.15C.02 -.07 .07 -.04 .07 .03 .07 .11 -.07 .11 -.07 .03 -.07 -.04 -.02 -.07 0 -.15Z', '#F4FDFF', 0, 0);
+});
+/** Lâmina de água que sobe no tombo, uma para cada lado. */
+const SHEET = prop('sheet', [-0.2, -1.05, 0.75, 0.12], (c) => {
+  curve(c, 'M-.14 .06C-.1 -.45 .1 -.9 .44 -.98 .66 -1 .7 -.76 .54 -.72 .44 -.7 .46 -.36 .4 .06Z', '#8FDCEC', 0, 0);
+  curve(c, 'M-.04 .06C0 -.34 .14 -.7 .4 -.82 .54 -.86 .56 -.72 .45 -.68 .34 -.64 .3 -.3 .24 .06Z', '#F4FDFF', 0, 0);
+});
 const OAK = strip(2, (v) => prop(`oak${v}`, [-1.0, -2.0, 1.0, 0.16], (c) => tree(c, 0, v), 1.4));
 const PINE = strip(2, (v) => prop(`pine${v}`, [-0.95, -2.1, 0.95, 0.16], (c) => tree(c, 2, v), 1.3));
 const PALM = strip(2, (v) => prop(`palm${v}`, [-1.3, -2.1, 1.3, 0.16], (c) => tree(c, 1, v), 1.5));
@@ -413,12 +424,17 @@ function seaFront(s: Stage, y: number, from: number, to: number, t: number, colo
 }
 /** Água que pula: gotas em leque e a espuma que abre. `size` cresce com o tombo. */
 function splash(s: Stage, x: number, y: number, t: number, at: number, size = 1): void {
-  const k = (t - at) / 0.75;
+  const k = (t - at) / 0.8;
   if (k <= 0 || k >= 1) return;
-  for (let i = 0; i < 11; i++) {
-    const side = (i / 10) * 2 - 1;
-    const up = (1.5 + chance(i) * 1.2) * size;
-    s.put(DROP, x + side * k * 1.15 * size, y - (up * k - 2.6 * size * k * k), { s: (0.7 + chance(i + 9) * 0.9) * size * (1 - k * 0.5), a: 1 - k * k });
+  const rise = Math.sin(Math.min(1, k * 1.5) * Math.PI);
+  if (rise > 0.02) for (const side of [-1, 1]) s.put(SHEET, x + side * (0.12 + k * 0.5) * size, y + 0.03, { sx: side * size * (0.7 + k * 0.5), sy: size * rise, a: 0.95 - k * 0.5 });
+  for (let i = 0; i < 12; i++) {
+    const side = (i / 11) * 2 - 1;
+    const up = (1.5 + chance(i) * 1.3) * size;
+    const vx = side * 1.35 * size;
+    const vy = up - 5.2 * size * k;
+    // A gota aponta para onde vai.
+    s.put(DROP, x + side * 0.4 * size + vx * k, y - (up * k - 2.6 * size * k * k), { s: (0.55 + chance(i + 9) * 0.75) * size * (1 - k * 0.4), a: 1 - k * k, r: Math.atan2(vx, vy) });
   }
   s.put(FOAM, x, y, { s: size * (0.8 + k * 1.5), a: 1 - k });
 }
@@ -441,18 +457,22 @@ function clouds(s: Stage, x: number, y: number, t: number, top: number): void {
 
 const SHORE = 11.2;
 const WATER = 0.42;
-const DIVE = { from: 3.52, to: 4.3 };
-const LIFT = 5.75;
-const LAND = 8.5;
+/** A cena abre com ele já correndo: este tanto do caminho ficou para trás. */
+const HEAD = 0.95;
+const DIVE = { from: 2.57, to: 3.35 };
+const LIFT = 5.7;
+const LAND = 8.3;
 const PACE = 3;
+/** Braçadas por segundo. */
+const STROKES = 1.15;
 /** Onde o dragão pega o herói. */
-const MEETS = SHORE + 3.9;
+const MEETS = SHORE + 5.3;
 
 const flyAt = (t: number): number => ease(t, LIFT + 0.35, LAND);
 function dragonHeroX(t: number): number {
-  if (t < DIVE.to) return PACE * t;
-  const wet = PACE * DIVE.to;
-  if (t < LIFT) return mix(wet, MEETS, ((t - DIVE.to) / (LIFT - DIVE.to)) ** 0.85);
+  const wet = PACE * (DIVE.to + HEAD);
+  if (t < DIVE.to) return PACE * (t + HEAD);
+  if (t < LIFT) return mix(wet, MEETS, ((t - DIVE.to) / (LIFT - DIVE.to)) ** 0.9);
   return mix(MEETS, LEDGE.x - 0.1, flyAt(t));
 }
 /** Altura do assento do dragão. */
@@ -466,16 +486,18 @@ const DRAGON_SIZE = 1.5;
 /** A câmera acompanha o herói e, no voo, sobe com ele. */
 function dragonCam(t: number): readonly [number, number, number, number] {
   const up = ease(t, LIFT, LIFT + 1.1);
-  const near = ease(t, 7, LAND);
+  const near = ease(t, 6.9, LAND);
   return [dragonHeroX(t) + near * 0.75, mix(0, dragonY(t) + 0.55, up) - near * 1.3, 1, 1 - near * 0.24];
 }
 
+const strokeAt = (t: number): number => beat(t - DIVE.to, CRAWL * STROKES, CRAWL);
+
 const sceneDragon: Scene = {
-  sec: 9.9,
-  cast: [...RUN, ...SWIM, ...DRAGON, RIDER[0], RIDER[2], DRAGON_SITS, MOUNT, FAR_RANGE, LOW_BLOCK, HIGH_BLOCK, CLOUD, OAK[0], BUSH[0], BUSH[1], TUFT[0], TUFT[1], FLAG, PINE[0], PUFF, DROP, FOAM, SHADE, STAR, SUN],
+  sec: 9.8,
+  cast: [...RUN, ...SWIM, DIVER, SHEET, ...DRAGON, RIDER[0], RIDER[2], DRAGON_SITS, MOUNT, FAR_RANGE, LOW_BLOCK, HIGH_BLOCK, CLOUD, OAK[0], BUSH[0], BUSH[1], TUFT[0], TUFT[1], FLAG, PINE[0], PUFF, DROP, FOAM, SHADE, STAR, SUN],
   sounds: inOrder([
-    [0.95, 'dash', { vol: 0.6 }], [1.72, 'step0', { vol: 1.4 }], [2.12, 'dash', { vol: 0.6 }], [3.0, 'step0', { vol: 1.4 }], [3.52, 'dash', { vol: 0.7 }], [4.28, 'wave', { vol: 0.5, pitch: 1.5 }],
-    [4.8, 'stepRaft'], [5.2, 'stepRaft'], [5.72, 'wave', { vol: 0.6, pitch: 1.2 }], [5.8, 'mount'], [6.6, 'swing', { vol: 0.5, pitch: 0.6 }], [7.2, 'swing', { vol: 0.5, pitch: 0.6 }], [7.8, 'swing', { vol: 0.5, pitch: 0.6 }], [8.75, 'claim'],
+    [1.15, 'dash', { vol: 0.6 }], [2.05, 'step0', { vol: 1.4 }], [DIVE.from, 'dash', { vol: 0.7 }], [DIVE.to - 0.02, 'wave', { vol: 0.5, pitch: 1.5 }],
+    [4.0, 'stepRaft'], [4.44, 'stepRaft'], [4.87, 'stepRaft'], [5.31, 'stepRaft'], [LIFT, 'wave', { vol: 0.6, pitch: 1.2 }], [LIFT + 0.05, 'mount'], [6.5, 'swing', { vol: 0.5, pitch: 0.6 }], [7.1, 'swing', { vol: 0.5, pitch: 0.6 }], [7.7, 'swing', { vol: 0.5, pitch: 0.6 }], [LAND + 0.25, 'claim'],
   ]),
   eye(s, t) {
     s.look(...dragonCam(t));
@@ -504,27 +526,31 @@ const sceneDragon: Scene = {
       s.put(BUSH[i & 1], i * 1.6 + 0.9, 0.05, { s: 0.8 });
     }
     ground(s, -9, SHORE);
-    s.put(LOW_BLOCK, 4.0, 0);
+    s.put(LOW_BLOCK, 2.1, 0);
     s.put(HIGH_BLOCK, 7.75, 0);
     for (let i = -3; i < 10; i++) s.put(TUFT[i & 1], i * 1.07 + 0.3, 0.02);
 
     if (t < DIVE.to) {
-      const a = hop(t, 0.95, 1.72, 1.45);
-      const b = hop(t, 2.1, 3.0, 1.85);
+      const high = hop(t, 1.15, 2.05, 1.85);
       const off = t > DIVE.from;
       const k = clamp((t - DIVE.from) / (DIVE.to - DIVE.from));
-      const y = off ? -(4 * 0.95 * k * (1 - k)) + k * (WATER + 0.5) : -a - b;
-      const air = off || a + b > 0;
-      if (!off) s.put(SHADE, x, 0.02, { s: 1 - Math.min(0.5, (a + b) * 0.25), a: 1 - (a + b) * 0.3 });
-      for (const at of [0.95, 1.72, 2.1, 3.0, DIVE.from]) dust(s, PACE * at - 0.1, 0, t, at);
-      // Amassa um pouco ao cair, estica ao subir.
-      const land = Math.max(...[1.72, 3.0].map((q) => (t > q ? 1 - clamp((t - q) / 0.16) : 0)));
-      s.put(RUN[air ? 1 : beat(t, 16, STRIDE)], x, y, { r: off ? mix(-0.1, 1.15, k) : air ? 0.05 : 0.09, sx: 1 + land * 0.09, sy: 1 - land * 0.1 });
+      if (!off) s.put(SHADE, x, 0.02, { s: 1 - Math.min(0.5, high * 0.25), a: 1 - high * 0.3 });
+      for (const at of [1.15, 2.05, DIVE.from]) dust(s, PACE * (at + HEAD) - 0.1, 0, t, at);
+      if (k > 0.2) {
+        // Mergulho: estica o corpo e aponta as mãos para a água.
+        s.put(DIVER, x, -0.55 - 4 * 0.75 * k * (1 - k) + k * (WATER + 0.75), { r: mix(-0.55, 0.85, clamp((k - 0.2) / 0.8)) });
+      } else {
+        // Amassa um pouco ao cair, estica ao subir.
+        const land = t > 2.05 ? 1 - clamp((t - 2.05) / 0.16) : 0;
+        s.put(RUN[off || high > 0 ? 1 : beat(t, 16, STRIDE)], x, -high - k * 1.6, { r: off ? -0.2 * k * 5 : high > 0 ? 0.05 : 0.09, sx: 1 + land * 0.09, sy: 1 - land * 0.1 });
+      }
     } else if (t < LIFT + 0.1) {
       // O vulto do dragão cresce embaixo da água.
-      const near = ease(t, 4.9, LIFT);
+      const near = ease(t, 4.7, LIFT);
       if (near > 0) s.put(DRAGON[beat(t, 10, 8)], x, WATER + 3.3 - near * 1.3, { s: DRAGON_SIZE * (0.7 + near * 0.3), a: near });
-      s.put(SWIM[beat(t, 10, CRAWL)], x, WATER + 0.06 + Math.sin(t * 5) * 0.03, { a: 1 });
+      // Desliza embaixo da água e sobe para nadar.
+      const under = 1 - ease(t, DIVE.to, DIVE.to + 0.5);
+      s.put(under > 0.45 ? DIVER : SWIM[strokeAt(t)], x, WATER + under * 0.95 + Math.sin(t * 5) * 0.025, { r: under * 0.45 - (1 - under) * 0.02 });
     }
     if (t >= LIFT + 0.1) {
       const y = dragonY(t);
@@ -539,8 +565,31 @@ const sceneDragon: Scene = {
       dust(s, x, LEDGE.y, t, LAND, 1.4);
     }
     seaFront(s, WATER, SHORE, Infinity, t);
-    if (t > DIVE.to && t < LIFT) s.put(FOAM, x + 0.05, WATER + 0.13, { s: 0.95 + Math.sin(t * 9) * 0.06, a: 0.8 });
-    splash(s, PACE * DIVE.to, WATER, t, DIVE.to - 0.02, 1.15);
+    if (t > DIVE.to + 0.35 && t < LIFT) {
+      // Rastro que se abre atrás, espuma dos pés e um respingo a cada mão que entra.
+      const { c } = s;
+      const on = clamp((t - DIVE.to - 0.35) / 0.3);
+      for (let i = 0; i < 4; i++) {
+        const w = (t * 0.9 + i / 4) % 1;
+        c.fillStyle = `rgba(255,255,255,${0.6 * (1 - w) * on})`;
+        c.beginPath();
+        c.ellipse(x - 0.95 - w * 1.6, WATER + 0.05, 0.16 + w * 0.32, 0.035 + w * 0.02, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+      const kick = Math.abs(Math.sin((strokeAt(t) / CRAWL) * Math.PI * 6));
+      s.put(FOAM, x - 1.0, WATER + 0.02, { s: 0.7 + kick * 0.35, a: 0.9 * on });
+      for (let i = 0; i < 3; i++) {
+        const w = (t * 3.4 + i / 3) % 1;
+        s.put(DROP, x - 1.0 - w * 0.4 - i * 0.06, WATER - 4 * (0.28 + i * 0.09) * w * (1 - w), { s: 0.55, a: on * (1 - w), r: -0.9 - w });
+      }
+      s.put(FOAM, x + 0.3, WATER + 0.08, { s: 0.75, a: 0.55 * on });
+      const hit = ((t - DIVE.to) * STROKES * 2) % 1;
+      if (hit < 0.45) {
+        s.put(FOAM, x + CATCH - hit * 0.5, WATER + 0.02, { s: 0.45 + hit * 0.8, a: on * (1 - hit * 2.2) });
+        for (const side of [-1, 0.3, 1]) s.put(DROP, x + CATCH + side * hit * 0.55, WATER - 0.9 * hit * (1 - hit * 1.8), { s: 0.55, a: on * (1 - hit * 2), r: side * 0.8 });
+      }
+    }
+    splash(s, PACE * (DIVE.to + HEAD) + 0.45, WATER, t, DIVE.to - 0.12, 1.15);
     splash(s, MEETS, WATER, t, LIFT, 1.9);
     // Nuvens que passam na frente durante o voo
     s.look(cx, cy, 1.35);
@@ -741,11 +790,12 @@ const sceneBed: Scene = {
     oval(c, wx + 0.55, wy + 1.0, 0.8, 0.42, '#4FA866', 0);
     c.restore();
     for (const [x0, y0, x1, y1] of [[-0.72, -0.85, 0.72, -0.85], [-0.72, 0.85, 0.72, 0.85], [-0.72, -0.85, -0.72, 0.85], [0.72, -0.85, 0.72, 0.85], [0, -0.85, 0, 0.85], [-0.72, 0, 0.72, 0]] as const) rod(c, [[wx + x0, wy + y0], [wx + x1, wy + y1]], '#B8713C', x0 === x1 && x0 === 0 ? 0.07 : 0.13, 0.05);
-    // Espada pendurada: some da parede quando ele a pega.
-    if (t < DRESS.out - 0.35) {
+    // Espada pendurada: ele a puxa para trás do biombo.
+    const taken = ease(t, DRESS.out - 0.6, DRESS.out - 0.3);
+    if (t < DRESS.out - 0.3) {
       line(c, [[SCREEN_X - 0.35, -2.95], [SCREEN_X + 0.35, -2.95]], INK, 0.16);
       line(c, [[SCREEN_X - 0.35, -2.95], [SCREEN_X + 0.35, -2.95]], '#8A5230', 0.08);
-      s.put(SWORD, SCREEN_X - 0.4, -3.0, { r: Math.PI / 2 });
+      s.put(SWORD, SCREEN_X - 0.4 + taken * 0.3, -3.0 + taken * 1.7, { r: Math.PI / 2 - taken * 1.2 });
     }
     // Chão e tapete
     c.fillStyle = '#A9683A';
@@ -840,6 +890,8 @@ const beachX = (t: number): number => {
 };
 const ARRIVE = OFF + JUMP + (HOME - 1.5 - BEACH - 0.9) / PACE;
 const BITE = { from: 3.35, to: 4.35 };
+/** Quadro da remada em que o susto o pega. */
+const FROZEN = 7;
 const DUSK: readonly [string, string] = ['#FFB98A', '#2E8FBE'];
 
 /** Quando a barbatana aparece, a câmera abre espaço atrás da jangada. */
@@ -847,7 +899,7 @@ const raftCam = (t: number): number => beachX(t) + 0.3 - (ease(t, 0.8, 1.7) - ea
 
 const sceneRaft: Scene = {
   sec: 8.6,
-  cast: [...ROW, RAFT, ...FIN, ...SHARK, ...RUN, WIN, HOUSE, TOWER, PALM[0], PALM[1], FAR_RANGE, CLOUD, SUN, FOAM, DROP, PUFF, SHADE, STAR],
+  cast: [...ROW, FRIGHT[FROZEN], SHEET, RAFT, ...FIN, ...SHARK, ...RUN, WIN, HOUSE, TOWER, PALM[0], PALM[1], FAR_RANGE, CLOUD, SUN, FOAM, DROP, PUFF, SHADE, STAR],
   sounds: inOrder([
     [0.4, 'stepRaft'], [1.3, 'stepRaft'], [2.0, 'bossWarn', { vol: 0.45 }], [2.5, 'stepRaft'], [3.0, 'stepRaft'], [BITE.from, 'wave', { vol: 0.5, pitch: 1.5 }], [BITE.to - 0.1, 'wave', { vol: 0.55, pitch: 1.3 }], [3.8, 'swing', { vol: 0.7, pitch: 0.7 }],
     [4.7, 'stepRaft'], [OFF, 'dash', { vol: 0.7 }], [OFF + JUMP, 'step1', { vol: 1.6 }], [6.4, 'step1'], [6.7, 'step1'], [ARRIVE + 0.15, 'claim'],
@@ -881,8 +933,10 @@ const sceneRaft: Scene = {
         const speed = t < 2.1 ? 1.05 : 2;
         const turn = (t < 2.1 ? t * speed : 2.1 * 1.05 + (t - 2.1) * speed) % 1;
         const k = Math.floor(turn * ROWS);
-        s.put(ROW[k], rx, 0.02 + bob);
-        if (turn < PULL) s.put(FOAM, rx + BLADES[k][0], BLADES[k][1] + bob + 0.02, { s: 0.85 });
+        // O susto: para de remar, dá um pulinho e volta a remar mais depressa.
+        const shock = t > BITE.from + 0.12 && t < BITE.to - 0.05;
+        s.put(shock ? FRIGHT[FROZEN] : ROW[k], rx, 0.02 + bob - hop(t, BITE.from + 0.12, BITE.from + 0.5, 0.22), { r: shock ? 0.06 : 0 });
+        if (turn < PULL && !shock) s.put(FOAM, rx + BLADES[k][0], BLADES[k][1] + bob + 0.02, { s: 0.85 });
       }
     }
     // A barbatana chega por trás, o tubarão pula, erra e cai na água.

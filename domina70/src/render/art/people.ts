@@ -389,33 +389,65 @@ export function rider(c: C, look: EmpireLook, id: HeroId, outfit: number, how: R
   c.restore();
 }
 
-/** Quadros de uma braçada. */
-export const CRAWL = 8;
-/** Nadando para a direita: a linha da água é o zero, e o que fica embaixo dela a cena cobre. */
-export function swimmer(c: C, look: EmpireLook, id: HeroId, outfit: number, k: number): void {
-  const o = outfitOf(id, outfit);
-  const at = (k / CRAWL) * Math.PI * 2;
+/** Quadros de uma braçada inteira. */
+export const CRAWL = 12;
+/** Onde a mão de cá bate na água, no quadro em que ela entra. */
+export const CATCH = 1.0;
+/** Uma perna deitada na água: bate para cima e para baixo a partir do quadril, com o pé esticado. */
+function flutter(c: C, cloth: string, up: number, far: boolean): void {
+  const color = far ? tone(cloth, -0.22) : cloth;
+  const foot: [number, number] = [-0.98, 0.16 - up * 0.17];
+  rod(c, [[-0.42, 0.13], [-0.7, 0.17 - up * 0.02], foot], color, 0.165, 0.055);
   c.save();
-  c.translate(-0.06, 0.6 + Math.sin(at * 2) * 0.02);
-  c.rotate(0.2);
+  c.translate(foot[0], foot[1]);
+  c.rotate(1.75 + up * 0.3);
+  c.translate(0, 0.02);
+  boot(c, -0.12, 0.1, 0.05);
+  c.restore();
+}
+/**
+ * Nado de frente para a direita: corpo deitado na linha da água (o zero), um braço volta por cima enquanto o outro puxa por baixo,
+ * e as pernas batem. `dive`: esticado no ar, com as duas mãos na frente.
+ */
+export function swimmer(c: C, look: EmpireLook, id: HeroId, outfit: number, k: number | 'dive'): void {
+  const o = outfitOf(id, outfit);
+  const dive = k === 'dive';
+  const at = dive ? 0 : -(k / CRAWL) * Math.PI * 2;
+  const roll = dive ? 0 : Math.sin(at) * 0.05;
+  const cloth = id === 'maga' ? o.cloth : o.second;
+  // Mão no ângulo `a`: zero lá na frente. O ângulo diminui: ela entra na frente, puxa por baixo e volta por cima.
+  const reach = (a: number, sx: number, sy: number): Joint => {
+    const up = Math.sin(a);
+    const hx = 0.26 + Math.cos(a) * 0.76;
+    const hy = 0.08 - (up > 0 ? up * 0.8 : up * 0.42);
+    return [sx, sy, (sx + hx) / 2 - 0.1 * Math.max(0, up), (sy + hy) / 2 - (up > 0 ? 0.14 * up : 0.08 * up), hx, hy];
+  };
+  const ahead = (dy: number): Joint => [0.16, dy, 0.62, dy - 0.04, 1.12, dy];
+  c.save();
+  c.translate(0, dive ? 0 : -0.13 + Math.sin(at * 2) * 0.018);
+  c.rotate(dive ? 0 : 0.03);
+  arm(c, id, o, dive ? ahead(0.08) : reach(at + Math.PI, 0.16, -0.06));
+  flutter(c, cloth, dive ? 0.2 : Math.sin(at * 3 + Math.PI), true);
+  flutter(c, cloth, dive ? -0.1 : Math.sin(at * 3), false);
+  // O tronco de pé, deitado com o pescoço na frente.
+  c.save();
+  c.translate(0.2, 0.02);
+  c.rotate(1.42 + roll);
+  c.translate(0, 0.76);
   sheathed(c);
   back(c, look, id, outfit, { ...o, cape: false });
   trunk(c, look, id, outfit, o);
-  // Uma mão puxa a água enquanto a outra volta por cima.
-  const reach = (side: 1 | -1, a: number): Joint => {
-    const hx = side * 0.5 + 0.16 + Math.cos(a) * 0.26;
-    const hy = -0.62 - Math.sin(a) * 0.3;
-    return [side * 0.28, -0.7, side * 0.42 + 0.06, -0.56 - Math.max(0, Math.sin(a)) * 0.2, hx, hy];
-  };
-  arm(c, id, o, reach(-1, at + Math.PI));
   shoulders(c, id, outfit, o);
-  c.save();
-  c.translate(0, -0.7);
-  c.rotate(-0.16);
-  c.translate(0, 0.7);
-  head(c, look, id, outfit, o);
   c.restore();
-  arm(c, id, o, reach(1, at));
+  // A cabeça fica de pé, com o queixo na água.
+  c.save();
+  c.translate(0.36, dive ? 0.1 : 0.08);
+  c.rotate((dive ? 0.32 : 0.1) + roll);
+  c.scale(0.94, 0.94);
+  c.translate(0, 0.72);
+  head(c, look, id, outfit, o, 'alegre');
+  c.restore();
+  arm(c, id, o, dive ? ahead(0.2) : reach(at, -0.02, 0.06));
   c.restore();
 }
 
@@ -567,7 +599,7 @@ function held(c: C, k: number, size = OAR_SIZE): void {
 }
 
 /** Sentado na jangada, remando com as duas mãos: o tronco vai para a frente quando a pá entra e volta puxando. */
-export function rower(c: C, look: EmpireLook, id: HeroId, outfit: number, k = ROWS): void {
+export function rower(c: C, look: EmpireLook, id: HeroId, outfit: number, k = ROWS, scared = false): void {
   const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
   const { lean } = paddle(k);
   c.save();
@@ -592,7 +624,7 @@ export function rower(c: C, look: EmpireLook, id: HeroId, outfit: number, k = RO
   held(c, k);
   for (const joint of grips(k)) arm(c, id, o, joint);
   shoulders(c, id, outfit, o);
-  head(c, look, id, outfit, o);
+  head(c, look, id, outfit, o, scared ? 'dor' : undefined);
   c.restore();
 }
 

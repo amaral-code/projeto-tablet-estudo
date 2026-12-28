@@ -148,3 +148,7 @@ Mesmo modo de medir, uma partida: abre em 2,7 s, começa a jogar em 2,3 s; no mi
 Mesmo modo de medir, uma partida de cada, contra a 0.17.0 na mesma máquina. Qualidade alta, minuto 4: 10,8 ms por quadro (antes 11,7; o pior de cada 20, 18,6 contra 18,8). Imagens iguais, 20,8 MB. Abre em 2,7 s (antes 2,5). Baixa 0,47 MB (antes 0,45).
 
 A pintura na placa simulada subiu de 135 para 170 ms na alta: é a beirada das manchas do chão, que lê mais duas vezes a textura de sorteio. Na média e na baixa o chão é o de antes. Em aparelho que não dá conta, o ajuste automático desce para a média sozinho. Falta medir num celular de verdade.
+
+## Versão 0.19.0
+
+Contra a 0.18.0 na mesma máquina e na mesma hora, qualidade alta. Minuto 4: 12,3 a 14,6 ms por quadro em três medidas (a anterior, 11,3 e 12,1). Minuto 8: 9,5 a 13,5 ms (a anterior, 9,9 nas duas). As medidas altas foram com a máquina ainda ocupada; na comparação seguida, 12,5 contra 11,7 no minuto 4 e 9,9 contra 9,9 no minuto 8. Imagens iguais, 20,8 MB: as poses novas só entram na memória quando o chefe aparece. Baixa 0,48 MB (antes 0,47). Falta medir num celular de verdade, com o chefe na tela.

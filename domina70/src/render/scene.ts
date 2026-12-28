@@ -1,3 +1,4 @@
+import { allied } from '../sim/team';
 import Phaser from 'phaser';
 import { ANCIENT, FIELD, LAVA, SNOW } from '../config/biomes';
 import type { EmpireLook } from '../config/empires';
@@ -751,7 +752,7 @@ export class Stage extends Phaser.Scene {
     list.forEach((f, i) => {
       const left = (f.until - m.tick) / ticks(RELICS.rastro.sec);
       const k = Math.min(1, left * 5) * Math.min(1, (1 - left) * 12 + 0.3);
-      const foe = f.empire !== this.human;
+      const foe = !allied(m, f.empire, this.human);
       const x = f.x * CELL;
       const y = f.y * CELL;
       g.fillStyle(0x2a1636, 0.3 * k).fillCircle(x, y, r);
@@ -1189,7 +1190,7 @@ export class Stage extends Phaser.Scene {
         v.hold = null;
         this.holds.delete(u.id);
       }
-      if (u.kind === 'hero') this.heroSigns(u, body, x, y, seat, rows ? (moving ? HALO_ROW[this.pullAt(m, u)] : 'haloRow') : rise ? HALO_WALK[stepOf(v.stride)] : 'halo', nap, u === me);
+      if (u.kind === 'hero') this.heroSigns(m, u, body, x, y, seat, rows ? (moving ? HALO_ROW[this.pullAt(m, u)] : 'haloRow') : rise ? HALO_WALK[stepOf(v.stride)] : 'halo', nap, u === me);
       if (u.evolved > 0 || frozen || weak || u.kind !== 'beast' || u.owner === NEUTRAL || m.tick < u.wardUntil || m.tick < m.empires[u.owner].heartUntil) this.unitSigns(m, u, v, x, y, big, boss, frozen, weak, moving && !afloat);
     }
     if (this.units.size === alive) return;
@@ -1312,7 +1313,7 @@ export class Stage extends Phaser.Scene {
   }
 
   /** Contorno de quem a pessoa controla, e a barra de vida de todo herói. */
-  private heroSigns(u: Unit, body: Phaser.GameObjects.Image, x: number, y: number, seat: number, ring: string, nap: boolean, mine: boolean): void {
+  private heroSigns(m: Match, u: Unit, body: Phaser.GameObjects.Image, x: number, y: number, seat: number, ring: string, nap: boolean, mine: boolean): void {
     if (mine) {
       this.halo = this.halo ? this.pool.dress(this.halo, ring) : this.pool.take(ring);
       const h = this.atlas.need(ring);
@@ -1325,7 +1326,8 @@ export class Stage extends Phaser.Scene {
         .setScale(body.scaleX, body.scaleY)
         .setDepth(body.depth - 0.02);
       this.bar(x, y - (nap ? 1.75 : 2.12) - seat, 1.7, u.hp / u.maxHp, u.hp < u.maxHp * 0.35 ? 0xff5a4e : 0x57e07a, true, 1.5);
-    } else this.bar(x, y - 2 - seat, 1.1, u.hp / u.maxHp, 0xff6a5e, u.hp < u.maxHp);
+    } else if (allied(m, u.owner, this.human)) this.bar(x, y - 2 - seat, 1.3, u.hp / u.maxHp, 0x57e07a, true); // O parceiro: barra verde, sempre à vista.
+    else this.bar(x, y - 2 - seat, 1.1, u.hp / u.maxHp, 0xff6a5e, u.hp < u.maxHp);
   }
 
   /** O que pendura no corpo: estrela, bolha, brasa, flocos e barras. À parte, para o laço das unidades ficar curto e rápido. */
@@ -1709,7 +1711,7 @@ export class Stage extends Phaser.Scene {
           if (worn === 3 && this.effectsOn && this.frameNo % 40 === 0) this.fx.burst('puff', s.x + (Math.random() - 0.5), s.y - 0.9, 1, { speed: 0.3, up: 0.9, life: 0.9, from: 0.8, to: 0.1 });
         } else v.crack?.setVisible(false);
         if (s.hp < s.maxHp - 0.5) {
-          this.bar(s.x, s.y + 0.98, s.throne ? 2.2 : 1.4, s.hp / s.maxHp, s.owner === this.human ? 0x57e07a : 0xff6a5e, true);
+          this.bar(s.x, s.y + 0.98, s.throne ? 2.2 : 1.4, s.hp / s.maxHp, allied(m, s.owner, this.human) ? 0x57e07a : 0xff6a5e, true);
         }
       }
     }
@@ -1790,7 +1792,7 @@ export class Stage extends Phaser.Scene {
         .setPosition((w.x + this.jolt(v.shake)) * CELL, w.y * CELL)
         .setScale(SCALE * 0.985, SCALE * pop)
         .setDepth(depthAt(w.y + 0.3));
-      if (w.hp < w.maxHp && m.tick - w.lastHit < 90) this.bar(w.x, w.y - 1.1, 0.8, w.hp / w.maxHp, w.empire === this.human ? 0x57e07a : 0xff6a5e, true);
+      if (w.hp < w.maxHp && m.tick - w.lastHit < 90) this.bar(w.x, w.y - 1.1, 0.8, w.hp / w.maxHp, allied(m, w.empire, this.human) ? 0x57e07a : 0xff6a5e, true);
     }
     if (this.walls.size > m.walls.length) {
       this.walls.forEach((v, id) => {

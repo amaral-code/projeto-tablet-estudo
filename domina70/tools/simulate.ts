@@ -27,6 +27,7 @@ import { HERO_IDS } from '../src/config/heroes';
 import { powersOf } from '../src/config/powers';
 import { COMBOS, COMBO_IDS, RELIC_IDS, RELICS, type RelicId } from '../src/config/relics';
 import { createMatch, step } from '../src/sim/match';
+import { DUOS } from '../src/sim/team';
 import { rivalsOf, stylesOf } from './rivals';
 import { FOLLIES, FOLLY_NAMES, Watch, type Folly } from './watch';
 
@@ -164,7 +165,7 @@ function play(seed: number, job: Job): Result {
     mapSeed: job.official ? maps[seed % maps.length] : (job.mapSeed ?? seed),
     seed,
     // Troca de herói a cada volta completa pelos mapas, para mapa e herói não andarem juntos.
-    empires: Array.from({ length: job.empires }, (_, i) => ({ civ: 'egito' as const, bot: !(job.player && i === 0), hero: HERO_IDS[(seed + Math.floor(seed / 8) + i) % HERO_IDS.length], gift: gift[i] })),
+    empires: Array.from({ length: job.empires }, (_, i) => ({ civ: 'egito' as const, bot: !(job.player && i === 0), hero: HERO_IDS[(seed + Math.floor(seed / 8) + i) % HERO_IDS.length], gift: gift[i], ...(MODES[job.mode].duos ? { team: DUOS[i] } : {}) })),
   }, cfg);
   const { bots } = rivalsOf(seed, job.empires, job.bots, job.style);
   if (job.player) bots[0] = rivalsOf(seed, 1, job.player, stylesOf(seed, job.empires, job.style)[0]).bots[0];

@@ -1,3 +1,4 @@
+import { allied } from './team';
 import { isBoss } from '../config/species';
 import { attackable } from './combat';
 import { NEUTRAL, type Match, type Tool, type Unit } from './types';
@@ -18,7 +19,7 @@ export function autoTool(m: Match, hero: Unit): Tool {
   let near = Infinity;
   let calm = Infinity;
   for (const u of m.units) {
-    if (!u.alive || u.owner === hero.owner || u.rider >= 0) continue;
+    if (!u.alive || allied(m, u.owner, hero.owner) || u.rider >= 0) continue;
     if (u.owner === NEUTRAL && u.mood === 'weak') continue;
     let d = (u.x - hero.x) * (u.x - hero.x) + (u.y - hero.y) * (u.y - hero.y);
     if (isBoss(u)) {
@@ -31,7 +32,7 @@ export function autoTool(m: Match, hero: Unit): Tool {
   const hold = hero.tool === 'sword' ? HOLD : 0;
   if (near < (TOUCH + hold) * (TOUCH + hold)) return 'sword';
   for (const s of m.sites) {
-    if (attackable(s, hero.owner) && (s.x - hero.x) * (s.x - hero.x) + (s.y - hero.y) * (s.y - hero.y) < 7) return 'axe';
+    if (attackable(m, s, hero.owner) && (s.x - hero.x) * (s.x - hero.x) + (s.y - hero.y) * (s.y - hero.y) < 7) return 'axe';
   }
   if (hero.mount < 0 && nodeInReach(m, hero, m.cfg.hero.reach + 0.4) >= 0) return 'axe';
   if (near < (CLOSE + hold) * (CLOSE + hold)) return 'sword';

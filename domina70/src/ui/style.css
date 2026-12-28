@@ -550,12 +550,12 @@ svg, .ico { display: block; }
 .mode.quick { background: #8fe0ff; }
 .mode.fresh { background: var(--paper); }
 .mode.go-on { font-size: 30px; }
-/* Só a completa e a rápida (sem online): uma linha basta. */
-.modes:has(> :nth-child(2):last-child) .mode:first-child { flex: 1.6 1 0; }
-.modes:has(> :nth-child(2):last-child) .mode:first-child .ico { width: 42px; height: 42px; }
-/* Continuar em cima e três embaixo: sem ícone, para o nome caber inteiro. */
-.modes:has(> :nth-child(4)) .mode:not(:first-child) { font-size: 21px; text-align: center; padding-inline: 4px; }
-.modes:has(> :nth-child(4)) .mode:not(:first-child) .ico { display: none; }
+/* Os tamanhos de partida numa linha só, sem ícone: o tempo é o nome. */
+.mode.mini { flex: 1 1 20%; font-size: 20px; text-align: center; padding-inline: 3px; white-space: nowrap; }
+.mode.mini .medal { display: none; }
+.modes.both .mode.net { flex-basis: 100%; }
+.mode.flash { background: linear-gradient(#ffd0e4, #ff9cc4); }
+.mode.duos { background: linear-gradient(#e2ccff, #bf97ff); }
 .langs .lang { width: 100%; min-height: 54px; font-size: 19px; }
 .langs .lang[aria-pressed='true'] { background: #cdeed9; }
 /* O que entra de novo, na apresentação e no resultado das primeiras partidas. */

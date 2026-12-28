@@ -1,3 +1,4 @@
+import { allied } from './team';
 import { TICK_RATE } from '../config/balance';
 import { COMBO_IDS, COMBOS, RELIC_IDS, RELIC_RULES, RELICS, type ComboId, type RelicId } from '../config/relics';
 import { attackUnit } from './combat';
@@ -107,7 +108,7 @@ export function heroStruck(m: Match, u: Unit, x: number, y: number, struck: Unit
 function foesNear(m: Match, empire: number, x: number, y: number, r: number): Unit[] {
   const out: { o: Unit; d: number }[] = [];
   for (const o of m.units) {
-    if (!o.alive || o.owner === empire || o.rider >= 0 || (o.owner === NEUTRAL && o.mood !== 'angry')) continue;
+    if (!o.alive || allied(m, o.owner, empire) || o.rider >= 0 || (o.owner === NEUTRAL && o.mood !== 'angry')) continue;
     const d = (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y);
     if (d <= r * r) out.push({ o, d });
   }
@@ -201,7 +202,7 @@ export function stepFires(m: Match, grid: SpatialGrid): void {
     for (const f of m.fires) {
       if (f.empire !== e.id) continue;
       grid.forNear(f.x, f.y, c.radius, (o) => {
-        if (o.owner !== e.id && (o.owner !== NEUTRAL || o.mood === 'angry')) burnt.add(o);
+        if (!allied(m, o.owner, e.id) && (o.owner !== NEUTRAL || o.mood === 'angry')) burnt.add(o);
       });
     }
     if (burnt.size === 0) continue;

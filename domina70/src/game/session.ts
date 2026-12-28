@@ -8,6 +8,7 @@ import { apart, cleanName } from '../config/names';
 import type { Seat } from '../net/table';
 import { Rng } from '../sim/rng';
 import { createMatch, step } from '../sim/match';
+import { DUOS } from '../sim/team';
 import type { Command, EmpireSetup, Match, SimEvent } from '../sim/types';
 import { History } from './history';
 
@@ -70,7 +71,7 @@ export class Session {
       {
         mapSeed: plan.mapSeed,
         seed: plan.seed,
-        empires: plan.seats ? table(plan.castSeed, plan.seats) : cast(plan.castSeed, plan.me, plan.empires, plan.castLevel ?? plan.difficulty),
+        empires: (plan.seats ? table(plan.castSeed, plan.seats) : cast(plan.castSeed, plan.me, plan.empires, plan.castLevel ?? plan.difficulty)).map((e, i) => (MODES[plan.mode ?? 'normal'].duos ? { ...e, team: DUOS[i] } : e)),
         choiceSec: plan.choiceSec,
         weapons: plan.me !== null && on('weapons'),
         wheel: plan.me !== null && on('wheel'),

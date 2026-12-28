@@ -34,9 +34,9 @@ export class Socket implements Wire {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly root: string;
 
-  constructor(region: RegionId, who: Seat, base = NET_URL) {
+  constructor(region: RegionId, who: Seat, tag: string, base = NET_URL) {
     this.root = base.replace(/^http/, 'ws');
-    this.open(`/jogar?r=${region}&v=${__RULES__}&h=${who.hero}&o=${who.outfit}&n=${who.nick}${who.name ? `&a=${encodeURIComponent(who.name)}` : ''}`);
+    this.open(`/jogar?r=${region}&v=${tag}&h=${who.hero}&o=${who.outfit}&n=${who.nick}${who.name ? `&a=${encodeURIComponent(who.name)}` : ''}`);
   }
 
   private open(path: string): void {

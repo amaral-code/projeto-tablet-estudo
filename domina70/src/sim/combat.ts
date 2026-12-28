@@ -1,3 +1,4 @@
+import { allied } from './team';
 import { CIVS } from '../config/civs';
 import { INCOME, TICK_RATE } from '../config/balance';
 import { isBoss } from '../config/species';
@@ -100,7 +101,7 @@ export function sweepHit(m: Match, grid: SpatialGrid, u: Unit, foe: Unit, damage
   const near: { o: Unit; d: number }[] = [];
   const peace = truce(m, u.x, u.y);
   grid.forNear(foe.x, foe.y, SWEEP.radius, (o, d) => {
-    if (o !== foe && o.owner !== u.owner && (o.owner !== NEUTRAL ? !peace : o.mood === 'angry')) near.push({ o, d });
+    if (o !== foe && !allied(m, o.owner, u.owner) && (o.owner !== NEUTRAL ? !peace : o.mood === 'angry')) near.push({ o, d });
   });
   if (near.length === 0) return;
   near.sort((a, b) => a.d - b.d || a.o.id - b.o.id);
@@ -266,8 +267,8 @@ function placeChoice(m: Match, wolf: Unit, by: Unit): void {
 }
 
 /** Toda construção alheia pode cair: posto, torre e casa. */
-export function attackable(s: Site, by: number): boolean {
-  return s.owner !== NEUTRAL && s.owner !== by && s.level > 0;
+export function attackable(m: Match, s: Site, by: number): boolean {
+  return s.owner !== NEUTRAL && s.level > 0 && !allied(m, s.owner, by);
 }
 
 export function attackSite(m: Match, by: Unit, site: Site, damage: number, near = true): void {
@@ -307,7 +308,7 @@ function endure(m: Match, site: Site, damage: number): number {
 }
 
 export function damageSite(m: Match, site: Site, by: number, damage: number, hero = false): void {
-  if (!attackable(site, by)) return;
+  if (!attackable(m, site, by)) return;
   // A força do cerco vale para casa e torre. Posto é de madeira: apanha igual a partida inteira.
   if (site.level === 2) damage *= siege(m);
   else if (m.tick < site.exposedUntil) damage *= m.cfg.post.exposedFactor;
@@ -381,7 +382,7 @@ export function stepSites(m: Match, grid: SpatialGrid): void {
     if (beast && beast.mood !== 'weak' && (beast.x - s.x) * (beast.x - s.x) + (beast.y - s.y) * (beast.y - s.y) <= c.range * c.range) best = beast;
     else {
       grid.forNear(s.x, s.y, c.range, (u, d2) => {
-        if (u.owner === s.owner || u.owner === NEUTRAL || d2 >= bestD) return;
+        if (u.owner === NEUTRAL || allied(m, u.owner, s.owner) || d2 >= bestD) return;
         best = u;
         bestD = d2;
       });

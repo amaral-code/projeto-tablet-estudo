@@ -21,7 +21,7 @@
 .servers em.poor::before { background: var(--bad); }
 .netbox .cta:disabled { opacity: .45; }
 .netbox .wait { gap: 14px; }
-.netbox .left { grid-row: auto; font: 400 26px/1.1 var(--big); }
+.netbox .left { grid-row: auto; text-align: center; font: 400 26px/1.1 var(--big); }
 .netbox .where { font-size: 16px; font-weight: 700; }
 .radar { position: relative; width: 120px; height: 120px; }
 .radar i { position: absolute; inset: 0; border-radius: 50%; border: 5px solid var(--you); opacity: 0; animation: radar 2.4s linear infinite; }
@@ -31,3 +31,22 @@
 @media (prefers-reduced-motion: reduce) { .radar i { animation: none; opacity: .5; } .radar i:nth-child(2) { transform: scale(.66); } .radar i:nth-child(3) { transform: scale(.33); } }
 @media (orientation: landscape) and (max-height: 520px) { .netbox .card { max-width: 640px; } .servers:not(:has(.mine)) { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 900px) and (min-height: 521px) { .netbox .card { max-width: 560px; } .servers:not(:has(.mine)) { grid-template-columns: 1fr 1fr; } }
+
+/* O tamanho da partida, o código do amigo e a liga. */
+.kinds { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kinds button { display: grid; justify-items: center; gap: 1px; min-height: 84px; padding: 7px 4px 6px; border: 3px solid transparent; border-radius: 14px; background: #f6e8c6; }
+.kinds button[aria-checked='true'] { border-color: var(--ink); background: linear-gradient(#ffe06b, #ffc21a); box-shadow: 0 3px 0 var(--ink); }
+.kinds .ico { width: 34px; height: 34px; }
+.kinds b { font: 400 clamp(15.5px, 4.6vw, 19px)/1.05 var(--big); }
+.kinds small { font: 800 13px/1.1 var(--small); }
+.friend { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 8px 8px 14px; border-radius: 14px; background: #f6e8c6; }
+.friend label { display: grid; gap: 2px; }
+.friend span { font-size: 13px; font-weight: 800; }
+.friend input { width: 100%; min-width: 0; height: 40px; padding: 4px 10px 0; border: 3px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: 400 24px/1 var(--big); letter-spacing: .22em; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
+.friend .make { align-self: end; }
+.friend small { grid-column: 1 / -1; font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.league { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 8px 12px; border: 3px solid var(--ink); border-radius: 14px; background: var(--c); text-align: left; }
+.league .ico { width: 34px; height: 34px; }
+.league b { font: 400 25px/1 var(--big); padding-top: 4px; }
+.league span { font: 800 16px/1 var(--small); }
+.league small { grid-column: 1 / -1; font-size: 12.5px; font-weight: 700; line-height: 1.25; }

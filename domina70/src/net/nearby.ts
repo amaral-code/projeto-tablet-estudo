@@ -45,7 +45,7 @@ export class Nearby implements Wire {
   private table: Table | null = null;
   /** Mesa em que estou, minha ou de outro. */
   private host = '';
-  /** Só senta junto quem tem as mesmas regras e escolheu a mesma região. */
+  /** Só senta junto quem tem as mesmas regras e escolheu a mesma região, o mesmo tamanho e o mesmo código. */
   private readonly kind: string;
   private seated = false;
   private heardAt = 0;
@@ -55,8 +55,9 @@ export class Nearby implements Wire {
     private readonly room: Hall,
     region: RegionId,
     private readonly who: Seat,
+    tag: string,
   ) {
-    this.kind = `${__RULES__}-${region}`;
+    this.kind = `${tag}-${region}`;
     const own = <T>(fn: (d: T) => void) => (m: Msg) => {
       if (!m.sameTab && m.data && typeof m.data === 'object' && !this.closed) fn(m.data as T);
     };

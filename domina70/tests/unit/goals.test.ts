@@ -51,13 +51,13 @@ describe('o que está mais perto de ganhar', () => {
     expect(say({ gold: 5 })).toBeNull();
   });
   it('"falta 1 partida" só quando qualquer partida terminada já paga', () => {
-    const sure = Math.floor(SHOP.goldBase * MODES.rapida.cfg.match.pay);
+    const sure = Math.floor(SHOP.goldBase * Math.min(...Object.values(MODES).map((k) => k.cfg.match.pay)));
     const owned = ['novato-0', 'padeiro-0'];
     const price = HEROES.pescadora.price;
     expect(say({ owned, gold: price - sure })).toBe('Falta 1 partida para a Pescadora');
     expect(say({ owned, gold: price - sure - 1 })).toBe(`Faltam ${sure + 1} de ouro para a Pescadora`);
     // A missão de terminar partidas, a uma de fechar, entra na conta.
-    expect(say({ owned, gold: 34, missions: { next: 3, open: [{ id: 'joga', n: 0 }, ...FAR_ROWS.open.slice(0, 2)] } })).toBe('Falta 1 partida para a Pescadora');
+    expect(say({ owned, gold: price - sure - 30, missions: { next: 3, open: [{ id: 'joga', n: 0 }, ...FAR_ROWS.open.slice(0, 2)] } })).toBe('Falta 1 partida para a Pescadora');
     expect(say({ owned, gold: price })).toBe('Já dá para levar a Pescadora!');
   });
   it('fica com o que estiver mais adiantado: missão, ouro ou o secreto das vitórias', () => {

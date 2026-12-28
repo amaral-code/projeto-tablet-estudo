@@ -154,6 +154,7 @@ function reach(k: Isle, x: number, y: number): number {
 function plan(main: GameMap['main'], w: number, h: number, cfg: Balance, rng: Rng): Isle[] {
   const c = cfg.isles;
   const out: Isle[] = [];
+  if (!c.on) return out;
   const north = rng.chance(0.5);
   // Gelo e deserto vêm primeiro na fila, e todos aparecem antes de algum repetir.
   const kinds: number[] = [];

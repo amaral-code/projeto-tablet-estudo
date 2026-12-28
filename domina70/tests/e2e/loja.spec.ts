@@ -150,7 +150,13 @@ test('pacote cobra só pelos heróis que faltam, e o passe põe um desastre na m
   expect(d.y).toBeCloseTo(0.6, 1);
   expect(d).toMatchObject({ by: 0, left: 0 });
   await expect(page.locator('.to-bag')).toBeHidden();
-  // A placa diz onde vai ser sem abrir o mapa.
+  // A placa diz onde vai ser sem abrir o mapa. Dentro do desastre ela some: o herói fica ao lado dele, onde quer que a casa tenha caído.
+  await page.evaluate(() => {
+    const m = (window as any).domina.app.current.match;
+    const h = m.units.find((u: any) => u.kind === 'hero' && u.owner === 0);
+    h.x = h.px = m.disaster.x - 14;
+    h.y = h.py = m.disaster.y;
+  });
   await expect(page.locator('.sign.storm.on b')).toBeVisible();
 });
 

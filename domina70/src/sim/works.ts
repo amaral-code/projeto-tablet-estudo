@@ -1,3 +1,4 @@
+import { allied } from './team';
 import { backOpen } from './base';
 import { wreckPower } from './mods';
 import type { Empire, Good, Match, Site, Unit } from './types';
@@ -97,7 +98,7 @@ export function worksNear(m: Match, empire: number, x: number, y: number, r: num
     });
   });
   for (const o of m.empires) {
-    if (o.id === empire || !o.alive || o.wall === 0) continue;
+    if (allied(m, o.id, empire) || !o.alive || o.wall === 0) continue;
     const t = m.sites[o.throneSite];
     if (Math.abs(t.x - x) > r + 10 || Math.abs(t.y - y) > r + 11) continue;
     ramSpots(m, o.id).forEach((p, k) => {

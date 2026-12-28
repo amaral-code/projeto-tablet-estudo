@@ -224,6 +224,8 @@ export interface Unit {
 
 export interface Empire {
   id: number;
+  /** Quem tem o mesmo número joga junto. */
+  team: number;
   civ: CivId;
   bot: boolean;
   alive: boolean;
@@ -611,6 +613,8 @@ export interface EmpireSetup {
   gift?: RelicId[];
   /** Desastres guardados desde o começo: é o que o Passe da Tempestade dá. */
   storms?: number;
+  /** Time, nas duplas. Sem isto, cada um por si. */
+  team?: number;
 }
 
 export interface MatchSetup {

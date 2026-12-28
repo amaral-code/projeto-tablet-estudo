@@ -1,3 +1,4 @@
+import { allied } from '../sim/team';
 import { EMPIRE_LOOKS } from '../config/empires';
 import { DISASTER_IDS, type DisasterId } from '../config/disasters';
 import type { StormCall } from '../config/items';
@@ -84,7 +85,7 @@ export class MapScreen {
         const v = Math.round(g.change * 10) / 10;
         const say = new Intl.NumberFormat(document.documentElement.lang || 'pt', { maximumFractionDigits: 1 }).format(Math.abs(v));
         const move = !g.alive ? `<em>${t('mapFell')}</em>` : v === 0 ? '<em>=</em>' : `<em class="${v > 0 ? 'up' : 'down'}">${v > 0 ? '▲' : '▼'} ${say}%</em>`;
-        return `<li class="${g.id === me ? 'me' : ''}${g.alive ? '' : ' out'}"><i style="--c:${l.color};--d:${l.dark}">${symbolSvg(l.symbol)}</i><span>${names[g.id]}</span><b>${Math.floor(g.pct)}%</b>${move}</li>`;
+        return `<li class="${allied(m, g.id, me) ? 'me' : ''}${g.alive ? '' : ' out'}"><i style="--c:${l.color};--d:${l.dark}">${symbolSvg(l.symbol)}</i><span>${names[g.id]}</span><b>${Math.floor(g.pct)}%</b>${move}</li>`;
       })
       .join('');
     const key: [string, string][] = [[`<i class="fresh"></i>`, t('mapFresh')]];

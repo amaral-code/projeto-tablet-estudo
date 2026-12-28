@@ -1,3 +1,4 @@
+import { allied, teamCells, teamShare } from '../sim/team';
 import { EMPIRE_LOOKS, type EmpireLook } from '../config/empires';
 import { t } from '../i18n';
 import { powerOf, type PowerId } from '../config/powers';
@@ -257,7 +258,7 @@ export class Hud {
       if (e.coin > 0) this.res.coin.hidden = false;
       if (e.posts > 1 || e.soldiers > 0) this.res.soldier.hidden = false;
     }
-    const pct = String(Math.floor(share(m, me) * 100));
+    const pct = String(Math.floor(teamShare(m, me) * 100));
     // Com o ganho ainda no ar, o placar espera ele chegar.
     if (!this.gain.flying && this.last.pct !== pct) {
       const up = Number(pct) > Number(this.last.pct ?? 0);
@@ -265,7 +266,7 @@ export class Hud {
       this.pct.firstElementChild!.textContent = pct;
       if (up) bump(this.pct);
     }
-    if (!this.gain.flying) this.rise.update(share(m, me), e.bestShare, m.cfg.match.winShare);
+    if (!this.gain.flying) this.rise.update(teamShare(m, me), e.bestShare, m.cfg.match.winShare);
     const s = Math.ceil(secondsLeft(m));
     const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     if (this.last.clock !== clock) {
@@ -276,12 +277,15 @@ export class Hud {
 
     // A meta no começo, quando todos estão iguais. Depois o lugar na disputa: ele muda muito mais que a porcentagem, e é o que
     // conta se a pessoa está subindo. A meta continua na coroa da barra.
-    const place = m.empires.filter((o) => o.id !== me && o.alive && o.cells > e.cells).length + 1;
+    const land = teamCells(m, me);
+    // Uma dupla conta uma vez só: o primeiro dela responde pelos dois.
+    const over = m.empires.filter((o) => o.alive && !allied(m, o.id, me) && teamCells(m, o.id) > land && !m.empires.some((k) => k.id < o.id && k.alive && k.team === o.team));
+    const place = over.length + 1;
     // Quem está logo à frente é a meta curta: os 80% ficam longe por muito tempo.
     let next = -1;
-    for (const o of m.empires) if (o.id !== me && o.alive && o.cells > e.cells && (next < 0 || o.cells < m.empires[next].cells)) next = o.id;
+    for (const o of over) if (next < 0 || teamCells(m, o.id) < teamCells(m, next)) next = o.id;
     const early = m.tick < GOAL_SEC * TICK_RATE;
-    const ahead = next < 0 ? 0 : Math.floor((m.empires[next].cells / m.map.conquerable) * 100);
+    const ahead = next < 0 ? 0 : Math.floor(teamShare(m, next) * 100);
     const aim = early ? -2 : place * 10000 + (next + 1) * 1000 + ahead;
     if (this.aim !== aim) {
       this.aim = aim;
@@ -348,7 +352,7 @@ export class Hud {
     if (this.slow > 0) return;
     this.slow = 0.25;
     // A faixa da pessoa começa à esquerda, os outros vêm do maior para o menor.
-    const order = m.empires.filter((o) => o.id !== me).sort((a, b) => b.cells - a.cells);
+    const order = m.empires.filter((o) => o.id !== me).sort((a, b) => Number(b.team === e.team) - Number(a.team === e.team) || b.cells - a.cells);
     this.bars[me].style.order = '0';
     order.forEach((o, i) => (this.bars[o.id].style.order = String(i + 1)));
     for (const o of m.empires) {
@@ -361,7 +365,7 @@ export class Hud {
     // Onde ficam as casas dos outros: é lá que se ganha terra.
     for (const o of m.empires) {
       const s = m.sites[o.throneSite];
-      if (o.alive) this.mini!.mark(o.id, s.x, s.y, o.id === me ? 9 : 7.5);
+      if (o.alive) this.mini!.mark(o.id, s.x, s.y, allied(m, o.id, me) ? 9 : 7.5);
     }
     for (const o of m.orbs) if (o.kind === 'power') this.mini!.gem(o.x, o.y, '#8A5CF0');
     const beast = m.boss && (bossUnit(m) ?? (m.boss.unit < 0 ? m.boss : null));

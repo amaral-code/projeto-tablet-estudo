@@ -1,3 +1,4 @@
+import { allied } from './team';
 import { TICK_RATE } from '../config/balance';
 import { CIVS } from '../config/civs';
 import { growthOf, isBoss, SPECIES, type SpeciesId } from '../config/species';
@@ -170,7 +171,7 @@ function collide(m: Match, u: Unit): void {
   const s = m.sites[near];
   const r = m.cfg.building.solidRadius + u.radius;
   if ((u.x - s.x) * (u.x - s.x) + (u.y - s.y) * (u.y - s.y) >= r * r * WEDGED * WEDGED) return;
-  stepAside(m, u, s.kind === 'corner' ? m.sites[s.base] : null, u.owner === s.owner, { x: s.x, y: s.y, r });
+  stepAside(m, u, s.kind === 'corner' ? m.sites[s.base] : null, allied(m, u.owner, s.owner), { x: s.x, y: s.y, r });
 }
 
 /** Põe `u` para fora de água, muro, casa e recurso. O desenho usa com uma cópia do herói, que não é da partida. */
@@ -333,7 +334,7 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
 /** Estrada acelera só o dono da terra onde ela passa. */
 export function onRoad(m: Match, u: Unit): boolean {
   const cell = Math.floor(u.y) * m.map.w + Math.floor(u.x);
-  return m.road[cell] === 1 && m.owner[cell] === u.owner;
+  return m.road[cell] === 1 && allied(m, m.owner[cell], u.owner);
 }
 
 function face(u: Unit, x: number): void {
@@ -359,7 +360,7 @@ export function nearestFoe(m: Match, grid: SpatialGrid, u: Unit, r: number, anim
     if (d2 <= reach * reach) return boss;
   }
   grid.forNear(u.x, u.y, r, (o, d2) => {
-    if (o.owner === u.owner) return;
+    if (allied(m, o.owner, u.owner)) return;
     if (o.owner === NEUTRAL) {
       if (o.mood === 'weak') return;
       if (!animals && o.id !== prey && !(o.mood === 'angry' && m.byId.get(o.foe)?.owner === u.owner)) return;
@@ -377,7 +378,7 @@ function enemySiteInReach(m: Match, u: Unit, reach: number): Site | null {
   const id = m.siteNear[Math.floor(u.y) * m.map.w + Math.floor(u.x)];
   if (id < 0) return null;
   const s = m.sites[id];
-  if (!attackable(s, u.owner)) return null;
+  if (!attackable(m, s, u.owner)) return null;
   const r = reach + m.cfg.building.solidRadius;
   return (s.x - u.x) * (s.x - u.x) + (s.y - u.y) * (s.y - u.y) <= r * r ? s : null;
 }
@@ -426,14 +427,14 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
   else if ((m.tick + u.id) % 6 === 0) pickTarget(m, grid, u, zone.sight, zone.leash, fromHero2, rally);
 
   const foe = u.target >= 0 ? m.byId.get(u.target) : undefined;
-  if (foe && foe.alive && foe.owner !== u.owner && foe.mood !== 'weak') {
+  if (foe && foe.alive && !allied(m, foe.owner, u.owner) && foe.mood !== 'weak') {
     chase(m, u, foe.x, foe.y, c.reach + foe.radius * 0.5, speed, () => attackUnit(m, u, foe, hitPower(m, u, c.damage), { near: true }), c.attackEverySec);
     return;
   }
   u.target = -1;
   if (u.targetSite >= 0) {
     const s = m.sites[u.targetSite];
-    if (attackable(s, u.owner)) {
+    if (attackable(m, s, u.owner)) {
       const reach = m.cfg.building.solidRadius + c.reach * 0.8;
       chase(m, u, s.x, s.y, reach, speed, () => attackSite(m, u, s, hitPower(m, u, c.damage, true)), c.attackEverySec);
       return;
@@ -583,7 +584,7 @@ function pickTarget(
   let bestD = reach * reach;
   for (const s of m.sites) {
     // Quase todos estão longe: descarta com uma conta só.
-    if (Math.abs(s.x - u.x) >= reach || Math.abs(s.y - u.y) >= reach || !attackable(s, u.owner) || m.paths.landAt(s.x, s.y) !== land) continue;
+    if (Math.abs(s.x - u.x) >= reach || Math.abs(s.y - u.y) >= reach || !attackable(m, s, u.owner) || m.paths.landAt(s.x, s.y) !== land) continue;
     const d2 = (s.x - u.x) * (s.x - u.x) + (s.y - u.y) * (s.y - u.y);
     const h2 = (s.x - rally.x) * (s.x - rally.x) + (s.y - rally.y) * (s.y - rally.y);
     if (d2 < bestD && h2 < 25) {

@@ -34,3 +34,12 @@
 @media (max-height: 520px) {
   .meet .way { margin-top: 1px; font-size: 13px; padding: 1px 7px 0; }
 }
+
+/* Tempo e terreno da partida, e a dupla lado a lado. */
+.meet footer .where { display: block; padding: 0; font: 400 20px/1.15 var(--big); color: var(--gold); }
+.meet .mine.duo { gap: 10px; }
+.meet .mine.duo li { padding: 0 14px 7px; }
+.meet .mine.duo b { font-size: 24px; max-width: 38vw; }
+.meet .mine.duo .portrait { height: min(18vh, 170px); }
+/* Quatro rivais em dupla: dois por linha, cada dupla na sua. */
+@media (orientation: portrait) { .meet .mine.duo ~ .foes { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 250px); } .meet .mine.duo ~ .foes li { grid-column: auto; } }

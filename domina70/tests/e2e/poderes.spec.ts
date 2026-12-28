@@ -65,8 +65,12 @@ test('cristal ensina um poder novo, o botão troca e o poder pequeno sai com um 
   // Alvo de dedo: 44 px ou mais.
   const box = (await page.locator('.spare .tool').boundingBox())!;
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-  // Pronto: o toque já solta. O lanche sempre serve.
-  await page.evaluate(() => ((window as any).domina.app.current.match.empires[0].powerAt = 0));
+  // Pronto: o toque já solta. O lanche serve a quem está machucado.
+  await page.evaluate(() => {
+    const m = (window as any).domina.app.current.match;
+    m.empires[0].powerAt = 0;
+    m.units.find((u: any) => u.kind === 'hero' && u.owner === 0).hp = 50;
+  });
   await page.locator('.spare .tool').dispatchEvent('pointerdown');
   await expect.poll(async () => (await me(page)).used).toBe(before.used + 1);
   expect((await me(page)).power).toBe(before.power);

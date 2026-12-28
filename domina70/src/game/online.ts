@@ -1,10 +1,12 @@
 import { Bot } from '../ai/bot';
 import { TICK_RATE, TOOLS } from '../config/balance';
 import { BOT_PROFILES } from '../config/bots';
+import { MODES } from '../config/modes';
 import { NET } from '../config/net';
 import { Beat } from '../net/beat';
 import type { Go, Link } from '../net/link';
-import type { Cut } from '../net/table';
+import type { Cut, Seat } from '../net/table';
+import type { NetMode } from '../net/tag';
 import { step } from '../sim/match';
 import type { Command, SimEvent } from '../sim/types';
 import { planMatch, Session } from './session';
@@ -16,12 +18,23 @@ const RUN = 45;
 /** Passos por quadro ao correr atrás: quem volta de um minuto fora alcança em um ou dois segundos. */
 const PER_FRAME = 60;
 
+/** Nas duplas as pessoas ocupam estes impérios, na ordem das cadeiras: as duas primeiras jogam juntas, as outras duas também. */
+const DUO_SEATS = [0, 3, 1, 5];
+export function placesOf(seats: readonly (Seat | null)[], duos: boolean): number[] {
+  if (!duos) return seats.map((_, i) => i);
+  const order = [...seats.keys()].sort((a, b) => Number(seats[a] === null) - Number(seats[b] === null) || a - b);
+  return seats.map((_, i) => DUO_SEATS[order.indexOf(i)]);
+}
+
 /**
  * Partida entre pessoas. A regra roda inteira em cada aparelho, com a mesma semente e os mesmos comandos, e por isso dá o
  * mesmo resultado em todos. O comando da pessoa também vai ao servidor e só vale quando volta, na mesma rodada para todos.
  */
 export class OnlineSession extends Session {
+  /** O império da pessoa. */
   readonly seat: number;
+  /** Império de cada cadeira do servidor. Fora das duplas são o mesmo número. */
+  private readonly place: readonly number[];
   /** Uma cabeça pronta para cada lugar: assume quando não há pessoa, ou quando ela cai. */
   private readonly minds: Bot[];
   /** Lugar jogado por uma pessoa agora. */
@@ -39,17 +52,21 @@ export class OnlineSession extends Session {
   constructor(
     readonly go: Go,
     readonly link: Link,
+    readonly mode: NetMode = 'relampago',
   ) {
-    super({ ...planMatch(go.seed, 'dificil', null, undefined, 'rapida'), choiceSec: NET.choiceSec, seats: go.seats });
-    this.seat = go.you;
-    this.person = go.seats.map((s) => s !== null);
-    this.held = go.seats.map(() => ({ dx: 0, dy: 0 }));
+    const place = placesOf(go.seats, MODES[mode].duos === true);
+    const seats = Array.from({ length: MODES[mode].empires }, (_, i) => go.seats[place.indexOf(i)] ?? null);
+    super({ ...planMatch(go.seed, 'dificil', null, undefined, mode), choiceSec: NET.choiceSec, seats });
+    this.place = place;
+    this.seat = place[go.you];
+    this.person = seats.map((s) => s !== null);
+    this.held = seats.map(() => ({ dx: 0, dy: 0 }));
     this.minds = this.match.empires.map((e) => new Bot(e.id, BOT_PROFILES[this.styles[e.id]], 'dificil', go.seed));
   }
 
   /** Refaz a partida desde o começo, pela mesma lista de rodadas. */
   redo(): OnlineSession {
-    const s = new OnlineSession(this.go, this.link);
+    const s = new OnlineSession(this.go, this.link, this.mode);
     while (!s.match.over && s.room > CUSHION) s.pass(() => {});
     return s;
   }
@@ -128,9 +145,9 @@ export class OnlineSession extends Session {
     if (m.tick % P === 0 && !this.alone) {
       const n = m.tick / P;
       const t = this.link.turns.get(n);
-      for (const s of t?.off ?? []) this.person[s] = false;
-      for (const s of t?.on ?? []) this.person[s] = true;
-      for (const [seat, ...cut] of t?.c ?? []) if (this.held[seat]) this.take(seat, cut);
+      for (const s of t?.off ?? []) this.person[this.place[s]] = false;
+      for (const s of t?.on ?? []) this.person[this.place[s]] = true;
+      for (const [seat, ...cut] of t?.c ?? []) if (this.held[this.place[seat]]) this.take(this.place[seat], cut);
       if (n > 0 && n % NET.checkEvery === 0) this.link.check(n, this.print());
     }
     if (this.alone) for (let i = 0; i < this.person.length; i++) this.person[i] = i === this.seat;

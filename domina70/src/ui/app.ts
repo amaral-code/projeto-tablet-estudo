@@ -1,3 +1,6 @@
+import { enterRanked, settleRanked } from '../game/league';
+import type { NetMode } from '../net/tag';
+import { allied, mateOf, teamCells, teamsAlive, teamShare } from '../sim/team';
 import { TICK_RATE } from '../config/balance';
 import type { Difficulty } from '../config/bots';
 import type { DisasterId } from '../config/disasters';
@@ -27,7 +30,7 @@ import { DemoAds } from './demo-ad';
 import { ShopScreen, type Tab } from './shop';
 import { brandHtml } from '../render/art/brand';
 import { STORE } from '../config/store';
-import { FIRST, NEWS, type ModeId } from '../config/modes';
+import { FIRST, MODES, NEWS, type ModeId } from '../config/modes';
 import { AUDIO } from '../config/audio';
 import { FEEL } from '../config/feel';
 import { DRAWING } from '../config/quality';
@@ -51,7 +54,6 @@ import { AccountScreen } from './account';
 import { autoTool } from '../sim/arsenal';
 import { mountNear } from '../sim/move';
 import { canArm, weaponAt } from '../sim/orbs';
-import { share } from '../sim/territory';
 import { worksNear, type WorkKind } from '../sim/works';
 import { wear } from '../sim/wear';
 import { NEUTRAL, type Match, type SimEvent, type Tool, type Unit } from '../sim/types';
@@ -283,7 +285,7 @@ export class App {
     this.net.film = () => (this.trips && this.save.trip ? this.nextTrip() : null);
     this.net.sound = (id, o) => this.sound.play(id, o);
     this.net.onName = () => this.accounts.open();
-    this.net.onReady = (go, link) => this.behind(() => this.sit(go, link));
+    this.net.onReady = (go, link, mode) => this.behind(() => this.sit(go, link, mode));
     void this.net.look().then(() => this.rewrite());
     account.progress = {
       get: () => progressOf(this.save),
@@ -612,10 +614,14 @@ export class App {
     // O botão largo é o melhor passo de agora: continuar, a primeira partida (que ensina) ou, depois dela, jogar com gente.
     const mode = (css: string, icon: IconId, name: string, info: string, say = '') => `<button class="cta mode ${css}"${say ? ` aria-label="${say}"` : ''}><i class="medal">${iconSvg(icon)}</i><span><b>${name}</b><small>${info}</small></span></button>`;
     const online = this.net.on ? mode('net', 'globe', t('online'), t('onlineInfo'), t('onlineSay')) : '';
-    const quick = mode('quick', 'clock', t('quick'), t('quickInfo'), t('quickSay'));
-    const full = back ? mode('fresh', 'crown', t('newShort'), t('playInfo'), t('newMatch')) : mode('play', 'crown', t('play'), t('playInfo'));
+    const time = (id: ModeId) => t('minutes', { n: MODES[id].cfg.match.durationSec / 60 });
+    const big = back !== null || (online !== '' && this.save.matches > 0);
+    const quick = mode('mini quick', 'clock', time('rapida'), t('sizeMid'), t('quickSay'));
+    const flash = mode('mini flash', 'clock', time('relampago'), t('sizeSmall'), t('flashSay'));
+    const duos = mode('mini duos', 'soldier', t('duos'), time('duplas'), t('duosSay'));
+    const full = back ? mode('mini fresh', 'crown', time('normal'), t('sizeBig'), t('newMatch')) : big ? mode('mini play', 'crown', time('normal'), t('sizeBig'), t('play')) : mode('play', 'crown', t('play'), time('normal'));
     const first = back ? mode('play go-on', 'house', t('goOn'), t('goOnInfo', { time: clock(back.sec), pct: back.pct })) : online && this.save.matches > 0 ? online : full;
-    const cta = `<div class="modes">${first}${[online, full, quick].filter((b) => b && b !== first).join('')}</div>`;
+    const cta = `<div class="modes${back && online ? ' both' : ''}">${first}${[online, full, quick, flash, duos].filter((b) => b && b !== first).join('')}</div>`;
     // Quem é a pessoa, em cima: o retrato, o nome e se já tem conta. Tocar troca o nome ou entra.
     const state = this.wardrobe.free ? t('ownerTag') : this.account.mode === 'off' ? t('nameTitle') : t(this.account.inside ? 'accOk' : 'accOpen');
     const who = `<button class="whoami${this.account.inside ? ' in' : ''}">${portraitTag(me.hero, me.outfit)}<span><b>${this.save.name || t('you')}</b><small>${state}</small></span></button>`;
@@ -630,6 +636,8 @@ export class App {
     const fresh = this.title.querySelector<HTMLButtonElement>('.fresh');
     if (fresh) fresh.onclick = () => this.askSteer(() => this.launch());
     this.title.querySelector<HTMLButtonElement>('.quick')!.onclick = () => this.askSteer(() => this.launch('rapida'));
+    this.title.querySelector<HTMLButtonElement>('.flash')!.onclick = () => this.askSteer(() => this.launch('relampago'));
+    this.title.querySelector<HTMLButtonElement>('.duos')!.onclick = () => this.askSteer(() => this.launch('duplas'));
     const people = this.title.querySelector<HTMLButtonElement>('.net');
     if (people) people.onclick = () => this.askSteer(() => this.meetPeople());
     (this.title.querySelector('.options') as HTMLButtonElement).onclick = () => this.showOptions();
@@ -690,7 +698,7 @@ export class App {
       'div',
       'card leave',
       `<h2>${t('overTitle')}</h2><button class="cta stay">${t('overGo')}</button>
-      <section><p>${t('overInfo', { time: clock(Math.floor(m.tick / TICK_RATE)), pct: Math.floor(share(m, ME) * 100) })}</p></section>
+      <section><p>${t('overInfo', { time: clock(Math.floor(m.tick / TICK_RATE)), pct: Math.floor(teamShare(m, ME) * 100) })}</p></section>
       <section><button class="lang give-up">${t('overNew')}</button><p>${t('overNewInfo', { gold: this.wardrobe.leaving(m, ME) })}</p></section>
       <button class="lang back">${t('back')}</button>`,
     );
@@ -767,6 +775,8 @@ export class App {
   }
   /** O ouro da partida que ficou para trás, dito quando a nova começa a andar. */
   private thank(): void {
+    const mate = mateOf(this.session.match, ME);
+    if (mate >= 0) this.hud.toast(t('mateIs', { name: this.tag(mate) }), 'good', 'dupla', 0, 5);
     if (this.leftGold > 0) this.hud.toast(t('leftGold', { gold: this.leftGold }), 'good');
     this.leftGold = 0;
   }
@@ -846,9 +856,13 @@ export class App {
   // ------------------------------------------------------------ partida entre pessoas
 
   /** A mesa fechou: monta a partida e apresenta quem está nela enquanto o servidor conta para começar. */
-  private sit(go: Go, link: Link): void {
+  private sit(go: Go, link: Link, mode: NetMode): void {
     if (link.lost) return this.net.failed();
-    const s = new OnlineSession(go, link);
+    const s = new OnlineSession(go, link, mode);
+    if (mode === 'ranqueada') {
+      enterRanked(this.save.rank);
+      this.storage.save(this.save);
+    }
     this.net.close();
     link.onLost = () => {
       if (this.online?.link !== link) return;
@@ -875,6 +889,9 @@ export class App {
     this.wardrobe.leave(m, ME);
     settleMissions(this.save, m, ME, { finished: false, won: false });
     s.link.close();
+    // O desconto da ranqueada já foi feito na entrada: quem sai fica com ele. Sem ligação não houve disputa.
+    if (s.alone) settleRanked(this.save.rank, null, 0);
+    this.save.rank.owed = 0;
     this.storage.save(this.save);
     this.result.hide();
     this.showTitle();
@@ -1143,7 +1160,7 @@ export class App {
     const me = m.empires[ME];
     const place = 1 + m.empires.filter((e) => e.alive && e.cells > me.cells).length;
     const left = Math.max(0, Math.ceil(m.cfg.match.durationSec - m.tick / TICK_RATE));
-    return t('soFar', { place, pct: Math.floor(share(m, ME) * 100), left: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });
+    return t('soFar', { place, pct: Math.floor(teamShare(m, ME) * 100), left: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });
   }
 
   private showLangs(): void {
@@ -1188,7 +1205,7 @@ export class App {
   /** Antes de sair: o que fica guardado e, se desistir, o que se perde e o que se leva. */
   private askLeave(): void {
     const m = this.session.match;
-    const pct = Math.floor(share(m, ME) * 100);
+    const pct = Math.floor(teamShare(m, ME) * 100);
     const gold = this.wardrobe.leaving(m, ME);
     const card = el(
       'div',
@@ -1277,7 +1294,7 @@ export class App {
     if (this.hintIn <= 0) {
       this.hintIn = 0.3;
       this.explain(m);
-      const next = nextHint(m, ME, this.moved, this.controls.mode === 'touch' || (this.controls.steer === 'keys' && 'keys'), !this.save.auto, this.save.seen);
+      const next = nextHint(m, ME, this.moved, this.controls.mode === 'touch' || (this.controls.steer === 'keys' && 'keys'), !this.save.auto, this.save.seen, this.hint?.text);
       this.safeSec = next?.danger ? 0 : this.safeSec + 0.3;
       // A troca só vale se durar duas olhadas: sem isto a dica piscava entre dois passos parecidos.
       const same = next?.text === this.hint?.text || next?.text === this.coming || !this.hint || next?.danger;
@@ -1306,10 +1323,10 @@ export class App {
       this.hud.toast(t('siege'), 'info');
     }
     if (m.tick % 30 === 0) {
-      this.sound.setTense(this.lastMinute || m.empires.some((e) => share(m, e.id) >= m.cfg.match.winShare * 0.75) || m.empires.filter((e) => e.alive).length <= 2);
-      const lead = m.empires.reduce((a, b) => (b.cells > a.cells ? b : a));
-      const pct = Math.floor(share(m, lead.id) * 100);
-      if (lead.id !== ME && pct >= 50 && pct >= this.warned + 5) {
+      this.sound.setTense(this.lastMinute || m.empires.some((e) => teamShare(m, e.id) >= m.cfg.match.winShare * 0.75) || teamsAlive(m) <= 2);
+      const lead = m.empires.reduce((a, b) => (teamCells(m, b.id) > teamCells(m, a.id) ? b : a));
+      const pct = Math.floor(teamShare(m, lead.id) * 100);
+      if (!allied(m, lead.id, ME) && pct >= 50 && pct >= this.warned + 5) {
         this.warned = pct;
         this.hud.toast(t('leaderWarning', { name: this.tag(lead.id), pct }), 'bad');
       }
@@ -1626,10 +1643,11 @@ export class App {
           if (e.by === ME) this.hud.gain.hold(AUDIO.fallSec);
           if (e.empire === ME) this.close({ won: false, cause: 'throne', by: e.by, fall: howFell(m, ME, e.by, events) });
           else if (e.by === ME) this.hud.toast(t('youTookThrone', { name: this.tag(e.empire) }), 'good');
+          else if (allied(m, e.empire, ME)) this.hud.toast(t('mateFell', { name: this.tag(e.empire) }), 'bad', 'dupla', 0, 5);
           else this.hud.toast(t('empireFell', { name: this.tag(e.empire) }), 'info');
           break;
         case 'end':
-          if (this.endIn < 0) this.close({ won: e.winner === ME, cause: e.cause, by: e.winner });
+          if (this.endIn < 0) this.close({ won: allied(m, e.winner, ME), cause: e.cause, by: e.winner });
           break;
         default:
           break;
@@ -1698,9 +1716,10 @@ export class App {
     // O nível automático é o dos rivais do computador: partida entre pessoas não mexe nele.
     if (!net) this.shift = settleLevel(this.save, this.outcome!.won) ?? this.shift;
     const missions = settleMissions(this.save, m, ME, { finished: true, won: this.outcome!.won });
+    const ranked = net?.mode === 'ranqueada' ? settleRanked(this.save.rank, net.alone ? null : m.empires[ME].place, net.go.seats.filter(Boolean).length) : null;
     this.storage.save(this.save);
     const show = () => {
-      this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, net ? '' : newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold), online: net !== null });
+      this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, net ? '' : newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold), online: net !== null, ...(ranked === null ? {} : { league: { gain: ranked, points: this.save.rank.points } }) });
       if (missions.some((r) => r.done)) this.sound.play('mission', { key: true, delay: this.sound.rest });
     };
     if (this.outcome!.won && this.trips && this.save.trip) this.party(show);

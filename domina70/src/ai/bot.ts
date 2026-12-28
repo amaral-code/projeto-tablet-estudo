@@ -1,3 +1,4 @@
+import { allied } from '../sim/team';
 import { TICK_RATE } from '../config/balance';
 import { powerOf, type PowerId, type PowerKind } from '../config/powers';
 import { DISASTER_IDS } from '../config/disasters';
@@ -189,7 +190,7 @@ export class Bot {
     // Empate conta a partir do vizinho de número: começar sempre do 0 faria todos escolherem a pessoa.
     for (let k = 1; k < m.empires.length; k++) {
       const o = m.empires[(e.id + k) % m.empires.length];
-      if (o.alive && (foe < 0 || o.cells > m.empires[foe].cells)) foe = o.id;
+      if (o.alive && !allied(m, o.id, e.id) && (foe < 0 || o.cells > m.empires[foe].cells)) foe = o.id;
     }
     let best: Site | null = null;
     let bestV = 1;
@@ -198,7 +199,7 @@ export class Bot {
       let v = 0;
       for (const o of m.sites) {
         if (o.level === 0 || o.kind === 'corner' || (o.x - s.x) * (o.x - s.x) + (o.y - s.y) * (o.y - s.y) > 100) continue;
-        v += o.owner === foe ? 1 : o.owner === e.id ? -1.5 : 0.3;
+        v += o.owner === foe ? 1 : allied(m, o.owner, e.id) ? -1.5 : 0.3;
       }
       if (v > bestV) {
         bestV = v;
@@ -334,7 +335,7 @@ export class Bot {
    */
   private spares(m: Match, owner: number): boolean {
     const { truceSec } = DIFFICULTY[this.difficulty];
-    if (truceSec === 0 || owner < 0 || owner === this.empire || m.tick < this.angryUntil) return false;
+    if (truceSec === 0 || owner < 0 || allied(m, owner, this.empire) || m.tick < this.angryUntil) return false;
     const foe = m.empires[owner];
     return !foe.bot && foe.alive && (m.tick < truceSec * TICK_RATE || foe.soldiers + foe.pets === 0);
   }
@@ -370,7 +371,7 @@ export class Bot {
     const c = powerOf(id);
     const e = m.empires[this.empire];
     const near = (p: { x: number; y: number }, d = c.radius) => (p.x - hero.x) * (p.x - hero.x) + (p.y - hero.y) * (p.y - hero.y) <= d * d;
-    const foes = (d: number) => m.units.filter((u) => u.alive && u.owner !== NEUTRAL && u.owner !== this.empire && near(u, d) && !this.spares(m, u.owner)).length;
+    const foes = (d: number) => m.units.filter((u) => u.alive && u.owner !== NEUTRAL && !allied(m, u.owner, this.empire) && near(u, d) && !this.spares(m, u.owner)).length;
     const busy = this.goal.kind === 'attack' || this.goal.kind === 'defend';
     switch (c.kind) {
       case 'heal':
@@ -378,7 +379,7 @@ export class Bot {
       case 'chop':
         return m.nodes.filter((n) => n.left > 2 && near(n)).length >= 3;
       case 'blow':
-        if (c.wreck && (m.sites.some((s) => attackable(s, this.empire) && near(s) && !this.spares(m, s.owner)) || m.walls.some((w) => w.empire !== this.empire && near(w, c.radius * 0.7)))) return true;
+        if (c.wreck && (m.sites.some((s) => attackable(m, s, this.empire) && near(s) && !this.spares(m, s.owner)) || m.walls.some((w) => !allied(m, w.empire, this.empire) && near(w, c.radius * 0.7)))) return true;
         return c.wreck !== undefined && c.amount < 16 ? false : foes(c.radius * 0.9) >= 2;
       case 'rain':
       case 'fire':
@@ -444,7 +445,7 @@ export class Bot {
     if (g.kind === 'gather') return m.nodes[g.id].left > 0;
     if (g.kind === 'build') return m.sites[g.id].owner === NEUTRAL;
     if (g.kind === 'tower') return m.sites[g.id].owner === this.empire && m.sites[g.id].level === 1;
-    if (g.kind === 'attack') return attackable(m.sites[g.id], this.empire);
+    if (g.kind === 'attack') return attackable(m, m.sites[g.id], this.empire);
     if (g.kind === 'base') return this.basePad(m, g.id) !== null;
     if (g.kind === 'corner') return m.sites[g.id].level === 0;
     if (g.kind === 'road') return m.sites[g.id].owner === this.empire && !m.sites[g.id].road;
@@ -476,6 +477,7 @@ export class Bot {
     for (const [k, until] of this.rest) if (m.tick >= until) this.rest.delete(k);
     this.remember(m);
     this.leader = leaderOf(m);
+    if (this.leader >= 0 && this.leader !== this.empire && allied(m, this.leader, this.empire)) this.leader = -1;
     if (p.id === 'ataque') this.prey = weakest(m, this.empire, this.prey);
     let best = IDLE;
     const consider = (kind: GoalKind, id: number, value: number) => {
@@ -649,12 +651,12 @@ export class Bot {
     const alive = m.empires.filter((o) => o.alive).length;
     const wish = m.empires.map((o) => this.wishFor(m, o.id));
     for (const s of m.sites) {
-      if (s.owner === NEUTRAL || (s.owner !== this.empire && wish[s.owner].bold === Infinity)) continue;
+      if (s.owner === NEUTRAL || (!allied(m, s.owner, this.empire) && wish[s.owner].bold === Infinity)) continue;
       const d = far(s.x, s.y);
-      if (s.owner === this.empire) {
+      if (allied(m, s.owner, this.empire)) {
         if (m.tick - s.lastHit < 4 * TICK_RATE) {
-          // Nada vale mais que a casa: sem ela a terra toda se perde.
-          const worth = s.throne ? 24 : 7.5;
+          // Nada vale mais que a casa: sem ela a terra toda se perde. A do parceiro vem logo depois.
+          const worth = s.owner !== this.empire ? (s.throne ? 17 : 5.5) : s.throne ? 24 : 7.5;
           const threat = this.strength(m, s.x, s.y, 6, false);
           if (s.throne || ready > threat * 0.8) consider('defend', s.id, p.defend * (worth - d * 0.22));
         }
@@ -683,7 +685,7 @@ export class Bot {
    * com um líder disparado, todos olham para ele, seja pessoa ou rival. E é aqui que o jeito de cada um escolhe a vítima.
    */
   private wishFor(m: Match, owner: number): { prize: number; bold: number } {
-    if (owner === this.empire || this.spares(m, owner)) return { prize: 0, bold: Infinity };
+    if (allied(m, owner, this.empire) || this.spares(m, owner)) return { prize: 0, bold: Infinity };
     let prize = 0;
     let bold = m.empires[owner].bot ? 1 : DIFFICULTY[this.difficulty].mercy;
     if (this.leader >= 0 && this.leader !== this.empire) {
@@ -722,7 +724,7 @@ export class Bot {
   private peril(m: Match, x: number, y: number): number {
     if (DIFFICULTY[this.difficulty].truceSec > 0) {
       const o = m.owner[Math.floor(y) * m.map.w + Math.floor(x)];
-      if (o !== this.empire && o !== NEUTRAL && this.spares(m, o)) return PERIL;
+      if (o !== NEUTRAL && !allied(m, o, this.empire) && this.spares(m, o)) return PERIL;
       for (const e of m.empires) {
         if (!e.bot && this.spares(m, e.id) && this.crosses(m, e.id, heroOf(m, this.empire), x, y)) return PERIL;
       }
@@ -838,7 +840,7 @@ export class Bot {
   private strength(m: Match, x: number, y: number, r: number, mine: boolean): number {
     let total = 0;
     for (const u of m.units) {
-      if (!u.alive || u.owner === NEUTRAL || (u.owner === this.empire) !== mine) continue;
+      if (!u.alive || u.owner === NEUTRAL || allied(m, u.owner, this.empire) !== mine) continue;
       if ((u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) > r * r) continue;
       total += (u.kind === 'hero' ? 2 : u.kind === 'beast' ? (u.giant ? 6 : 1.7) : 1) * (0.4 + 0.6 * (u.hp / u.maxHp));
     }
@@ -849,7 +851,7 @@ export class Bot {
   private risk(m: Match, s: Site): number {
     let d = Infinity;
     for (const o of m.sites) {
-      if (o.owner === NEUTRAL || o.owner === this.empire) continue;
+      if (o.owner === NEUTRAL || allied(m, o.owner, this.empire)) continue;
       d = Math.min(d, (o.x - s.x) * (o.x - s.x) + (o.y - s.y) * (o.y - s.y));
     }
     return clamp01(1.6 - Math.sqrt(d) / 9);
@@ -857,7 +859,7 @@ export class Bot {
 
   private enemyLand(m: Match, x: number, y: number): boolean {
     const o = m.owner[Math.floor(y) * m.map.w + Math.floor(x)];
-    return o !== NEUTRAL && o !== this.empire;
+    return o !== NEUTRAL && !allied(m, o, this.empire);
   }
 
   private nearestPad(m: Match, hero: Unit, kind: 'recruit'): { id: number; x: number; y: number } | null {

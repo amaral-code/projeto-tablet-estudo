@@ -1,3 +1,4 @@
+import { allied, pairSeats, teamCells, teamsAlive, teamShare } from './team';
 import { BALANCE, TICK_RATE, type Balance } from '../config/balance';
 import { powerOf, powersOf } from '../config/powers';
 import { GIANT, isBoss } from '../config/species';
@@ -17,7 +18,7 @@ import { grant, stepFires, stepRelics } from './relics';
 import { Rng } from './rng';
 import { deepSea, newSharks, stepSharks } from './shark';
 import { dropBase } from './base';
-import { claimAround, paint, splitLand, recountPosts, share } from './territory';
+import { claimAround, paint, splitLand, recountPosts } from './territory';
 import { stepRams, placeSides } from './works';
 import { hitWall } from './base';
 import { stepGuard } from './guard';
@@ -138,7 +139,10 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
   // Quem começa em qual trono muda a cada partida, mesmo com o mapa igual.
   const seats = rng.shuffle(map.thrones.slice());
   const start = setup.gentle ? { ...cfg.start, ...cfg.gentle.start } : cfg.start;
-  setup.empires.forEach((e, id) => m.empires.push(newEmpire(id, e, seats[id], start)));
+  const teams = setup.empires.map((e, id) => e.team ?? id);
+  const home = (t: number) => m.sites[t];
+  const order = new Set(teams).size < n ? pairSeats(teams, seats, (a, b) => (home(a).x - home(b).x) * (home(a).x - home(b).x) + (home(a).y - home(b).y) * (home(a).y - home(b).y)) : seats;
+  setup.empires.forEach((e, id) => m.empires.push(newEmpire(id, e, order[id], start)));
   for (const e of m.empires) {
     const s = m.sites[e.throneSite];
     s.owner = e.id;
@@ -198,6 +202,7 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number, start: Ba
   const [power] = powersOf(hero);
   return {
     id,
+    team: setup.team ?? id,
     civ: setup.civ,
     bot: setup.bot,
     hero,
@@ -392,8 +397,8 @@ function bury(m: Match): void {
 /** A casa caiu: metade da terra para quem a quebrou, o resto livre. Soldados somem, lobos voltam a ser livres. */
 export function eliminate(m: Match, loser: number, by: number, throne: Site): void {
   const e = m.empires[loser];
-  e.bestShare = Math.max(e.bestShare, share(m, loser));
-  e.place = m.empires.filter((o) => o.alive).length;
+  e.bestShare = Math.max(e.bestShare, teamShare(m, loser));
+  e.place = teamsAlive(m);
   e.alive = false;
   e.cast = null;
   heroOf(m, loser).mount = -1;
@@ -418,8 +423,9 @@ export function eliminate(m: Match, loser: number, by: number, throne: Site): vo
   e.owed = 0;
   m.events.push({ type: 'eliminated', empire: loser, by, x: throne.x, y: throne.y });
   grant(m, by);
-  const left = m.empires.filter((o) => o.alive);
-  if (left.length === 1) startWave(m, left[0].id, throne);
+  if (teamsAlive(m) !== 1) return;
+  // Da dupla que sobrou, a onda sai da cor de quem tem mais terra.
+  startWave(m, m.empires.filter((o) => o.alive).reduce((a, b) => (b.cells > a.cells ? b : a)).id, throne);
 }
 
 /** Caiu a última casa rival: a cor de quem sobrou sai dali e toma o mapa. */
@@ -427,11 +433,11 @@ function startWave(m: Match, winner: number, from: Site): void {
   const { w } = m.map;
   const far = (c: number) => ((c % w) - from.cx) * ((c % w) - from.cx) + (Math.floor(c / w) - from.cy) * (Math.floor(c / w) - from.cy);
   const cells: number[] = [];
-  for (let c = 0; c < m.owner.length; c++) if (m.map.terrain[c] === LAND && m.owner[c] !== winner) cells.push(c);
+  for (let c = 0; c < m.owner.length; c++) if (m.map.terrain[c] === LAND && !allied(m, m.owner[c], winner)) cells.push(c);
   cells.sort((a, b) => far(a) - far(b) || a - b);
   // Quem jogou melhor termina com mais: a fatia de antes conta na parte acima de 80%.
   const { floor } = m.cfg.wave;
-  const want = Math.ceil((floor + (1 - floor) * share(m, winner)) * m.map.conquerable) - m.empires[winner].cells;
+  const want = Math.ceil((floor + (1 - floor) * teamShare(m, winner)) * m.map.conquerable) - teamCells(m, winner);
   cells.length = Math.max(0, Math.min(cells.length, want));
   const e = m.empires[winner];
   e.offer = null;
@@ -474,21 +480,27 @@ function checkEnd(m: Match): void {
   for (const e of m.empires) {
     if (!e.alive) continue;
     alive++;
-    const s = share(m, e.id);
+    const s = teamShare(m, e.id);
     if (s > e.bestShare) e.bestShare = s;
-    if (leader < 0 || e.cells > m.empires[leader].cells) leader = e.id;
+    if (leader < 0) leader = e.id;
+    else {
+      // Manda a terra do time; dentro dele, quem tem mais.
+      const lead = teamCells(m, e.id) - teamCells(m, leader);
+      if (lead > 0 || (lead === 0 && e.cells > m.empires[leader].cells)) leader = e.id;
+    }
   }
   if (m.wave) {
     if (m.wave.done >= m.wave.cells.length && m.tick - m.wave.from >= m.cfg.wave.sec * TICK_RATE) finish(m, leader, 'last');
     return;
   }
-  if (share(m, leader) >= m.cfg.match.winShare) finish(m, leader, 'share');
+  if (teamShare(m, leader) >= m.cfg.match.winShare) finish(m, leader, 'share');
   else if (m.tick >= m.cfg.match.durationSec * TICK_RATE) finish(m, leader, 'time');
 }
 
 function finish(m: Match, winner: number, cause: EndCause): void {
-  const alive = m.empires.filter((e) => e.alive).sort((a, b) => b.cells - a.cells || a.id - b.id);
-  alive.forEach((e, i) => (e.place = i + 1));
+  const alive = m.empires.filter((e) => e.alive).sort((a, b) => teamCells(m, b.id) - teamCells(m, a.id) || a.id - b.id);
+  const teams = [...new Set(alive.map((e) => e.team))];
+  for (const e of alive) e.place = teams.indexOf(e.team) + 1;
   m.over = { winner, cause };
   m.events.push({ type: 'end', winner, cause });
 }

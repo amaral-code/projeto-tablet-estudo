@@ -10,8 +10,9 @@ import { Gallery, portraitTag } from '../render/art/atlas';
 import { iconSvg } from '../render/art/icons';
 import { Miniature } from '../render/miniature';
 import type { EndCause, Match } from '../sim/types';
+import { allied, mateOf, teamShare } from '../sim/team';
 import { el, empireTag } from './hud';
-import { fallText, lossTip, prizeRow, scoreBox, shareButton, type EndExtra } from './end';
+import { fallText, lossTip, leagueRow, prizeRow, scoreBox, shareButton, type EndExtra } from './end';
 import { missionList } from './missions';
 
 export interface Outcome {
@@ -48,16 +49,16 @@ export class ResultScreen {
     canvas.setAttribute('aria-label', t('replay'));
     const rank = m.empires
       .slice()
-      .sort((a, b) => Number(b.alive) - Number(a.alive) || b.cells - a.cells || a.place - b.place)
-      .map((o) => `<li class="${o.id === me ? 'me' : ''}">${empireTag(o.id, names[o.id])}<span>${Math.floor((o.cells / m.map.conquerable) * 100)}%</span></li>`)
+      .sort((a, b) => a.place - b.place || Number(b.alive) - Number(a.alive) || b.cells - a.cells)
+      .map((o) => `<li class="${allied(m, o.id, me) ? 'me' : ''}">${empireTag(o.id, names[o.id])}<span>${Math.floor((o.cells / m.map.conquerable) * 100)}%</span></li>`)
       .join('');
     const why = out.fall ? fallText(out.fall) : out.won ? '' : lossTip(e);
     const rematch = out.cause === 'throne' && !out.won && !extra.online;
     const again = el('button', 'cta', t(rematch ? 'rematch' : 'again'));
     again.onclick = () => this.onAgain();
     card.append(
-      el('h1', '', `${title(out, e.place, names)}${why ? `<small>${why}</small>` : ''}`),
-      scoreBox(e, out.won, best, record, extra.old, Math.floor((e.cells / m.map.conquerable) * 100)),
+      el('h1', '', `${title(out, e.place, names, mateOf(m, me) >= 0)}${why ? `<small>${why}</small>` : ''}`),
+      scoreBox(e, out.won, best, record, extra.old, Math.floor(teamShare(m, me) * 100)),
     );
     const share = shareButton(m, me, out.won, best, (way) => this.onShared(way));
     if (share) card.querySelector('.best')!.append(share);
@@ -93,7 +94,7 @@ export class ResultScreen {
     }
     links.append(shop);
     const { prize } = extra;
-    card.append(mid, el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), ...(prize ? [prizeRow(prize, extra.gained, () => this.onPrize(prize.hero, prize.outfit))] : []), ...secrets.map((id) => el('p', 'secret-won', `<span>${portraitTag(id, 0)}</span><b>${heroName(id)}</b>${t('secretWon')}`)), ...(shown.length ? [missionList(shown)] : []), ...(news ? [el('p', 'news', `<b>${t('newsNext')}</b>${news}`)] : []), again, links);
+    card.append(mid, ...(extra.league ? [leagueRow(extra.league)] : []), el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), ...(prize ? [prizeRow(prize, extra.gained, () => this.onPrize(prize.hero, prize.outfit))] : []), ...secrets.map((id) => el('p', 'secret-won', `<span>${portraitTag(id, 0)}</span><b>${heroName(id)}</b>${t('secretWon')}`)), ...(shown.length ? [missionList(shown)] : []), ...(news ? [el('p', 'news', `<b>${t('newsNext')}</b>${news}`)] : []), again, links);
     this.root.replaceChildren(card);
     this.root.classList.add('on');
     this.gallery.hang(this.root);
@@ -140,7 +141,8 @@ export class ResultScreen {
   }
 }
 
-function title(out: Outcome, place: number, names: readonly string[]): string {
+function title(out: Outcome, place: number, names: readonly string[], duo = false): string {
+  if (out.won && duo) return t('winDuo');
   if (out.won) return t(out.cause === 'share' ? 'winShare' : out.cause === 'last' ? 'winLast' : 'winTime');
   if (out.cause === 'throne') return t('loseThroneBy', { name: names[out.by] });
   if (out.cause === 'time') return t('loseTime', { place });

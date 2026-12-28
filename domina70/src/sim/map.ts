@@ -1,3 +1,4 @@
+import { LANDS, type LandId } from '../config/lands';
 import type { Balance } from '../config/balance';
 import { BIOMES, FIELD, JUNGLE, LAVA } from '../config/biomes';
 import { giantOf, SPECIES, SPECIES_IDS, type SpeciesId } from '../config/species';
@@ -16,22 +17,33 @@ const MAINLAND_BIOMES = 5;
  * terrenos marcados espalhados por igual e recursos perto de cada um.
  */
 export function generateMap(seed: number, empires: number, cfg: Balance): GameMap {
+  const kind = landOf(seed, cfg);
   for (let attempt = 0; attempt < 60; attempt++) {
     // Costa muito recortada deixa cantos que nenhum posto alcança. Depois de insistir, aceita um pouco mais deles.
     const cover = attempt < 16 ? cfg.map.cover : cfg.map.coverSpare;
-    const map = tryGenerate(seed + attempt * 7919, empires, cfg, cover);
+    const map = tryGenerate(seed + attempt * 7919, empires, cfg, cover, kind);
     if (map) return withFeras(surround({ ...map, seed }, cfg), cfg);
   }
   throw new Error(`mapa impossível para a semente ${seed} com ${empires} impérios`);
 }
 
-function tryGenerate(seed: number, empires: number, cfg: Balance, cover: number): Mainland | null {
+/** O jeito do terreno desta semente: a mesma receita, com outra água e outra pedra. */
+export function landOf(seed: number, cfg: Balance): LandId {
+  return cfg.map.lands[(seed >>> 0) % cfg.map.lands.length];
+}
+
+/** Sai na primeira tentativa? Só essas sementes entram nas listas: a partida abre rápido. */
+export function easyMap(seed: number, empires: number, cfg: Balance): boolean {
+  return tryGenerate(seed, empires, cfg, cfg.map.cover, landOf(seed, cfg)) !== null;
+}
+
+function tryGenerate(seed: number, empires: number, cfg: Balance, cover: number, kind: LandId): Mainland | null {
   const m = cfg.map;
   const area = m.cellsPerEmpire * empires;
   const w = Math.round(Math.sqrt(area * m.aspect));
   const h = Math.round(w / m.aspect);
   const rng = new Rng(seed);
-  const terrain = carveTerrain(seed, w, h, m);
+  const terrain = carveTerrain(seed, w, h, m, kind);
   const homes = pickHomes(terrain, w, h, empires, cfg);
   if (!homes) return null;
   for (const c of homes) flatten(terrain, w, c, cfg);
@@ -137,9 +149,12 @@ function reaches(terrain: Uint8Array, w: number, h: number, from: number, to: nu
   return false;
 }
 
-function carveTerrain(seed: number, w: number, h: number, m: Balance['map']): Uint8Array {
+function carveTerrain(seed: number, w: number, h: number, m: Balance['map'], kind: LandId): Uint8Array {
   const terrain = new Uint8Array(w * h);
   const riverX = (y: number) => w * 0.5 + (valueNoise(seed + 11, 0.5, y * 0.075) - 0.5) * w * 0.62;
+  const crossY = (x: number) => h * 0.5 + (valueNoise(seed + 17, x * 0.075, 0.5) - 0.5) * h * 0.3;
+  const rock = m.mountainLevel + LANDS[kind].rock;
+  const river = LANDS[kind].river;
   for (let y = 0; y < h; y++) {
     const rx = riverX(y + 0.5);
     const ford = (y + 4) % m.fordEvery < m.fordWidth;
@@ -150,12 +165,34 @@ function carveTerrain(seed: number, w: number, h: number, m: Balance['map']): Ui
         terrain[i] = WATER;
         continue;
       }
-      const river = Math.abs(x + 0.5 - rx);
-      if (river < m.riverHalfWidth && !ford) {
-        terrain[i] = WATER;
-        continue;
+      let bank = 9;
+      if (river !== 'nenhum') {
+        bank = Math.abs(x + 0.5 - rx);
+        if (bank < m.riverHalfWidth && !ford) {
+          terrain[i] = river === 'serra' ? MOUNTAIN : WATER;
+          continue;
+        }
       }
-      if (river > 3.2 && edge > 4 && valueNoise(seed + 29, x * 0.19, y * 0.19) > m.mountainLevel) terrain[i] = MOUNTAIN;
+      if (river === 'dois') {
+        const cross = Math.abs(y + 0.5 - crossY(x + 0.5));
+        if (cross < m.riverHalfWidth && (x + 5) % m.fordEvery >= m.fordWidth) {
+          terrain[i] = WATER;
+          continue;
+        }
+        bank = Math.min(bank, cross);
+      }
+      if (kind === 'lago') {
+        // Um lago de beira torta no meio: a volta é de todos.
+        const dx = (x + 0.5 - w / 2) / (w * 0.2);
+        const dy = (y + 0.5 - h / 2) / (h * 0.17);
+        const d = Math.sqrt(dx * dx + dy * dy) + (valueNoise(seed + 19, x * 0.2, y * 0.2) - 0.5) * 0.6;
+        if (d < 1) {
+          terrain[i] = WATER;
+          continue;
+        }
+        if (d < 1.4) bank = 0;
+      }
+      if (bank > 3.2 && edge > 4 && valueNoise(seed + 29, x * 0.19, y * 0.19) > rock) terrain[i] = MOUNTAIN;
     }
   }
   return terrain;
@@ -361,7 +398,7 @@ function pickHomes(terrain: Uint8Array, w: number, h: number, empires: number, c
       for (let y = cy - b.up - 2; y <= cy + b.down + 2; y++) {
         for (let x = cx - b.side - 2; x <= cx + b.side + 2; x++) if (terrain[y * w + x] === LAND) land++;
       }
-      if (land >= box * 0.86) spots.push({ cx, cy });
+      if (land >= box * cfg.map.homeLand) spots.push({ cx, cy });
     }
   }
   let best: GameMap['sites'] | null = null;

@@ -456,6 +456,17 @@ Pedidos de quem é dono do jogo, em duas mensagens do mesmo dia.
 - **Aparelho lento perde nitidez, não quadros.** Se a média passa de 24 ms por quadro, a imagem desce um degrau (80%, depois 65%) e o jogo mede de novo. Não melhorou: volta e não insiste. Nunca sobe sozinha, para a imagem não ficar mudando.
 - **Som gerado por código.** Zero arquivo para baixar e zero licença para conferir. Música em três camadas no mesmo relógio: calma, tambores na luta, tensão no fim.
 
+## Tamanhos de partida, terrenos, duplas e liga (0.21.0)
+
+- **10, 5 e 2 minutos contra o computador; 2 minutos no online normal, 3 na ranqueada e 10 nas duplas.** Partida curta faz jogar mais vezes. Acabou o tempo, vence quem tem mais terra. Antes a normal ia a 16 minutos e a rápida a 7.
+- **O primeiro mapa encolheu e ganhou cinco jeitos** (vale do rio, lago, serra, dois rios, campo aberto): a mesma receita, mudando por onde a água corre e quanta pedra há. São 15 mapas por tamanho, conferidos um a um.
+- **Na curta não há ilha, desastre, chefe, mercador nem roda.** Em dois minutos eles tiram a pessoa da disputa por terra. A base é menor e a primeira briga vem aos 11 segundos.
+- **Medido em 64 partidas de cada** (rápida: 80), só com bots: relâmpago 1:55 em média e 72% no relógio; ranqueada 2:41 e 44%; rápida 4:01 e 11%; completa 8:16 e 8%; duplas 7:39 e 6% (antes da última troca de mapas).
+- **Duplas: três times de dois, com seis cores parecidas duas a duas.** O parceiro nasce vizinho, não se machuca, e poder de cura, escudo e conserto vale para ele. A terra soma, e por isso a paga é menor que a da completa. Quem perde a casa sai com o resultado, mesmo que o parceiro continue.
+- **Código de amigo.** Quatro letras, para cair na mesma mesa. Não vale na ranqueada: seria fácil combinar o resultado.
+- **Nada mudou no servidor.** Tamanho e código entram no número da fila, que ele já usava para separar versões. Sala mais curta é menos tempo ligado por partida. O código de amigo pode abrir até seis salas de poucos segundos enquanto o amigo não chega.
+- **A liga fica no aparelho**, escrito na tela. Ranking do mundo só com o servidor de contas no ar. Sair ou fechar no meio custa os pontos; ligação que cai, não. Mesa sem outra pessoa vale a metade.
+
 ## Regras do jogo
 
 - **Cada casa nasce no centro de uma região** (campo, deserto, neve, selva, vulcão), com fronteira torta. Lago inteiro é água, gelo ou lava, nunca misturado; na regra tudo isso só impede a passagem.

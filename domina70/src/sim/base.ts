@@ -1,3 +1,4 @@
+import { allied } from './team';
 import { grant } from './relics';
 import { recountPosts } from './territory';
 import { NEUTRAL, type Empire, type Good, type Match, type Site, type Unit, type Wall } from './types';
@@ -146,7 +147,7 @@ export function raiseWall(m: Match, empire: number, level: number, door: number)
   // Quem estava em cima da obra sai para o lado: dono para dentro, visita para fora.
   for (const u of m.units) {
     if (!u.alive || !m.paths.blocked[Math.floor(u.y) * m.map.w + Math.floor(u.x)]) continue;
-    stepAside(m, u, s, u.owner === empire);
+    stepAside(m, u, s, allied(m, u.owner, empire));
   }
   m.events.push({ type: 'wall', empire, level, door, x: s.x, y: s.y });
 }
@@ -194,7 +195,7 @@ export function wallInReach(m: Match, x: number, y: number, empire: number, reac
       const d = (xx + 0.5 - x) * (xx + 0.5 - x) + (yy + 0.5 - y) * (yy + 0.5 - y);
       if (d >= bestD) continue;
       const w = m.walls.find((k) => k.id === id)!;
-      if (w.empire === empire) continue;
+      if (allied(m, w.empire, empire)) continue;
       bestD = d;
       best = w;
     }

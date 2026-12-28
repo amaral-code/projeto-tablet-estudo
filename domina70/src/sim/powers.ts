@@ -1,3 +1,4 @@
+import { allied } from './team';
 import { powerOf, type PowerSpec } from '../config/powers';
 import { RELIC_RULES, RELICS } from '../config/relics';
 import { hitWall } from './base';
@@ -42,7 +43,7 @@ export function usePower(m: Match, grid: SpatialGrid, u: Unit): void {
 /** Faria alguma coisa agora? Curar quem está inteiro, cortar onde não há nada ou chamar gente sem vaga não gasta o poder. */
 function useful(m: Match, u: Unit, c: PowerSpec): boolean {
   const near = (p: { x: number; y: number }) => (p.x - u.x) * (p.x - u.x) + (p.y - u.y) * (p.y - u.y) <= c.radius * c.radius;
-  const hurt = () => m.units.some((o) => o.alive && o.owner === u.owner && o.hp < o.maxHp && near(o));
+  const hurt = () => m.units.some((o) => o.alive && allied(m, o.owner, u.owner) && o.hp < o.maxHp && near(o));
   switch (c.kind) {
     case 'heal':
       return hurt();
@@ -51,7 +52,7 @@ function useful(m: Match, u: Unit, c: PowerSpec): boolean {
     case 'call':
       return m.empires[u.owner].soldiers < soldierCap(m, u.owner) || hurt();
     case 'mend':
-      return hurt() || m.sites.some((s) => s.owner === u.owner && s.level > 0 && s.hp < s.maxHp && near(s)) || m.walls.some((w) => w.empire === u.owner && w.hp < w.maxHp && near(w));
+      return hurt() || m.sites.some((s) => allied(m, s.owner, u.owner) && s.level > 0 && s.hp < s.maxHp && near(s)) || m.walls.some((w) => allied(m, w.empire, u.owner) && w.hp < w.maxHp && near(w));
     default:
       return true;
   }
@@ -74,7 +75,7 @@ function around(m: Match, grid: SpatialGrid, owner: number, x: number, y: number
   const foes: { o: Unit; d: number }[] = [];
   const peace = truce(m, x, y);
   grid.forNear(x, y, r, (o, d) => {
-    if (o.owner !== owner && (o.owner === NEUTRAL ? o.mood !== 'weak' : !peace)) foes.push({ o, d });
+    if (!allied(m, o.owner, owner) && (o.owner === NEUTRAL ? o.mood !== 'weak' : !peace)) foes.push({ o, d });
   });
   return foes.sort((a, b) => a.d - b.d || a.o.id - b.o.id).map((f) => f.o);
 }
@@ -87,7 +88,7 @@ function release(m: Match, grid: SpatialGrid, u: Unit, cast: Cast | null): void 
   // O que foi mirado vale onde a marca está, mesmo que o herói tenha andado.
   const at = cast ?? u;
   const near = (p: { x: number; y: number }, r = c.radius) => (p.x - at.x) * (p.x - at.x) + (p.y - at.y) * (p.y - at.y) <= r * r;
-  const pack = () => m.units.filter((o) => o.alive && o.owner === u.owner && near(o));
+  const pack = () => m.units.filter((o) => o.alive && allied(m, o.owner, u.owner) && near(o));
 
   switch (c.kind) {
     case 'heal':
@@ -147,8 +148,8 @@ function release(m: Match, grid: SpatialGrid, u: Unit, cast: Cast | null): void 
       else for (const [x, y] of AROUND) burn(m, u, at.x + x * c.radius * 0.7, at.y + y * c.radius * 0.7);
       break;
     case 'mend':
-      for (const s of m.sites) if (s.owner === u.owner && s.level > 0 && near(s)) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * c.amount * 0.6);
-      for (const w of m.walls) if (w.empire === u.owner && near(w)) w.hp = Math.min(w.maxHp, w.hp + w.maxHp * c.amount);
+      for (const s of m.sites) if (allied(m, s.owner, u.owner) && s.level > 0 && near(s)) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * c.amount * 0.6);
+      for (const w of m.walls) if (allied(m, w.empire, u.owner) && near(w)) w.hp = Math.min(w.maxHp, w.hp + w.maxHp * c.amount);
       for (const o of pack()) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * c.amount * 0.6);
       break;
   }
@@ -168,12 +169,12 @@ function blow(m: Match, grid: SpatialGrid, u: Unit, at: { x: number; y: number }
   if (!c.wreck) return;
   const r2 = c.radius * c.radius;
   for (const w of m.walls.slice()) {
-    if (w.empire !== u.owner && (w.x - at.x) * (w.x - at.x) + (w.y - at.y) * (w.y - at.y) <= r2) hitWall(m, w, u.owner, wreckPower(m, u.owner, c.wreck));
+    if (!allied(m, w.empire, u.owner) && (w.x - at.x) * (w.x - at.x) + (w.y - at.y) * (w.y - at.y) <= r2) hitWall(m, w, u.owner, wreckPower(m, u.owner, c.wreck));
   }
   const far = (c.radius + 0.6) * (c.radius + 0.6);
   for (const s of m.sites) {
     if (m.over) return;
-    if (attackable(s, u.owner) && (s.x - at.x) * (s.x - at.x) + (s.y - at.y) * (s.y - at.y) <= far) damageSite(m, s, u.owner, wreckPower(m, u.owner, c.wreck));
+    if (attackable(m, s, u.owner) && (s.x - at.x) * (s.x - at.x) + (s.y - at.y) * (s.y - at.y) <= far) damageSite(m, s, u.owner, wreckPower(m, u.owner, c.wreck));
   }
 }
 

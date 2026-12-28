@@ -1,3 +1,4 @@
+import { allied } from '../sim/team';
 import type { TextId } from '../i18n';
 import { petName, powerName } from '../i18n/names';
 import { TICK_RATE } from '../config/balance';
@@ -75,8 +76,9 @@ export function steady(shown: Hint | null, next: Hint | null, safeSec: number): 
 /**
  * O próximo passo que ensina o jogo: uma dica curta e uma seta, uma coisa por vez.
  * Olha o que a pessoa já fez, então quem descobre sozinho nunca vê a dica.
+ * `was`: a dica que está na tela. O que já foi mostrado aguenta um pouco mais longe, para ela não ficar indo e voltando na beira.
  */
-export function nextHint(m: Match, empire: number, moved: boolean, touch: boolean | 'keys', manual: boolean, known: readonly string[] = []): Hint | null {
+export function nextHint(m: Match, empire: number, moved: boolean, touch: boolean | 'keys', manual: boolean, known: readonly string[] = [], was?: string): Hint | null {
   const e = m.empires[empire];
   const hero = heroOf(m, empire);
   if (!e.alive || !hero.alive) return null;
@@ -123,7 +125,7 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
 
   const home = m.sites[e.throneSite];
   let foes = 0;
-  for (const u of m.units) if (u.alive && u.owner !== NEUTRAL && u.owner !== empire && Math.abs(u.x - home.x) < RAID.near && Math.abs(u.y - home.y) < RAID.near) foes++;
+  for (const u of m.units) if (u.alive && u.owner !== NEUTRAL && !allied(m, u.owner, empire) && Math.abs(u.x - home.x) < RAID.near && Math.abs(u.y - home.y) < RAID.near) foes++;
   if (foes >= RAID.many && e.stats.postsBuilt > 0) return { text: 'hintDefend', icon: 'house', at: (hero.x - home.x) ** 2 + (hero.y - home.y) ** 2 < 25 ? null : home, danger: true };
 
   // A escolha do lobo vem na frente de tudo: ela tem hora para acabar.
@@ -150,9 +152,9 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
       const o = near(m.orbs.filter((k) => k.kind === kind));
       return o && (o.x - hero.x) ** 2 + (o.y - hero.y) ** 2 < reach * reach ? o : null;
     };
-    const arm = canArm(m, e) && !known.includes('hintWeapon') ? close('weapon', 12) : null;
+    const arm = canArm(m, e) && !known.includes('hintWeapon') ? close('weapon', was === 'hintWeapon' ? 17 : 12) : null;
     if (arm) return { text: 'hintWeapon', icon: 'weapon', at: arm };
-    const gem = e.powers.length === 1 && !known.includes('hintOrb') ? close('power', 14) : null;
+    const gem = e.powers.length === 1 && !known.includes('hintOrb') ? close('power', was === 'hintOrb' ? 19 : 14) : null;
     if (gem) return { text: 'hintOrb', icon: 'orb', at: gem };
   }
   // Posto pela metade: conta só o que falta e aponta para ele. Sem isto, a dica pulava entre "madeira" e "construa" a cada tronco gasto.
@@ -196,7 +198,7 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
     return { text: 'hintRecruit', icon: 'soldier', at: padOf(m, home) };
   }
   if (s.thronesTaken === 0 && e.soldiers + e.pets >= 5) {
-    return { text: 'hintAttack', icon: 'house', at: near(m.sites.filter((x) => x.throne && x.owner !== empire)) };
+    return { text: 'hintAttack', icon: 'house', at: near(m.sites.filter((x) => x.throne && !allied(m, x.owner, empire))) };
   }
   return null;
 }

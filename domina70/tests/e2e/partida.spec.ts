@@ -133,7 +133,7 @@ test('partida acelerada chega à tela final e joga de novo', async ({ page }) =>
   await page.evaluate(() => ((window as any).domina.stage.speed = 1));
   await page.locator('.result .cta').click();
   await expect(page.locator('.hud.on')).toBeVisible();
-  await expect(page.locator('.clock')).toHaveText(/^(16:00|15:5\d)$/);
+  await expect(page.locator('.clock')).toHaveText(/^(10:00|9:5\d)$/);
 });
 
 test('pausar para o relógio e continuar volta', async ({ page }) => {
@@ -215,6 +215,8 @@ test('botão de poder solta o poder e entra em recarga', async ({ page }) => {
   await enter(page);
   await page.evaluate(() => ((window as any).domina.app.current.match.empires[0].powerAt = 0));
   await expect(page.locator('.power.ready')).toBeVisible();
+  // Inteiro, o lanche não é gasto: machuca o herói antes.
+  await page.evaluate(() => ((window as any).domina.app.current.match.units.find((u: any) => u.kind === 'hero' && u.owner === 0).hp = 50));
   await page.locator('.power').dispatchEvent('pointerdown');
   await expect(page.locator('.power.ready')).toHaveCount(0);
   await expect(page.locator('.power b')).toHaveText(/^2\d$/);

@@ -1,6 +1,7 @@
 import './end.css';
 import { FAR, type Fall } from '../game/fall';
 import type { Prize } from '../game/goals';
+import { leagueAt } from '../game/league';
 import { t } from '../i18n';
 import { prizeText } from '../i18n/goals';
 import { landRank } from '../config/ranks';
@@ -24,6 +25,8 @@ export interface EndExtra {
   gained: number;
   /** Foi entre pessoas: não há a mesma mesa para uma revanche. */
   online?: boolean;
+  /** Ranqueada: quanto a liga mudou e quanto ficou. */
+  league?: { gain: number; points: number };
 }
 
 /** Nitidez do herói: a folha de estilo escolhe o tamanho, isto é só o desenho. */
@@ -54,6 +57,14 @@ export function lossTip({ stats: s }: Empire): string {
   if (s.recruited < 8) return t('tipTroop');
   if (s.thronesTaken === 0) return t('tipHouse');
   return '';
+}
+
+/** Os pontos da ranqueada, na cor da liga. */
+export function leagueRow({ gain, points }: { gain: number; points: number }): HTMLElement {
+  const { step } = leagueAt(points);
+  const row = el('p', 'league', `${iconSvg('crown')}<b>${t(step.id)}</b><span>${gain >= 0 ? '+' : '−'}${Math.abs(gain)}</span><small>${t('leaguePoints', { n: points })}</small>`);
+  row.style.setProperty('--c', step.color);
+  return row;
 }
 
 /** O próximo personagem, com o rosto dele e a barra que enche com o ouro de agora. Tocar abre a loja nele. */

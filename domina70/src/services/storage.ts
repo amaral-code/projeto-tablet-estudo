@@ -49,6 +49,8 @@ export interface SaveData {
   nick: number;
   /** O nome que a pessoa escolheu. Vazio até ela escolher. Fica no aparelho e só sai na partida entre pessoas. */
   name: string;
+  /** Liga da ranqueada: pontos, o desconto da partida aberta e quantas já jogou. */
+  rank: { points: number; owed: number; played: number };
 }
 
 export interface MissionState {
@@ -82,7 +84,7 @@ const EMPTY: SaveData = {
   v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, trip: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, items: {},
   music: true, sound: true, vibrate: true, auto: true, steer: null, seen: [], missions: { next: 0, open: [] },
   rivals: 'auto', form: { at: 'normal', run: 0 },
-  region: null, nick: -1, name: '',
+  region: null, nick: -1, name: '', rank: { points: 0, owed: 0, played: 0 },
 };
 
 function cleanMissions(raw: unknown, count: (v: unknown) => number): SaveData['missions'] {
@@ -130,6 +132,8 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     region: REGIONS.find((r) => r === raw.region) ?? null,
     nick: Number.isInteger(raw.nick) && raw.nick! >= 0 && raw.nick! < NICKS.length ? raw.nick! : -1,
     name: cleanName(raw.name) ?? '',
+    // Desconto em aberto é de partida que não chegou ao fim: ele fica.
+    rank: { points: count(raw.rank?.points), owed: 0, played: count(raw.rank?.played) },
   };
 }
 

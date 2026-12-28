@@ -25,9 +25,9 @@ export const EVENTS = {
   session_end: { sec: int(86400) },
   tutorial_step: { step: slug },
   /** `nth`: quantas partidas a pessoa já começou, contando esta. */
-  match_start: { nth: int(10000), mode: one('normal', 'rapida', 'online'), level: one('facil', 'normal', 'dificil'), hero: slug },
+  match_start: { nth: int(10000), mode: one('normal', 'rapida', 'relampago', 'duplas', 'ranqueada', 'online'), level: one('facil', 'normal', 'dificil'), hero: slug },
   match_end: {
-    mode: one('normal', 'rapida', 'online'),
+    mode: one('normal', 'rapida', 'relampago', 'duplas', 'ranqueada', 'online'),
     nth: int(10000),
     sec: int(7200),
     won: flag,

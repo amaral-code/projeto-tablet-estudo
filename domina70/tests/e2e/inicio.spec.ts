@@ -38,7 +38,7 @@ for (const kept of [false, true]) test(`tela de início${kept ? ' com partida gu
   for (const [w, h] of SIZES) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(120);
-    expect(await clash(page, ['.whoami', '.round', '.logo strong', '.bottom p', '.play', '.bottom .fresh', '.bottom .quick', '.dock button']), `${w}x${h}`).toEqual([]);
+    expect(await clash(page, ['.whoami', '.round', '.logo strong', '.bottom p', '.play', '.bottom .fresh', '.bottom .quick', '.bottom .flash', '.bottom .duos', '.dock button']), `${w}x${h}`).toEqual([]);
     // O herói tem lugar entre a marca e os botões.
     const room = await page.evaluate(() => {
       const a = document.querySelector('.logo')!.getBoundingClientRect();
@@ -235,14 +235,14 @@ for (const [what, spoil] of [
   await expect.poll(() => tick(page), { timeout: 10_000 }).toBeGreaterThan(5);
 });
 
-test('partida rápida: abre com três rivais, conta sete minutos e continua rápida depois de fechar', async ({ page }) => {
+test('partida rápida: abre com três rivais, conta cinco minutos e continua rápida depois de fechar', async ({ page }) => {
   await page.locator('.quick').click();
   await expect(page.locator('.meet.on')).toContainText('3 rivais');
   await expect(page.locator('.foes li')).toHaveCount(3);
   await page.locator('.meet').dispatchEvent('pointerdown');
   await page.waitForFunction(() => (window as any).domina.app.current.match.tick > 10);
   await expect(page.locator('.race .lane:visible')).toHaveCount(4);
-  await expect(page.locator('.clock')).toHaveText(/^[67]:/);
+  await expect(page.locator('.clock')).toHaveText(/^[45]:/);
   await page.evaluate(() => {
     const { app } = (window as any).domina;
     for (let i = 0; i < 40; i++) app.current.advance(1, () => {});
@@ -253,6 +253,26 @@ test('partida rápida: abre com três rivais, conta sete minutos e continua ráp
   await page.waitForFunction(() => (window as any).domina.app.state === 'playing');
   expect(await page.evaluate(() => (window as any).domina.app.current.plan.mode)).toBe('rapida');
   expect(await page.evaluate(() => (window as any).domina.app.current.match.empires.length)).toBe(4);
+});
+
+test('relâmpago e duplas abrem com o tempo e a mesa certos', async ({ page }) => {
+  await page.locator('.flash').click();
+  await expect(page.locator('.meet.on .where')).toContainText('2 min');
+  await expect(page.locator('.foes li')).toHaveCount(3);
+  await page.locator('.meet').dispatchEvent('pointerdown');
+  await expect(page.locator('.clock')).toHaveText(/^(2:00|1:5\d)$/);
+  await page.evaluate(() => (window as any).domina.app.start(3, { ...(window as any).domina.app.planFor(3, 'duplas') }, true));
+  await expect(page.locator('.meet .mine.duo li')).toHaveCount(2);
+  await expect(page.locator('.meet .mine .way')).toHaveText('sua dupla');
+  await expect(page.locator('.foes li')).toHaveCount(4);
+  await page.locator('.meet').dispatchEvent('pointerdown');
+  await expect(page.locator('.clock')).toHaveText(/^(10:00|9:5\d)$/);
+  // A porcentagem de cima é a da dupla.
+  const pct = await page.evaluate(() => {
+    const m = (window as any).domina.app.current.match;
+    return Math.floor(((m.empires[0].cells + m.empires[3].cells) / m.map.conquerable) * 100);
+  });
+  await expect.poll(async () => Math.abs(parseInt((await page.locator('.pct').textContent())!) - pct)).toBeLessThanOrEqual(1);
 });
 
 test('primeira partida mostra só o que já se tem e avisa a novidade da próxima', async ({ page }) => {

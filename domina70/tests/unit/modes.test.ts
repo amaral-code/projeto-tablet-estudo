@@ -47,7 +47,7 @@ describe('partida rápida', () => {
     expect(BALANCE.match.durationSec).toBeGreaterThan(cfg.match.durationSec);
     expect(BALANCE.boss.on).toBe(true);
     expect(BALANCE.start).toEqual({ wood: 12, stone: 0, food: 10, coin: 0 });
-    expect(new Session(planMatch(4, 'normal', LOADOUT)).match.cfg).toBe(BALANCE);
+    expect(new Session(planMatch(4, 'normal', LOADOUT)).match.cfg).toBe(MODES.normal.cfg);
   });
 
   it('guardada no meio, continua rápida e igual à que nunca parou', { timeout: 30_000 }, () => {
@@ -60,14 +60,14 @@ describe('partida rápida', () => {
     expect(fingerprint(back.match)).toBe(fingerprint(s.match));
   });
 
-  it('paga metade do ouro da normal para o mesmo resultado', () => {
+  it('paga na proporção combinada para o mesmo resultado', () => {
     const pay = (mode: 'normal' | 'rapida') => {
       const s = new Session(planMatch(3, 'normal', LOADOUT, undefined, mode));
       s.match.empires[0].bestShare = 0.8;
       s.match.empires[0].stats.thronesTaken = 2;
       return new Wardrobe(migrate({})).reward(s.match, 0, true);
     };
-    expect(pay('rapida')).toBe(Math.round(pay('normal') / 2));
+    expect(Math.abs(pay('rapida') - (pay('normal') * MODES.rapida.cfg.match.pay) / MODES.normal.cfg.match.pay)).toBeLessThan(1.5);
   });
 });
 

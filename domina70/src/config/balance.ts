@@ -1,3 +1,4 @@
+import type { LandId } from './lands';
 import type { SpeciesId } from './species';
 
 /** Todo número de regra do jogo mora aqui. Distâncias em células, tempos em segundos. */
@@ -23,11 +24,15 @@ export const BALANCE = {
   map: {
     /** Área por império: o mapa cresce com o número de impérios. */
     cellsPerEmpire: 950,
+    /** Jeitos do mapa em rodízio, pela semente (`config/lands.ts`). */
+    lands: ['rio'] as readonly LandId[],
     /** Parte da terra que os postos têm de alcançar, e o mínimo quando a costa não ajuda. */
     cover: 0.95,
     coverSpare: 0.92,
     /** Células livres entre as muralhas de duas casas. */
     homeLane: 3,
+    /** Quanto do lugar de uma casa já tem de ser chão firme; o resto é aterrado. */
+    homeLand: 0.86,
     /** Recursos em volta de cada casa no começo: quantos, e entre que distâncias. */
     start: {
       wood: { count: 8, from: 8.2, to: 11.6 },
@@ -54,6 +59,7 @@ export const BALANCE = {
   },
   /** Ilhas em volta do continente. Chega-se de jangada, e o bando vai junto. */
   isles: {
+    on: true,
     /** Faixa de mar que envolve o continente: dos lados, em cima e embaixo. */
     side: 18,
     top: 17,

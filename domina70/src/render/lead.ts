@@ -2,7 +2,7 @@ import type { Command, Match, Unit } from '../sim/types';
 import { heroPace, walls } from '../sim/units';
 
 /** Até onde o desenho pode ir na frente da regra, em segundos de corrida. Passou disto, a ligação está ruim demais. */
-const FAR_SEC = 0.55;
+const FAR_SEC = 0.9;
 const EASE = 8;
 
 /**

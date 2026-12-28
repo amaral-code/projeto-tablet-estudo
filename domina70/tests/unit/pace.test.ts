@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { QUALITY } from '../../src/config/quality';
 import { firstGuess, Pace } from '../../src/render/pace';
 
 /** Passa `sec` segundos de quadros, com a duração que `cost` der para a nitidez do momento. */
 function play(p: Pace, cost: (scale: number) => number, sec: number): number {
   let changes = 0;
   for (let ms = 0; ms < sec * 1000; ) {
-    const d = Math.max(1000 / QUALITY[p.level].fps, cost(p.scale));
+    const d = Math.max(1000 / p.fps, cost(p.scale));
     ms += d;
     if (p.frame(d)) changes++;
   }
@@ -21,7 +20,7 @@ describe('qualidade que se ajusta', () => {
   });
   it('placa lenta: desce até ficar bom e para ali', () => {
     const p = new Pace('high');
-    expect(play(p, (s) => 34 * s * s, 120)).toBe(1);
+    expect(play(p, (s) => 29 * s * s, 120)).toBe(1);
     expect(p.level).toBe('mid');
   });
   it('aparelho fraco de verdade chega à baixa, em 30 quadros estáveis', () => {
@@ -31,6 +30,18 @@ describe('qualidade que se ajusta', () => {
     const cpu = new Pace('high');
     play(cpu, () => 40, 120);
     expect(cpu.level).toBe('low');
+    expect(p.fps).toBe(30);
+  });
+  it('troca nitidez por movimento: 45 quadros na alta viram quase 60', () => {
+    const p = new Pace('high');
+    play(p, (s) => 22 * s * s, 120);
+    expect(p.level).toBe('mid');
+    expect(p.fps).toBe(60);
+  });
+  it('na baixa vai a 60 se o aparelho aguenta', () => {
+    const p = new Pace('low');
+    play(p, () => 17, 60);
+    expect(p.fps).toBe(60);
   });
   it('economia de bateria em 30 quadros: volta e não insiste', () => {
     const p = new Pace('high');

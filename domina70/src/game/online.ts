@@ -2,6 +2,7 @@ import { Bot } from '../ai/bot';
 import { TICK_RATE, TOOLS } from '../config/balance';
 import { BOT_PROFILES } from '../config/bots';
 import { NET } from '../config/net';
+import { Beat } from '../net/beat';
 import type { Go, Link } from '../net/link';
 import type { Cut } from '../net/table';
 import { step } from '../sim/match';
@@ -9,7 +10,7 @@ import type { Command, SimEvent } from '../sim/types';
 import { planMatch, Session } from './session';
 
 const P = NET.turnTicks;
-/** Passos guardados de folga, para um recado atrasado não travar a tela; e a partir de quanto é correr atrás. */
+/** Passos que ficam de folga depois de correr atrás; e a partir de quanto é correr atrás. */
 const CUSHION = 4;
 const RUN = 45;
 /** Passos por quadro ao correr atrás: quem volta de um minuto fora alcança em um ou dois segundos. */
@@ -27,6 +28,7 @@ export class OnlineSession extends Session {
   private readonly person: boolean[];
   private readonly held: Command[];
   private wait = 0;
+  private readonly beat = new Beat();
   private said: Cut = [0, 0, 0, 0, -1, -1];
   private quiet = 0;
   /** Sem ligação nenhuma: daqui em diante é a pessoa contra o computador, no próprio aparelho. */
@@ -65,10 +67,11 @@ export class OnlineSession extends Session {
     if (this.rushing) {
       for (let i = Math.min(PER_FRAME, room - CUSHION); i > 0; i--) this.pass(onEvents);
       this.wait = 0;
+      this.beat.clear();
       return 1;
     }
-    // Folga demais anda um nada mais depressa; de menos, um nada mais devagar. Assim a tela nunca dá tranco.
-    const pace = this.alone ? 1 : room > CUSHION + P * 2 ? 1.12 : room < CUSHION ? 0.94 : 1;
+    // A folga segue a ligação de cada um, e a tela só muda de velocidade aos poucos: assim ela não dá tranco.
+    const pace = this.alone ? 1 : this.beat.pace(Math.min(sec, 0.25), this.link.known, this.match.tick - 1 + this.wait);
     this.wait += Math.min(sec, 0.25) * TICK_RATE * pace;
     while (this.wait >= 1) {
       if (this.room <= 0 || this.match.over) {

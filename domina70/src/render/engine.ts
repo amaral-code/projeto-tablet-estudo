@@ -115,7 +115,7 @@ export async function startEngine(parent: HTMLElement, looks: readonly EmpireLoo
   loop.blur = () => {};
   loop.sleep();
   loop.step = (time: number) => {
-    const fps = Math.min(engine.cap(), QUALITY[level].fps);
+    const fps = Math.min(engine.cap(), auto ? pace.fps : QUALITY[level].fps);
     if (fps <= 0) return engine.idle();
     if (time - last < 1000 / fps - DRAWING.slackMs) {
       // Quase sem desenhar, a música ainda precisa de alguém que marque o compasso.

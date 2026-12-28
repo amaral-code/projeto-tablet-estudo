@@ -3,6 +3,7 @@ import { NICKS } from '../config/nicks';
 import { t, type TextId } from '../i18n';
 import { Link, type Go } from '../net/link';
 import { hall, Nearby } from '../net/nearby';
+import { homeRegion } from '../net/place';
 import { NET_URL, ping, Socket } from '../net/socket';
 import type { Seat } from '../net/table';
 import { HERO_IDS, type HeroId } from '../config/heroes';
@@ -86,19 +87,28 @@ export class OnlineScreen {
     this.pick();
   }
 
-  /** O que a pessoa escolheu; sem escolha, a resposta mais rápida; sem medida ainda, a primeira. */
+  /** Cada um joga com quem está na mesma região. Só escolhe quem tem aparelho que não diz o fuso. */
+  private readonly home = homeRegion();
+
+  /** A região da pessoa. Sem fuso: o que ela escolheu; sem escolha, a resposta mais rápida; sem medida ainda, a primeira. */
   private get region(): RegionId {
+    if (this.home) return this.home;
     if (this.save.region) return this.save.region;
     const timed = REGIONS.filter((r) => typeof this.speed.get(r) === 'number').sort((a, b) => this.speed.get(a)! - this.speed.get(b)!);
     return timed[0] ?? REGIONS[0];
   }
 
+  private get offered(): readonly RegionId[] {
+    return this.home ? [this.home] : REGIONS;
+  }
+
   private pick(): void {
     const best = [...this.speed].filter(([, v]) => v !== null).sort((a, b) => a[1]! - b[1]!)[0]?.[0];
-    const rows = REGIONS.map((r) => {
+    const rows = this.offered.map((r) => {
       const ms = this.speed.get(r);
       const say = !NET_URL ? '' : ms === undefined ? '…' : ms === null ? t('netOut') : `${ms} ms`;
       const [name, lands] = PLACE[r];
+      if (this.home) return `<div class="mine"><span><b>${t(name)}</b><small>${t(lands)}</small></span><em class="${ms ? (ms < 110 ? 'good' : ms < 220 ? 'fair' : 'poor') : ''}">${say}</em></div>`;
       return `<button role="radio" aria-checked="${r === this.region}" data-r="${r}"><span><b>${t(name)}</b><small>${t(lands)}</small></span><em class="${ms ? (ms < 110 ? 'good' : ms < 220 ? 'fair' : 'poor') : ''}">${r === best ? iconSvg('goal') : ''}${say}</em></button>`;
     });
     const note = this.note ? `<p class="note" role="alert">${t(this.note)}</p>` : this.preview ? `<p class="note">${t(this.room ? 'netRoom' : 'netOff')}</p>` : '';
@@ -107,7 +117,7 @@ export class OnlineScreen {
       'card',
       `<h2>${t('netTitle')}</h2>${note}
       <div class="nick"><span>${t('netNick')}</span><b>${NICKS[this.save.nick]}</b><button class="lang other">${t('netNickNew')}</button></div>
-      <div class="servers" role="radiogroup" aria-label="${t('netRegion')}">${rows.join('')}</div>
+      ${this.home ? `<p class="hush">${t('netHome')}</p>` : ''}<div class="servers"${this.home ? '' : ` role="radiogroup" aria-label="${t('netRegion')}"`}>${rows.join('')}</div>
       <button class="cta go"${this.preview && !this.room ? ' disabled' : ''}>${t('netGo')}</button><p class="hush">${t('netFill')}</p><button class="plain leave">${t('back')}</button>`,
     );
     const top = this.root.querySelector('.card')?.scrollTop ?? 0;
@@ -134,7 +144,7 @@ export class OnlineScreen {
   }
   /** Uma medida por região a cada vez que o jogo abre. */
   private measure(): void {
-    for (const r of REGIONS) {
+    for (const r of this.offered) {
       if (this.speed.has(r)) continue;
       this.speed.set(r, undefined as unknown as null);
       void ping(r).then((ms) => {

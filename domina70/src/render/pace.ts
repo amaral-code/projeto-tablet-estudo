@@ -17,6 +17,7 @@ export class Pace {
   private count = -SETTLE;
   private before = 0;
   private done = false;
+  private even = false;
 
   constructor(public level: QualityId) {}
 
@@ -24,9 +25,13 @@ export class Pace {
     return QUALITY[this.level].sharp;
   }
 
+  get fps(): number {
+    return this.even ? DRAWING.evenFps : QUALITY[this.level].fps;
+  }
+
   /** Recebe a duração de cada quadro de partida. Devolve verdadeiro quando a qualidade mudou. */
   frame(ms: number): boolean {
-    if (this.done || this.level === 'low' || ms > GAP_MS) return false;
+    if (this.done || this.even || ms > GAP_MS) return false;
     if (++this.count <= 0) return false;
     this.sum += ms;
     if (this.count < WINDOW) return false;
@@ -42,6 +47,10 @@ export class Pace {
       return true;
     }
     if (mean <= DRAWING.slowMs[this.level]) return false;
+    if (this.level === 'low') {
+      this.even = true;
+      return false;
+    }
     if (this.level === 'high') this.before = mean;
     this.level = QUALITY_IDS[QUALITY_IDS.indexOf(this.level) - 1];
     this.count = -SETTLE;

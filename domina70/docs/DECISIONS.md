@@ -11,6 +11,13 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Online liso e cada um na sua região (28/12/2026, versão 0.15.1)
+
+- **Região pelo fuso do aparelho** (`net/place.ts`). Antes valia a resposta mais rápida do instante, e alguém no Brasil podia cair na fila da América do Norte por 10 ms. Agora Brasil e vizinhos, Estados Unidos e vizinhos, Europa, Ásia, Oceania e África não se misturam, e a lista não aparece. Preço: amigos em regiões diferentes não se encontram.
+- **Folga que se ajusta à ligação** (`net/beat.ts`). Era fixa, de 4 passos. Agora mede quanto as rodadas oscilam nos últimos 24 segundos e espera só o necessário. Em rede simulada (`tools/rede.ts`, mesmos dados), tela parada por minuto, no 4G: de 740 a 770 ms para 130 a 160, nas seis regiões; no Wi-Fi bom continua em zero e a tela fica uns 35 ms mais perto do servidor. No 4G ela fica uns 170 ms mais atrás: é a troca por não travar.
+- **O herói da pessoa pode ir até 0,9 segundo na frente da regra** (era 0,55), para não esbarrar no limite em ligação distante.
+- **Qualidade automática busca 60 quadros.** Descia só abaixo de 42 por segundo; agora desce abaixo de uns 51. A baixa deixou de ser presa em 30: só volta a 30, iguais, se não passar de 41.
+
 ## Tubarão da beirada (28/12/2026, versão 0.15.0)
 
 - **Onde:** só no mar aberto da beirada do mapa, a 4 células ou mais de qualquer terra e a 8 ou menos da borda (`sim/shark.ts`, `BALANCE.shark`). Nenhum caminho entre continente e ilha passa ali; o teste confere isso nos 8 mapas oficiais. Um tubarão por canto.

@@ -499,6 +499,7 @@ export const pt = {
   netLeave: 'Sair da partida',
   netLeaveInfo: 'O computador fica no seu lugar. Você leva {gold} de ouro pelo que já jogou.',
   netRivals: 'Partida online: as vagas vazias são do computador',
+  netHome: 'Você joga com gente da sua região, onde a internet responde mais rápido.',
   netSam: 'América do Sul',
   netSamIn: 'Brasil, Argentina, Chile, Colômbia',
   netEnam: 'América do Norte',

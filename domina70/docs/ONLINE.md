@@ -4,7 +4,7 @@
 
 Cada aparelho roda a partida inteira, com a mesma semente. O servidor não joga: junta os comandos de cada décimo de segundo e devolve a mesma lista para todos (`src/net/table.ts`). Comando igual, na mesma ordem, dá a mesma partida em qualquer aparelho, porque a regra não usa sorteio nem conta que varie.
 
-1. A pessoa escolhe o servidor (seis regiões, com a demora medida na hora) e um apelido da lista. Ninguém escreve texto livre.
+1. Cada pessoa joga na própria região, achada pelo fuso horário do aparelho (`src/net/place.ts`; nada é perguntado e o fuso não sai dali). Só quem tem aparelho sem fuso escolhe na lista de seis, com a demora medida na hora. O apelido vem de uma lista. Ninguém escreve texto livre.
 2. A mesa espera até 12 segundos e começa antes se encher (4 lugares, mapa e tempo da partida rápida).
 3. Lugar vazio é do computador, no nível difícil, pelas mesmas regras: sem bônus, e os rivais tratam todos igual.
 4. Quem perde a internet ou esconde o jogo é substituído pelo computador e volta para o mesmo lugar, alcançando a partida. Depois de 30 segundos sem ligação, segue sozinho contra o computador, com aviso.

@@ -20,6 +20,11 @@ export const NET = {
   checkEvery: 50,
   /** Escolher carta sem parar a partida, em segundos. */
   choiceSec: 12,
+  /**
+   * Folga contra a ligação que oscila (`net/beat.ts`), em ms. `least`/`most`: a menor e a maior; `spare`: sobra acima do pior atraso
+   * visto na janela; `slow`/`fast`: quanto a partida pode andar mais devagar ou mais depressa para se ajeitar.
+   */
+  beat: { least: 50, most: 480, spare: 24, start: 130, span: 24000, buckets: 8, slow: 0.12, fast: 0.12, ease: { up: 2.5, down: 0.12, pull: 0.12 } },
   /** Tentar voltar por este tempo antes de seguir só com o computador. */
   returnMs: 30000,
 } as const;

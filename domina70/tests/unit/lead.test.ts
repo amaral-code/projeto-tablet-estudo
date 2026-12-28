@@ -56,7 +56,7 @@ describe('o herói da pessoa responde na hora', () => {
       w.run(60, dx, dy);
       const p = w.seen.at(-1)!;
       expect(w.m.paths.blocked[Math.floor(p.y) * w.m.map.w + Math.floor(p.x)]).toBe(0);
-      expect(Math.hypot(w.lead.x, w.lead.y)).toBeLessThan(4);
+      expect(Math.hypot(w.lead.x, w.lead.y)).toBeLessThan(5);
     }
   });
 });

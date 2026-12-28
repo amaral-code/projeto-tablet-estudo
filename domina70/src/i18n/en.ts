@@ -499,6 +499,7 @@ export const en: Record<TextId, string> = {
   netLeave: 'Leave match',
   netLeaveInfo: 'The computer takes your seat. You keep {gold} gold for what you played.',
   netRivals: 'Online match: empty seats go to the computer',
+  netHome: 'You play with people from your region, where the connection is fastest.',
   netSam: 'South America',
   netSamIn: 'Brazil, Argentina, Chile, Colombia',
   netEnam: 'North America',

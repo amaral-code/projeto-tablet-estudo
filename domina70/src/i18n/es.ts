@@ -497,6 +497,7 @@ export const es: Record<TextId, string> = {
   netLeave: 'Salir de la partida',
   netLeaveInfo: 'La computadora ocupa tu lugar. Te llevas {gold} de oro por lo que jugaste.',
   netRivals: 'Partida en línea: los lugares vacíos son de la computadora',
+  netHome: 'Juegas con gente de tu región, donde internet responde más rápido.',
   netSam: 'América del Sur',
   netSamIn: 'Brasil, Argentina, Chile, Colombia',
   netEnam: 'América del Norte',

@@ -1,8 +1,10 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { BALANCE } from '../../src/config/balance';
 import { landRank, LAND_RANKS, rankPart } from '../../src/config/ranks';
 import { setLang } from '../../src/i18n';
 import { rankName } from '../../src/i18n/names';
+
+vi.stubGlobal('document', { documentElement: {} });
 
 it('os degraus só sobem, cabem antes da meta e têm nome nas três línguas', () => {
   for (let i = 1; i < LAND_RANKS.length; i++) expect(LAND_RANKS[i]).toBeGreaterThan(LAND_RANKS[i - 1]!);

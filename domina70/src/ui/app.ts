@@ -141,6 +141,8 @@ export class App {
   private hintIn = 0;
   /** Segundos desde que a pessoa saiu da região do desastre. */
   private safeSec = 0;
+  /** A dica que quer entrar: só entra se aparecer duas vezes seguidas. */
+  private coming: string | null = null;
   private hint: Hint | null = null;
   /** Tela de carregar na frente: outro toque em jogar não monta outra partida. */
   private waiting = false;
@@ -1231,7 +1233,10 @@ export class App {
       this.explain(m);
       const next = nextHint(m, ME, this.moved, this.controls.mode === 'touch' || (this.controls.steer === 'keys' && 'keys'), !this.save.auto, this.save.seen);
       this.safeSec = next?.danger ? 0 : this.safeSec + 0.3;
-      this.hint = steady(this.hint, next, m.disaster ? this.safeSec : Infinity);
+      // A troca só vale se durar duas olhadas: sem isto a dica piscava entre dois passos parecidos.
+      const same = next?.text === this.hint?.text || next?.text === this.coming || !this.hint || next?.danger;
+      this.coming = next?.text ?? null;
+      if (same || m.disaster) this.hint = steady(this.hint, next, m.disaster || this.hint?.text === 'hintDefend' ? this.safeSec : Infinity);
       this.learn(m);
       this.hud.point(this.hint?.button ?? null);
       this.hud.setHint(this.hint);

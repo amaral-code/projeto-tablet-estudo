@@ -111,6 +111,7 @@ export const es: Record<TextId, string> = {
   hintTameFood: 'Junta comida para domar',
   hintGrow: 'Haz más puestos para crecer',
   hintAttack: 'Rompe la casa enemiga',
+  hintDefend: '¡Defiende tu casa!',
   hintGoal: 'Llega al {goal}% del mapa',
 
   tamed: '¡{name} ({species}) se unió a tu grupo!',

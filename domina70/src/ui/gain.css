@@ -1,9 +1,9 @@
 /* Festa de ganhar terra. As posições vêm do gain.ts; aqui, só a cara. */
 .gain { position: fixed; inset: 0; pointer-events: none; visibility: hidden; }
 .gain.on { visibility: visible; }
-.gain > * { position: absolute; left: 0; top: 0; white-space: nowrap; font: 400 40px/.95 var(--big); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; will-change: transform; }
+.gain > * { position: absolute; left: 0; top: 0; white-space: nowrap; font: 400 32px/.95 var(--big); -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; will-change: transform; }
 .gain b { color: #fff; }
-.gain span { color: var(--gold); font-size: 46px; }
+.gain span { color: var(--gold); font-size: 38px; }
 .hud:is(.finale, .still) .gain { visibility: hidden; }
 /* O rival fala enquanto a casa cai ("Minha casa!"). A festa vem depois, no mesmo lugar: o balão sai da frente. */
 .hud:has(.gain.on) .talk .say.on { opacity: 0; transition: opacity .12s; }
@@ -11,7 +11,7 @@
 .pct.took { animation: took .5s ease-out; }
 @keyframes took { 25% { transform: scale(1.22); color: var(--gold); } }
 @media (max-width: 350px), (max-height: 430px) {
-  .gain > * { font-size: 32px; -webkit-text-stroke-width: 8px; }
-  .gain span { font-size: 38px; }
+  .gain > * { font-size: 28px; -webkit-text-stroke-width: 7px; }
+  .gain span { font-size: 34px; }
 }
 @media (prefers-reduced-motion: reduce) { .pct.took { animation: none; } }

@@ -11,6 +11,16 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Dica certa na hora certa e servidor de teste (28/12/2026, versão 0.14.2)
+
+- **Defender e refazer a tropa vêm antes de atacar.** Três rivais perto de casa: "Defenda sua casa!". Tropa abaixo de 60%: recrutar. Antes a dica mandava atacar com um soldado só.
+- **A dica só troca se durar duas olhadas** (0,6 s), menos a de perigo.
+- **Quem para de navegar já em terra guarda a jangada.** Soldados ficavam em cima dela na base para sempre.
+- **"+terreno!" menor e mais alto**, para não cobrir o herói.
+- **Nota do segundo crítico: 7,3 sem som** (a anterior, sem som, daria 7,45). Não houve ganho; os defeitos acima saíram desse relatório.
+- **Equilíbrio em 288 partidas:** 12:14 em média, cada jeito entre 11% e 25%. O jeito "fortaleza" é o mais forte: olhar de novo antes de mexer em casa ou muralha.
+- **O servidor de teste está no ar**, publicado pela pessoa dona do jogo. O endereço não fica no repositório: entra por `VITE_ONLINE_URL` na hora de montar. Produção continua desligada.
+
 ## Bando que abre espaço e começo mais rápido (28/12/2026, versão 0.14.1)
 
 - **A tropa clareia em cima do que a pessoa precisa ver.** Terreno, maçã e coração perto do herói empurram os soldados para o lado e deixam transparente quem ficar por cima (`FEEL.clear`). É só desenho: a regra não muda.

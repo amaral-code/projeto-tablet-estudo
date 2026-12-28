@@ -108,6 +108,7 @@ export const pt = {
   hintTameFood: 'Junte comida para domar',
   hintGrow: 'Faça mais postos para crescer',
   hintAttack: 'Quebre a casa inimiga',
+  hintDefend: 'Defenda sua casa!',
   hintGoal: 'Chegue a {goal}% do mapa',
 
   tamed: '{name} ({species}) entrou para o bando!',

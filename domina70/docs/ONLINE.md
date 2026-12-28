@@ -32,7 +32,7 @@ node tools/jogo.mjs http://127.0.0.1:5330 http://127.0.0.1:5331      # duas pess
 - Pela documentação da Cloudflare, objeto pedido para a América do Sul nasce hoje no leste da América do Norte. A fila sul-americana é separada, mas a máquina fica lá. A demora mostrada na tela é medida, então não engana. Servidor físico no Brasil pede outro fornecedor.
 - O teto gratuito é por dia e muda: confira a página de preços antes de abrir ao público.
 - Trapaça: o comando é limitado pelo servidor e a regra roda em todos, então ninguém cria recurso. Quem altera o próprio jogo consegue ver o mapa todo ou jogar com um robô.
-- Nunca foi testado em rede de celular real nem com servidor no ar.
+- Em 28/12/2026 passou com o servidor de teste no ar: duas pessoas em navegadores, queda e volta (`node tools/jogo.mjs http://localhost:5173 -`). Falta celular real, rede móvel e muita gente ao mesmo tempo.
 
 ## Para ligar (depende da pessoa dona do jogo)
 

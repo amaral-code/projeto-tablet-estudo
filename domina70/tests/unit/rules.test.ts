@@ -647,3 +647,17 @@ describe('tamanho da partida', () => {
     expect(() => createMatch({ mapSeed: 1, seed: 1, empires: Array.from({ length: 31 }, () => ({ civ: 'egito' as const, bot: true })) })).toThrow();
   });
 });
+
+it('quem para de navegar já em terra guarda a jangada', () => {
+  const m = newMatch();
+  m.empires[0].food = 100;
+  const home = m.sites[m.empires[0].throneSite];
+  teleport(m, 0, home.x, home.y + 2);
+  run(m, 2 * TICK_RATE);
+  const men = m.units.filter((u) => u.kind === 'soldier' && u.owner === 0);
+  expect(men.length).toBeGreaterThan(0);
+  // Como fica quem veio do mar com o herói e já pisou na base.
+  for (const u of men) Object.assign(u, { raft: 2, sail: true });
+  run(m, 2 * TICK_RATE);
+  for (const u of men) if (u.alive) expect(u.raft).toBe(0);
+});

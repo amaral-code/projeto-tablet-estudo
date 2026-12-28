@@ -492,6 +492,8 @@ function setSail(m: Match, u: Unit, hero: Unit, rally: { x: number; y: number })
   const sail = wet || (m.disaster !== null && (floodedArea(m, u.x, u.y) || floodedArea(m, rally.x, rally.y))) || (away === 0 ? hero.raft === 2 && openSea(m.map, hero.x, hero.y) : away !== m.paths.landAt(u.x, u.y));
   if (sail !== u.sail) {
     u.sail = sail;
+    // Parou de navegar já em terra: guarda a jangada, senão ficaria em cima dela para sempre.
+    if (!sail) u.raft = 0;
     u.path = null;
     u.repathAt = 0;
   }

@@ -1,12 +1,15 @@
 // O jogo de verdade no navegador, duas pessoas por vez: pelo servidor (cai e volta) e pela mesa do link de teste.
 // Precisa do servidor (npm run local), do jogo ligado a ele e de outro sem servidor com VITE_CONTA_PREVIA=1.
 // Uso: node tools/jogo.mjs http://127.0.0.1:5330 http://127.0.0.1:5331 [pasta das fotos]
+// Só o servidor publicado: jogo montado com VITE_ONLINE_URL e servido em http://localhost:5173, e `-` no lugar do segundo endereço.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [url, linkUrl, dir] = process.argv.slice(2);
-const b = await chromium.launch();
+const [url, linkUrl, dir] = process.argv.slice(2).map((x) => (x === '-' ? '' : x));
+// Servidor na internet: passa pelo mesmo caminho de rede do computador.
+const proxy = process.env.HTTPS_PROXY;
+const b = await chromium.launch(proxy ? { proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } } : {});
 const errors = [];
 const state = () => {
   const s = window.domina.app.current;
@@ -105,7 +108,7 @@ async function byLink() {
   console.log(`mesa do link: ok, ${n} contas iguais, ${rate.toFixed(1)} recados por segundo`);
 }
 try {
-  await Promise.all([byServer(), byLink()]);
+  await Promise.all([byServer(), linkUrl ? byLink() : null]);
   assert.deepEqual(errors, []);
 } finally {
   await b.close();

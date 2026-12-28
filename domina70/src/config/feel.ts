@@ -30,7 +30,7 @@ export const FEEL = {
    * Terra nova da pessoa: a festa em cima do posto, a porcentagem voando até o placar e a onda de cor no chão.
    * Uma por vez; o que chegar no meio soma na próxima. `lift` é a altura em cima do posto.
    */
-  gain: { popSec: 0.24, holdSec: 0.62, flySec: 0.5, lift: 2.6, wave: 5.2, waveGapSec: 0.14 },
+  gain: { popSec: 0.24, holdSec: 0.62, flySec: 0.5, lift: 3.5, wave: 5.2, waveGapSec: 0.14 },
   /**
    * Casa que cai: prende o ar, racha em `cols` x `rows` pedaços e rola para fora. O tempo todo é o do som (`AUDIO.fallSec`).
    * `offerSec`: quanto as cartas de relíquia esperam para não tapar a queda.

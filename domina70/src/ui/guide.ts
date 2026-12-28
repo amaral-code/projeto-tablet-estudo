@@ -11,9 +11,14 @@ import { refuge, timeLeft } from '../sim/disasters';
 import { rideable } from '../sim/move';
 import { canArm } from '../sim/orbs';
 import { soldierCost } from '../sim/mods';
-import { postCost, tameCost } from '../sim/pads';
+import { postCost, soldierCap, tameCost } from '../sim/pads';
 import { NEUTRAL, type Match, type ResourceKind, type Tool } from '../sim/types';
 import { heroOf, padOf } from '../sim/units';
+
+/** Rivais tão perto de casa, e em tal número, são ataque. */
+const RAID = { near: 9.5, many: 3 };
+/** Com menos que esta parte da tropa, a dica é recrutar, e não atacar. */
+const READY = 0.6;
 
 /** Até que distância o chefe vira a dica da vez, em passos. */
 const BOSS_NEAR = 18;
@@ -105,6 +110,11 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
     return e.food >= left ? { text: 'hintBossTame', icon: 'heart', at: { x: boss.tameX, y: boss.tameY } } : { text: 'hintBossFood', icon: 'food', at: near(m.nodes.filter((n) => n.kind === 'food' && n.left > 0)), have: e.food, need: left };
   }
 
+  const home = m.sites[e.throneSite];
+  let foes = 0;
+  for (const u of m.units) if (u.alive && u.owner !== NEUTRAL && u.owner !== empire && Math.abs(u.x - home.x) < RAID.near && Math.abs(u.y - home.y) < RAID.near) foes++;
+  if (foes >= RAID.many && e.stats.postsBuilt > 0) return { text: 'hintDefend', icon: 'house', at: (hero.x - home.x) ** 2 + (hero.y - home.y) ** 2 < 25 ? null : home, danger: true };
+
   // A escolha do lobo vem na frente de tudo: ela tem hora para acabar.
   const weak = m.units.find((u) => u.alive && u.owner === NEUTRAL && u.mood === 'weak' && u.captor === empire);
   if (weak && !known.includes('hintChoose')) return { text: 'hintChoose', icon: 'wolf', at: null };
@@ -169,6 +179,11 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   }
   const open = m.sites.some((x) => x.owner === NEUTRAL && x.kind === 'post');
   if (s.postsBuilt < 6 && open) return e.wood < cost ? wood('hintGrow') : site('hintGrow');
+  // Quem perdeu a tropa refaz a tropa antes de atacar.
+  if (e.soldiers < soldierCap(m, empire) * READY) {
+    if (e.food < soldierCost(m, empire)) return { text: 'hintFood', icon: 'food', have: e.food, need: soldierCost(m, empire), at: node('food') };
+    return { text: 'hintRecruit', icon: 'soldier', at: padOf(m, home) };
+  }
   if (s.thronesTaken === 0 && e.soldiers + e.pets >= 5) {
     return { text: 'hintAttack', icon: 'house', at: near(m.sites.filter((x) => x.throne && x.owner !== empire)) };
   }

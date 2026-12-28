@@ -98,3 +98,30 @@ describe('dicas da primeira partida', () => {
     expect(steady(flee, null, Infinity)).toBeNull();
   });
 });
+
+describe('dica no meio da partida', () => {
+  const late = () => {
+    const { match: m } = new Session({ ...planMatch(7, 'normal', { hero: 'novato', outfit: 0, fast: false }), nth: 5 });
+    const e = m.empires[0];
+    Object.assign(e, { wall: 1, house: 2, food: 60, wood: 0 });
+    Object.assign(e.stats, { postsBuilt: 9, recruited: 5, tamed: 2, dashes: 1, powers: 1, rides: 1 });
+    return { m, e, ask: () => nextHint(m, 0, true, true, false, ['hintOrb', 'hintWeapon', 'hintHouse'])?.text };
+  };
+
+  it('sem tropa manda recrutar; com a tropa pronta, atacar', () => {
+    const { e, ask } = late();
+    e.soldiers = 1;
+    e.pets = 4;
+    expect(ask()).toBe('hintRecruit');
+    e.soldiers = 20;
+    expect(ask()).toBe('hintAttack');
+  });
+
+  it('com inimigos na porta, defender vem antes de atacar', () => {
+    const { m, e, ask } = late();
+    e.soldiers = 20;
+    const home = m.sites[e.throneSite];
+    for (const r of [1, 2, 3]) Object.assign(heroOf(m, r), { x: home.x + r, y: home.y + 6 });
+    expect(ask()).toBe('hintDefend');
+  });
+});

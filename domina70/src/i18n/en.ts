@@ -110,6 +110,7 @@ export const en: Record<TextId, string> = {
   hintTameFood: 'Gather food to tame it',
   hintGrow: 'Raise more outposts to grow',
   hintAttack: 'Break the enemy house',
+  hintDefend: 'Defend your house!',
   hintGoal: 'Reach {goal}% of the map',
 
   tamed: '{name} ({species}) joined your pack!',

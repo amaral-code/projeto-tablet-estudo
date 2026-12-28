@@ -92,7 +92,7 @@ export const BALANCE = {
     road: 0.15,
     mount: { bonus: 0.25, hits: 3, reach: 2.6, againSec: 1.5 },
     /** `rowSec`: uma remada inteira. O desenho e o som seguem o mesmo compasso. */
-    raft: { speed: 0.45, boardSec: 0.35, hurt: 1.5, rowSec: 1.15 },
+    raft: { speed: 0.6, boardSec: 0.2, hurt: 1.5, rowSec: 1.15 },
     /** Golpe a partir de `minDamage` empurra; pesado empurra leve. Distância em células. */
     push: { minDamage: 12, cells: 0.55, everySec: 0.45 },
   },

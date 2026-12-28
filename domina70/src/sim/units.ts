@@ -173,7 +173,8 @@ function collide(m: Match, u: Unit): void {
   stepAside(m, u, s.kind === 'corner' ? m.sites[s.base] : null, u.owner === s.owner, { x: s.x, y: s.y, r });
 }
 
-function walls(m: Match, u: Unit): void {
+/** Põe `u` para fora de água, muro, casa e recurso. O desenho usa com uma cópia do herói, que não é da partida. */
+export function walls(m: Match, u: Unit): void {
   const { w, h } = m.map;
   const { blocked, float } = m.paths;
   u.x = Math.min(w - 0.5, Math.max(0.5, u.x));
@@ -232,6 +233,16 @@ function pushOut(u: Unit, x: number, y: number, r: number): void {
   u.y = y + dy * k;
 }
 
+/** A que velocidade o herói anda aqui e agora. O desenho usa a mesma conta para responder ao comando na hora. */
+export function heroPace(m: Match, u: Unit): number {
+  const c = m.cfg.hero;
+  const e = m.empires[u.owner];
+  let speed = u.raft ? c.speed * hasteOf(m, u.owner) * m.cfg.move.raft.speed : pace(m, u, c.speed);
+  if (e.cast) speed *= m.cfg.aim.slow;
+  if (ownerAt(m, u.x, u.y) === u.owner) speed *= CIVS[e.civ].homeSpeedFactor;
+  return speed;
+}
+
 export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): void {
   const c = m.cfg.hero;
   let { dx, dy } = cmd;
@@ -258,9 +269,7 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
   }
   stepRaft(m, u, dx, dy);
   countRun(m, u, dx, dy);
-  let speed = u.raft ? c.speed * hasteOf(m, u.owner) * m.cfg.move.raft.speed : pace(m, u, c.speed);
-  if (e.cast) speed *= m.cfg.aim.slow;
-  if (ownerAt(m, u.x, u.y) === u.owner) speed *= CIVS[e.civ].homeSpeedFactor;
+  const speed = heroPace(m, u);
   move(m, u, dx * speed, dy * speed);
   // Na jangada não se luta nem se coleta.
   if (u.raft) return;

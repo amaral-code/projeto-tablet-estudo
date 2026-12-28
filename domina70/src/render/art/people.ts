@@ -4,6 +4,7 @@ import { curve, gleam, inside, line, oval, poly, rod, tone, type C } from './bru
 import { INK, SYMBOLS } from './icons';
 import { finery, NEW_OUTFITS, newBack, newChest, newHead, wardrobe, type Mood, type Outfit } from './cast';
 import { scream, squint } from './pain';
+import { oar } from './pieces';
 import { dots, fur, stitches, strands, within } from './textures';
 
 /**
@@ -148,14 +149,13 @@ function boot(c: C, x0: number, x1: number, toe: number): void {
   gleam(c, x1 + toe * 0.3 - 0.05, -0.055, 0.028, 0.015, 0, 0.45);
 }
 
-/** Como estão os braços: parado na vitrine, com a ferramenta na mão (ela fica em (0.42, -0.42)) ou remando. */
-export type Pose = 'rest' | 'tool' | 'row';
+/** Como estão os braços: parado na vitrine, com a ferramenta na mão (ela fica em (0.42, -0.42)). */
+export type Pose = 'rest' | 'tool';
 /** Ombro, cotovelo e mão. */
 type Joint = readonly [number, number, number, number, number, number];
 const ARMS: Record<Pose, readonly [Joint, Joint]> = {
   rest: [[-0.27, -0.7, -0.46, -0.55, -0.42, -0.34], [0.29, -0.7, 0.5, -0.56, 0.42, -0.35]],
   tool: [[-0.27, -0.7, -0.46, -0.55, -0.42, -0.34], [0.29, -0.7, 0.51, -0.59, 0.43, -0.42]],
-  row: [[-0.27, -0.7, -0.44, -0.54, -0.12, -0.44], [0.29, -0.7, 0.5, -0.66, 0.46, -0.5]],
 };
 /** Quem tem manga até o pulso e quem luta de braço de fora. O resto usa manga curta com punho. */
 const LONG: readonly HeroId[] = ['maga', 'alquimista', 'cavaleira', 'robo', 'carteiro', 'lenhadora'];
@@ -378,16 +378,62 @@ function shoulders(c: C, id: HeroId, outfit: number, o: Outfit): void {
   finery(c, outfit);
 }
 
-/** Sentado na jangada: o corpo desce, os joelhos dobram para os lados e as botas ficam na frente. */
-export function rower(c: C, look: EmpireLook, id: HeroId, outfit: number): void {
-  const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
+/** Quadros de uma remada inteira. O quadro `ROWS` é o descanso: o remo atravessado, com as duas mãos nele. */
+export const ROWS = 10;
+/** Parte da remada com a pá dentro da água. */
+export const PULL = 0.56;
+/** Quem rema fica sentado: o corpo e o rosto descem isto, em células. */
+export const OAR_SINK = 0.13;
+const OAR_SIZE = 0.94;
+
+/** Vai e vem da remada, de -1 (pá na frente) a 1 (pá atrás). `t` de 0 a 1. */
+const stroke = (t: number): number => (t < PULL ? -Math.cos((t / PULL) * Math.PI) : Math.cos(((t - PULL) / (1 - PULL)) * Math.PI));
+
+/** Onde está o remo neste quadro: o meio do cabo, o ângulo dele e quanto o tronco se inclina. Corpo, mãos e espuma leem daqui. */
+function paddle(k: number): { x: number; y: number; a: number; lean: number } {
+  if (k === ROWS) return { x: -0.02, y: -0.3, a: 1.28, lean: 0 };
+  const t = (k + 0.5) / ROWS;
+  const s = stroke(t);
+  const lift = t < PULL ? 0 : Math.sin(((t - PULL) / (1 - PULL)) * Math.PI);
+  return { x: 0.16 - s * 0.12, y: -0.42 - lift * 0.17, a: ((16 - s * 40 + lift * 14) * Math.PI) / 180, lean: -s * 0.13 };
+}
+/** Ponto da pá em cada quadro, medido do assento: é onde a água espuma. */
+export const BLADES = Array.from({ length: ROWS }, (_, k) => {
+  const { x, y, a, lean } = paddle(k);
+  const px = x + Math.sin(a) * OAR_SIZE;
+  const py = y + Math.cos(a) * OAR_SIZE;
+  return [px * Math.cos(lean) - py * Math.sin(lean), px * Math.sin(lean) + py * Math.cos(lean) + OAR_SINK] as const;
+});
+/** As duas mãos fecham no cabo: a de trás em cima e a da frente embaixo. */
+function grips(k: number): readonly [Joint, Joint] {
+  const { x, y, a } = paddle(k);
+  const at = (d: number) => [x + Math.sin(a) * d, y + Math.cos(a) * d] as const;
+  const [ux, uy] = at(k === ROWS ? -0.26 : -0.2);
+  const [lx, ly] = at(0.24);
+  return [
+    [-0.27, -0.68, Math.min(-0.36, ux - 0.34), (uy - 0.68) / 2 + 0.2, ux, uy],
+    [0.29, -0.68, Math.max(0.42, lx + 0.14), (ly - 0.68) / 2 + 0.04, lx, ly],
+  ];
+}
+function held(c: C, k: number, size = OAR_SIZE): void {
+  const { x, y, a } = paddle(k);
   c.save();
-  c.translate(0, 0.13);
+  c.translate(x, y);
+  c.rotate(-a);
+  c.scale(size, size);
+  oar(c);
+  c.restore();
+}
+
+/** Sentado na jangada, remando com as duas mãos: o tronco vai para a frente quando a pá entra e volta puxando. */
+export function rower(c: C, look: EmpireLook, id: HeroId, outfit: number, k = ROWS): void {
+  const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
+  const { lean } = paddle(k);
+  c.save();
+  c.translate(0, OAR_SINK);
+  c.rotate(lean);
   back(c, look, id, outfit, o);
   trunk(c, look, id, outfit, o);
-  for (const joint of ARMS.row) arm(c, id, o, joint);
-  shoulders(c, id, outfit, o);
-  head(c, look, id, outfit, o);
   c.restore();
   const cloth = id === 'maga' ? o.cloth : o.second;
   for (const s of [-1, 1]) {
@@ -398,6 +444,15 @@ export function rower(c: C, look: EmpireLook, id: HeroId, outfit: number): void 
     strands(c, [[s * 0.27 - 0.08, 0.035, s * 0.27, 0.075, s * 0.27 + 0.08, 0.035]], '#4A2816', 0.028);
     gleam(c, s * 0.27 - 0.035, -0.035, 0.035, 0.016, 0, 0.5);
   }
+  // O remo passa por cima dos joelhos, e as mãos por cima dele.
+  c.save();
+  c.translate(0, OAR_SINK);
+  c.rotate(lean);
+  held(c, k);
+  for (const joint of grips(k)) arm(c, id, o, joint);
+  shoulders(c, id, outfit, o);
+  head(c, look, id, outfit, o);
+  c.restore();
 }
 
 const BED_WOOD = '#B8713C';
@@ -791,6 +846,21 @@ export function soldier(c: C, look: EmpireLook, elite = false, ouch = false, ste
   bend(c, hold, 0.1, 0.75, look.light, 0.035, -0.035, 'round');
   oval(c, -0.36, -0.41, 0.085, 0.08, '#D99A66', 0);
   strands(c, [[-0.4, -0.385, -0.36, -0.365, -0.315, -0.385]], '#8A5A3A', 0.022);
+  helm(c, look, metal, elite, ouch);
+  // Escudo com aro de metal
+  const shield = 'M.26 -.72C.36 -.66 .46 -.64 .56 -.64 .58 -.34 .46 -.12 .26 -.02 .06 -.12 -.06 -.34 -.04 -.64 .06 -.64 .16 -.66 .26 -.72Z';
+  curve(c, shield, metal, 0.065);
+  dots(c, [[0.26, -0.665, 0.018], [0.51, -0.6, 0.018], [0.01, -0.6, 0.018], [0.26, -0.065, 0.018]], elite ? '#B4700F' : '#7C86A3');
+  const field = 'M.26 -.62C.34 -.58 .42 -.57 .49 -.57 .5 -.34 .4 -.18 .26 -.1 .12 -.18 .02 -.34 .03 -.57 .1 -.57 .18 -.58 .26 -.62Z';
+  curve(c, field, look.color, 0.035, 0.03);
+  within(c, field, () => {
+    c.fillStyle = 'rgba(255,255,255,.14)';
+    c.fillRect(0, -0.7, 0.26, 0.7);
+  });
+  drawSymbol(c, look, 0.26, -0.38, 0.27, '#fff');
+}
+
+function helm(c: C, look: EmpireLook, metal: string, elite: boolean, ouch: boolean): void {
   // Cabeça e capacete
   oval(c, 0, -0.84, 0.29, 0.28, '#D99A66', 0.065);
   if (ouch) {
@@ -809,17 +879,45 @@ export function soldier(c: C, look: EmpireLook, elite = false, ouch = false, ste
   dots(c, [[-0.22, -0.92, 0.021], [0.0, -0.92, 0.021], [0.22, -0.92, 0.021]], GOLD);
   curve(c, 'M-.06 -1.16C-.1 -1.36 .1 -1.42 .2 -1.36 .16 -1.28 .14 -1.2 .1 -1.14Z', look.light, 0.045);
   strands(c, [[0.02, -1.18, 0.06, -1.27, 0.14, -1.33]], look.dark, 0.022);
-  // Escudo com aro de metal
-  const shield = 'M.26 -.72C.36 -.66 .46 -.64 .56 -.64 .58 -.34 .46 -.12 .26 -.02 .06 -.12 -.06 -.34 -.04 -.64 .06 -.64 .16 -.66 .26 -.72Z';
-  curve(c, shield, metal, 0.065);
-  dots(c, [[0.26, -0.665, 0.018], [0.51, -0.6, 0.018], [0.01, -0.6, 0.018], [0.26, -0.065, 0.018]], elite ? '#B4700F' : '#7C86A3');
-  const field = 'M.26 -.62C.34 -.58 .42 -.57 .49 -.57 .5 -.34 .4 -.18 .26 -.1 .12 -.18 .02 -.34 .03 -.57 .1 -.57 .18 -.58 .26 -.62Z';
-  curve(c, field, look.color, 0.035, 0.03);
-  within(c, field, () => {
-    c.fillStyle = 'rgba(255,255,255,.14)';
-    c.fillRect(0, -0.7, 0.26, 0.7);
-  });
-  drawSymbol(c, look, 0.26, -0.38, 0.27, '#fff');
+}
+
+/** Quanto o soldado desce ao se ajoelhar para remar. */
+export const KNEEL = 0.1;
+/** Soldado na jangada: ajoelhado, escudo nas costas e o remo nas duas mãos, no mesmo compasso do herói. */
+export function paddler(c: C, look: EmpireLook, elite: boolean, k: number): void {
+  const metal = elite ? '#FFCB45' : STEEL;
+  const { lean } = paddle(k);
+  c.save();
+  c.translate(0, KNEEL);
+  c.rotate(lean);
+  // Escudo preso nas costas: só a beira aparece.
+  curve(c, 'M-.46 -.7C-.3 -.78 -.1 -.76 0 -.66L-.02 -.2C-.14 -.1 -.3 -.1 -.4 -.2 -.5 -.36 -.5 -.56 -.46 -.7Z', metal, 0.06);
+  curve(c, 'M-.4 -.63C-.28 -.69 -.1 -.68 -.04 -.6L-.08 -.24C-.18 -.17 -.28 -.18 -.35 -.26 -.43 -.38 -.43 -.52 -.4 -.63Z', look.dark, 0.03);
+  curve(c, 'M-.25 -.62 .25 -.62 .3 -.14 -.3 -.14Z', look.color, 0.065);
+  line(c, [[-0.27, -0.3], [0.28, -0.3]], LEATHER, 0.05);
+  c.restore();
+  // Joelhos no chão da jangada
+  for (const x of [-0.17, 0.17]) {
+    oval(c, x, -0.05, 0.13, 0.09, LEATHER, 0.055);
+    gleam(c, x - 0.03, -0.08, 0.035, 0.016, 0, 0.45);
+  }
+  c.save();
+  c.translate(0, KNEEL);
+  c.rotate(lean);
+  held(c, k, 0.86);
+  const hands = grips(k);
+  for (const [i, [, , , , hx, hy]] of hands.entries()) {
+    const s = i ? 1 : -1;
+    const hold: Joint = [s * 0.19, -0.55, s * 0.3 + hx * 0.2, (hy - 0.55) / 2 + 0.08, hx, hy];
+    bend(c, hold, 0, 1, INK, 0.23);
+    oval(c, hx, hy, 0.13, 0.125, INK, 0);
+    bend(c, hold, 0, 0.8, look.color, 0.14, 0, 'round');
+    bend(c, hold, 0.1, 0.75, look.light, 0.032, -0.03, 'round');
+    oval(c, hx, hy, 0.082, 0.077, '#D99A66', 0);
+    strands(c, [[hx - 0.04, hy + 0.025, hx, hy + 0.045, hx + 0.045, hy + 0.025]], '#8A5A3A', 0.022);
+  }
+  helm(c, look, metal, elite, false);
+  c.restore();
 }
 
 /** Mercador: chapéu de palha, bigode e uma mochila maior que ele. Não usa cor de império, porque não é de ninguém. */

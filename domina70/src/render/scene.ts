@@ -5,7 +5,7 @@ import { BALANCE, TICK_RATE } from '../config/balance';
 import { powerOf, type PowerIcon, type PowerId, type PowerKind } from '../config/powers';
 import { FEEL } from '../config/feel';
 import { DRAWING, type Quality } from '../config/quality';
-import { GIANT, isBoss, type BossId } from '../config/species';
+import { GIANT, isBoss, type BossId, type SpeciesId } from '../config/species';
 import { ITEMS, RARES } from '../config/items';
 import { weaponIdOf } from '../config/weapons';
 import type { Session } from '../game/session';
@@ -25,11 +25,13 @@ import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
 import { HEROES } from '../config/heroes';
 import { HOME_WORKS, worksNear, type WorkKind } from '../sim/works';
 import { ART, Atlas } from './art/atlas';
-import { RISE, STRIDE } from './art/people';
+import { AFLOAT, SWIM } from './art/afloat';
+import { BLADES, KNEEL, OAR_SINK, PULL, RISE, ROWS, STRIDE } from './art/people';
 import { nickPlate } from './art/pieces';
 import { Blows } from './blow';
 import { Crowd, type Member } from './crowd';
 import { Falls } from './fall';
+import { Lead } from './lead';
 import { Effects, Label, pageKey, Pool, SCALE } from './fx';
 import { canvasTexture, CELL, Ground, patchTexture } from './ground';
 import { Scenery, type Prop } from './scenery';
@@ -220,6 +222,7 @@ export class Stage extends Phaser.Scene {
   /** Ondas de poder no chão. */
   private pulses: { x: number; y: number; r: number; age: number; color: number }[] = [];
   private readonly wake = new Wake();
+  private readonly lead = new Lead();
   /** A cama de cada império, enquanto a base dele está na tela. */
   private beds: (Phaser.GameObjects.Image | null)[] = [];
   private human = 0;
@@ -468,6 +471,7 @@ export class Stage extends Phaser.Scene {
     this.scenery.update(this.cameras.main.worldView, this.finale > 0.45);
     this.drawFires(m);
     this.wake.draw(this.lines, dt);
+    if (this.human >= 0) this.lead.update(m, heroOf(m, this.human), s.input, alpha, this.running ? dt * pace : 0, this.running && !s.rushing);
     this.drawUnits(m, alpha, dt);
     this.drawMerchant(m, alpha, dt);
     this.drawOrbs(m);
@@ -825,8 +829,8 @@ export class Stage extends Phaser.Scene {
       // Caiu: a câmera fica um instante com ele e só então vai para casa, onde ele volta.
       this.linger = h.alive ? FEEL.hero.lingerSec : Math.max(0, this.linger - dt);
       const at = h.alive || this.linger > 0 || !m.empires[this.human].alive ? h : m.sites[m.empires[this.human].throneSite];
-      tx = at === h ? h.px + (h.x - h.px) * alpha + h.vx * 0.16 : at.x;
-      ty = at === h ? h.py + (h.y - h.py) * alpha + h.vy * 0.16 : at.y;
+      tx = at === h ? h.px + (h.x - h.px) * alpha + this.lead.x + this.lead.vx * 0.16 : at.x;
+      ty = at === h ? h.py + (h.y - h.py) * alpha + this.lead.y + this.lead.vy * 0.16 : at.y;
       // Chefe é alto e o placar ocupa o topo: perto dele a câmera sobe um pouco, para o rosto não ficar tapado.
       const boss = at === h ? bossUnit(m) : null;
       const close = boss !== null && (boss.x - h.x) * (boss.x - h.x) + (boss.y - h.y) * (boss.y - h.y) < BOSS_VIEW * BOSS_VIEW;
@@ -873,7 +877,7 @@ export class Stage extends Phaser.Scene {
   heroOnScreen(): { x: number; y: number } | null {
     if (!this.session || this.human < 0) return null;
     const h = heroOf(this.session.match, this.human);
-    return this.toScreen(h.x, h.y - 0.6);
+    return this.toScreen(h.x + this.lead.x, h.y + this.lead.y - 0.6);
   }
   /** Um lugar do mapa na tela, em pixels de CSS, mesmo fora dela. */
   toScreen(x: number, y: number): { x: number; y: number } {
@@ -922,12 +926,17 @@ export class Stage extends Phaser.Scene {
       }
       const nap = u.kind === 'hero' && asleep(m, u);
       const rows = u.kind === 'hero' && u.raft > 0;
-      const speed = Math.sqrt(u.vx * u.vx + u.vy * u.vy);
+      // O herói da pessoa responde ao comando na hora: pernas, lado e lugar vêm dele, e não da regra, que chega depois.
+      const mine = u === me && u.alive;
+      const vx = mine ? this.lead.vx : u.vx;
+      const vy = mine ? this.lead.vy : u.vy;
+      const face = mine && Math.abs(vx) > 0.3 ? Math.sign(vx) : u.face;
+      const speed = Math.sqrt(vx * vx + vy * vy);
       const moving = speed > 0.35;
       // A pé e andando: as pernas se revezam. Montado, na jangada ou dormindo, não.
       const strides = moving && u.kind !== 'beast' && u.raft === 0 && u.mount < 0 && !nap;
       if (strides) v.stride += dt * (3.4 + speed * 1.9);
-      const frame = nap ? NAP[u.owner] : rows ? ROW[u.owner] : strides ? this.strideOf(u, v) : v.frame;
+      const frame = nap ? NAP[u.owner] : rows ? this.pullOf(m, u, moving) : strides ? this.strideOf(u, v) : u.raft > 0 ? this.seaOf(m, u, v, moving) : v.frame;
       const rise = strides && frame !== v.frame && u.kind === 'hero' ? RISE : 0;
       alive++;
       v.seen = this.frameNo;
@@ -945,6 +954,10 @@ export class Stage extends Phaser.Scene {
       const at = u.rider >= 0 ? (m.byId.get(u.rider) ?? u) : u;
       let x = at.px + (at.x - at.px) * alpha;
       let y = at.py + (at.y - at.py) * alpha;
+      if (at === me) {
+        x += this.lead.x;
+        y += this.lead.y;
+      }
       const gap = (x - v.baseX) * (x - v.baseX) + (y - v.baseY) * (y - v.baseY);
       if (u.kind !== 'hero' && u.rider < 0 && gap < 4) {
         // Cada um tem a sua pressa: o bando segue como gente, não como um bloco.
@@ -972,7 +985,9 @@ export class Stage extends Phaser.Scene {
       v.walk += dt * (moving ? 6 + speed * 0.4 : 1.8);
       // Passo leve: sobe pouco e devagar, senão a tela cheia de gente parece tremer.
       const bob = u.raft > 0 ? Math.sin(this.clock * 1.9 + u.id) * 0.022 : moving ? (1 - Math.cos((strides ? v.stride : v.walk) * 2)) * 0.024 : 0;
-      const hop = v.hop > 0 ? Math.abs(Math.sin(v.hop * 9)) * 0.7 : 0;
+      const sea = u.raft > 0 && u.kind === 'beast' && u.owner !== NEUTRAL ? AFLOAT[u.species] : null;
+      // Quem voa plana por cima da água, subindo e descendo com a batida das asas.
+      const hop = sea?.way === 'fly' ? 0.72 + Math.sin(this.clock * 2.4 + u.id) * 0.07 : v.hop > 0 ? Math.abs(Math.sin(v.hop * 9)) * 0.7 : 0;
       const breathe = moving ? 0 : Math.sin(v.walk) * 0.018;
       const pop = v.born < 0.32 ? popScale(v.born / 0.32) : 1;
       const weak = u.owner === NEUTRAL && u.mood === 'weak';
@@ -994,29 +1009,29 @@ export class Stage extends Phaser.Scene {
         .setPosition((x + v.lungeX * push + kx) * CELL, (y + 0.12 - bob - hop - seat + ky) * CELL)
         .setDepth(depthAt(y + 0.12 + (u === me ? ABOVE : 0)) + (seat ? 0.2 : 0))
         .setAlpha(v.alpha)
-        .setFlipX(u.face < 0 && !nap)
+        .setFlipX(face < 0 && !nap)
         .setScale(size * (1 - breathe * 0.6) * long * (1 + dent), ((size * (1 + breathe) * (weak ? 0.84 : 1)) / long) * (1 - dent))
-        .setAngle(v.whirl > 0 ? (v.whirl / WHIRL_SEC) * 720 * (v.lungeX || 1) : weak ? Math.sin(this.clock * 2.6) * 3 : rows ? (moving ? this.stroke(m, alpha) * 3.2 * (u.face < 0 ? -1 : 1) : 0) : moving ? Math.sin(strides ? v.stride : v.walk) * 1.5 : v.lunge * 5 * v.lungeX);
+        .setAngle(v.whirl > 0 ? (v.whirl / WHIRL_SEC) * 720 * (v.lungeX || 1) : weak ? Math.sin(this.clock * 2.6) * 3 : u.raft > 0 ? (sea ? Math.sin(this.clock * (moving ? 3.1 : 1.5) + u.id) * (moving ? 2.4 : 1.2) : 0) : moving ? Math.sin(strides ? v.stride : v.walk) * 1.5 : v.lunge * 5 * v.lungeX);
       // O apoio também espelha, para o pé não escorregar ao virar.
       const f = this.atlas.need(frame);
-      body.setOrigin(u.face < 0 && !nap ? 1 - f.ox : f.ox, f.oy);
+      body.setOrigin(face < 0 && !nap ? 1 - f.ox : f.ox, f.oy);
       if (nap) body.setPosition(x * CELL, y * CELL).setScale(SCALE * BED_SIZE, SCALE * BED_SIZE * (1 + Math.sin(this.clock * 1.7) * 0.008));
       if (v.flash > 0 && v.lit) body.setTintMode(Phaser.TintModes.ADD).setTint(GLOW);
       else if (v.flash > 0) body.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0xff9d8f);
       else if (frozen) body.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0x8fd3ff);
       else body.clearTint();
-      this.hurtFace(v, body, u.face < 0, v.pain > 0 && !nap, rows ? OAR_SINK : -rise);
+      this.hurtFace(v, body, face < 0, v.pain > 0 && !nap, rows ? OAR_SINK : sea ? sea.sink : u.raft > 0 && u.kind === 'soldier' ? KNEEL : -rise);
       const afloat = u.raft > 0;
-      this.unitShade(u, v, x, y, bob, hop, pop, big, afloat, !seat && !nap);
-      if (afloat) this.ripple(u, v, x, y, big, moving, dt);
-      if (u.kind === 'hero') this.dressHero(m, u, v, x + kx, y - bob - hop - seat + ky - rise * (size / SCALE), size, body.depth);
-      if (rows) this.rowing(m, u, v, x, y - bob, size, body.depth, moving, alpha);
+      this.unitShade(u, v, x, y, bob, hop, pop, big, afloat && !sea, !seat && !nap && (!sea || sea.way === 'fly'));
+      if (afloat && sea?.way !== 'fly') this.ripple(u, v, x, y, big, moving, dt);
+      if (u.kind === 'hero' && !rows) this.dressHero(m, u, v, x + kx, y - bob - hop - seat + ky - rise * (size / SCALE), size, body.depth);
+      if (rows) this.rowing(m, v, x, y - bob, size, body.depth, moving, face < 0 ? -1 : 1);
       else if (v.foam) v.foam.setVisible(false);
       if (nap) {
         v.tool?.setVisible(false);
         if (this.frameNo % 46 === 0) this.fx.burst('zed', x + 0.45, y - 0.9, 1, { speed: 0.12, up: 0.75, wind: 0.25, life: 1.9, from: 0.55, to: 1.15, level: true });
       }
-      if (u.kind === 'hero') this.heroSigns(u, body, x, y, seat, rows ? 'haloRow' : rise ? HALO_WALK[stepOf(v.stride)] : 'halo', nap, u === me);
+      if (u.kind === 'hero') this.heroSigns(u, body, x, y, seat, rows ? (moving ? HALO_ROW[this.pullAt(m, u)] : 'haloRow') : rise ? HALO_WALK[stepOf(v.stride)] : 'halo', nap, u === me);
       if (u.evolved > 0 || frozen || weak || u.kind !== 'beast' || u.owner === NEUTRAL || m.tick < u.wardUntil || m.tick < m.empires[u.owner].heartUntil) this.unitSigns(m, u, v, x, y, big, boss, frozen, weak, moving && !afloat);
     }
     if (this.units.size === alive) return;
@@ -1025,6 +1040,27 @@ export class Stage extends Phaser.Scene {
       this.dropUnit(v);
       this.units.delete(id);
     });
+  }
+
+  /** Em que quadro da remada este barco está. Soldados seguem o herói com um atraso curto: é uma tripulação, não um bloco. */
+  private pullAt(m: Match, u: Unit): number {
+    const late = u.kind === 'hero' ? 0 : (u.id % 3) * 1.2;
+    const k = Math.floor((((m.tick + ROW_TICKS - late) / ROW_TICKS) % 1) * ROWS) % ROWS;
+    // Do rival, da tropa e em aparelho fraco basta um quadro sim, outro não.
+    return u.owner === this.human && u.kind === 'hero' && this.shadows > 0 ? k : k & ~1;
+  }
+  private pullOf(m: Match, u: Unit, moving: boolean): string {
+    return moving ? ROW_PULL[u.owner][this.pullAt(m, u)] : ROW[u.owner];
+  }
+  /** Na água: soldado ajoelhado remando, e cada bicho do seu jeito. Bicho sem dono continua na jangada. */
+  private seaOf(m: Match, u: Unit, v: UnitView, moving: boolean): string {
+    if (u.kind === 'soldier') return CREW.get(v.frame)![moving ? this.pullAt(m, u) >> 1 : ROWS / 2];
+    if (u.owner === NEUTRAL) return v.frame;
+    const { way } = AFLOAT[u.species];
+    const beat = way === 'fly' ? 7 : moving ? 5 : 1.6;
+    const k = Math.floor(this.clock * beat + u.id * 1.7) % SWIM;
+    // Só asas e patas precisam dos quatro quadros; para a espuma mexer bastam dois.
+    return AT_SEA[u.owner][u.species][way === 'fly' || way === 'swim' ? k : k & 2];
   }
 
   /** O quadro do passo. O herói da pessoa tem os oito; o rival, quatro; o soldado, que é pequeno e são muitos, dois e a pose parada. */
@@ -1111,8 +1147,8 @@ export class Stage extends Phaser.Scene {
       this.halo
         .setVisible(!nap)
         .setPosition(body.x, body.y)
-        .setOrigin(u.face < 0 ? 1 - h.ox : h.ox, h.oy)
-        .setFlipX(u.face < 0)
+        .setOrigin(body.flipX ? 1 - h.ox : h.ox, h.oy)
+        .setFlipX(body.flipX)
         .setAngle(body.angle)
         .setScale(body.scaleX, body.scaleY)
         .setDepth(body.depth - 0.02);
@@ -1168,12 +1204,6 @@ export class Stage extends Phaser.Scene {
     else w.clearTint();
   }
 
-  /** Vai e vem do corpo na remada, de -1 (inclinado para a frente) a 1. */
-  private stroke(m: Match, alpha: number): number {
-    const t = ((m.tick + alpha) / ROW_TICKS) % 1;
-    return t < PULL ? -Math.cos((t / PULL) * Math.PI) : Math.cos(((t - PULL) / (1 - PULL)) * Math.PI);
-  }
-
   /** Anéis atrás de quem navega. Parado, a água só respira em volta da jangada. */
   private ripple(u: Unit, v: UnitView, x: number, y: number, big: number, moving: boolean, dt: number): void {
     v.ring -= dt;
@@ -1185,22 +1215,15 @@ export class Stage extends Phaser.Scene {
     else if (this.running) this.wake.add(x, y + 0.26, 1.35 * big, 1.6);
   }
 
-  /** O remo na mão: entra na água na frente, empurra para trás com espuma e volta por cima. Parado, fica no colo. */
-  private rowing(m: Match, u: Unit, v: UnitView, x: number, y: number, size: number, depth: number, moving: boolean, alpha: number): void {
-    const side = u.face < 0 ? -1 : 1;
-    const t = ((m.tick + alpha) / ROW_TICKS) % 1;
-    const swing = this.stroke(m, alpha);
-    const back = t < PULL ? 0 : Math.sin(((t - PULL) / (1 - PULL)) * Math.PI);
-    const turn = moving ? swing * 34 - back * 16 : -72;
-    const hx = x + side * (moving ? 0.46 - swing * 0.1 : 0.06);
-    const hy = y + (moving ? -0.4 - back * 0.26 : -0.2);
-    const f = this.atlas.need('oar');
-    v.tool = v.tool ? this.pool.dress(v.tool, 'oar') : this.pool.take('oar');
-    v.tool.setPosition(hx * CELL, hy * CELL).setFlipX(false).setOrigin(f.ox, f.oy).setAngle(turn * side).setScale(size).setDepth(depth + 0.05).setVisible(true);
-    // Onde a pá está, em células.
-    const a = (turn * side * Math.PI) / 180;
-    const bx = hx - Math.sin(a) * 0.92;
-    const by = hy + Math.cos(a) * 0.92;
+  /** A água em volta da pá: o remo já vem desenhado nas mãos, e a espuma nasce onde a pá deste quadro está. */
+  private rowing(m: Match, v: UnitView, x: number, y: number, size: number, depth: number, moving: boolean, side: number): void {
+    if (v.tool) this.pool.give(v.tool);
+    v.tool = null;
+    const t = (m.tick / ROW_TICKS) % 1;
+    const [px, py] = BLADES[Math.floor(t * ROWS) % ROWS];
+    const k = size / SCALE;
+    const bx = x + side * px * k;
+    const by = y + 0.12 + py * k;
     const wet = moving && t < PULL;
     v.foam ??= this.pool.take('foam');
     v.foam.setVisible(wet).setPosition(bx * CELL, by * CELL).setDepth(depth + 0.06).setScale(size * (0.75 + 0.5 * Math.sin((t / PULL) * Math.PI))).setAlpha(0.95);
@@ -1272,7 +1295,7 @@ export class Stage extends Phaser.Scene {
     const frame = armed ? `arm-${weaponIdOf(m.empires[u.owner].hero)}` : `tool-${u.tool}`;
     v.tool = v.tool ? this.pool.dress(v.tool, frame) : this.pool.take(frame);
     const swing = Math.sin(v.lunge * Math.PI);
-    const side = u.face < 0 ? -1 : 1;
+    const side = v.body!.flipX ? -1 : 1;
     const rest = u.tool === 'bow' ? 0 : u.tool === 'sword' ? 28 : 18;
     const turn = u.tool === 'bow' ? -12 * swing : rest + swing * 88 - (v.lunge > 0.7 ? 40 : 0);
     const f = this.atlas.need(frame);
@@ -2362,6 +2385,10 @@ const WORK_ICON: Record<WorkKind, string> = { road: 'i-road', bridge: 'i-bridge'
 const ABOVE = 2.6;
 /** Nome das peças de quem rema e de quem dorme, prontos para não montar texto a cada quadro. */
 const ROW = Array.from({ length: 6 }, (_, i) => `row${i}`);
+const ROW_PULL = ROW.map((n) => Array.from({ length: ROWS }, (_, k) => `${n}-${k}`));
+const HALO_ROW = Array.from({ length: ROWS }, (_, k) => `haloRow-${k}`);
+/** Como cada bicho aparece na água, por império e por quadro. */
+const AT_SEA = ROW.map((_, i) => Object.fromEntries(Object.keys(AFLOAT).map((id) => [id, Array.from({ length: SWIM }, (_, k) => `beast${i}-${id}~${k}`)]))) as unknown as Record<SpeciesId, string[]>[];
 /** Sombra com aro na cor do império, só dos heróis. */
 const RING = Array.from({ length: 6 }, (_, i) => `ring${i}`);
 const SOLDIER = Array.from({ length: 6 }, (_, i) => `soldier${i}`);
@@ -2376,14 +2403,13 @@ const HALO_WALK = Array.from({ length: STRIDE }, (_, k) => `haloWalk-${k}`);
 const STEPS = WALK.map((w) => [...w, ...HALO_WALK]);
 const stepOf = (at: number): number => Math.floor((at / (Math.PI * 2)) * STRIDE) % STRIDE;
 const MARCH = new Map([...SOLDIER, ...ELITE].map((k) => [k, [`${k}-0`, `${k}-1`]]));
+/** O soldado remando: metade dos quadros do herói, e o descanso por último. */
+const CREW = new Map([...SOLDIER, ...ELITE].map((n) => [n, Array.from({ length: ROWS / 2 + 1 }, (_, k) => `${n}-r${k * 2}`)]));
 const NAP = Array.from({ length: 6 }, (_, i) => `nap${i}`);
 const BED = Array.from({ length: 6 }, (_, i) => `bed${i}`);
 const BED_SIZE = 1.06;
-/** Quem rema fica sentado: o rosto desce isto, em casas. */
-const OAR_SINK = 0.13;
-/** Uma remada inteira em passos da regra, e a parte dela com a pá dentro da água. */
+/** Uma remada inteira em passos da regra. */
 const ROW_TICKS = BALANCE.move.raft.rowSec * TICK_RATE;
-const PULL = 0.56;
 const OAR_IN = { speed: 1.5, up: 2.3, gravity: 8, life: 0.5, from: 1.5, to: 0.4 };
 const OAR_OUT = { speed: 0.7, up: 1.3, gravity: 7, life: 0.45, from: 1.2, to: 0.4 };
 const RUSH_SEC = 0.26;

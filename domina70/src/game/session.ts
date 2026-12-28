@@ -59,6 +59,8 @@ export class Session {
   readonly names: readonly string[];
   /** Jeito de cada império; o da pessoa sobra e ninguém usa. Também sai da semente, e a revanche repete. */
   readonly styles: readonly StyleId[];
+  /** Só entre pessoas: alcançando a partida, e a tela mostra o resultado sem adivinhar. */
+  rushing = false;
   private debt = 0;
 
   constructor(readonly plan: Plan) {

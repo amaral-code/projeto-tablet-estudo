@@ -11,6 +11,16 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Remo de verdade, bichos na água e resposta na hora (28/12/2026, versão 0.14.5)
+
+Pedido da pessoa dona do jogo: o remo se mexia sozinho, os bichos ficavam em pé na jangada e o boneco demorava a obedecer W e A.
+
+- **O remo está nas mãos.** `rower` e `paddler` (`people.ts`) pintam corpo, braços e remo a partir de uma conta só (`paddle`): o tronco vai para a frente quando a pá entra e volta puxando. Parado, o remo descansa atravessado, ainda nas duas mãos. A espuma sai do mesmo lugar (`BLADES`). Dez quadros no herói da pessoa; cinco nos rivais, na tropa e em aparelho fraco. O compasso continua sendo `move.raft.rowSec`, o mesmo do som.
+- **Cada bicho atravessa do seu jeito** (`art/afloat.ts`): lobo nada, urso vai num tronco, escorpião numa folha, aranha pisa na água, tricera, rex e Colosso andam no fundo, Geleira vai numa placa de gelo, dragão e Rei Dragão voam. É só desenho.
+- **O herói da pessoa responde no quadro do comando** (`render/lead.ts`). A regra continua igual, e entre pessoas ela ainda espera o servidor; o desenho anda na frente e a regra alcança. Medido da tecla ao boneco sair do lugar: online de 230 a 420 ms para 60 a 75 ms; contra o computador já era 55 a 60 ms. Arrancada, tombo e empurrão seguem a regra.
+- **Entre duas teclas opostas vale a última.** Antes, apertar D sem soltar A parava o herói.
+- **Jangada mais ligeira:** velocidade de 45% para 60% da corrida, e entrar na água pede 0,2 segundo de empurrão em vez de 0,35. Em 96 partidas iguais a duração foi de 12:07 para 12:11, os rivais com posto em ilha de 5,2 para 5,1 e nada mais saiu do lugar.
+
 ## Círculos à vista, degraus do império e tela inicial (28/12/2026, versão 0.14.3)
 
 - **O círculo tapado passa para a frente da tropa.** Borda, ícone e preço são desenhados por cima enquanto alguém está em cima dele e por mais 0,6 s, para não piscar. Só perto do herói e só na tela: a regra não mudou.

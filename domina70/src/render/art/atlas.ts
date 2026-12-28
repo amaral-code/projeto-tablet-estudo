@@ -8,10 +8,11 @@ import { BOSS_BOX } from './bosses';
 import { INK, type IconId } from './icons';
 import { RELIC_ICONS, type RelicIconId } from './relicIcons';
 import * as N from './nature';
-import { bed, hero, heroOuch, merchant, napper, rower, soldier, STRIDE, strider } from './people';
+import { bed, hero, heroOuch, merchant, napper, paddler, rower, ROWS, soldier, STRIDE, strider } from './people';
 import { bam, swoosh } from './blow';
 import { BEAST_FACE, beastScream, HERO_FACE, SOLDIER_FACE } from './pain';
 import * as P from './pieces';
+import { floating, SWIM } from './afloat';
 import { POWER_ICONS, type PowerIconId } from './powerIcons';
 import { HERO_IDS } from '../../config/heroes';
 import * as S from './storms';
@@ -73,6 +74,12 @@ type Box = Piece['box'];
 /** O vão do herói é sempre o mesmo: a cada partida o boneco é repintado nele. */
 const HERO_BOX: Box = [-1.05, -2.45, 1.05, 0.12];
 const HALO_BOX: Box = [-1.2, -2.6, 1.2, 0.27];
+/** Quem rema: cabe o remo dos dois lados, com folga para o contorno. */
+const ROW_BOX: Box = [-1.22, -2.5, 1.42, 1];
+const CREW_BOX: Box = [-0.72, -1.45, 1.06, 0.72];
+const PULLS = Array.from({ length: ROWS }, (_, k) => k);
+/** Na água o corpo pode subir ou descer, e há a linha de espuma embaixo. */
+const seaBox = (id: SpeciesId): Box => (isBoss({ species: id }) ? [-1.95, -3.1, 1.95, 0.36] : [-1.4, -2, 1.45, 0.36]);
 const STEPS = Array.from({ length: STRIDE }, (_, k) => k);
 const BEAST_BOX: Box = [-1.35, -1.75, 1.35, 0.12];
 
@@ -113,7 +120,6 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
     { name: 'deck', box: [-0.6, -0.6, 0.6, 0.6], paint: (c) => P.bridgeDeck(c, false) },
     { name: 'deckDown', box: [-0.6, -0.6, 0.6, 0.6], paint: (c) => P.bridgeDeck(c, true) },
     { name: 'raft', box: [-1.1, -0.5, 1.1, 0.55], paint: P.raft },
-    { name: 'oar', box: [-0.26, -0.48, 0.26, 1.22], paint: P.oar },
     { name: 'foam', box: [-0.46, -0.24, 0.46, 0.24], paint: P.foam },
     { name: 'zed', box: [-0.32, -0.34, 0.32, 0.34], paint: P.zed },
     { name: 'ram', box: [-1, -1.5, 1.2, 0.35], paint: (c) => P.ram(c, false) },
@@ -121,7 +127,8 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
     { name: 'star', box: [-0.26, -0.26, 0.26, 0.26], paint: P.star },
     // Silhueta clara atrás do herói da pessoa.
     { name: 'halo', box: HALO_BOX, paint: (c) => halo(c, (s) => hero(s, looks[mine()], cast()[mine()].hero, cast()[mine()].outfit)) },
-    { name: 'haloRow', box: HALO_BOX, paint: (c) => halo(c, (s) => rower(s, looks[mine()], cast()[mine()].hero, cast()[mine()].outfit)) },
+    { name: 'haloRow', box: ROW_BOX, paint: (c) => halo(c, (s) => rower(s, looks[mine()], cast()[mine()].hero, cast()[mine()].outfit), ROW_BOX) },
+    ...PULLS.map((k): Piece => ({ name: `haloRow-${k}`, box: ROW_BOX, paint: (c) => halo(c, (s) => rower(s, looks[mine()], cast()[mine()].hero, cast()[mine()].outfit, k), ROW_BOX) })),
     ...STEPS.map((k): Piece => ({ name: `haloWalk-${k}`, box: HALO_BOX, paint: (c) => halo(c, (s) => strider(s, looks[mine()], cast()[mine()].hero, cast()[mine()].outfit, k)) })),
     { name: 'arrowShot', box: [-0.6, -0.25, 0.6, 0.25], paint: P.arrowShot },
     { name: 'chipWood', box: [-0.2, -0.2, 0.2, 0.2], paint: (c) => P.chip(c, '#D98F52') },
@@ -191,6 +198,8 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
   for (const id of animals) pieces.push({ name: `wild-${id}`, box: boxOf(id), paint: (c) => beast(c, id, null) }, { name: `ai-wild-${id}`, box: BEAST_FACE[id], paint: (c) => ouch(c, id, null) });
   looks.forEach((look, i) => {
     for (const id of animals) pieces.push({ name: `beast${i}-${id}`, box: boxOf(id), paint: (c) => beast(c, id, look) }, { name: `ai-beast${i}-${id}`, box: BEAST_FACE[id], paint: (c) => ouch(c, id, look) });
+    // Na água cada bicho atravessa do seu jeito.
+    for (const id of animals) for (let k = 0; k < SWIM; k++) pieces.push({ name: `beast${i}-${id}~${k}`, box: seaBox(id), paint: (c) => floating(c, id, look, k) });
     pieces.push(
       { name: `hero${i}`, box: HERO_BOX, paint: (c) => hero(c, look, cast()[i].hero, cast()[i].outfit, 'tool') },
       ...STEPS.map((k): Piece => ({ name: `walk${i}-${k}`, box: HERO_BOX, paint: (c) => strider(c, look, cast()[i].hero, cast()[i].outfit, k) })),
@@ -198,7 +207,12 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
         { name: `soldier${i}-${k}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look, false, false, s) },
         { name: `elite${i}-${k}`, box: [-0.65, -1.5, 0.75, 0.12], paint: (c) => soldier(c, look, true, false, s) },
       ]),
-      { name: `row${i}`, box: HERO_BOX, paint: (c) => rower(c, look, cast()[i].hero, cast()[i].outfit) },
+      { name: `row${i}`, box: ROW_BOX, paint: (c) => rower(c, look, cast()[i].hero, cast()[i].outfit) },
+      ...PULLS.map((k): Piece => ({ name: `row${i}-${k}`, box: ROW_BOX, paint: (c) => rower(c, look, cast()[i].hero, cast()[i].outfit, k) })),
+      ...[...PULLS.filter((k) => k % 2 === 0), ROWS].flatMap((k): Piece[] => [
+        { name: `soldier${i}-r${k}`, box: CREW_BOX, paint: (c) => paddler(c, look, false, k) },
+        { name: `elite${i}-r${k}`, box: CREW_BOX, paint: (c) => paddler(c, look, true, k) },
+      ]),
       { name: `nap${i}`, box: [-1.05, -1.6, 1.05, 0.98], paint: (c) => napper(c, look, cast()[i].hero, cast()[i].outfit) },
       { name: `bed${i}`, box: [-0.98, -1.2, 0.98, 0.98], paint: (c) => bed(c, look) },
       { name: `ring${i}`, box: [-0.66, -0.36, 0.66, 0.36], paint: (c) => P.heroRing(c, look) },
@@ -327,7 +341,7 @@ export class Atlas {
   dress(cast: readonly Dressed[], mine = 0): void {
     this.mine = mine;
     this.cast = cast.map((e) => ({ hero: e.hero, outfit: e.outfit }));
-    for (const name of ['halo', 'haloRow', ...STEPS.map((k) => `haloWalk-${k}`), ...cast.flatMap((_, i) => [...STEPS.map((k) => `walk${i}-${k}`), `hero${i}`, `ai-hero${i}`, `row${i}`, `nap${i}`])]) {
+    for (const name of ['halo', 'haloRow', ...PULLS.flatMap((k) => [`haloRow-${k}`, ...cast.map((_, i) => `row${i}-${k}`)]), ...STEPS.map((k) => `haloWalk-${k}`), ...cast.flatMap((_, i) => [...STEPS.map((k) => `walk${i}-${k}`), `hero${i}`, `ai-hero${i}`, `row${i}`, `nap${i}`])]) {
       const f = this.frames.get(name);
       if (f) this.paint(f, this.pieces.get(name)!);
     }
@@ -396,12 +410,12 @@ export class Atlas {
 }
 
 /** Contorno claro: a silhueta do herói carimbada em volta dela mesma. */
-function halo(c: CanvasRenderingContext2D, draw: (s: CanvasRenderingContext2D) => void): void {
+function halo(c: CanvasRenderingContext2D, draw: (s: CanvasRenderingContext2D) => void, box = HALO_BOX): void {
   const shape = document.createElement('canvas');
-  shape.width = Math.ceil((HALO_BOX[2] - HALO_BOX[0]) * ART);
-  shape.height = Math.ceil((HALO_BOX[3] - HALO_BOX[1]) * ART);
+  shape.width = Math.ceil((box[2] - box[0]) * ART);
+  shape.height = Math.ceil((box[3] - box[1]) * ART);
   const s = shape.getContext('2d')!;
-  s.translate(-HALO_BOX[0] * ART, -HALO_BOX[1] * ART);
+  s.translate(-box[0] * ART, -box[1] * ART);
   s.scale(ART, ART);
   draw(s);
   s.setTransform(1, 0, 0, 1, 0, 0);
@@ -409,8 +423,8 @@ function halo(c: CanvasRenderingContext2D, draw: (s: CanvasRenderingContext2D) =
   s.fillStyle = '#FFFFFF';
   s.fillRect(0, 0, shape.width, shape.height);
   c.scale(1 / ART, 1 / ART);
-  const x = HALO_BOX[0] * ART;
-  const y = HALO_BOX[1] * ART;
+  const x = box[0] * ART;
+  const y = box[1] * ART;
   for (let k = 0; k < 16; k++) c.drawImage(shape, x + Math.cos((k / 8) * Math.PI) * 7, y + Math.sin((k / 8) * Math.PI) * 7);
 }
 

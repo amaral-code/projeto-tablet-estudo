@@ -15,7 +15,7 @@ test.afterEach(async ({ page }) => {
 const shown = (page: Page) =>
   page.evaluate(() => ((window as any).domina.stage.children.list as any[]).filter((o) => o.visible && o.active && o.frame).map((o) => o.frame.name as string));
 
-test('na água o herói senta e troca a arma pelo remo; em terra volta a ferramenta', async ({ page }) => {
+test('na água o herói senta, rema com as mãos e larga a arma; em terra volta a ferramenta', async ({ page }) => {
   await page.evaluate(() => {
     const { app } = (window as any).domina;
     app.save.matches ||= 2;
@@ -34,10 +34,28 @@ test('na água o herói senta e troca a arma pelo remo; em terra volta a ferrame
       break;
     }
   });
-  await expect.poll(() => shown(page)).toEqual(expect.arrayContaining(['row0', 'haloRow', 'oar', 'raft']));
+  await expect.poll(() => shown(page)).toEqual(expect.arrayContaining(['row0', 'haloRow', 'raft']));
   const wet = await shown(page);
   expect(wet).not.toContain('hero0');
   expect(wet.some((f) => /^(tool-|arm-)/.test(f))).toBe(false);
+  // Andando, os quadros da remada se revezam, e o contorno acompanha o mesmo quadro.
+  await page.keyboard.down('d');
+  const pulls = new Set<string>();
+  await expect.poll(async () => {
+    const now = await shown(page);
+    const pull = now.find((f) => /^row0-\d$/.test(f));
+    if (pull) {
+      pulls.add(pull);
+      expect(now).toContain(pull.replace('row0', 'haloRow'));
+    }
+    return pulls.size;
+  }).toBeGreaterThan(3);
+  // Trocou de lado sem soltar a primeira tecla: vale a última, sem parar no meio.
+  await page.keyboard.down('a');
+  await expect.poll(() => page.evaluate(() => (window as any).domina.app.current.input.dx)).toBe(-1);
+  await page.keyboard.up('a');
+  await expect.poll(() => page.evaluate(() => (window as any).domina.app.current.input.dx)).toBe(1);
+  await page.keyboard.up('d');
   await page.evaluate(() => {
     const m = (window as any).domina.app.current.match;
     const hero = m.byId.get(m.empires[0].heroId);
@@ -46,7 +64,7 @@ test('na água o herói senta e troca a arma pelo remo; em terra volta a ferrame
     hero.y = hero.py = s.y + 5;
   });
   await expect.poll(() => shown(page)).toEqual(expect.arrayContaining(['hero0', 'tool-axe', 'bed0']));
-  expect(await shown(page)).not.toContain('oar');
+  expect((await shown(page)).some((f) => f.startsWith('row0'))).toBe(false);
 });
 
 test('parar em cima da cama dorme, avisa o que faz e cura; andar levanta', async ({ page }) => {

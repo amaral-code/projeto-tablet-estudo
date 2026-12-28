@@ -32,7 +32,7 @@ export class OnlineSession extends Session {
   /** Sem ligação nenhuma: daqui em diante é a pessoa contra o computador, no próprio aparelho. */
   alone = false;
   /** Alcançando a partida: o que passa agora já é passado, e a tela só mostra o resultado. */
-  rushing = false;
+  override rushing = false;
 
   constructor(
     readonly go: Go,

@@ -125,6 +125,7 @@ export class Controls {
         if (!e.repeat) this.onDash();
       }
       if (KEYS[e.code]) {
+        if (!e.repeat) this.keys.delete(e.code);
         this.keys.add(e.code);
         if (this.enabled) e.preventDefault();
       }
@@ -145,8 +146,9 @@ export class Controls {
     let kx = 0;
     let ky = 0;
     if (this.steer !== 'mouse') for (const k of this.keys) {
-      kx += KEYS[k][0];
-      ky += KEYS[k][1];
+      // As teclas vêm na ordem em que foram apertadas: entre duas opostas vale a última, e ninguém para no meio da troca.
+      kx = KEYS[k][0] || kx;
+      ky = KEYS[k][1] || ky;
     }
     if (kx || ky) {
       const d = Math.sqrt(kx * kx + ky * ky);

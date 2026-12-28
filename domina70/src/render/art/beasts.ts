@@ -25,6 +25,24 @@ export function beast(c: C, id: SpeciesId, look: EmpireLook | null, ouch = false
 }
 /** Pintando a cara de dor? Todo bicho usa o mesmo `eye`, então basta avisar aqui. */
 let wince = false;
+/** Voando sobre a água? Altura da batida das asas: 1 é a pose de sempre; negativo, asa embaixo. */
+let flap: number | null = null;
+/** Pinta uma asa presa no ombro, na altura da batida. Em terra ela fica como está. */
+function wing(c: C, draw: () => void): void {
+  if (flap === null) return draw();
+  c.save();
+  c.translate(0.02, -0.82);
+  c.scale(1.22, flap);
+  c.translate(-0.02, 0.82);
+  draw();
+  c.restore();
+}
+/** O bicho no ar, com as patas recolhidas. */
+export function flying(c: C, id: SpeciesId, look: EmpireLook | null, beat: number): void {
+  flap = beat;
+  beast(c, id, look);
+  flap = null;
+}
 const GOLD = '#FFC21A';
 const BONE = '#FFF3D6';
 
@@ -272,8 +290,10 @@ function king(c: C, look: EmpireLook | null): void {
   c.save();
   c.scale(1.42, 1.42);
   // Segunda asa aberta por trás e chifres de rei, curvos: em sombra já não é o dragão comum esticado.
-  curve(c, 'M-.02 -.8C-.02 -1.3 -.3 -1.78 -.86 -1.92 -.74 -1.72 -.82 -1.56 -1.02 -1.44 -.8 -1.44 -.7 -1.32 -.74 -1.16 -.56 -1.2 -.44 -1.08 -.42 -.92Z', '#2C1650', 0.06);
-  strands(c, [[-0.8, -1.86, -0.44, -1.48, -0.12, -0.9], [-0.96, -1.44, -0.62, -1.3, -0.2, -0.9]], '#6A45A8', 0.036);
+  wing(c, () => {
+    curve(c, 'M-.02 -.8C-.02 -1.3 -.3 -1.78 -.86 -1.92 -.74 -1.72 -.82 -1.56 -1.02 -1.44 -.8 -1.44 -.7 -1.32 -.74 -1.16 -.56 -1.2 -.44 -1.08 -.42 -.92Z', '#2C1650', 0.06);
+    strands(c, [[-0.8, -1.86, -0.44, -1.48, -0.12, -0.9], [-0.96, -1.44, -0.62, -1.3, -0.2, -0.9]], '#6A45A8', 0.036);
+  });
   curve(c, 'M.34 -1.16C.2 -1.4 -.02 -1.44 -.1 -1.7 .16 -1.66 .42 -1.5 .5 -1.24Z', BONE, 0.055, 0.04);
   dragon(c, look, ['#4B2A78', '#2C1650', '#FF9A3C', '#E8432E']);
   // Solto é bravo: sobrancelha baixa por cima do olho. Domado, olha manso.
@@ -283,7 +303,7 @@ function king(c: C, look: EmpireLook | null): void {
 }
 
 function dragon(c: C, look: EmpireLook | null, skin?: readonly [string, string, string, string]): void {
-  const [scale, dark, belly, wing] = skin ?? (look ? ['#E8543F', '#A82F2A', '#FFD98A', '#FFB05A'] : ['#8A2F3E', '#571B2C', '#E8A65A', '#D9743F']);
+  const [scale, dark, belly, sail] = skin ?? (look ? ['#E8543F', '#A82F2A', '#FFD98A', '#FFB05A'] : ['#8A2F3E', '#571B2C', '#E8A65A', '#D9743F']);
   // Cauda com chama de três cores
   const tail = 'M-.4 -.52C-.7 -.5 -.94 -.66 -.98 -1 -.84 -.86 -.62 -.86 -.34 -.8Z';
   curve(c, tail, scale);
@@ -292,10 +312,14 @@ function dragon(c: C, look: EmpireLook | null, skin?: readonly [string, string, 
   curve(c, 'M-.95 -.98C-1.07 -1.08 -1.02 -1.22 -.95 -1.28 -.92 -1.2 -.84 -1.18 -.84 -1.08 -.85 -.98 -.9 -.96 -.95 -.98Z', '#FFC21A', 0);
   oval(c, -0.93, -1.04, 0.04, 0.065, '#FFF6C8', 0);
   // Asa de trás
-  curve(c, 'M-.06 -.8C-.2 -1.2 -.5 -1.4 -.7 -1.44 -.58 -1.26 -.62 -1.14 -.72 -1.04 -.56 -1.04 -.48 -.94 -.46 -.82Z', dark, 0.06);
-  strands(c, [[-0.66, -1.4, -0.36, -1.14, -0.14, -0.84], [-0.68, -1.04, -0.44, -1.0, -0.2, -0.84]], tone(dark, 0.26), 0.032);
-  poly(c, [[-0.34, -0.34], [-0.16, -0.34], [-0.12, 0], [-0.36, 0]], dark, 0.06);
-  poly(c, [[0.2, -0.34], [0.36, -0.34], [0.42, 0], [0.19, 0]], dark, 0.06);
+  wing(c, () => {
+    curve(c, 'M-.06 -.8C-.2 -1.2 -.5 -1.4 -.7 -1.44 -.58 -1.26 -.62 -1.14 -.72 -1.04 -.56 -1.04 -.48 -.94 -.46 -.82Z', dark, 0.06);
+    strands(c, [[-0.66, -1.4, -0.36, -1.14, -0.14, -0.84], [-0.68, -1.04, -0.44, -1.0, -0.2, -0.84]], tone(dark, 0.26), 0.032);
+  });
+  // No ar as patas ficam recolhidas.
+  const tuck = flap === null ? 1 : 0.62;
+  poly(c, [[-0.34, -0.34], [-0.16, -0.34], [-0.12, 0.34 * (tuck - 1)], [-0.36, 0.34 * (tuck - 1)]], dark, 0.06);
+  poly(c, [[0.2, -0.34], [0.36, -0.34], [0.42, 0.34 * (tuck - 1)], [0.19, 0.34 * (tuck - 1)]], dark, 0.06);
   // Espinhos do lombo
   for (const [x, y, k] of [[-0.62, -0.84, 0.75], [-0.44, -0.86, 0.9], [-0.25, -0.89, 1], [0.2, -0.93, 0.8]] as const)
     curve(c, `M${x - 0.09 * k} ${y + 0.07}C${x - 0.08 * k} ${y - 0.06 * k} ${x - 0.05 * k} ${y - 0.16 * k} ${x - 0.1 * k} ${y - 0.22 * k} ${x + 0.03 * k} ${y - 0.17 * k} ${x + 0.09 * k} ${y - 0.05 * k} ${x + 0.1 * k} ${y + 0.07}Z`, belly, 0.045, 0.03);
@@ -309,16 +333,19 @@ function dragon(c: C, look: EmpireLook | null, skin?: readonly [string, string, 
     for (const x of [-0.18, -0.04, 0.1, 0.24, 0.36]) strands(c, [[x, -0.46, x + 0.05, -0.3, x - 0.01, -0.14]], tone(belly, -0.3), 0.026);
   });
   for (const [x0, x1] of [[-0.54, -0.31], [0.01, 0.225]] as const) {
-    const leg = `M${x0} -.42L${x1 - 0.01} -.42 ${x1 + 0.03} .01 ${x0} .01Z`;
+    const low = 0.42 * (tuck - 1);
+    const leg = `M${x0} -.42L${x1 - 0.01} -.42 ${x1 + 0.03} ${0.01 + low} ${x0} ${0.01 + low}Z`;
     curve(c, leg, scale, 0.06, 0.05);
     scales(c, leg, scale, { gap: 0.13, edge: 0.06 });
-    claws(c, [x0 + 0.06, x0 + 0.15, x0 + 0.24], 0, 0.045);
+    claws(c, [x0 + 0.06, x0 + 0.15, x0 + 0.24], low, 0.045);
   }
   // Asa da frente: braço grosso, três nervuras e beira recortada
-  curve(c, 'M.06 -.78C.02 -1.18 -.2 -1.52 -.44 -1.62 -.36 -1.4 -.38 -1.26 -.54 -1.13 -.4 -1.13 -.32 -1.06 -.32 -.96 -.22 -1 -.14 -.95 -.12 -.87 -.06 -.89 0 -.85 .06 -.78Z', wing, 0.06);
-  strands(c, [[-0.36, -1.34, -0.16, -1.08, 0.0, -0.86], [-0.46, -1.13, -0.24, -1.05, -0.02, -0.84], [-0.29, -0.97, -0.16, -0.95, -0.02, -0.84]], tone(wing, -0.38), 0.032);
-  rod(c, [[-0.4, -1.55], [-0.12, -1.24], [0.05, -0.82]], scale, 0.055, 0.045);
-  gleam(c, -0.2, -1.2, 0.03, 0.09, -0.6, 0.35);
+  wing(c, () => {
+    curve(c, 'M.06 -.78C.02 -1.18 -.2 -1.52 -.44 -1.62 -.36 -1.4 -.38 -1.26 -.54 -1.13 -.4 -1.13 -.32 -1.06 -.32 -.96 -.22 -1 -.14 -.95 -.12 -.87 -.06 -.89 0 -.85 .06 -.78Z', sail, 0.06);
+    strands(c, [[-0.36, -1.34, -0.16, -1.08, 0.0, -0.86], [-0.46, -1.13, -0.24, -1.05, -0.02, -0.84], [-0.29, -0.97, -0.16, -0.95, -0.02, -0.84]], tone(sail, -0.38), 0.032);
+    rod(c, [[-0.4, -1.55], [-0.12, -1.24], [0.05, -0.82]], scale, 0.055, 0.045);
+    gleam(c, -0.2, -1.2, 0.03, 0.09, -0.6, 0.35);
+  });
   // Cabeça, chifres com anéis e focinho
   poly(c, [[0.28, -1.18], [0.12, -1.52], [0.44, -1.3]], BONE, 0.055);
   collar(c, look, 0.12, -0.84, 0.17, -0.56, 0.47, -0.58);

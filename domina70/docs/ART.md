@@ -65,5 +65,6 @@ As duas têm licença livre (OFL) e vão dentro do jogo.
 ## Cena de início e loja
 
 - A cena de início é uma pintura parada com peças por cima: herói, bando, lobo, barco, bandeiras e gaivotas. Cada peça é pintada uma vez e só se desloca ou gira, devagar. Nada pisca nem treme.
-- Item da loja é objeto com luz e raios atrás, nunca só um símbolo. Pacote é cena: os heróis no tapete do castelo, os quatro desastres em quadros.
+- Item da loja é objeto com luz e raios atrás, nunca só um símbolo. Pacote é cena: os heróis no tapete do castelo, os cinco desastres em quadros.
 - O chefe de pedra é feito de blocos com três tons, uma luz de cima à esquerda e vida crescendo em cima: musgo, broto, flor e cogumelo. O brilho fica só no cristal do peito e nos olhos.
+- Natureza e construções: volume primeiro, textura depois, em poucos traços grandes. Copa é feita de tufos com um contorno só em volta (`clumps`); parede tem no máximo metade das pedras marcada (`masonry`); telha é escama (`tiles`). Risco que parece rosto não entra.

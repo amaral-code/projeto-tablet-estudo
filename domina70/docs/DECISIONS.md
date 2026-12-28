@@ -11,6 +11,20 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Criaturas gigantes, desafios novos e texturas (28/12/2026, versão 0.18.0)
+
+Pedido da pessoa dona do jogo: texturas e detalhes melhores, um kraken grande, mais chance do chefe raro, outras criaturas fortes e outros tipos de desafio.
+
+- **Chefe em 85% das partidas completas**, a partir da terceira partida da pessoa, entre 4:20 e 7:20. Antes eram 60%, a partir da quarta, entre 5:00 e 8:00. Nunca derruba casa, como sempre.
+- **Kraken**: nasce no mar raso, perto da praia, e bate em até quatro lugares de uma vez com os tentáculos, sempre marcados antes. Nada depressa e anda devagar em terra.
+- **Verme das Dunas**: some debaixo do chão, sai no lugar marcado e fica exposto por 2 segundos. Quem espera o golpe passar bate à vontade.
+- **Feras** (mamute, gorila e naja): no máximo uma de cada por mapa, 35% maiores e bem mais fortes que o bicho comum da região. São domáveis, por mais comida. São sorteadas à parte: o resto dos mapas oficiais ficou igual. O gigante de cada região continua o de antes.
+- **Tesouro guardado**: baú com guardas em volta, igual para pessoa e rival. Eles só acordam quando alguém chega perto; vencidos, o primeiro herói a tocar leva moedas, recursos e um item forte. Dura 150 segundos. Entra na segunda partida da pessoa.
+- **Estouro da manada**: quinto desastre. Uma faixa marcada no chão, 12 segundos de aviso e três passadas de búfalos. Joga gente para o lado, derruba posto dentro da faixa e nunca a casa.
+- **Texturas**: copa em tufos com folhas, capim no pé de árvore e pedra, musgo, neve, camadas e franja nas montanhas; telhas em escama, pedras, tábuas com veio e pregos, janelas com floreira, porta com batente. No chão, as manchas têm beirada, sombra e risquinhos, só na qualidade alta. Continua tudo desenhado por código.
+- **`tone()` devolve a cor no formato em que recebe.** Antes, clarear uma cor já mudada virava preto.
+- **As regras mudaram:** partida entre pessoas só encontra quem tem a mesma versão.
+
 ## Nome, tela de início e festa da vitória (28/12/2026, versão 0.17.0)
 
 Pedidos da pessoa dona do jogo: nadar melhor, escolher o nome ao entrar, Google e e-mail na entrada, online só com conta, tela de início menos cheia e uma festa quando se vence.

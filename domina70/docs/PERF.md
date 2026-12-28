@@ -142,3 +142,9 @@ Qualidade alta, uma partida: abre em 2,7 s, começa a jogar em 2,3 s; no minuto 
 ## Versão 0.15.0
 
 Mesmo modo de medir, uma partida: abre em 2,7 s, começa a jogar em 2,3 s; no minuto 4, com 119 unidades, 12,0 ms por quadro (o pior de cada 20, 20,2 ms); 20,8 MB de imagens (o remo nas mãos e o tubarão somam quadros novos); 0,43 MB para baixar.
+
+## Versão 0.18.0
+
+Mesmo modo de medir, uma partida de cada, contra a 0.17.0 na mesma máquina. Qualidade alta, minuto 4: 10,8 ms por quadro (antes 11,7; o pior de cada 20, 18,6 contra 18,8). Imagens iguais, 20,8 MB. Abre em 2,7 s (antes 2,5). Baixa 0,47 MB (antes 0,45).
+
+A pintura na placa simulada subiu de 135 para 170 ms na alta: é a beirada das manchas do chão, que lê mais duas vezes a textura de sorteio. Na média e na baixa o chão é o de antes. Em aparelho que não dá conta, o ajuste automático desce para a média sozinho. Falta medir num celular de verdade.

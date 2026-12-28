@@ -399,9 +399,8 @@ vec3 patches(vec2 p, float seed, float teeth) {
   vec2 q = p - vec2(0.0, tri * teeth);
   float n = noise(q * 0.42 + seed);
   float up = noise((q - vec2(0.0, 0.20)) * 0.42 + seed);
-  float down = noise((q + vec2(0.0, 0.13)) * 0.42 + seed);
   float s = smoothstep(0.492, 0.508, n);
-  return vec3(s, s * smoothstep(0.508, 0.492, up), (1.0 - s) * smoothstep(0.492, 0.508, down));
+  return vec3(s, s * smoothstep(0.508, 0.492, up), (1.0 - s) * smoothstep(0.468, 0.492, n));
 }
 // Risquinhos bem claros, só para o chão não ser uma chapa.
 float ticks(vec2 p) {
@@ -413,7 +412,7 @@ float ticks(vec2 p) {
 
 // O chão de cada região: duas cores em manchas e um desenho próprio.
 vec3 soil(float b, vec2 p) {
-  float spots = smoothstep(0.46, 0.54, noise(p * 0.42 + b * 7.0));
+  float spots = uDetail > 1.5 ? 0.0 : smoothstep(0.46, 0.54, noise(p * 0.42 + b * 7.0));
   if (uDetail < 0.5) {
     if (b < 0.5) return mix(vec3(0.596, 0.800, 0.400), vec3(0.541, 0.757, 0.357), spots);
     if (b < 1.5) return mix(vec3(0.949, 0.831, 0.573), vec3(0.918, 0.784, 0.498), spots);

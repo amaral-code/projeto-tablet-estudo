@@ -1,7 +1,8 @@
 import type { EmpireLook } from '../../config/empires';
 import type { SpeciesId } from '../../config/species';
 import { curve, gleam, line, oval, poly, rod, tone, type C } from './brush';
-import { crown, golem } from './bosses';
+import { golem } from './bosses';
+import { dragonKing } from './rei';
 import { cobra, gorilla, mammoth } from './feras';
 import { INK } from './icons';
 import { kraken, sandworm } from './monstros';
@@ -12,7 +13,7 @@ import { dots, fur, scales, strands, tufts, within } from './textures';
  * Os animais, sempre de lado e olhando para a direita. Domado, ganha coleira ou faixa na cor do império.
  * Cada um tem a pele do que é: pelo, casca, escama ou couro. A forma vem primeiro; a textura só confirma.
  */
-export function beast(c: C, id: SpeciesId, look: EmpireLook | null, ouch = false): void {
+export function beast(c: C, id: SpeciesId, look: EmpireLook | null, ouch = false, raise = false): void {
   wince = ouch;
   if (id === 'lobo') wolf(c, look);
   else if (id === 'escorpiao') scorpion(c, look);
@@ -20,9 +21,9 @@ export function beast(c: C, id: SpeciesId, look: EmpireLook | null, ouch = false
   else if (id === 'aranha') spider(c, look);
   else if (id === 'tricera') tricera(c, look);
   else if (id === 'rex') rex(c, look);
-  else if (id === 'colosso' || id === 'geleira') golem(c, id, look, ouch);
-  else if (id === 'brasa') king(c, look);
-  else if (id === 'kraken') kraken(c, look, ouch);
+  else if (id === 'colosso' || id === 'geleira') golem(c, id, look, ouch, raise);
+  else if (id === 'brasa') dragonKing(c, look, ouch, raise, flap);
+  else if (id === 'kraken') kraken(c, look, ouch, raise);
   else if (id === 'verme') sandworm(c, look, ouch);
   else if (id === 'mamute') mammoth(c, look);
   else if (id === 'gorila') gorilla(c, look);
@@ -317,24 +318,8 @@ function spider(c: C, look: EmpireLook | null): void {
 }
 
 /** Rei Dragão: o mesmo bicho, maior, de escama escura e coroa. */
-function king(c: C, look: EmpireLook | null): void {
-  c.save();
-  c.scale(1.42, 1.42);
-  // Segunda asa aberta por trás e chifres de rei, curvos: em sombra já não é o dragão comum esticado.
-  wing(c, () => {
-    curve(c, 'M-.02 -.8C-.02 -1.3 -.3 -1.78 -.86 -1.92 -.74 -1.72 -.82 -1.56 -1.02 -1.44 -.8 -1.44 -.7 -1.32 -.74 -1.16 -.56 -1.2 -.44 -1.08 -.42 -.92Z', '#2C1650', 0.06);
-    strands(c, [[-0.8, -1.86, -0.44, -1.48, -0.12, -0.9], [-0.96, -1.44, -0.62, -1.3, -0.2, -0.9]], '#6A45A8', 0.036);
-  });
-  curve(c, 'M.34 -1.16C.2 -1.4 -.02 -1.44 -.1 -1.7 .16 -1.66 .42 -1.5 .5 -1.24Z', BONE, 0.055, 0.04);
-  dragon(c, look, ['#4B2A78', '#2C1650', '#FF9A3C', '#E8432E']);
-  // Solto é bravo: sobrancelha baixa por cima do olho. Domado, olha manso.
-  if (!look) poly(c, [[0.46, -1.21], [0.78, -1.06], [0.76, -0.99], [0.45, -1.1]], '#2C1650', 0.04, 0.02);
-  crown(c, look);
-  c.restore();
-}
-
-function dragon(c: C, look: EmpireLook | null, skin?: readonly [string, string, string, string]): void {
-  const [scale, dark, belly, sail] = skin ?? (look ? ['#E8543F', '#A82F2A', '#FFD98A', '#FFB05A'] : ['#8A2F3E', '#571B2C', '#E8A65A', '#D9743F']);
+function dragon(c: C, look: EmpireLook | null): void {
+  const [scale, dark, belly, sail] = look ? ['#E8543F', '#A82F2A', '#FFD98A', '#FFB05A'] : ['#8A2F3E', '#571B2C', '#E8A65A', '#D9743F'];
   // Cauda com chama de três cores
   const tail = 'M-.4 -.52C-.7 -.5 -.94 -.66 -.98 -1 -.84 -.86 -.62 -.86 -.34 -.8Z';
   curve(c, tail, scale);

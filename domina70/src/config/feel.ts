@@ -6,7 +6,7 @@ import type { SpeciesId } from './species';
  */
 export const FEEL = {
   /** Cara de quem apanhou: quanto dura e o descanso até poder fazer outra. */
-  pain: { sec: 0.3, restSec: 0.35 },
+  pain: { sec: 0.3, restSec: 0.35, bossRestSec: 1.7 },
   /**
    * Corpo que amassa e recua. `back` é o recuo por tipo de quem apanha; quem é grande quase não sai do lugar.
    * Golpe entre bots e entre tropas pesa só `others` disso: a atenção fica no que é da pessoa.

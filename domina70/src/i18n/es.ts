@@ -223,6 +223,7 @@ export const es: Record<TextId, string> = {
   placeOne: '1 paso {side}',
   bossWakes: '¡Viene un jefe secreto!',
   bossRules: 'Rompe todas las bases. ¡Cerca de él, todos pelean juntos!',
+  bossFury: '¡{boss} se enfureció: pega más rápido!',
   bossWeak: '¡{boss} se rindió! Junta comida y corre a domarlo',
   bossShare: 'Ayudaste contra el jefe: +{coin} monedas',
   bossTame: '¡{boss} ahora pelea por ti!',

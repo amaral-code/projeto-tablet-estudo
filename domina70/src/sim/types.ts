@@ -352,6 +352,20 @@ export interface Disaster {
   swept: number;
 }
 
+/** O que o chefe marcou no chão. `at`: quando cai a primeira mancha; cada uma tem a sua hora e o seu raio. */
+export interface BossMark {
+  from: number;
+  at: number;
+  special: boolean;
+  spots: BossSpot[];
+}
+export interface BossSpot {
+  x: number;
+  y: number;
+  r: number;
+  at: number;
+}
+
 /** Chefe secreto, do aviso ao fim. */
 export interface Boss {
   kind: BossId;
@@ -368,8 +382,12 @@ export interface Boss {
   seen: number[];
   leaveAt: number;
   /** Pisão já marcado no chão. */
-  mark: { at: number; spots: { x: number; y: number }[] } | null;
+  mark: BossMark | null;
   nextAt: number;
+  /** Golpes que já deu, mergulhos seguidos que ainda faltam ao Verme, e se já ficou furioso. */
+  blows: number;
+  chain: number;
+  fury: boolean;
   /** Dano que cada império deu, e quanto cada um já pagou para domar, de 0 a 1. */
   hurt: number[];
   tame: number[];
@@ -538,8 +556,9 @@ export type SimEvent =
   /** Chefe secreto: aviso, chegada, pisão marcado, pisão, rendição, moedas de quem ajudou e fim. */
   | { type: 'bossWarn'; boss: BossId; x: number; y: number; sec: number }
   | { type: 'bossBorn'; boss: BossId; x: number; y: number }
-  | { type: 'stomp'; boss: BossId; spots: { x: number; y: number }[]; radius: number; sec: number }
-  | { type: 'crash'; boss: BossId; x: number; y: number; radius: number }
+  | { type: 'stomp'; boss: BossId; spots: { x: number; y: number }[]; special: boolean; sec: number }
+  | { type: 'crash'; boss: BossId; x: number; y: number; radius: number; special: boolean }
+  | { type: 'bossFury'; boss: BossId; x: number; y: number }
   | { type: 'bossWeak'; boss: BossId; x: number; y: number }
   | { type: 'bossShare'; empire: number; coin: number }
   | { type: 'bossOver'; boss: BossId; how: 'tame' | 'hunt' | 'gone'; empire: number; x: number; y: number }

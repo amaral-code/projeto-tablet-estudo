@@ -4,7 +4,7 @@ import { hitWall, inYard } from './base';
 import { fallTower, hurt, surrender } from './combat';
 import { anywhere, sweepAway } from './disasters';
 import { Rng } from './rng';
-import { NEUTRAL, WATER, type Boss, type Empire, type Match, type Site, type Unit } from './types';
+import { NEUTRAL, WATER, type Boss, type BossMark, type BossSpot, type Empire, type Match, type Site, type Unit } from './types';
 import { spawnUnit, ticks } from './units';
 import { SEA } from './water';
 import { needHelp } from './wheel';
@@ -74,7 +74,7 @@ export function summon(m: Match, kind: BossId, at?: { x: number; y: number }): B
   const from = m.tick + ticks(c.warnSec);
   const b: Boss = {
     kind, unit: -1, x, y, warnAt: m.tick, from, until: from + ticks(c.staySec),
-    to: -1, seen: [], leaveAt: 0, mark: null, nextAt: from + ticks(2), hurt: m.empires.map(() => 0), tame: m.empires.map(() => 0),
+    to: -1, seen: [], leaveAt: 0, mark: null, nextAt: from + ticks(2), blows: 0, chain: 0, fury: false, hurt: m.empires.map(() => 0), tame: m.empires.map(() => 0),
   };
   m.boss = b;
   m.bossAt = -1;
@@ -106,14 +106,14 @@ function leave(m: Match, b: Boss): void {
   m.events.push({ type: 'bossOver', boss: b.kind, how: 'gone', empire: NEUTRAL, x: u?.x ?? b.x, y: u?.y ?? b.y });
 }
 
-/** Um passo dele: anda por cima de tudo até a próxima base e pisa no que estiver perto. */
 /** O Verme acabou de sair do chão e fica exposto: é a hora de bater nele. */
 export function wormUp(m: Match): boolean {
   const b = m.boss;
   const c = m.cfg.boss;
-  return b?.kind === 'verme' && !b.mark && m.tick < b.nextAt - ticks(c.dive.restSec - c.dive.upSec);
+  return b?.kind === 'verme' && !b.mark && b.chain === 0 && m.tick < b.nextAt - ticks((c.dive.restSec - c.dive.upSec) * (b.fury ? c.fury.pace : 1));
 }
 
+/** Um passo dele: anda por cima de tudo até a próxima base e pisa no que estiver perto. */
 export function stepBossUnit(m: Match, u: Unit): void {
   const b = m.boss;
   const c = m.cfg.boss;
@@ -135,11 +135,11 @@ export function stepBossUnit(m: Match, u: Unit): void {
   }
   if (b.mark) {
     // Parado enquanto o pé está no alto: é a hora de sair de baixo.
-    if (m.tick >= b.mark.at) crash(m, u, b);
+    crash(m, u, b, b.mark);
     return;
   }
   if (m.tick >= b.nextAt && near(m, u)) {
-    b.nextAt = m.tick + ticks(c.stomp.everySec);
+    b.nextAt = m.tick + ticks(c.stomp.everySec * (b.fury ? c.fury.pace : 1));
     raise(m, u, b);
     return;
   }
@@ -217,33 +217,124 @@ function near(m: Match, u: Unit): boolean {
   return m.units.some((o) => o.alive && o.owner !== NEUTRAL && close(o, r)) || m.sites.some((s) => s.owner !== NEUTRAL && s.level > 0 && close(s, r + 0.5)) || m.walls.some((w) => close(w, r));
 }
 
-/** Levanta o pé e marca onde vai cair: na direção de quem está mais perto. */
+/** Levanta o pé e marca onde vai cair: na direção de quem está mais perto. De tempos em tempos vem o golpe só dele. */
 function raise(m: Match, u: Unit, b: Boss): void {
-  const c = m.cfg.boss.stomp;
-  const spots = [{ x: u.x, y: u.y + 0.2 }];
+  const c = m.cfg.boss;
+  const sp = c.special;
+  const from = m.tick;
+  if (b.chain > 0) b.chain--;
+  else {
+    b.blows++;
+    if (b.blows % (b.fury ? sp.furyEvery : sp.every) === 0) {
+      const foe = nearest(m, u, sp.sight);
+      const at = m.tick + ticks(sp.aimSec);
+      const spots = b.kind === 'verme' ? [] : foe ? special(m, u, b.kind, foe, at) : [];
+      if (spots.length > 0) {
+        if (foe && Math.abs(foe.x - u.x) > 0.3) u.face = foe.x > u.x ? 1 : -1;
+        b.mark = { from, at, special: true, spots };
+        m.events.push({ type: 'stomp', boss: b.kind, spots, special: true, sec: sp.aimSec });
+        return;
+      }
+      if (b.kind === 'verme') b.chain = sp.verme.dives;
+    }
+  }
+  const at = m.tick + ticks(c.stomp.aimSec);
+  const small = c.stomp.radius * 0.55;
+  const spots: BossSpot[] = [{ x: u.x, y: u.y + 0.2, r: c.stomp.radius, at }];
   if (b.kind === 'verme') {
     // Mergulha e sai embaixo do posto ou de quem estiver mais perto.
-    const at = prey(m, u, m.cfg.boss.dive.reach)[0];
-    if (at) spots[0] = { x: at.x, y: at.y };
+    const to = prey(m, u, c.dive.reach)[0];
+    if (to) {
+      spots[0].x = to.x;
+      spots[0].y = to.y;
+    }
   } else if (b.kind === 'kraken') {
     // Cada tentáculo procura um lugar diferente.
-    for (const p of prey(m, u, m.cfg.boss.arms.reach)) {
-      if (spots.length > m.cfg.boss.arms.count) break;
-      if (spots.every((k) => (k.x - p.x) * (k.x - p.x) + (k.y - p.y) * (k.y - p.y) > 5)) spots.push({ x: p.x, y: p.y });
+    for (const p of prey(m, u, c.arms.reach)) {
+      if (spots.length > c.arms.count) break;
+      if (spots.every((k) => (k.x - p.x) * (k.x - p.x) + (k.y - p.y) * (k.y - p.y) > 5)) spots.push({ x: p.x, y: p.y, r: small, at });
     }
   }
   if (b.kind === 'brasa') {
     // A Brasa cospe também em quem está mais longe.
     const far = m.units
-      .filter((o) => o.alive && o.owner !== NEUTRAL && o.rider < 0 && (o.x - u.x) * (o.x - u.x) + (o.y - u.y) * (o.y - u.y) < 64 && (o.x - u.x) * (o.x - u.x) + (o.y - u.y) * (o.y - u.y) > c.radius * c.radius)
+      .filter((o) => o.alive && o.owner !== NEUTRAL && o.rider < 0 && (o.x - u.x) * (o.x - u.x) + (o.y - u.y) * (o.y - u.y) < 64 && (o.x - u.x) * (o.x - u.x) + (o.y - u.y) * (o.y - u.y) > c.stomp.radius * c.stomp.radius)
       .slice(0, 12);
-    for (let k = 0; k < m.cfg.boss.flames && far.length > 0; k++) {
+    for (let k = 0; k < c.flames && far.length > 0; k++) {
       const [o] = far.splice(m.rng.int(far.length), 1);
-      spots.push({ x: o.x, y: o.y });
+      spots.push({ x: o.x, y: o.y, r: small, at });
     }
   }
-  b.mark = { at: m.tick + ticks(c.aimSec), spots };
-  m.events.push({ type: 'stomp', boss: b.kind, spots, radius: c.radius, sec: c.aimSec });
+  b.mark = { from, at, special: false, spots };
+  m.events.push({ type: 'stomp', boss: b.kind, spots, special: false, sec: c.stomp.aimSec });
+}
+
+/** A pessoa, o soldado ou o bicho de alguém mais perto dele. */
+function nearest(m: Match, u: Unit, reach: number): Unit | null {
+  let best: Unit | null = null;
+  let bestD = reach * reach;
+  for (const o of m.units) {
+    if (!o.alive || o.owner === NEUTRAL || o.rider >= 0) continue;
+    const d = (o.x - u.x) * (o.x - u.x) + (o.y - u.y) * (o.y - u.y);
+    if (d < bestD) {
+      bestD = d;
+      best = o;
+    }
+  }
+  return best;
+}
+
+const DIAGONAL = 0.7071;
+/** Oito direções, na ordem da roda. */
+const WHEEL: readonly (readonly [number, number])[] = [[1, 0], [DIAGONAL, DIAGONAL], [0, 1], [-DIAGONAL, DIAGONAL], [-1, 0], [-DIAGONAL, -DIAGONAL], [0, -1], [DIAGONAL, -DIAGONAL]];
+/** Seis direções, na ordem da roda. */
+const SIX: readonly (readonly [number, number])[] = [[1, 0], [0.5, 0.866], [-0.5, 0.866], [-1, 0], [-0.5, -0.866], [0.5, -0.866]];
+
+/** Atraso em passos; zero é zero, e `ticks` devolve ao menos um. */
+const late = (sec: number): number => (sec > 0 ? ticks(sec) : 0);
+
+/** As manchas do golpe especial de cada um, com a hora de cada uma. */
+function special(m: Match, u: Unit, kind: Exclude<BossId, 'verme'>, foe: Unit, at: number): BossSpot[] {
+  const sp = m.cfg.boss.special;
+  let dx = foe.x - u.x;
+  let dy = foe.y - u.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 0.05) {
+    dx = u.face;
+    dy = 0;
+  } else {
+    dx /= d;
+    dy /= d;
+  }
+  const spots: BossSpot[] = [];
+  if (kind === 'colosso') {
+    const c = sp.colosso;
+    for (let k = 0; k < c.count; k++) spots.push({ x: u.x + dx * c.step * (k + 0.9), y: u.y + dy * c.step * (k + 0.9), r: c.radius, at: at + late(c.gapSec * k) });
+  } else if (kind === 'geleira') {
+    for (const [x, y] of WHEEL) spots.push({ x: u.x + x * sp.geleira.ring, y: u.y + y * sp.geleira.ring, r: sp.geleira.radius, at });
+  } else if (kind === 'brasa') {
+    const c = sp.brasa;
+    for (let row = 0; row < c.rows; row++) {
+      const far = c.from + c.step * row;
+      for (let k = 0; k <= row; k++) {
+        const side = (k - row / 2) * c.wide;
+        spots.push({ x: u.x + dx * far - dy * side, y: u.y + dy * far + dx * side, r: c.radius, at: at + late(c.gapSec * row) });
+      }
+    }
+  } else {
+    // A saída fica do lado de fora: foge quem correr para longe dele.
+    const c = sp.kraken;
+    let out = 0;
+    SIX.forEach(([x, y], i) => {
+      if (x * dx + y * dy > SIX[out][0] * dx + SIX[out][1] * dy) out = i;
+    });
+    for (let k = 1; k < SIX.length; k++) {
+      const [x, y] = SIX[(out + k) % SIX.length];
+      spots.push({ x: foe.x + x * c.ring, y: foe.y + y * c.ring, r: c.radius, at: at + late(c.gapSec * (k - 1)) });
+    }
+    spots.push({ x: foe.x, y: foe.y, r: c.radius, at: at + ticks(c.gapSec * (SIX.length - 2) + c.lastSec) });
+  }
+  return spots;
 }
 
 /** Construção e gente ao alcance, do mais perto ao mais longe. Casa fica de fora: ela já apanha do corpo dele. */
@@ -258,31 +349,35 @@ function prey(m: Match, u: Unit, reach: number): { x: number; y: number }[] {
   return out.sort((a, b) => a.d - b.d || a.id - b.id);
 }
 
-function crash(m: Match, u: Unit, b: Boss): void {
+/** Caem as manchas cuja hora chegou. A última solta o chefe para andar de novo. */
+function crash(m: Match, u: Unit, b: Boss, mark: BossMark): void {
+  if (m.tick < mark.at) return;
   const c = m.cfg.boss;
-  const { spots } = b.mark!;
-  b.mark = null;
+  const now = mark.spots.filter((p) => m.tick >= p.at);
+  if (now.length === 0) return;
   const damage = SPECIES[u.species].wildDamage;
   if (b.kind === 'verme') {
     // Saiu onde a marca estava.
-    u.x = u.px = spots[0].x;
-    u.y = u.py = spots[0].y;
-    b.nextAt = m.tick + ticks(c.dive.restSec);
+    u.x = u.px = now[0].x;
+    u.y = u.py = now[0].y;
+    b.nextAt = m.tick + ticks(b.chain > 0 ? c.special.verme.restSec : c.dive.restSec * (b.fury ? c.fury.pace : 1));
   }
-  spots.forEach((p, i) => {
-    const r = i === 0 ? c.stomp.radius : c.stomp.radius * 0.55;
+  const cold = mark.special ? c.special.geleira.freeze : c.chill;
+  for (const p of now) {
     const at = (o: { x: number; y: number }, k: number) => (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y) <= k * k;
-    m.events.push({ type: 'crash', boss: b.kind, x: p.x, y: p.y, radius: r });
+    m.events.push({ type: 'crash', boss: b.kind, x: p.x, y: p.y, radius: p.r, special: mark.special });
     for (const o of m.units.slice()) {
-      if (!o.alive || o.owner === NEUTRAL || o.rider >= 0 || !at(o, r)) continue;
+      if (!o.alive || o.owner === NEUTRAL || o.rider >= 0 || !at(o, p.r)) continue;
       const landed = hurt(m, o, NEUTRAL, damage, u.id, p.x, p.y);
-      if (landed && o.alive && b.kind === 'geleira') o.frozenUntil = Math.max(o.frozenUntil, m.tick + ticks(c.chill));
+      if (landed && o.alive && b.kind === 'geleira') o.frozenUntil = Math.max(o.frozenUntil, m.tick + ticks(cold));
     }
-    // As cuspidas do Rei Dragão só pegam gente; os tentáculos do Kraken quebram também.
-    if (i > 0 && b.kind !== 'kraken') return;
-    for (const w of m.walls.slice()) if (at(w, r)) hitWall(m, w, NEUTRAL, c.stomp.wall);
-    for (const s of m.sites) if (s.owner !== NEUTRAL && s.level > 0 && at(s, r + 0.6)) wreck(m, s);
-  });
+    // O especial e as cuspidas do Rei Dragão só pegam gente; os tentáculos do Kraken no golpe comum quebram também.
+    if (mark.special || (p !== mark.spots[0] && b.kind !== 'kraken')) continue;
+    for (const w of m.walls.slice()) if (at(w, p.r)) hitWall(m, w, NEUTRAL, c.stomp.wall);
+    for (const s of m.sites) if (s.owner !== NEUTRAL && s.level > 0 && at(s, p.r + 0.6)) wreck(m, s);
+  }
+  mark.spots = mark.spots.filter((p) => m.tick < p.at);
+  if (mark.spots.length === 0 && b.mark === mark) b.mark = null;
 }
 
 /** Posto vai embora, torre desce a posto, casa perde um pedaço e segura no fim. */
@@ -308,6 +403,10 @@ export function woundBoss(m: Match, u: Unit, empire: number, damage: number): vo
   u.lastHurt = m.tick;
   if (!b) return;
   b.hurt[empire] += damage;
+  if (!b.fury && u.hp <= u.maxHp * m.cfg.boss.fury.at && u.hp > u.maxHp * m.cfg.boss.weakAt) {
+    b.fury = true;
+    m.events.push({ type: 'bossFury', boss: b.kind, x: u.x, y: u.y });
+  }
   if (u.hp > u.maxHp * m.cfg.boss.weakAt) return;
   b.mark = null;
   dryLand(m, u);

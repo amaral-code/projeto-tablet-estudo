@@ -597,11 +597,16 @@ export class Sound {
           break;
         }
         case 'stomp':
-          far('warn', e.spots[0].x, e.spots[0].y, 0.8);
+          far('warn', e.spots[0].x, e.spots[0].y, e.special ? 1 : 0.8, e.special ? 0.8 : 1);
           break;
         case 'crash':
           far('impact', e.x, e.y, 1);
           break;
+        case 'bossFury': {
+          const p = place(e.x, e.y);
+          if (this.sound) beastVoice(this.out(Math.max(0.5, Math.sqrt(p.vol)) * 1.7, p.pan, 1.12, true), e.boss, true);
+          break;
+        }
         case 'bossWeak':
           this.play('bossFall', { key: true, vol: Math.max(0.5, Math.sqrt(place(e.x, e.y).vol)) });
           this.play('offer', { key: true, delay: 1 });

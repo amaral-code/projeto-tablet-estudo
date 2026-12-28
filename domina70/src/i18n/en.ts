@@ -222,6 +222,7 @@ export const en: Record<TextId, string> = {
   placeOne: '1 step {side}',
   bossWakes: 'Secret boss coming!',
   bossRules: 'It smashes every base. Near it, everyone fights together!',
+  bossFury: '{boss} is furious: it hits faster!',
   bossWeak: '{boss} gave up! Gather food and run to tame it',
   bossShare: 'You helped against the boss: +{coin} coins',
   bossTame: '{boss} now fights for you!',

@@ -5,8 +5,9 @@ import { ITEM_IDS, RARE_IDS, RARES, type RareId } from '../../config/items';
 import { BOSS_IDS, isBoss, SPECIES_IDS, type SpeciesId } from '../../config/species';
 import { beast } from './beasts';
 import { BOSS_BOX } from './bosses';
+import { KING_BOX } from './rei';
 import { buffalo, hoardChest } from './manada';
-import { burrow, KRAKEN_BOX, slammer } from './monstros';
+import { burrow, KRAKEN_BOX, slammer, stake } from './monstros';
 import { INK, type IconId } from './icons';
 import { RELIC_ICONS, type RelicIconId } from './relicIcons';
 import * as N from './nature';
@@ -82,7 +83,7 @@ const ROW_BOX: Box = [-1.22, -2.5, 1.42, 1];
 const CREW_BOX: Box = [-0.72, -1.45, 1.06, 0.72];
 const PULLS = Array.from({ length: ROWS }, (_, k) => k);
 /** Na água o corpo pode subir ou descer, e há a linha de espuma embaixo. */
-const seaBox = (id: SpeciesId): Box => (id === 'kraken' ? [-2.6, -3.1, 2.6, 0.5] : isBoss({ species: id }) ? [-1.95, -3.1, 1.95, 0.36] : [-1.4, -2, 1.45, 0.36]);
+const seaBox = (id: SpeciesId): Box => (id === 'kraken' ? [-2.75, -2.85, 2.75, 0.5] : id === 'brasa' ? [-2.3, -3.6, 2.35, 0.2] : isBoss({ species: id }) ? [-1.95, -3.4, 1.95, 0.36] : [-1.4, -2, 1.45, 0.36]);
 const STEPS = Array.from({ length: STRIDE }, (_, k) => k);
 const BEAST_BOX: Box = [-1.35, -1.86, 1.35, 0.12];
 
@@ -196,7 +197,7 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
   for (const v of [0, 1]) {
     pieces.push({ name: `sand-${v}`, box: [-0.3, -0.3, 0.3, 0.25], paint: (c) => N.sand(c, v) }, { name: `coral-${v}`, box: [-0.4, -0.3, 0.4, 0.25], paint: (c) => N.coral(c, v) });
   }
-  const boxOf = (id: SpeciesId) => (id === 'kraken' ? KRAKEN_BOX : isBoss({ species: id }) ? BOSS_BOX : BEAST_BOX);
+  const boxOf = (id: SpeciesId) => (id === 'kraken' ? KRAKEN_BOX : id === 'brasa' ? KING_BOX : isBoss({ species: id }) ? BOSS_BOX : BEAST_BOX);
   const animals: readonly SpeciesId[] = [...SPECIES_IDS, ...BOSS_IDS];
   // `ai-` na frente do nome: o rosto de quem acabou de apanhar, por cima do corpo por um instante.
   const ouch = (c: CanvasRenderingContext2D, id: SpeciesId, look: EmpireLook | null) => {
@@ -206,6 +207,10 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
   for (const id of animals) pieces.push({ name: `wild-${id}`, box: boxOf(id), paint: (c) => beast(c, id, null) }, { name: `ai-wild-${id}`, box: BEAST_FACE[id], paint: (c) => ouch(c, id, null) });
   pieces.push(
     { name: 'verme-fundo', box: [-1.65, -1.1, 1.65, 0.24], paint: burrow },
+    // Armando o golpe: punho, tentáculos ou asas no alto.
+    ...(['colosso', 'geleira', 'brasa', 'kraken'] as const).map((id): Piece => ({ name: `arma-${id}`, box: boxOf(id), paint: (c) => beast(c, id, null, false, true) })),
+    { name: 'arma-mar', box: seaBox('kraken'), paint: (c) => floating(c, 'kraken', null, 0, true) },
+    ...(['pedra', 'gelo', 'fogo'] as const).map((k): Piece => ({ name: `estaca-${k}`, box: [-0.95, -2.05, 0.95, 0.3], paint: (c) => stake(c, k) })),
     { name: 'tentaculo', box: [-0.75, -3.1, 1.15, 0.3], paint: slammer },
     ...[0, 1, 2, 3].map((k): Piece => ({ name: `kraken-mar~${k}`, box: seaBox('kraken'), paint: (c) => floating(c, 'kraken', null, k) })),
   );

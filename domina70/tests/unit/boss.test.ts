@@ -315,4 +315,104 @@ describe('o bando e os bichos', () => {
     run(m, sec(m.cfg.boss.dive.upSec) + 2);
     expect(wormUp(m)).toBe(false);
   });
+
+  /** Põe o herói 0 ao lado do chefe e deixa o próximo golpe ser o especial. */
+  const ready = (kind: (typeof BOSS_IDS)[number]) => {
+    const { m, boss } = withBoss(kind);
+    m.boss!.until = Infinity;
+    const hero = heroOf(m, 0);
+    teleport(m, 0, boss.x + 2.2, boss.y);
+    m.boss!.blows = m.cfg.boss.special.every - 1;
+    m.boss!.nextAt = m.tick;
+    run(m, 1);
+    return { m, boss, hero };
+  };
+
+  it.each(['colosso', 'geleira', 'brasa', 'kraken'] as const)('%s tem um golpe só dele, avisado por mais tempo que o pisão, e que não quebra construção', (kind) => {
+    const { m } = ready(kind);
+    const c = m.cfg.boss;
+    const mark = m.boss!.mark!;
+    expect(mark.special).toBe(true);
+    expect(mark.at - mark.from).toBe(sec(c.special.aimSec));
+    expect(c.special.aimSec).toBeGreaterThan(c.stomp.aimSec);
+    expect(mark.spots.length).toBeGreaterThanOrEqual(5);
+    expect(Math.min(...mark.spots.map((p) => p.at))).toBe(mark.at);
+    const many = mark.spots.length;
+    const last = Math.max(...mark.spots.map((p) => p.at));
+    // Um posto bem embaixo de uma mancha sai inteiro.
+    const s = m.sites.find((k) => k.kind === 'post' && k.owner === NEUTRAL)!;
+    foundPost(m, s, 1);
+    s.x = mark.spots[many - 1].x;
+    s.y = mark.spots[many - 1].y;
+    const { hp } = s;
+    const events = run(m, last - m.tick + 1);
+    expect(events.filter((e) => e.type === 'crash' && e.special).length).toBe(many);
+    expect(s.hp).toBeGreaterThanOrEqual(hp);
+    expect(m.boss!.mark?.special ?? false).toBe(false);
+  });
+
+  it('nenhuma mancha do especial cai fora da hora, e quem sai dela não se fere', () => {
+    const { m, boss, hero } = ready('geleira');
+    // Colado no Titã, dentro da roda, é lugar seguro.
+    teleport(m, 0, boss.x + 0.6, boss.y + 0.6);
+    const { hp } = hero;
+    const events = run(m, m.boss!.mark!.at - m.tick + 1);
+    expect(events.some((e) => e.type === 'crash' && e.special)).toBe(true);
+    expect(hero.hp).toBeGreaterThanOrEqual(hp);
+  });
+
+  it('o Kraken deixa uma saída na roda de tentáculos', () => {
+    const { m, boss, hero } = ready('kraken');
+    const { spots } = m.boss!.mark!;
+    const d = Math.sqrt((hero.x - boss.x) ** 2 + (hero.y - boss.y) ** 2);
+    const way = { x: (hero.x - boss.x) / d, y: (hero.y - boss.y) / d };
+    const r = m.cfg.boss.special.kraken.ring;
+    for (const k of [1, 1.5]) for (const p of spots) expect(Math.sqrt((hero.x + way.x * r * k - p.x) ** 2 + (hero.y + way.y * r * k - p.y) ** 2)).toBeGreaterThan(p.r);
+  });
+
+  it('o Verme emenda mergulhos no especial e só depois fica exposto', () => {
+    const { m } = ready('verme');
+    const at: number[] = [];
+    for (let i = 0; i < sec(6) && at.length < 3; i++) {
+      for (const e of run(m, 1)) if (e.type === 'crash') at.push(m.tick);
+      heroOf(m, 0).hp = heroOf(m, 0).maxHp;
+      if (at.length < 3) expect(wormUp(m)).toBe(false);
+    }
+    expect(at.length).toBe(3);
+    expect(at[1] - at[0]).toBeLessThan(sec(1.6));
+    expect(wormUp(m)).toBe(true);
+  });
+
+  it('na metade da vida fica furioso uma vez só, e bate mais rápido', () => {
+    const { m, boss } = withBoss('colosso');
+    woundBoss(m, boss, 0, boss.maxHp * 0.4);
+    expect(m.boss!.fury).toBe(false);
+    m.events.length = 0;
+    woundBoss(m, boss, 0, boss.maxHp * 0.15);
+    woundBoss(m, boss, 0, boss.maxHp * 0.05);
+    expect(m.boss!.fury).toBe(true);
+    expect(m.events.filter((e) => e.type === 'bossFury').length).toBe(1);
+    expect(m.cfg.boss.fury.pace).toBeLessThan(1);
+  });
+
+  it('a marca do especial volta igual de uma partida guardada', () => {
+    const s = new Session(planMatch(9, 'normal', { hero: 'novato', outfit: 0, fast: false }));
+    const m = s.match;
+    m.storm.at = Infinity;
+    summon(m, 'brasa');
+    for (let i = 0; i < sec(m.cfg.boss.warnSec) + 2; i++) step(m, []);
+    const boss = bossUnit(m)!;
+    teleport(m, 0, boss.x + 2.2, boss.y);
+    m.boss!.blows = m.cfg.boss.special.every - 1;
+    m.boss!.nextAt = m.tick;
+    step(m, []);
+    expect(m.boss!.mark?.special).toBe(true);
+    const back = unpack(JSON.parse(JSON.stringify(pack(s))))!.match;
+    expect(back.boss).toEqual(m.boss);
+    for (let i = 0; i < 90; i++) {
+      step(m, []);
+      step(back, []);
+    }
+    expect(fingerprint(back)).toBe(fingerprint(m));
+  });
 });

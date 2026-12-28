@@ -75,6 +75,8 @@ interface UnitView {
   hop: number;
   /** Rodando no ar depois do tornado. */
   whirl: number;
+  /** Só o chefe: quando deu a última pancada, pelo relógio da tela. */
+  slam: number;
   /** Corpo esticado durante a arrancada. */
   rush: number;
   alpha: number;
@@ -183,6 +185,7 @@ export class Stage extends Phaser.Scene {
   private chest: Phaser.GameObjects.Image | null = null;
   private flames: Phaser.GameObjects.Image[] = [];
   /** Tentáculos do Kraken de pé onde ele marcou. `hit`: a hora em que caiu, ou -1. */
+  private stakes: { img: Phaser.GameObjects.Image; at: number; big: number }[] = [];
   private arms: { img: Phaser.GameObjects.Image; x: number; y: number; hit: number }[] = [];
   private readonly orbs = new Map<number, OrbView>();
   private seller: { body: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; sign: Phaser.GameObjects.Image; walk: number } | null = null;
@@ -399,6 +402,7 @@ export class Stage extends Phaser.Scene {
     for (const f of this.flames) this.pool.give(f);
     this.flames = [];
     this.arms = [];
+    this.stakes = [];
     this.chest = null;
     if (this.seller) for (const img of [this.seller.body, this.seller.shadow, this.seller.sign]) this.pool.give(img);
     this.seller = null;
@@ -579,6 +583,7 @@ export class Stage extends Phaser.Scene {
   private drawBoss(m: Match, alpha: number): void {
     const b = m.boss;
     this.drawArms(m, alpha);
+    this.drawStakes();
     if (!b) return;
     const g = this.lines;
     if (b.unit < 0) {
@@ -618,11 +623,22 @@ export class Stage extends Phaser.Scene {
       if (this.frameNo % 14 === 0) this.fx.burst('chipStone', b.x + (Math.random() - 0.5) * 2, b.y, 2, { speed: 1.4, up: 2.4, gravity: 8, life: 0.7, from: 1.2, to: 0.4 });
       return;
     }
+    const u = bossUnit(m);
+    if (b.fury && u && u.mood !== 'weak' && this.onScreen(u.x, u.y, 3)) {
+      // Fúria: brasa viva debaixo dele e faíscas subindo. Respira devagar, não pisca.
+      const v = this.units.get(b.unit);
+      const x = (v?.x ?? u.x) * CELL;
+      const y = (v?.y ?? u.y) * CELL;
+      const wide = 1 + Math.sin(this.clock * 2.2) * 0.05;
+      g.fillStyle(0xff3b1f, 0.2).fillEllipse(x, y, CELL * 6.4 * wide, CELL * 3.4 * wide);
+      g.fillStyle(0xff8a2b, 0.28).fillEllipse(x, y, CELL * 4.6 * wide, CELL * 2.4 * wide);
+      if (this.frameNo % 7 === 0) this.fx.burst('ember', u.x + (Math.random() - 0.5) * 3.4, u.y - 0.3 - Math.random(), 1, { speed: 0.4, up: 2.2, life: 1, from: 1.5, to: 0.2, level: true });
+    }
     if (!b.mark) return;
-    const c = m.cfg.boss.stomp;
-    const k = clamp(1 - (b.mark.at - m.tick - alpha) / ticks(c.aimSec), 0, 1);
-    b.mark.spots.forEach((p, i) => {
-      const r = c.radius * (i === 0 ? 1 : 0.55);
+    const { from } = b.mark;
+    b.mark.spots.forEach((p) => {
+      const { r } = p;
+      const k = clamp((m.tick + alpha - from) / (p.at - from), 0, 1);
       if (!this.onScreen(p.x, p.y, r)) return;
       const x = p.x * CELL;
       const y = p.y * CELL;
@@ -633,13 +649,30 @@ export class Stage extends Phaser.Scene {
     });
   }
 
+  /** Lâminas de pedra, espinhos de gelo e labaredas: brotam onde o especial caiu, ficam um instante e voltam para o chão. */
+  private drawStakes(): void {
+    for (let i = this.stakes.length - 1; i >= 0; i--) {
+      const a = this.stakes[i];
+      const k = (this.clock - a.at) / 0.75;
+      if (k >= 1) {
+        this.pool.give(a.img);
+        this.stakes.splice(i, 1);
+        continue;
+      }
+      const up = k < 0.2 ? popScale(k / 0.2) : k > 0.62 ? 1 - (k - 0.62) / 0.38 : 1;
+      a.img.setScale(SCALE * a.big * (0.7 + 0.3 * up), SCALE * a.big * Math.max(0.01, up)).setAlpha(k > 0.85 ? (1 - k) / 0.15 : 1);
+    }
+  }
+
   /** Os tentáculos sobem com a marca, caem no golpe e somem. */
   private drawArms(m: Match, alpha: number): void {
     const mark = m.boss?.kind === 'kraken' ? m.boss.mark : null;
     if (mark) {
-      const k = clamp(1 - (mark.at - m.tick - alpha) / ticks(m.cfg.boss.stomp.aimSec), 0, 1);
-      for (let i = 1; i < mark.spots.length; i++) {
+      for (let i = 0; i < mark.spots.length; i++) {
         const p = mark.spots[i];
+        // No golpe comum a primeira mancha é do corpo dele.
+        if (!mark.special && p.r === m.cfg.boss.stomp.radius) continue;
+        const k = clamp((m.tick + alpha - mark.from) / (p.at - mark.from), 0, 1);
         if (!this.onScreen(p.x, p.y, 4)) continue;
         let a = this.arms.find((o) => o.hit < 0 && o.x === p.x && o.y === p.y);
         if (!a) this.arms.push((a = { img: this.pool.take('tentaculo'), x: p.x, y: p.y, hit: -1 }));
@@ -1088,6 +1121,17 @@ export class Stage extends Phaser.Scene {
       const pop = v.born < 0.32 ? popScale(v.born / 0.32) : 1;
       const weak = u.owner === NEUTRAL && u.mood === 'weak';
       const push = Math.sin(v.lunge * Math.PI) * 0.16;
+      // O chefe cresce e se inclina para trás enquanto arma o golpe, e desce com o peso todo quando ele cai.
+      let coil = 0;
+      let drop = 0;
+      if (boss && u.owner === NEUTRAL && frame !== BURROW) {
+        const mark = m.boss?.unit === u.id ? m.boss.mark : null;
+        if (mark && m.tick < mark.at) coil = 1 - (1 - clamp((m.tick + alpha - mark.from) / (mark.at - mark.from), 0, 1)) ** 2;
+        const k = (this.clock - v.slam) / 0.45;
+        if (k < 1) drop = Math.sin(Math.PI * Math.sqrt(k)) * (1 - k * 0.4);
+        // O Verme brota da areia.
+        if (u.species === 'verme' && k < 0.5) drop = -0.2 * Math.sin(Math.PI * k * 2);
+      }
       const size = SCALE * pop * (u.kind === 'hero' ? 0.92 : big * (1 + u.evolved * 0.09));
       const seat = u.mount >= 0 ? this.seatOf(m, u) : 0;
       // Apanhou: amassa no contato, estica na volta e recua um tico. Acaba sempre no lugar certo.
@@ -1100,23 +1144,23 @@ export class Stage extends Phaser.Scene {
       const wide = u.kind !== 'beast' ? 0.8 : boss ? 2.2 : u.giant ? 1.7 : 1.15;
       const covers = me !== null && me.alive && u !== me && u.rider < 0 && (u.owner === this.human || u.kind === 'beast') && y > me.y - 0.1 && y - me.y < wide + 0.7 && Math.abs(x - me.x) < wide || (boss && this.hides(m, x, y, wide));
       const shuts = u !== me && u.owner === this.human && u.rider < 0 && this.onOpening(x, y);
-      v.alpha += ((shuts ? FEEL.clear.alpha : covers ? (boss ? 0.72 : 0.55) : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
+      v.alpha += ((shuts ? FEEL.clear.alpha : covers ? (boss ? 0.88 : 0.55) : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
       body
         .setPosition((x + v.lungeX * push + kx) * CELL, (y + 0.12 - bob - hop - seat + ky) * CELL)
         .setDepth(depthAt(y + 0.12 + (u === me ? ABOVE : 0)) + (seat ? 0.2 : 0))
         .setAlpha(v.alpha)
         .setFlipX(face < 0 && !nap)
-        .setScale(size * (1 - breathe * 0.6) * long * (1 + dent), ((size * (1 + breathe) * (weak ? 0.84 : 1)) / long) * (1 - dent))
-        .setAngle(v.whirl > 0 ? (v.whirl / WHIRL_SEC) * 720 * (v.lungeX || 1) : weak ? Math.sin(this.clock * 2.6) * 3 : u.raft > 0 ? (sea ? Math.sin(this.clock * (moving ? 3.1 : 1.5) + u.id) * (moving ? 2.4 : 1.2) : 0) : moving ? Math.sin(strides ? v.stride : v.walk) * 1.5 : v.lunge * 5 * v.lungeX);
+        .setScale(size * (1 - breathe * 0.6) * long * (1 + dent + drop * 0.09 - coil * 0.03), ((size * (1 + breathe) * (weak ? 0.84 : 1)) / long) * (1 - dent - drop * 0.13 + coil * 0.06))
+        .setAngle(coil || drop ? (face < 0 ? 1 : -1) * (coil * 4 - Math.max(0, drop) * 5) : v.whirl > 0 ? (v.whirl / WHIRL_SEC) * 720 * (v.lungeX || 1) : weak ? Math.sin(this.clock * 2.6) * 3 : u.raft > 0 ? (sea ? Math.sin(this.clock * (moving ? 3.1 : 1.5) + u.id) * (moving ? 2.4 : 1.2) : 0) : moving ? Math.sin(strides ? v.stride : v.walk) * 1.5 : v.lunge * 5 * v.lungeX);
       // O apoio também espelha, para o pé não escorregar ao virar.
       const f = this.atlas.need(frame);
       body.setOrigin(face < 0 && !nap ? 1 - f.ox : f.ox, f.oy);
       if (nap) body.setPosition(x * CELL, y * CELL).setScale(SCALE * BED_SIZE, SCALE * BED_SIZE * (1 + Math.sin(this.clock * 1.7) * 0.008));
-      if (v.flash > 0 && v.lit) body.setTintMode(Phaser.TintModes.ADD).setTint(GLOW);
+      if (v.flash > 0 && v.lit) body.setTintMode(Phaser.TintModes.ADD).setTint(boss ? BOSS_GLOW : GLOW);
       else if (v.flash > 0) body.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0xff9d8f);
       else if (frozen) body.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0x8fd3ff);
       else body.clearTint();
-      this.hurtFace(v, body, face < 0, v.pain > 0 && !nap && frame !== BURROW, rows ? OAR_SINK : sea ? sea.sink : frame.startsWith('kraken') ? AFLOAT.kraken.sink : u.raft > 0 && u.kind === 'soldier' ? KNEEL : -rise);
+      this.hurtFace(v, body, face < 0, v.pain > 0 && !nap && frame !== BURROW && !frame.startsWith('arma'), rows ? OAR_SINK : sea ? sea.sink : frame.startsWith('kraken') ? AFLOAT.kraken.sink : u.raft > 0 && u.kind === 'soldier' ? KNEEL : -rise);
       const afloat = u.raft > 0;
       this.unitShade(u, v, x, y, bob, hop, pop, big, afloat && !sea, !seat && !nap && (!sea || sea.way === 'fly'));
       if (afloat && sea?.way !== 'fly') this.ripple(u, v, x, y, big, moving, dt);
@@ -1163,7 +1207,10 @@ export class Stage extends Phaser.Scene {
   private bossFrame(m: Match, u: Unit, v: UnitView, moving: boolean): string {
     if (u.mood === 'weak') return v.frame;
     if (u.species === 'verme') return wormUp(m) ? v.frame : BURROW;
-    if (u.species !== 'kraken' || m.map.terrain[Math.floor(u.y) * m.map.w + Math.floor(u.x)] !== WATER) return v.frame;
+    const mark = m.boss?.mark;
+    const arms = mark != null && m.tick < mark.at;
+    if (u.species !== 'kraken' || m.map.terrain[Math.floor(u.y) * m.map.w + Math.floor(u.x)] !== WATER) return arms ? BOSS_ARMS[u.species as BossId] : v.frame;
+    if (arms) return 'arma-mar';
     if (moving && this.frameNo % 12 === 0) this.wake.add(u.x, u.y + 0.3, 3.4, 1.4);
     return KRAKEN_SEA[Math.floor(this.clock * 2) % KRAKEN_SEA.length];
   }
@@ -1209,6 +1256,7 @@ export class Stage extends Phaser.Scene {
       wince: null,
       ouch: '',
       pain: -9,
+      slam: -9,
       kick: 0,
       kickX: 0,
       kickY: 0,
@@ -2345,17 +2393,29 @@ export class Stage extends Phaser.Scene {
           this.storm.hear(m, e, this.human);
           if (this.onScreen(e.x, e.y, 2)) this.pulses.push({ x: e.x, y: e.y, r: e.radius * 1.3, age: 0, color: 0xff7a2b });
           break;
-        case 'stomp':
-          for (const u of m.units) if (m.boss && u.id === m.boss.unit) this.lungeTo(u.id, e.spots[0].x + (u.face > 0 ? 1 : -1));
-          break;
         case 'crash': {
+          const v = m.boss ? this.units.get(m.boss.unit) : undefined;
+          if (v && this.clock - v.slam > 0.5) v.slam = this.clock;
           if (!this.onScreen(e.x, e.y, 2)) break;
           this.pulses.push({ x: e.x, y: e.y, r: e.radius * 1.15, age: 0, color: BOSS_LIGHT[e.boss] });
-          this.fx.dust(e.x, e.y, true);
-          this.fx.burst(BOSS_CHIP[e.boss], e.x, e.y - 0.2, 18, { speed: 4.6, up: 3.2, gravity: 9, life: 0.7, from: 1.8, to: 0.4 });
-          this.shake(0.35);
+          // O especial já deixa a lâmina, o espinho ou o fogo no lugar: poeira por cima esconderia o desenho.
+          if (!e.special) this.fx.dust(e.x, e.y, true);
+          this.fx.burst(BOSS_CHIP[e.boss], e.x, e.y - 0.2, e.special ? 6 : 18, { speed: 4.6, up: 3.2, gravity: 9, life: 0.7, from: 1.8, to: 0.4 });
+          if (e.special && BOSS_STAKE[e.boss]) {
+            const big = e.radius * (e.boss === 'brasa' ? 0.98 : 0.9);
+            const img = this.pool.take(BOSS_STAKE[e.boss]!);
+            img.setPosition(e.x * CELL, (e.y + 0.3) * CELL).setDepth(depthAt(e.y + 0.3)).setAlpha(1).setAngle(0).setFlipX(this.stakes.length % 2 === 0).setScale(SCALE * big, 0.01);
+            this.stakes.push({ img, at: this.clock, big });
+          }
+          // Na fila do especial só a última pancada balança a tela.
+          if (!e.special || m.boss?.mark === null) this.shake(0.35);
           break;
         }
+        case 'bossFury':
+          if (!this.onScreen(e.x, e.y, 3)) break;
+          for (const r of [3.4, 5.4]) this.pulses.push({ x: e.x, y: e.y, r, age: 0, color: 0xff3b3b });
+          this.fx.burst('ember', e.x, e.y - 1.6, 30, { speed: 5, up: 4, gravity: 3, life: 1.1, from: 1.9, to: 0.3 });
+          break;
         case 'bossBorn':
           if (!this.onScreen(e.x, e.y, 3)) break;
           this.pulses.push({ x: e.x, y: e.y, r: 5, age: 0, color: BOSS_LIGHT[e.boss] });
@@ -2487,7 +2547,8 @@ export class Stage extends Phaser.Scene {
         v.heft = given || taken ? (strong ? FEEL.blow.heavy : 1) : FEEL.blow.others;
       }
     }
-    if (v.pain <= -FEEL.pain.restSec) v.pain = FEEL.pain.sec;
+    // No chefe vinte batem ao mesmo tempo: ele faz a careta de vez em quando, e no resto continua com cara de chefe.
+    if (v.pain <= -(u && isBoss(u) ? FEEL.pain.bossRestSec : FEEL.pain.restSec)) v.pain = FEEL.pain.sec;
     if (!this.onScreen(x, y)) return;
     if (e.relic === 'espinhos') this.fx.burst('thorn', x, y - 0.5, 6, { speed: 2.4, up: 1.6, gravity: 5, life: 0.45, from: 1.5, to: 0.6 });
     else if (e.relic === 'rastro') this.fx.burst('ember', x, y - 0.4, 3, { speed: 1, up: 1.8, life: 0.45, from: 2, to: 0.3 });
@@ -2572,11 +2633,14 @@ function bulk(u: Unit): number {
   return isBoss(u) ? (wild ? (u.species === 'kraken' ? 1.75 : 1.6) : u.species === 'kraken' ? 0.88 : 1.05) : wild ? GIANT.size : GIANT.size * 0.86;
 }
 /** Altura do lombo de cada chefe domado, em vezes o tamanho dele. */
-const BOSS_SEAT: Record<BossId, number> = { colosso: 1.75, geleira: 1.8, brasa: 0.92, kraken: 2.3, verme: 1.5 };
+const BOSS_SEAT: Record<BossId, number> = { colosso: 1.75, geleira: 1.8, brasa: 1.28, kraken: 2.45, verme: 1.5 };
 const BOSS_LIGHT: Record<BossId, number> = { colosso: 0xffb02e, geleira: 0x8fdcff, brasa: 0xff7a2b, kraken: 0x5fe0f0, verme: 0xebc27a };
 /** O que voa do chão em cada pancada e quando cada chefe levanta. */
 const BOSS_CHIP: Record<BossId, string> = { colosso: 'chipStone', geleira: 'flake', brasa: 'ember', kraken: 'flake', verme: 'chipStone' };
+/** O que brota do chão no golpe especial de cada um. O Kraken usa os tentáculos, e o Verme, ele mesmo. */
+const BOSS_STAKE: Partial<Record<BossId, string>> = { colosso: 'estaca-pedra', geleira: 'estaca-gelo', brasa: 'estaca-fogo' };
 const BURROW = 'verme-fundo';
+const BOSS_ARMS: Record<BossId, string> = { colosso: 'arma-colosso', geleira: 'arma-geleira', brasa: 'arma-brasa', kraken: 'arma-kraken', verme: BURROW };
 const KRAKEN_SEA = ['kraken-mar~0', 'kraken-mar~1', 'kraken-mar~2', 'kraken-mar~3'];
 const WORK_VIEW = 9;
 const WORK_ICON: Record<WorkKind, string> = { road: 'i-road', bridge: 'i-bridge', ram: 'i-ram', feast: 'i-feast', evolve: 'i-evolve', elite: 'i-elite' };
@@ -2615,6 +2679,8 @@ const OAR_OUT = { speed: 0.7, up: 1.3, gravity: 7, life: 0.45, from: 1.2, to: 0.
 const RUSH_SEC = 0.26;
 /** Luz somada ao corpo de quem a pessoa acertou: clareia sem virar branco. */
 const GLOW = 0x5c4630;
+/** Corpo do tamanho do chefe não pode clarear inteiro a cada pancada: só um sopro de luz. */
+const BOSS_GLOW = 0x2e2414;
 /** Quanto dura a volta no ar de quem o tornado jogou. */
 const WHIRL_SEC = 0.8;
 const BOLT_SEC = 0.36;

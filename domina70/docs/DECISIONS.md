@@ -11,6 +11,18 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Chefes redesenhados, com golpe próprio e fúria (28/12/2026, versão 0.19.0)
+
+Pedido da pessoa dona do jogo: melhorar ainda mais o Kraken e os outros chefes.
+
+- **Desenho dos cinco refeito ou reforçado.** O Rei Dragão ganhou corpo próprio (`render/art/rei.ts`): asa inteira, barriga em brasa, peitoral de ouro. Antes era o dragão comum esticado. O Kraken tem barbatanas, anéis acesos, bocarra, e segura o mastro e a âncora do navio que levou. O Titã deixou de ser um Colosso azul: presas, barba de pingentes, coroa de cristal e neve. O Colosso leva uma ruína antiga nas costas e tem dedos nas duas mãos. O Verme tem crista, brasa entre as placas e o ferrão saindo da areia.
+- **Pose de armar o golpe** (`arma-*` no atlas): punho, tentáculos ou asas no alto enquanto a marca vermelha enche. Ele estica devagar e desce com o peso todo, sem tremer.
+- **Um golpe especial de cada um**, a cada três golpes: fila de pedras que corre até o alvo (Colosso), roda de gelo com lugar seguro colado nele (Titã), sopro em leque (Rei Dragão), roda de tentáculos com uma saída (Kraken) e três mergulhos seguidos (Verme). O aviso é de 1,05 segundo, contra 0,75 do pisão, e cada mancha cai na sua hora. Só pega gente: não derruba posto, torre nem casa.
+- **Fúria na metade da vida**, uma vez só: ruge, acende o chão, bate 18% mais rápido e usa o especial a cada dois golpes. Vale igual para pessoa e rival.
+- **Mais visível:** 88% de opacidade quando passa na frente do herói (antes 72%), clarão mais fraco ao apanhar e careta só de vez em quando.
+- **Medido** em 160 partidas completas, mesmas sementes, contra a 0.18.0: duração 11:59 e 11:55, primeira casa 6:05 e 6:03, quedas de cada herói por minuto 0,31 e 0,32, relógio 4% e 3%. A partida rápida não tem chefe e não mudou.
+- **As regras mudaram:** partida entre pessoas só encontra quem tem a mesma versão. Partida guardada da versão anterior não abre (formato 12); ouro, heróis e compras ficam.
+
 ## Criaturas gigantes, desafios novos e texturas (28/12/2026, versão 0.18.0)
 
 Pedido da pessoa dona do jogo: texturas e detalhes melhores, um kraken grande, mais chance do chefe raro, outras criaturas fortes e outros tipos de desafio.

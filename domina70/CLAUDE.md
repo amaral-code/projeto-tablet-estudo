@@ -65,7 +65,7 @@ npm run check && npm run game && npm run test:e2e
 - Bônus de dano, velocidade, recarga, cura e preço só se somam em `src/sim/mods.ts`. Efeito novo é um `Mod` na configuração, nunca uma condição solta.
 - Personagem é dado em `src/config/heroes.ts`, com raridade, cinco roupas, cinco poderes, arma, nome e desenho em `src/render/art/cast.ts`. A raridade só dá o que está em `RARITY`, escrito na loja, e desliga entre pessoas (`MatchSetup.ranks`). Secreto se ganha por façanha (`Feat`): nunca por compra ou sorteio.
 - Consumível, item forte do mapa e desastre escolhido estão em `src/config/items.ts` e `src/sim/items.ts`. Item gasto na partida sai do inventário pelo evento `item`, uma vez só. Compra nova passa por `src/game/wardrobe.ts` e entra em `tests/e2e/loja.spec.ts`.
-- Chefe secreto (`src/sim/boss.ts`) sempre avisa antes, luta igual contra pessoa e rival e nunca derruba casa.
+- Chefe secreto (`src/sim/boss.ts`) sempre avisa antes, luta igual contra pessoa e rival e nunca derruba casa. O golpe especial de cada um só pega gente e sempre deixa por onde sair.
 - Feras (`fera: true` em `src/config/species.ts`) são sorteadas à parte em `withFeras` (`src/sim/map.ts`), para o resto dos mapas oficiais não mudar. Tesouro guardado fica em `src/sim/hoard.ts`: os guardas só atacam quem chega perto.
 - Aviso com lugar no mapa usa a placa de `src/ui/pins.ts`: lado, passos e tempo, sem precisar abrir o mapa.
 - O Phaser é montado só com as partes usadas (`src/render/motor/entrada.cjs`). Usou parte nova? Acrescente lá e rode a e2e, que joga o build de verdade.

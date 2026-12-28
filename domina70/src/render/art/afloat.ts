@@ -41,7 +41,7 @@ export const SWIM = 4;
 /** A batida das asas, do alto para baixo e de volta. */
 const BEATS = [1.12, 0.5, -0.5, 0.34] as const;
 
-export function floating(c: C, id: SpeciesId, look: EmpireLook | null, k: number): void {
+export function floating(c: C, id: SpeciesId, look: EmpireLook | null, k: number, raise = false): void {
   const a = AFLOAT[id];
   if (a.way === 'fly') return flying(c, id, look, BEATS[k]);
   if (a.way === 'skim') {
@@ -78,7 +78,7 @@ export function floating(c: C, id: SpeciesId, look: EmpireLook | null, k: number
   c.closePath();
   c.clip();
   c.translate(0, a.sink);
-  beast(c, id, look);
+  beast(c, id, look, false, raise);
   c.restore();
   if (a.paw) {
     // As patas da frente se revezam: uma sai da água e a outra empurra.

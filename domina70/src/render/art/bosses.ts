@@ -7,9 +7,10 @@ import { dots, strands, tufts, within } from './textures';
 
 /**
  * Os chefes secretos, de lado e olhando para a direita, como os animais. O Colosso e o Titã são o mesmo corpo de blocos:
- * um é pedra com musgo, o outro é gelo com cristais. O Rei Dragão sai do dragão de `beasts.ts`, com coroa e manto.
+ * um é pedra com musgo e uma ruína nas costas, o outro é gelo com presas, barba de pingentes e coroa de cristal.
+ * `raise`: o punho da frente no alto, pronto para descer. O Rei Dragão mora em `rei.ts`; daqui ele só usa a coroa.
  */
-export const BOSS_BOX: [number, number, number, number] = [-1.75, -2.8, 1.75, 0.14];
+export const BOSS_BOX: [number, number, number, number] = [-1.95, -3.2, 1.95, 0.16];
 
 interface Block {
   base: string;
@@ -41,7 +42,7 @@ function joint(c: C, x: number, y: number, r: number, glow: string, core: string
   oval(c, x - r * 0.12, y - r * 0.14, r * 0.36, r * 0.36, core, 0);
 }
 
-export function golem(c: C, id: BossId, look: EmpireLook | null, ouch = false): void {
+export function golem(c: C, id: BossId, look: EmpireLook | null, ouch = false, raise = false): void {
   const ice = id === 'geleira';
   const p = ice ? ICE : STONE;
   const glow = look ? look.color : p.glow;
@@ -50,8 +51,12 @@ export function golem(c: C, id: BossId, look: EmpireLook | null, ouch = false): 
 
   // O que nasce nas costas fica por trás de tudo.
   if (ice) {
-    for (const [x, y, tx, ty, w] of [[-0.98, -1.5, -1.5, -2.1, 0.17], [-0.7, -1.78, -1.02, -2.5, 0.2], [-0.3, -1.9, -0.36, -2.48, 0.18]] as const) crystal(c, x, y, tx, ty, w);
-  } else sapling(c, -0.34, -1.98);
+    for (const [x, y, tx, ty, w] of [[-1.0, -1.5, -1.68, -2.3, 0.2], [-0.78, -1.74, -1.2, -2.78, 0.24], [-0.1, -1.9, 0.12, -2.6, 0.17], [-0.42, -1.9, -0.5, -3.04, 0.26]] as const) crystal(c, x, y, tx, ty, w);
+    curve(c, 'M-1.1 -1.8C-.9 -2.1 -.5 -2.06 -.3 -2.14 0 -2.2 .3 -2.1 .36 -1.94L.2 -1.8 -.9 -1.7Z', '#F6FDFF', 0.06, 0.05);
+  } else {
+    ruin(c);
+    sapling(c, -0.62, -2.0);
+  }
 
   // Braço de trás, mais escuro
   joint(c, 0.98, -1.3, 0.17, glow, core);
@@ -60,6 +65,7 @@ export function golem(c: C, id: BossId, look: EmpireLook | null, ouch = false): 
     [p.base, [[0.7, -1.3], [1.6, -1.3], [1.5, -0.92], [0.86, -0.86]]],
     [deep, [[0.7, -0.36], [1.6, -0.5], [1.6, 0], [0.7, 0]]],
   ]);
+  for (const x of [0.98, 1.18, 1.38]) curve(c, `M${x - 0.1} -.36C${x - 0.1} -.45 ${x + 0.09} -.46 ${x + 0.1} -.37L${x + 0.08} -.12C${x + 0.05} -.05 ${x - 0.06} -.05 ${x - 0.08} -.12Z`, p.base, 0.05, 0.03);
   // Perna de trás
   block(c, 'M.12 -.72L.66 -.7 .8 -.12C.72 .04 .2 .06 .12 -.06Z', p.dark, [[p.base, [[0.1, -0.8], [0.7, -0.8], [0.74, -0.42], [0.16, -0.4]]]]);
   line(c, [[0.18, -0.04], [0.74, -0.06]], deep, 0.06);
@@ -104,19 +110,39 @@ export function golem(c: C, id: BossId, look: EmpireLook | null, ouch = false): 
     oval(c, x + 0.01, -1.885, r * 0.62, r * 0.6, core, 0);
     gleam(c, x - 0.03, -1.915, r * 0.28, r * 0.22, 0, 1);
   }
+  if (ice) {
+    // Barba de pingentes e duas presas curvas de mamute
+    for (const [x, h] of [[0.5, 0.26], [0.66, 0.4], [0.84, 0.5], [1.02, 0.38], [1.18, 0.24]] as const) poly(c, [[x - 0.095, -1.6], [x + 0.095, -1.6], [x + 0.01, -1.6 + h]], x === 0.84 ? p.shine : p.light, 0.05, 0.03);
+    curve(c, 'M.44 -1.74C.36 -1.44 .5 -1.2 .8 -1.14 .72 -1.24 .66 -1.4 .7 -1.66Z', '#FFFDF2', 0.06, 0.05);
+    curve(c, 'M1.12 -1.7C1.16 -1.42 1.3 -1.24 1.62 -1.26 1.46 -1.34 1.38 -1.5 1.36 -1.76Z', '#FFFDF2', 0.06, 0.05);
+  }
   if (look) {
     // Amansado: sorriso e a faixa do império na testa
-    strands(c, [[0.72, -1.62, 0.88, -1.54, 1.04, -1.63]], INK, 0.055);
+    if (!ice) strands(c, [[0.72, -1.62, 0.88, -1.54, 1.04, -1.63]], INK, 0.055);
     poly(c, [[0.28, -2.26], [1.24, -2.24], [1.27, -2.08], [0.27, -2.1]], look.color, 0.05);
   } else {
     // Sobrancelha de pedra, inclinada, e a boca de presas
-    curve(c, 'M.4 -2.16L.88 -1.98 1.32 -2.12 1.28 -2.24C1 -2.18 .7 -2.24 .42 -2.3Z', p.light, 0.06, 0.03);
-    curve(c, 'M.62 -1.66L1.12 -1.66 1.06 -1.53 .7 -1.53Z', INK, 0);
-    for (const x of [0.7, 0.86, 1.02]) poly(c, [[x - 0.055, -1.67], [x + 0.055, -1.67], [x, -1.58]], p.shine, 0, 0);
+    curve(c, 'M.38 -2.18L.88 -1.96 1.36 -2.12 1.32 -2.28C1 -2.2 .7 -2.26 .4 -2.34Z', p.light, 0.06, 0.03);
+    if (!ice) {
+      curve(c, 'M.56 -1.68L1.18 -1.68 1.1 -1.46 .66 -1.46Z', INK, 0);
+      curve(c, 'M.68 -1.56L1.1 -1.56 1.06 -1.48 .7 -1.48Z', glow, 0);
+      for (const x of [0.66, 0.87, 1.08]) poly(c, [[x - 0.07, -1.69], [x + 0.07, -1.69], [x, -1.56]], p.shine, 0, 0);
+      for (const x of [0.77, 0.98]) poly(c, [[x - 0.055, -1.45], [x + 0.055, -1.45], [x, -1.56]], p.shine, 0, 0);
+    }
+    // Racha acesa da pancada antiga na testa
+    strands(c, [[1.08, -2.38, 1.12, -2.3, 1.06, -2.22]], INK, 0.085);
+    strands(c, [[1.08, -2.38, 1.12, -2.3, 1.06, -2.22]], glow, 0.036);
   }
 
-  // Ombro da frente, braço e um punho enorme
-  joint(c, -1.12, -1.12, 0.2, glow, core);
+  // Ombro da frente, braço e um punho enorme: embaixo, ou no alto quando vai bater
+  c.save();
+  if (raise) {
+    joint(c, -1.14, -2.0, 0.2, glow, core);
+    c.translate(-1.2, -1.98);
+    c.rotate(0.1);
+    c.scale(1.02, -1.02);
+    c.translate(1.2, 1.0);
+  } else joint(c, -1.12, -1.12, 0.2, glow, core);
   block(c, 'M-1.52 -.94C-1.4 -1.08 -1 -1.1 -.82 -.92 -.68 -.7 -.7 -.3 -.86 -.12 -1.06 .02 -1.4 .02 -1.58 -.12 -1.74 -.36 -1.7 -.74 -1.52 -.94Z', p.base, [
     [p.light, [[-1.8, -1.2], [-0.7, -1.2], [-0.94, -0.74], [-1.48, -0.62], [-1.66, -0.4]]],
     [p.shine, [[-1.48, -0.94], [-1.2, -1.02], [-1.0, -1.0], [-1.2, -0.9], [-1.44, -0.78]]],
@@ -130,6 +156,9 @@ export function golem(c: C, id: BossId, look: EmpireLook | null, ouch = false): 
     curve(c, 'M-1.62 -.82C-1.36 -.92 -.96 -.92 -.74 -.8L-.72 -.62C-.96 -.72 -1.38 -.72 -1.66 -.62Z', look.color, 0.055, 0.03);
     dots(c, [[-1.4, -0.77, 0.035], [-1.18, -0.79, 0.035], [-0.96, -0.77, 0.035]], look.light);
   }
+  // Rachas acesas no antebraço
+  if (!look) for (const [color, w] of [[INK, 0.09], [glow, 0.042]] as const) strands(c, [[-1.6, -0.62, -1.44, -0.66, -1.38, -0.52], [-1.38, -0.52, -1.24, -0.6, -1.14, -0.5], [-0.8, -0.72, -0.94, -0.68, -0.96, -0.54]], color, w);
+  c.restore();
   const pad = 'M-1.6 -1.5C-1.6 -1.84 -1.3 -2.06 -.98 -2 -.7 -1.94 -.56 -1.7 -.62 -1.42 -.7 -1.2 -1 -1.1 -1.28 -1.16 -1.46 -1.2 -1.58 -1.32 -1.6 -1.5Z';
   block(c, pad, p.base, [
     [p.light, [[-1.7, -2.2], [-0.5, -2.2], [-0.76, -1.66], [-1.2, -1.54], [-1.56, -1.36]]],
@@ -140,7 +169,11 @@ export function golem(c: C, id: BossId, look: EmpireLook | null, ouch = false): 
 
   if (ice) {
     // Gelo: lascas no ombro e na cabeça, pingentes embaixo do peito
-    for (const [x, y, tx, ty, w] of [[-1.32, -1.74, -1.56, -2.14, 0.13], [-1.06, -1.88, -1.1, -2.36, 0.15], [0.56, -2.34, 0.44, -2.52, 0.09], [0.82, -2.4, 0.86, -2.54, 0.1]] as const) crystal(c, x, y, tx, ty, w);
+    if (!raise) for (const [x, y, tx, ty, w] of [[-1.36, -1.7, -1.74, -2.12, 0.14], [-1.1, -1.86, -1.28, -2.36, 0.15]] as const) crystal(c, x, y, tx, ty, w);
+    curve(c, 'M-1.62 -1.56C-1.62 -1.92 -1.3 -2.12 -.98 -2.06 -.74 -2 -.6 -1.86 -.62 -1.66 -.74 -1.56 -.8 -1.74 -.92 -1.7 -1 -1.54 -1.12 -1.66 -1.2 -1.7 -1.28 -1.56 -1.36 -1.44 -1.44 -1.56 -1.52 -1.44 -1.6 -1.46 -1.62 -1.56Z', '#F6FDFF', 0.06, 0.05);
+    // Coroa de cristal
+    for (const [x, y, tx, ty, w] of [[0.42, -2.28, 0.2, -2.62, 0.1], [1.1, -2.32, 1.34, -2.62, 0.1], [0.58, -2.36, 0.5, -2.8, 0.12], [0.96, -2.38, 1.06, -2.78, 0.115], [0.77, -2.4, 0.78, -3.0, 0.14]] as const) crystal(c, x, y, tx, ty, w);
+    curve(c, 'M.3 -2.24C.5 -2.42 1.06 -2.44 1.26 -2.24L1.24 -2.16C1 -2.3 .56 -2.3 .32 -2.14Z', '#F6FDFF', 0.05, 0.03);
     for (const [x, h] of [[-0.62, 0.2], [-0.42, 0.13], [0.3, 0.16], [0.5, 0.24]] as const) poly(c, [[x - 0.07, -1.02], [x + 0.07, -1.02], [x, -1.0 + h]], p.shine, 0.045, 0.02);
     return;
   }
@@ -155,6 +188,24 @@ export function golem(c: C, id: BossId, look: EmpireLook | null, ouch = false): 
   // Trepadeira no peito
   strands(c, [[-0.56, -1.9, -0.66, -1.7, -0.56, -1.56]], MOSS_DARK, 0.05);
   for (const [x, y, r] of [[-0.62, -1.74, 0.5], [-0.55, -1.56, -0.6]] as const) oval(c, x, y, 0.07, 0.04, MOSS, 0.03, r);
+}
+
+/** O portal antigo que ele levou nas costas ao levantar do chão. */
+function ruin(c: C): void {
+  for (const [x, top, tilt] of [[-0.26, -2.86, -0.05], [0.24, -2.7, 0.04]] as const) {
+    c.save();
+    c.translate(x, -1.9);
+    c.rotate(tilt);
+    poly(c, [[-0.11, 0], [-0.1, top + 1.98], [0.1, top + 1.98], [0.11, 0]], '#D9CDB2', 0.065, 0.05);
+    strands(c, [[-0.03, -0.1, -0.03, -0.4, -0.03, top + 2.06], [0.05, -0.1, 0.05, -0.4, 0.05, top + 2.06]], '#A8987C', 0.028);
+    poly(c, [[-0.17, top + 2.0], [-0.16, top + 1.86], [0.16, top + 1.86], [0.17, top + 2.0]], '#EFE5CD', 0.06, 0.03);
+    c.restore();
+  }
+  curve(c, 'M-.52 -2.8L-.48 -3.06 -.1 -3.04 -.02 -2.96 .1 -3 .14 -2.78Z', '#E6DBC0', 0.065, 0.05);
+  strands(c, [[-0.36, -2.98, -0.28, -2.88, -0.36, -2.84]], '#A8987C', 0.035);
+  // Hera pendurada
+  strands(c, [[-0.44, -2.84, -0.5, -2.6, -0.4, -2.4], [0.06, -2.84, 0.14, -2.7, 0.08, -2.56]], MOSS_DARK, 0.05);
+  for (const [x, y, r] of [[-0.48, -2.68, 0.5], [-0.42, -2.5, -0.5], [0.13, -2.7, 0.4], [0.07, -2.58, -0.4]] as const) oval(c, x, y, 0.075, 0.045, MOSS, 0.03, r);
 }
 
 function crystal(c: C, x: number, y: number, tx: number, ty: number, w: number): void {

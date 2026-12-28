@@ -98,7 +98,7 @@ export function marked(m: Match, u: Unit, out: { x: number; y: number }): boolea
     out.x += d < 0.05 ? 1 : dx / d;
     out.y += d < 0.05 ? 0 : dy / d;
   };
-  if (m.boss?.mark) for (const p of m.boss.mark.spots) test(p.x, p.y, m.cfg.boss.stomp.radius + 0.4);
+  if (m.boss?.mark) for (const p of m.boss.mark.spots) test(p.x, p.y, p.r + 0.4);
   if (m.disaster) for (const p of m.disaster.marks) test(p.x, p.y, m.cfg.disasters.meteoros.hit + 0.4);
   for (const e of m.empires) {
     if (!e.cast || e.id === u.owner) continue;

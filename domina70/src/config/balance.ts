@@ -381,6 +381,29 @@ export const BALANCE = {
     arms: { count: 3, reach: 7.5, swim: 2 },
     /** `upSec`: quanto ele fica de fora, parado, depois de cada golpe. */
     dive: { reach: 4.6, restSec: 3.4, upSec: 2 },
+    /**
+     * Golpe especial, só de cada um, no lugar de um golpe comum a cada `every` (na fúria, a cada `furyEvery`). O aviso é
+     * mais longo que o do pisão e cada mancha cai na sua hora. Só pega gente: quem quebra construção é o golpe comum.
+     */
+    special: {
+      every: 3,
+      furyEvery: 2,
+      aimSec: 1.05,
+      /** Distância de quem está ao alcance para ele escolher o especial. */
+      sight: 7,
+      /** Colosso: fila de pedras que corre até o alvo. */
+      colosso: { count: 5, step: 1.8, radius: 1.3, gapSec: 0.14 },
+      /** Titã: roda de espinhos de gelo em volta; colado nele ou longe, ninguém se fere. */
+      geleira: { ring: 3.6, radius: 1.35, freeze: 1.3 },
+      /** Rei Dragão: sopro em leque, uma fileira depois da outra. */
+      brasa: { rows: 3, from: 2.4, step: 1.9, wide: 1.9, radius: 1.15, gapSec: 0.2 },
+      /** Kraken: cinco tentáculos fecham a roda no alvo, com uma saída, e o último cai no meio. */
+      kraken: { ring: 2.7, radius: 1.35, gapSec: 0.11, lastSec: 0.45 },
+      /** Verme: mergulhos seguidos sem descansar. */
+      verme: { dives: 2, restSec: 0.3 },
+    },
+    /** Fúria: abaixo desta parte da vida, uma vez só. `pace`: o intervalo entre golpes multiplica por isto. */
+    fury: { at: 0.5, pace: 0.82 },
     houseFloor: 0.25,
     truce: 7,
     /** Moedas divididas entre todos que bateram, conforme o dano, e a pressa para domar. */

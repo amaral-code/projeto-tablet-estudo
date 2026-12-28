@@ -220,6 +220,7 @@ export const pt = {
   placeOne: '1 passo {side}',
   bossWakes: 'Chefe secreto vindo!',
   bossRules: 'Ele quebra todas as bases. Perto dele, todos lutam juntos!',
+  bossFury: '{boss} ficou furioso: bate mais rápido!',
   bossWeak: '{boss} se rendeu! Junte comida e corra para domar',
   bossShare: 'Você ajudou contra o chefe: +{coin} moedas',
   bossTame: '{boss} agora luta por você!',

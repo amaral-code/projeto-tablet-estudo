@@ -222,6 +222,10 @@ export class Stage extends Phaser.Scene {
   /** Ondas de poder no chão. */
   private pulses: { x: number; y: number; r: number; age: number; color: number }[] = [];
   private readonly wake = new Wake();
+  /** Imagem de cada tubarão que está na tela, e quando ele abre o próximo anel. */
+  private readonly sharks: { img: Phaser.GameObjects.Image | null; ring: number }[] = [];
+  /** Quem acabou de ser comido não tomba no chão: some na boca. */
+  private eaten = -1;
   private readonly lead = new Lead();
   /** A cama de cada império, enquanto a base dele está na tela. */
   private beds: (Phaser.GameObjects.Image | null)[] = [];
@@ -353,6 +357,11 @@ export class Stage extends Phaser.Scene {
     this.breath = 0;
     this.ache = 0;
     this.wake.clear();
+    for (const v of this.sharks) {
+      if (v.img) this.pool.give(v.img);
+      v.img = null;
+    }
+    this.eaten = -1;
     for (const b of this.beds) if (b) this.pool.give(b);
     this.beds = [];
     this.storm?.clear();
@@ -473,6 +482,7 @@ export class Stage extends Phaser.Scene {
     this.wake.draw(this.lines, dt);
     if (this.human >= 0) this.lead.update(m, heroOf(m, this.human), s.input, alpha, this.running ? dt * pace : 0, this.running && !s.rushing);
     this.drawUnits(m, alpha, dt);
+    this.drawSharks(m, alpha, dt);
     this.drawMerchant(m, alpha, dt);
     this.drawOrbs(m);
     this.drawNodes(m, dt);
@@ -1236,6 +1246,59 @@ export class Stage extends Phaser.Scene {
     // Entra espirrando e sai pingando.
     if (beat === 1) this.fx.burst('flake', bx, by, 7, OAR_IN);
     else if (beat === 5 && old > 0) this.fx.burst('flake', bx, by, 4, OAR_OUT);
+  }
+
+  /** Barbatana que ronda a beirada do mar, e o pulo por cima do barco. */
+  private drawSharks(m: Match, alpha: number, dt: number): void {
+    const leap = ticks(m.cfg.shark.leapSec);
+    for (let i = 0; i < m.sharks.length; i++) {
+      const s = m.sharks[i];
+      const v = (this.sharks[i] ??= { img: null, ring: 0 });
+      const x = s.px + (s.x - s.px) * alpha;
+      const y = s.py + (s.y - s.py) * alpha;
+      const jump = s.leapAt >= 0;
+      // Com o mar congelado ele fica debaixo do gelo.
+      if (!this.onScreen(x, y, 4) || (!jump && !m.paths.float[Math.floor(y) * m.map.w + Math.floor(x)])) {
+        if (v.img) this.pool.give(v.img);
+        v.img = null;
+        continue;
+      }
+      const name = jump ? (s.fed ? 'shark-1' : 'shark-0') : (this.clock * 3 + i) % 1 < 0.5 ? 'fin-0' : 'fin-1';
+      const img = (v.img = v.img ? this.pool.dress(v.img, name) : this.pool.take(name));
+      const f = this.atlas.need(name);
+      if (jump) {
+        // Sai da água de um lado, passa por cima do barco no meio do pulo e mergulha do outro.
+        const prey = m.byId.get(s.prey);
+        const at = !s.fed && prey ? prey : s;
+        const ax = at.px + (at.x - at.px) * alpha + (at === prey && prey.owner === this.human ? this.lead.x : 0);
+        const ay = at.py + (at.y - at.py) * alpha + (at === prey && prey.owner === this.human ? this.lead.y : 0);
+        const p = Math.min(1, (m.tick + alpha - s.leapAt) / (leap * 2));
+        const side = i % 2 ? -1 : 1;
+        const up = Math.sin(p * Math.PI);
+        img
+          .setPosition((ax + side * (p - 0.5) * 4.2) * CELL, (ay + 0.5 - up * 1.5) * CELL)
+          .setFlipX(side < 0)
+          .setOrigin(side < 0 ? 1 - f.ox : f.ox, f.oy)
+          .setAngle(side * (p - 0.5) * 120)
+          .setScale(SCALE * 1.2)
+          .setAlpha(Math.min(1, p * 9, (1 - p) * 9))
+          .setDepth(depthAt(ay) + ABOVE * 100);
+        continue;
+      }
+      const near = s.prey >= 0;
+      if (Math.abs(s.vx) > 0.2) img.setFlipX(s.vx < 0);
+      img
+        .setOrigin(img.flipX ? 1 - f.ox : f.ox, f.oy)
+        .setPosition(x * CELL, (y + Math.sin(this.clock * 2.2 + i) * 0.05) * CELL)
+        .setAngle(0)
+        .setAlpha(1)
+        .setScale(SCALE * (near ? 1.12 : 0.95))
+        .setDepth(depthAt(y));
+      v.ring -= dt;
+      if (v.ring > 0 || !this.running) continue;
+      v.ring = near ? 0.22 : 0.7;
+      this.wake.add(x - s.vx * 0.12, y + 0.1, near ? 0.9 : 0.75, 0.9);
+    }
   }
 
   /** O chefe está na frente de algum herói, de quem for? */
@@ -2007,6 +2070,20 @@ export class Stage extends Phaser.Scene {
           if (this.onScreen(h.x, h.y)) this.fx.dust(h.x, h.y, e.thrown);
           break;
         }
+        case 'shark':
+          if (e.stage === 'eat') this.eaten = m.empires[e.empire].heroId;
+          if (!this.onScreen(e.x, e.y, 4)) break;
+          if (e.stage === 'near') this.wake.add(e.x, e.y, 1.6, 1.2);
+          else {
+            this.fx.burst('flake', e.x, e.y, e.stage === 'eat' ? 26 : 16, { speed: 3.4, up: 4, gravity: 9, life: 0.8, from: 2, to: 0.4 });
+            for (const r of [2.4, 1.6, 0.9]) this.wake.add(e.x, e.y + 0.1, r, 1.4);
+          }
+          // O barco vira lascas; do herói só fica o susto.
+          if (e.stage === 'eat') {
+            this.fx.burst('chipWood', e.x, e.y - 0.2, 14, { speed: 3.4, up: 3.8, gravity: 9, life: 0.9, from: 1.5, to: 0.5 });
+            if (mine(e.empire)) this.shake(0.35);
+          }
+          break;
         case 'raft':
           if (!this.onScreen(e.x, e.y)) break;
           this.fx.burst('flake', e.x, e.y, 14, { speed: 2.4, up: 2.4, gravity: 8, life: 0.6, from: 1.6, to: 0.4 });
@@ -2324,6 +2401,10 @@ export class Stage extends Phaser.Scene {
   private topple(m: Match, e: Extract<SimEvent, { type: 'down' }>): void {
     const v = this.units.get(e.unit);
     if (!this.onScreen(e.x, e.y)) return;
+    if (e.unit === this.eaten) {
+      this.eaten = -1;
+      return;
+    }
     const from = m.byId.get(e.foe) ?? (e.by >= 0 ? heroOf(m, e.by) : null);
     const dir = v && v.kick > 0 && v.kickX ? Math.sign(v.kickX) : from ? (e.x >= from.x ? 1 : -1) : 1;
     const hero = e.kind === 'hero';

@@ -134,8 +134,8 @@ export function hurt(m: Match, target: Unit, byEmpire: number, damage: number, b
   return true;
 }
 
-/** `foe`: quem deu o golpe final, quando foi uma criatura. */
-export function knockOut(m: Match, u: Unit, by: number, foe = -1): void {
+/** `foe`: quem deu o golpe final, quando foi uma criatura. `help`: se a queda oferece a roda da sorte. */
+export function knockOut(m: Match, u: Unit, by: number, foe = -1, help = true): void {
   u.alive = false;
   u.hp = 0;
   u.path = null;
@@ -152,7 +152,7 @@ export function knockOut(m: Match, u: Unit, by: number, foe = -1): void {
     u.reviveAt = m.tick + ticks(m.cfg.hero.respawnSec);
     e.stats.heroDeaths++;
     returns = true;
-    needHelp(m, e, 'fallen');
+    if (help) needHelp(m, e, 'fallen');
   } else if (u.kind === 'beast' && isBoss(u)) {
     // Chefe domado que cai não volta.
     e.pets--;

@@ -76,6 +76,11 @@ export const BALANCE = {
     dens: 2,
     densAncient: 4,
   },
+  /**
+   * Tubarões no mar aberto da beirada (`sim/shark.ts`). A zona fica a `shore` células de qualquer terra e a no máximo `edge` da borda
+   * do mapa: nenhum caminho entre continente e ilha passa lá. `rise`: a que distância a barbatana aparece; `ring`: o cerco.
+   */
+  shark: { count: 4, shore: 4, edge: 8, cruise: 1.5, hunt: 5.2, rise: 5, ring: 2.1, biteSec: 3.2, reach: 0.9, leapSec: 0.55, restSec: 6 },
   hero: {
     hp: 100,
     speed: 5.2,

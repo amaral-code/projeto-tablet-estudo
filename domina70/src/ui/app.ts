@@ -131,6 +131,8 @@ export class App {
   /** Viu o anúncio e a arma ainda não chegou à mão: pega no próximo ponto, sem outro anúncio. */
   private armOwed = false;
   private readonly controls: Controls;
+  /** O tubarão acabou de comer o herói: o aviso da queda conta isso. */
+  private eaten = false;
   private readonly save;
   private readonly wardrobe: Wardrobe;
   private readonly shop: ShopScreen;
@@ -1240,7 +1242,8 @@ export class App {
       if (same || m.disaster) this.hint = steady(this.hint, next, m.disaster || this.hint?.text === 'hintDefend' ? this.safeSec : Infinity);
       this.learn(m);
       this.hud.point(this.hint?.button ?? null);
-      this.hud.setHint(this.hint);
+      // Caído não há o que fazer, e a conta de volta ocupa o lugar da placa.
+      this.hud.setHint(heroOf(this.current!.match, ME).alive ? this.hint : null);
       this.hud.want(this.save.auto ? null : (this.hint?.tool ?? null));
       if (this.hint && this.save.matches === 0 && !this.taught.has(this.hint.text)) {
         this.taught.add(this.hint.text);
@@ -1487,6 +1490,12 @@ export class App {
             this.hud.toast(t('raftOn'), 'info', 'jangada', 0, 5);
           }
           break;
+        case 'shark':
+          if (e.empire !== ME) break;
+          this.eaten = e.stage === 'eat';
+          if (e.stage !== 'near') shiver(BUZZ.down);
+          else this.hud.toast(t('sharkNear'), 'bad', 'tubarao', 0, 4);
+          break;
         case 'nap':
           if (e.empire === ME && e.on && !this.save.seen.includes('nap')) {
             this.save.seen.push('nap');
@@ -1511,7 +1520,8 @@ export class App {
             const alone = m.empires[ME].soldiers + m.empires[ME].pets < 3;
             const foe = m.byId.get(e.foe);
             const wild = foe?.kind === 'beast' && foe.owner === NEUTRAL ? speciesName(foe.species, foe.giant) : null;
-            this.hud.toast(wild ? t('heroDownWild', { name: wild }) : e.by < 0 || e.by === ME ? t('heroDown') : t(alone ? 'heroDownAlone' : 'heroDownBy', { name: this.tag(e.by) }), 'bad', 'caiu', 0, 4);
+            this.hud.toast(this.eaten ? t('sharkAte') : wild ? t('heroDownWild', { name: wild }) : e.by < 0 || e.by === ME ? t('heroDown') : t(alone ? 'heroDownAlone' : 'heroDownBy', { name: this.tag(e.by) }), 'bad', 'caiu', 0, 4);
+            this.eaten = false;
           }
           break;
         case 'hitSite': {

@@ -14,6 +14,7 @@ import { stepPads } from './pads';
 import { PathFinder } from './path';
 import { grant, stepFires, stepRelics } from './relics';
 import { Rng } from './rng';
+import { deepSea, newSharks, stepSharks } from './shark';
 import { dropBase } from './base';
 import { claimAround, paint, splitLand, recountPosts, share } from './territory';
 import { stepRams, placeSides } from './works';
@@ -116,6 +117,8 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     bossAt: bossTime(cfg, setup.seed).at,
     tide: new Uint8Array(size),
     wave: null,
+    sharks: [],
+    deep: deepSea(map, cfg.shark.shore, cfg.shark.edge),
     events: [],
     over: null,
   };
@@ -147,6 +150,8 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     e.heroId = spawnUnit(m, 'hero', e.id, p.x, p.y + 1.4).id;
   }
   recountPosts(m);
+  m.paths.deep = m.deep;
+  m.sharks = newSharks(m);
   const small = map.dens.filter((d) => !d.giant && !d.isle).slice(0, Math.round(n * cfg.beast.perEmpire));
   // Primeira partida da vida: nenhum gigante mora perto de casa nenhuma.
   const far = cfg.gentle.giantFar * cfg.gentle.giantFar;
@@ -289,6 +294,7 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
   stepItems(m, commands);
   stepDisaster(m);
   stepBoss(m);
+  stepSharks(m);
   if (m.tick % 10 === 0) formUp(m);
   for (const e of m.empires) stepGuard(m, e);
   grid.rebuild(m.units);

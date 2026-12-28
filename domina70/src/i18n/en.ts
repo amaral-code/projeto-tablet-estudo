@@ -153,6 +153,8 @@ export const en: Record<TextId, string> = {
   ride: 'Ride',
   dismount: 'Get off',
   thrown: 'You were thrown off!',
+  sharkNear: 'Shark! Row back towards land!',
+  sharkAte: 'The shark ate you! Back to your base',
   raftOn: 'Raft: slow rowing, no fighting or gathering',
   hintBed: 'Hurt? Sleep on your bed',
   napOn: 'Sleeping: heals 3 times faster. Move to get up',

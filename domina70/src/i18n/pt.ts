@@ -151,6 +151,8 @@ export const pt = {
   ride: 'Montar',
   dismount: 'Descer',
   thrown: 'Você caiu da montaria!',
+  sharkNear: 'Tubarão! Reme de volta para perto da terra!',
+  sharkAte: 'O tubarão comeu você! De volta para a sua base',
   raftOn: 'Jangada: rema devagar, sem lutar nem coletar',
   hintBed: 'Machucado? Durma na cama',
   napOn: 'Dormindo: cura 3 vezes mais rápido. Ande para levantar',

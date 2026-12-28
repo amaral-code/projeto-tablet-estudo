@@ -154,6 +154,8 @@ export const es: Record<TextId, string> = {
   ride: 'Montar',
   dismount: 'Bajar',
   thrown: '¡Te caíste de la montura!',
+  sharkNear: '¡Tiburón! ¡Rema de vuelta hacia la tierra!',
+  sharkAte: '¡El tiburón te comió! De vuelta a tu base',
   raftOn: 'Balsa: rema despacio, sin pelear ni recolectar',
   hintBed: '¿Con heridas? Duerme en tu cama',
   napOn: 'Durmiendo: cura 3 veces más rápido. Camina para levantarte',

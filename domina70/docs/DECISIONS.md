@@ -11,6 +11,16 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Tubarão da beirada (28/12/2026, versão 0.15.0)
+
+- **Onde:** só no mar aberto da beirada do mapa, a 4 células ou mais de qualquer terra e a 8 ou menos da borda (`sim/shark.ts`, `BALANCE.shark`). Nenhum caminho entre continente e ilha passa ali; o teste confere isso nos 8 mapas oficiais. Um tubarão por canto.
+- **Como age:** só a barbatana aparece. Quem entra no fundo de jangada recebe o aviso e tem cerca de 3 segundos com a barbatana rodeando; ficou, ele pula em cima do barco, come e a pessoa volta para a base, como numa queda normal (5 segundos). Voltou para perto da terra antes do pulo, ele desiste. Depois do pulo não há mais escapatória.
+- **Não é bicho do jogo:** não tem vida nem dono, ninguém bate nele e ninguém o doma. Vale igual para pessoa e rival, também no online. O rival do computador evita o fundo ao escolher caminho.
+- **Sem roda da sorte:** as outras quedas oferecem uma volta com prêmio; esta não, para ninguém procurar o tubarão de propósito.
+- **Só o herói é comido.** A tropa que o segue não. Sem sangue: some na boca, o barco vira lascas.
+- **Medido:** 96 partidas com e sem a zona, mesmas sementes: duração 12:11 e 12:07, quedas de herói 1,4 por minuto nas duas. Em 24 partidas só de computador, nenhum rival entrou no fundo.
+- **Caído, a placa amarela de dica some.** Ela ficava embaixo do "Você volta em".
+
 ## Remo de verdade, bichos na água e resposta na hora (28/12/2026, versão 0.14.5)
 
 Pedido da pessoa dona do jogo: o remo se mexia sozinho, os bichos ficavam em pé na jangada e o boneco demorava a obedecer W e A.

@@ -12,6 +12,7 @@ import { bed, hero, heroOuch, merchant, napper, paddler, rower, ROWS, soldier, S
 import { bam, swoosh } from './blow';
 import { BEAST_FACE, beastScream, HERO_FACE, SOLDIER_FACE } from './pain';
 import * as P from './pieces';
+import { fin, shark } from './shark';
 import { floating, SWIM } from './afloat';
 import { POWER_ICONS, type PowerIconId } from './powerIcons';
 import { HERO_IDS } from '../../config/heroes';
@@ -119,6 +120,8 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
     { name: 'roadEdge', box: [-0.8, -0.72, 0.8, 0.72], paint: (c) => P.roadPatch(c, true) },
     { name: 'deck', box: [-0.6, -0.6, 0.6, 0.6], paint: (c) => P.bridgeDeck(c, false) },
     { name: 'deckDown', box: [-0.6, -0.6, 0.6, 0.6], paint: (c) => P.bridgeDeck(c, true) },
+    ...[0, 1].map((k): Piece => ({ name: `fin-${k}`, box: [-1.5, -1.1, 1.1, 0.42], paint: (c) => fin(c, k) })),
+    ...[0, 1].map((k): Piece => ({ name: `shark-${k}`, box: [-1.84, -1.2, 1.64, 1.06], paint: (c) => shark(c, k === 1) })),
     { name: 'raft', box: [-1.1, -0.5, 1.1, 0.55], paint: P.raft },
     { name: 'foam', box: [-0.46, -0.24, 0.46, 0.24], paint: P.foam },
     { name: 'zed', box: [-0.32, -0.34, 0.32, 0.34], paint: P.zed },

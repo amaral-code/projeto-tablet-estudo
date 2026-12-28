@@ -614,6 +614,14 @@ export class Sound {
         case 'nap':
           if (e.empire === me && e.on) this.play('nap', { key: true });
           break;
+        case 'shark':
+          // Barbatana: um aviso grave só para quem está em perigo. O pulo e a mordida todo mundo por perto ouve.
+          if (e.stage === 'near') e.empire === me && this.play('alarm', { key: true, pitch: 0.7 });
+          else {
+            far('splash', e.x, e.y, 1.3, e.stage === 'leap' ? 0.7 : 0.55);
+            if (e.stage === 'eat') far('crash', e.x, e.y, 1, 1.2);
+          }
+          break;
         case 'raft':
           far('splash', e.x, e.y, e.empire === me ? 1 : 0.4);
           break;

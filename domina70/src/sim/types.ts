@@ -498,6 +498,8 @@ export type SimEvent =
   | { type: 'dash'; empire: number; x: number; y: number; dx: number; dy: number }
   | { type: 'mount'; empire: number; unit: number; on: boolean; thrown: boolean }
   | { type: 'raft'; empire: number; on: boolean; x: number; y: number }
+  /** Tubarão da beirada: apareceu perto, pulou no barco, comeu. */
+  | { type: 'shark'; stage: 'near' | 'leap' | 'eat'; empire: number; x: number; y: number }
   | { type: 'nap'; empire: number; on: boolean; x: number; y: number }
   | { type: 'road'; empire: number; site: number; cells: number[] }
   | { type: 'bridge'; empire: number; bridge: number }
@@ -604,6 +606,28 @@ export interface MatchSetup {
   gentle?: boolean;
 }
 
+/** Um tubarão. Não é unidade: ninguém acerta nem doma. */
+export interface Shark {
+  id: number;
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  tx: number;
+  ty: number;
+  vx: number;
+  vy: number;
+  /** Quantos pontos do passeio já sorteou. */
+  turns: number;
+  /** O herói que está cercando, ou -1. */
+  prey: number;
+  since: number;
+  /** Quando pulou, ou -1; e se já fechou a boca. */
+  leapAt: number;
+  fed: boolean;
+  restUntil: number;
+}
+
 export interface Match {
   cfg: Balance;
   setup: MatchSetup;
@@ -647,6 +671,9 @@ export interface Match {
   /** O que o desastre fez com cada célula: 0 nada, 1 alagada, 2 água congelada. */
   tide: Uint8Array;
   wave: Wave | null;
+  sharks: Shark[];
+  /** Mar aberto da beirada, onde os tubarões caçam. Sai do mapa e não muda. */
+  deep: Uint8Array;
   events: SimEvent[];
   over: { winner: number; cause: EndCause } | null;
 }

@@ -4,6 +4,8 @@ import { MAGMA } from './water';
 /** Quanto a mais custa cada célula de água de jangada, e o tempo de embarcar. */
 const RAFT_COST = 1.3;
 const BOARD_COST = 4;
+/** Por célula de mar aberto da beirada: há tubarão lá. */
+const DEEP_COST = 7;
 /** Chão livre, beira e miolo de construção. O miolo é sólido: atravessar só quando não há mesmo outro jeito. */
 const TOLL = [0, 9, 60] as const;
 
@@ -23,6 +25,7 @@ export class PathFinder {
   readonly float: Uint8Array;
   /** Construções (1 beira, 2 miolo): dá para mirar nelas, mas o caminho desvia. */
   readonly building: Uint8Array;
+  deep: Uint8Array | null = null;
 
   constructor(
     private readonly w: number,
@@ -126,7 +129,7 @@ export class PathFinder {
             if ((blocked[a] && !(raft && float[a])) || (blocked[b] && !(raft && float[b]))) continue;
           }
           const cost =
-            g[c] + (diagonal ? 1.41421356 : 1) + (this.nodeAt[n] >= 0 ? 3 : 0) + TOLL[building[n]] + (wet ? RAFT_COST + (float[c] ? 0 : BOARD_COST) : 0);
+            g[c] + (diagonal ? 1.41421356 : 1) + (this.nodeAt[n] >= 0 ? 3 : 0) + TOLL[building[n]] + (wet ? RAFT_COST + (float[c] ? 0 : BOARD_COST) + (this.deep && this.deep[n] ? DEEP_COST : 0) : 0);
           if (stamp[n] === run && cost >= g[n]) continue;
           stamp[n] = run;
           g[n] = cost;

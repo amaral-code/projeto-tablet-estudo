@@ -229,6 +229,7 @@ describe('herói', () => {
 
   it.each(['sword', 'bow'] as const)('com %s na mão não corta árvore, avisa e ainda colhe comida', (tool) => {
     const m = newMatch();
+    Object.assign(m.empires[0], { wood: 0, food: 0 });
     const n = m.nodes.find((k) => k.kind === 'wood')!;
     teleport(m, 0, n.x, n.y + 0.85);
     const ev = run(m, 3 * TICK_RATE, () => ({ dx: 0, dy: 0, tool }));
@@ -450,6 +451,7 @@ describe('lobo: caçar ou domar', () => {
 
   it('caçar rende comida na hora e o lobo some', () => {
     const m = newMatch();
+    m.empires[0].food = 0;
     const w = weaken(m);
     teleport(m, 0, w.huntX, w.huntY);
     run(m, 1.5 * TICK_RATE);

@@ -17,7 +17,7 @@ export const BALANCE = {
     maxEmpires: 30,
   },
   /** O que cada império já tem no bolso no primeiro passo. */
-  start: { wood: 0, stone: 0, food: 0, coin: 0 },
+  start: { wood: 12, stone: 0, food: 10, coin: 0 },
   /** Primeira partida da vida, para todos os impérios: o que muda no começo, e a distância mínima dos gigantes até uma casa. */
   gentle: { start: { wood: 12, food: 10 }, giantFar: 26 },
   map: {
@@ -161,8 +161,9 @@ export const BALANCE = {
     /** Vida do posto sem torre: dá uns segundos para o dono chegar. Quando acaba, o posto some e a terra fica livre. */
     hp: 700,
     claimRadius: 5,
-    costWood: 12,
-    costWoodStep: 1,
+    /** Os primeiros são baratos e cada um encarece o próximo: a terra cresce logo, e no meio da partida custa o de sempre. */
+    costWood: 8,
+    costWoodStep: 1.2,
     costWoodMax: 20,
     buildSec: 1,
     regenPerSec: 14,

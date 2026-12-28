@@ -11,6 +11,15 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Bando que abre espaço e começo mais rápido (28/12/2026, versão 0.14.1)
+
+- **A tropa clareia em cima do que a pessoa precisa ver.** Terreno, maçã e coração perto do herói empurram os soldados para o lado e deixam transparente quem ficar por cima (`FEEL.clear`). É só desenho: a regra não muda.
+- **Os primeiros postos custam menos.** O primeiro sai por 8 (era 12), cada um encarece 1,2, e o teto de 20 é o mesmo. Todos começam com 12 de madeira e 10 de comida. Medido com um piloto a 65% da velocidade, em 64 partidas (`tools/ritmo.ts`): o sexto posto sai em 59 s em vez de 88 s, e a terra aos 2 minutos vai de 10,6% para 11,9%.
+- **O número de terra aos 3 minutos quase não se move, e isso está certo.** São seis impérios: a parte justa é 17%. Dar mais que isso à pessoa seria bônus escondido.
+- **Equilíbrio nas mesmas sementes (224 partidas antes e depois):** duração média 12:27 para 12:06; cada jeito de rival vence entre 12% e 19%.
+- **O piloto fácil no lugar da pessoa tinha medo de si mesmo e nunca saía de casa.** Consertado em `spares`. Só afeta medição: toda conta antiga feita com `--player facil` não vale.
+- **Dica com até cinco ou seis palavras.** O desenho e a seta já dizem o resto.
+
 ## Online, espanhol e início novo (27/12/2026, versão 0.14.0)
 
 - **O servidor só repassa comandos.** A regra já era exata e igual em todo aparelho; mandar o mapa inteiro custaria muito mais e pediria servidor pago. Detalhes em `ONLINE.md`.

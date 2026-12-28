@@ -17,8 +17,12 @@ interface Inside {
   remember(m: Match): void;
   checkProgress(m: Match, e: object, u: object): void;
 }
-const table = (seed: number, person = false): Match =>
-  createMatch({ mapSeed: 7952, seed, empires: Array.from({ length: 6 }, (_, i) => ({ civ: 'egito' as const, bot: !(person && i === 0), hero: 'novato' as const })) });
+const table = (seed: number, person = false): Match => {
+  const m = createMatch({ mapSeed: 7952, seed, empires: Array.from({ length: 6 }, (_, i) => ({ civ: 'egito' as const, bot: !(person && i === 0), hero: 'novato' as const })) });
+  // Bolso vazio: aqui se mede o gosto de cada jeito, não o primeiro posto que o começo já paga.
+  for (const e of m.empires) Object.assign(e, { wood: 0, food: 0 });
+  return m;
+};
 const rival = (i: number, id: StyleId | 'equilibrado', seed = 1, level: Difficulty = 'normal') => new Bot(i, BOT_PROFILES[id], level, seed) as unknown as Inside;
 /** Quantas vezes, em 40 sorteios, a primeira escolha é a que interessa. */
 const often = (m: Match, id: StyleId | 'equilibrado', yes: (g: { kind: string; id: number }) => boolean) => {

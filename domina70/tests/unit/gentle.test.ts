@@ -24,9 +24,9 @@ describe('primeira partida da vida', () => {
     expect([e.wood, e.food, e.soldiers]).toEqual([...had, 0]);
   });
 
-  it('da segunda em diante nada disso vale', () => {
+  it('da segunda em diante o bolso é o mesmo e os gigantes voltam para perto', () => {
     const { match: m } = new Session({ ...planMatch(7, 'facil', { ...me }, MODES.normal.maps[0]), nth: 1 });
-    expect(m.empires.every((e) => e.wood === 0 && e.food === 0)).toBe(true);
+    expect(m.empires.every((e) => e.wood === BALANCE.start.wood && e.food === BALANCE.start.food)).toBe(true);
     const dens = m.map.dens.filter((d) => d.giant && !d.isle).length;
     expect(m.units.filter((u) => u.kind === 'beast' && u.giant && !m.map.dens.find((d) => d.x === u.x && d.y === u.y)?.isle)).toHaveLength(dens);
   });

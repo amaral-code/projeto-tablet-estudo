@@ -28,7 +28,7 @@ import { ART, Atlas } from './art/atlas';
 import { RISE, STRIDE } from './art/people';
 import { nickPlate } from './art/pieces';
 import { Blows } from './blow';
-import { Crowd } from './crowd';
+import { Crowd, type Member } from './crowd';
 import { Falls } from './fall';
 import { Effects, Label, pageKey, Pool, SCALE } from './fx';
 import { canvasTexture, CELL, Ground, patchTexture } from './ground';
@@ -201,6 +201,9 @@ export class Stage extends Phaser.Scene {
   /** Contorno claro do herói da pessoa. */
   private halo: Phaser.GameObjects.Image | null = null;
   private choices = new Map<number, ChoiceView>();
+  /** Terrenos abertos perto do herói: a tropa não pode tapar. */
+  private readonly spots: Member[] = [];
+  private openings = 0;
   private bars: { back: Phaser.GameObjects.Image; fill: Phaser.GameObjects.Image }[] = [];
   private barCount = 0;
   private markers: Phaser.GameObjects.Image[] = [];
@@ -874,6 +877,7 @@ export class Stage extends Phaser.Scene {
     for (const n of this.nicks) n.setVisible(false);
     this.crowd.settle(dt);
     this.crowd.begin();
+    for (let i = 0; i < this.openings; i++) this.crowd.add(this.spots[i]!);
     const me = this.human >= 0 ? heroOf(m, this.human) : null;
     if (this.halo) this.halo.setVisible(false);
     // Os passos do herói da pessoa são pintados um por quadro no começo: todos na primeira corrida davam um tranco.
@@ -972,7 +976,8 @@ export class Stage extends Phaser.Scene {
       // Ajudante ou animal de qualquer lado na frente do herói fica meio transparente, e o herói sai por cima dele.
       const wide = u.kind !== 'beast' ? 0.8 : boss ? 2.2 : u.giant ? 1.7 : 1.15;
       const covers = me !== null && me.alive && u !== me && u.rider < 0 && (u.owner === this.human || u.kind === 'beast') && y > me.y - 0.1 && y - me.y < wide + 0.7 && Math.abs(x - me.x) < wide || (boss && this.hides(m, x, y, wide));
-      v.alpha += ((covers ? 0.55 : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
+      const shuts = u !== me && u.owner === this.human && u.rider < 0 && this.onOpening(x, y);
+      v.alpha += ((shuts ? FEEL.clear.alpha : covers ? 0.55 : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
       body
         .setPosition((x + v.lungeX * push + kx) * CELL, (y + 0.12 - bob - hop - seat + ky) * CELL)
         .setDepth(depthAt(y + 0.12 + (u === me ? ABOVE : 0)) + (seat ? 0.2 : 0))
@@ -1559,6 +1564,7 @@ export class Stage extends Phaser.Scene {
     const hero = e ? heroOf(m, this.human) : null;
     this.feet = hero?.alive && hero.mount < 0 ? hero : null;
     this.padReach = 0.9 * m.cfg.pad.radius * m.cfg.pad.radius;
+    this.openings = 0;
     // Na onda final não há mais o que construir: o mapa fica limpo.
     if (e?.alive && !m.wave) {
       for (const s of m.sites) {
@@ -1665,6 +1671,7 @@ export class Stage extends Phaser.Scene {
 
   /** O terreno marcado mostra ícone, quanto falta e um anel que enche. */
   private drawPad(key: string, p: PadLook): void {
+    if (!p.full) this.opening(p.x, p.y);
     // O terreno do soldado troca de cara quando a tropa enche: aí não há preço.
     let v = this.pads.get(key);
     if (!v) {
@@ -1696,6 +1703,26 @@ export class Stage extends Phaser.Scene {
     // Quem conta é o pé, e o corpo tapa o desenho: a borda acende quando a pessoa está mesmo dentro.
     if (head) this.ring(p.x, p.y, 1.06 * p.size, 1, 0xfff8e7);
     if (p.progress > 0) this.ring(p.x, p.y, 0.92 * p.size, p.progress, 0x2f5bea);
+  }
+
+  /** Guarda o lugar de um terreno que a pessoa precisa enxergar, na lista fixa que `drawUnits` lê no quadro seguinte. */
+  private opening(x: number, y: number): void {
+    const h = this.feet;
+    if (!h || Math.abs(h.x - x) > FEEL.clear.near || Math.abs(h.y - y) > FEEL.clear.near) return;
+    const o = (this.spots[this.openings] ??= { x: 0, y: 0, offX: 0, offY: 0, fixed: true });
+    o.x = x;
+    o.y = y;
+    this.openings++;
+  }
+
+  /** Este ajudante está desenhado em cima de um terreno aberto? */
+  private onOpening(x: number, y: number): boolean {
+    const c = FEEL.clear;
+    for (let i = 0; i < this.openings; i++) {
+      const o = this.spots[i]!;
+      if (Math.abs(x - o.x) < c.wide && y > o.y - c.up && y < o.y + c.down) return true;
+    }
+    return false;
   }
 
   /** O herói da pessoa está dentro deste terreno, com a mesma conta da regra? */
@@ -1746,6 +1773,7 @@ export class Stage extends Phaser.Scene {
       { x: u.tameX, y: u.tameY, text: `-${left}`, part: paid, ok: can, color: 0xc2185b },
     ];
     spots.forEach((s, i) => {
+      this.opening(s.x, s.y);
       const pulse = s.ok ? 1 + Math.sin(this.clock * 2.6 + i * 2) * 0.025 : 0.94;
       v.pads[i].setPosition(s.x * CELL, s.y * CELL).setScale(SCALE * 0.98 * pulse).setDepth(-6).setAlpha(s.ok ? 1 : 0.65);
       v.icons[i].setPosition(s.x * CELL, (s.y - 0.22) * CELL).setScale(SCALE * 1.05 * pulse).setDepth(-3).setAlpha(s.ok ? 1 : 0.7);

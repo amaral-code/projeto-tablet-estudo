@@ -332,7 +332,7 @@ export class Bot {
    */
   private spares(m: Match, owner: number): boolean {
     const { truceSec } = DIFFICULTY[this.difficulty];
-    if (truceSec === 0 || owner < 0 || m.tick < this.angryUntil) return false;
+    if (truceSec === 0 || owner < 0 || owner === this.empire || m.tick < this.angryUntil) return false;
     const foe = m.empires[owner];
     return !foe.bot && foe.alive && (m.tick < truceSec * TICK_RATE || foe.soldiers + foe.pets === 0);
   }

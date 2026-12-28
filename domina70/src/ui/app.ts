@@ -1621,7 +1621,7 @@ export class App {
     if (!net) this.shift = settleLevel(this.save, this.outcome!.won) ?? this.shift;
     const missions = settleMissions(this.save, m, ME, { finished: true, won: this.outcome!.won });
     this.storage.save(this.save);
-    this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold), online: net !== null });
+    this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, net ? '' : newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold), online: net !== null });
     if (missions.some((r) => r.done)) this.sound.play('mission', { key: true, delay: this.sound.rest });
   }
 }

@@ -46,7 +46,7 @@ describe('partida rápida', () => {
     expect(cfg.match.winShare).toBe(BALANCE.match.winShare);
     expect(BALANCE.match.durationSec).toBeGreaterThan(cfg.match.durationSec);
     expect(BALANCE.boss.on).toBe(true);
-    expect(BALANCE.start).toEqual({ wood: 0, stone: 0, food: 0, coin: 0 });
+    expect(BALANCE.start).toEqual({ wood: 12, stone: 0, food: 10, coin: 0 });
     expect(new Session(planMatch(4, 'normal', LOADOUT)).match.cfg).toBe(BALANCE);
   });
 

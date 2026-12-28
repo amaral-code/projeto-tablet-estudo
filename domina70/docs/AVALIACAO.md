@@ -30,10 +30,10 @@ Um segundo avaliador, no papel de jogador casual, deu **8**.
 ## O que ainda pesa
 
 1. **Ninguém de fora testou**, e nada rodou em Android de verdade.
-2. O bando amontoado tapa o herói, os círculos e a escolha de domar.
-3. Três minutos ainda valem perto de 8% do mapa.
-4. Contra computador, o jogo cansa: faltam ranking e partida entre pessoas.
-5. Dicas longas demais em alguns momentos.
+2. Partida entre pessoas existe (`ONLINE.md`), mas o servidor público ainda não foi ligado.
+3. Falta ranking.
+
+Consertado na 0.14.1: o bando abre espaço para o herói e os círculos, os primeiros postos saem mais rápido e as dicas encurtaram.
 
 ## O que falta para 9 ou 10
 

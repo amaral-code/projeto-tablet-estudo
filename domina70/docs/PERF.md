@@ -134,3 +134,7 @@ Todas com o processador 6 vezes mais lento. As linhas têm mapas e bases diferen
 - **O mapa por trás do menu aparece depois dos botões,** aos 5,7 s nesta medida. O menu já responde antes disso, e tocar em jogar não espera por ele.
 - **Médias variam de uma rodada para outra** em até uns 30%, porque o computador também faz outras coisas. As diferenças da tabela são maiores que isso, menos a de "tocar em jogar".
 - **A pintura na alta não melhorou** (129 para 156 ms na placa simulada, dentro da variação). Quem alivia a placa é a qualidade: 89 ms na média e 51 ms na baixa.
+
+## Versão 0.14.1
+
+Qualidade alta, uma partida: abre em 2,7 s, começa a jogar em 2,3 s; no minuto 4, com 124 unidades, 10,4 ms por quadro (o pior de cada 20, 16,5 ms); 16,8 MB de imagens; 0,43 MB para baixar.

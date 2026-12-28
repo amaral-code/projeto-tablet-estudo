@@ -20,7 +20,7 @@ export function generateMap(seed: number, empires: number, cfg: Balance): GameMa
     // Costa muito recortada deixa cantos que nenhum posto alcança. Depois de insistir, aceita um pouco mais deles.
     const cover = attempt < 16 ? cfg.map.cover : cfg.map.coverSpare;
     const map = tryGenerate(seed + attempt * 7919, empires, cfg, cover);
-    if (map) return surround({ ...map, seed }, cfg);
+    if (map) return withFeras(surround({ ...map, seed }, cfg), cfg);
   }
   throw new Error(`mapa impossível para a semente ${seed} com ${empires} impérios`);
 }
@@ -483,7 +483,41 @@ export function treesNear(nodes: GameMap['nodes'], home: { cx: number; cy: numbe
 /** O animal de cada região. A pré-histórica tem um gigante só dela. */
 export function speciesOf(biome: number, giant: boolean): SpeciesId {
   const id = BIOMES[biome];
-  return giant ? giantOf(id) : SPECIES_IDS.find((k) => SPECIES[k].biome === id && !SPECIES[k].onlyGiant)!;
+  return giant ? giantOf(id) : SPECIES_IDS.find((k) => SPECIES[k].biome === id && !SPECIES[k].onlyGiant && !SPECIES[k].fera)!;
+}
+
+/**
+ * Uma fera em cada região que tem a sua, longe das casas. O sorteio é à parte: o resto do mapa nasce igual ao que era
+ * antes de elas existirem.
+ */
+function withFeras(map: GameMap, cfg: Balance): GameMap {
+  const { w, h, terrain, biome, land, sites, thrones, dens } = map;
+  const rng = new Rng(map.seed * 17 + 5);
+  for (const id of SPECIES_IDS) {
+    if (!SPECIES[id].fera) continue;
+    let best: { x: number; y: number } | null = null;
+    let bestD = 0;
+    for (let k = 0; k < 900; k++) {
+      const x = 1 + rng.int(w - 2);
+      const y = 1 + rng.int(h - 2);
+      const i = y * w + x;
+      if (land[i] !== 1 || BIOMES[biome[i]] !== SPECIES[id].biome) continue;
+      if ([i - w - 1, i - w, i - w + 1, i - 1, i, i + 1, i + w - 1, i + w, i + w + 1].some((n) => terrain[n] !== LAND)) continue;
+      if (sites.some((s) => (s.cx - x) * (s.cx - x) + (s.cy - y) * (s.cy - y) < 6)) continue;
+      if (thrones.some((t) => inBase(cfg, sites[t], x, y, 4))) continue;
+      // Longe do gigante e dos outros bichos: cada um tem o seu canto.
+      let d = Infinity;
+      for (const o of dens) d = Math.min(d, (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y));
+      if (d < 9) continue;
+      for (const t of thrones) d = Math.min(d, d2(sites[t], { cx: x, cy: y }));
+      if (d > bestD) {
+        bestD = d;
+        best = { x, y };
+      }
+    }
+    if (best) dens.push({ x: best.x + 0.5, y: best.y + 0.5, species: id, giant: false, fera: true });
+  }
+  return map;
 }
 
 function placeDens(

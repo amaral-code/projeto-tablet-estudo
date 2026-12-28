@@ -342,15 +342,15 @@ export const BALANCE = {
   boss: {
     on: true,
     /** Chance de aparecer numa partida e entre que segundos. */
-    chance: 0.6,
-    fromSec: [300, 480],
+    chance: 0.85,
+    fromSec: [260, 440],
     warnSec: 10,
     staySec: 190,
     /** Teto do tempo a mais de quem caiu, não foi levado e levantou. */
     extraSec: 40,
     /** Distância das casas ao nascer. */
     clear: 9,
-    hp: { colosso: 4200, geleira: 3600, brasa: 3200 },
+    hp: { colosso: 4200, geleira: 3600, brasa: 3200, kraken: 4500, verme: 3700 },
     weakAt: 0.1,
     weakSec: 22,
     /** Ninguém quis: levanta com esta parte da vida. */
@@ -363,6 +363,10 @@ export const BALANCE = {
     /** Gelo de quem é acertado pela Geleira, em segundos, e as marcas a mais da Brasa. */
     chill: 0.9,
     flames: 2,
+    /** O Kraken bate com tentáculos a mais, longe do corpo, e na água anda mais depressa. O Verme mergulha e sai embaixo do alvo. */
+    arms: { count: 3, reach: 7.5, swim: 2 },
+    /** `upSec`: quanto ele fica de fora, parado, depois de cada golpe. */
+    dive: { reach: 4.6, restSec: 3.4, upSec: 2 },
     houseFloor: 0.25,
     truce: 7,
     /** Moedas divididas entre todos que bateram, conforme o dano, e a pressa para domar. */

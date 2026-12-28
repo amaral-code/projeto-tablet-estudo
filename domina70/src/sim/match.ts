@@ -152,7 +152,7 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
   recountPosts(m);
   m.paths.deep = m.deep;
   m.sharks = newSharks(m);
-  const small = map.dens.filter((d) => !d.giant && !d.isle).slice(0, Math.round(n * cfg.beast.perEmpire));
+  const small = map.dens.filter((d) => !d.giant && !d.isle && !d.fera).slice(0, Math.round(n * cfg.beast.perEmpire));
   // Primeira partida da vida: nenhum gigante mora perto de casa nenhuma.
   const far = cfg.gentle.giantFar * cfg.gentle.giantFar;
   const tame = (d: { x: number; y: number }) =>
@@ -161,7 +161,7 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
       const h = m.sites[e.throneSite];
       return (h.x - d.x) * (h.x - d.x) + (h.y - d.y) * (h.y - d.y) < far;
     });
-  for (const d of [...small, ...map.dens.filter((k) => k.isle || (k.giant && !tame(k)))]) spawnUnit(m, 'beast', NEUTRAL, d.x, d.y, d.species, d.giant);
+  for (const d of [...small, ...map.dens.filter((k) => k.isle || ((k.giant || k.fera) && !tame(k)))]) spawnUnit(m, 'beast', NEUTRAL, d.x, d.y, d.species, d.giant);
   grids.set(m, new SpatialGrid(map.w, map.h));
   return m;
 }

@@ -2,7 +2,9 @@ import type { EmpireLook } from '../../config/empires';
 import type { SpeciesId } from '../../config/species';
 import { curve, gleam, line, oval, poly, rod, tone, type C } from './brush';
 import { crown, golem } from './bosses';
+import { cobra, gorilla, mammoth } from './feras';
 import { INK } from './icons';
+import { kraken, sandworm } from './monstros';
 import { squint } from './pain';
 import { dots, fur, scales, strands, tufts, within } from './textures';
 
@@ -20,6 +22,11 @@ export function beast(c: C, id: SpeciesId, look: EmpireLook | null, ouch = false
   else if (id === 'rex') rex(c, look);
   else if (id === 'colosso' || id === 'geleira') golem(c, id, look, ouch);
   else if (id === 'brasa') king(c, look);
+  else if (id === 'kraken') kraken(c, look, ouch);
+  else if (id === 'verme') sandworm(c, look, ouch);
+  else if (id === 'mamute') mammoth(c, look);
+  else if (id === 'gorila') gorilla(c, look);
+  else if (id === 'naja') cobra(c, look);
   else dragon(c, look);
   wince = false;
 }
@@ -64,10 +71,10 @@ export function runningWolf(c: C, look: EmpireLook | null, k: number): void {
   gait = null;
 }
 const GOLD = '#FFC21A';
-const BONE = '#FFF3D6';
+export const BONE = '#FFF3D6';
 
 /** Olho com cor: âmbar no selvagem, da cor do bicho manso no domado. `r` é a meia largura. */
-function eye(c: C, x: number, y: number, r: number, look: EmpireLook | null, iris = look ? '#4FA8FF' : '#FFB01F'): void {
+export function eye(c: C, x: number, y: number, r: number, look: EmpireLook | null, iris = look ? '#4FA8FF' : '#FFB01F'): void {
   if (wince) return squint(c, x - r * 0.2, y, r * 1.7, 1);
   oval(c, x, y, r * 1.3, r * 1.62, INK, 0);
   within(c, ring(x, y + r * 0.35, r * 1.02, r * 1.02), () => oval(c, x, y + r * 0.7, r * 1.05, r * 0.75, iris, 0));
@@ -82,7 +89,7 @@ const ring = (x: number, y: number, rx: number, ry: number): string =>
   `M${x - rx} ${y}C${x - rx} ${y - ry * 1.33} ${x + rx} ${y - ry * 1.33} ${x + rx} ${y}C${x + rx} ${y + ry * 1.33} ${x - rx} ${y + ry * 1.33} ${x - rx} ${y}Z`;
 
 /** Coleira que dá a volta no pescoço, da nuca à garganta. É pintada depois do corpo e antes da cabeça, que cobre a beira dela. */
-function collar(c: C, look: EmpireLook | null, x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, w = 0.13): void {
+export function collar(c: C, look: EmpireLook | null, x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, w = 0.13): void {
   if (!look) return;
   const band = [[x0, y0, cx, cy, x1, y1]] as const;
   strands(c, band, INK, w + 0.115);
@@ -90,13 +97,13 @@ function collar(c: C, look: EmpireLook | null, x0: number, y0: number, cx: numbe
   strands(c, [[x0 - 0.02, y0 + 0.02, cx - 0.025, cy + 0.025, x1, y1 + 0.03]], look.light, 0.026);
 }
 /** A medalha, pendurada na frente da coleira: vai por último. */
-function tag(c: C, look: EmpireLook | null, x: number, y: number): void {
+export function tag(c: C, look: EmpireLook | null, x: number, y: number): void {
   if (!look) return;
   oval(c, x, y, 0.085, 0.09, GOLD, 0.045);
   gleam(c, x - 0.025, y - 0.03, 0.03, 0.022, -0.5, 0.9);
 }
 /** Garras ou unhas na ponta da pata. */
-function claws(c: C, xs: readonly number[], y: number, size: number, fill = BONE): void {
+export function claws(c: C, xs: readonly number[], y: number, size: number, fill = BONE): void {
   for (const x of xs) curve(c, `M${x - size * 0.6} ${y - size}C${x + size * 0.5} ${y - size * 1.1} ${x + size * 1.1} ${y - size * 0.3} ${x + size * 1.1} ${y + size * 0.2}L${x - size * 0.5} ${y + size * 0.2}Z`, fill, 0.026, 0);
 }
 

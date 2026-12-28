@@ -64,7 +64,12 @@ export const BLOW_BITS: Record<SpeciesId | 'soldier' | 'hero', { piece: 'chipSto
   dragao: { piece: 'ember', tint: 0xffffff },
   tricera: { piece: 'chipStone', tint: 0xbfe8a8 },
   rex: { piece: 'chipStone', tint: 0xffb78f },
+  mamute: { piece: 'puff', tint: 0xb98a63 },
+  gorila: { piece: 'puff', tint: 0x7d86a8 },
+  naja: { piece: 'chipStone', tint: 0xffd27a },
   colosso: { piece: 'chipStone', tint: 0xb9b6c9 },
   geleira: { piece: 'flake', tint: 0xffffff },
   brasa: { piece: 'ember', tint: 0xffffff },
+  kraken: { piece: 'flake', tint: 0xbdf1f7 },
+  verme: { piece: 'chipStone', tint: 0xebc27a },
 };

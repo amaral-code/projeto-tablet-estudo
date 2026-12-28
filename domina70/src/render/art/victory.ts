@@ -1,4 +1,4 @@
-import { isBoss, SPECIES_IDS, type SpeciesId } from '../../config/species';
+import { BOSS_IDS, isBoss, SPECIES_IDS, type SpeciesId } from '../../config/species';
 import { beast, flying } from './beasts';
 import { oval, tone } from './brush';
 import { champion, cheerer } from './people';
@@ -22,7 +22,7 @@ const AIR = prop('taca-ar', [-1.2, -2.6, 1.5, 0.35], (c, p) => champion(c, p.loo
 const REACH = 6;
 const cheer = (elite: boolean, spear: boolean): Prop[] => strip(REACH, (k) => prop(`viva${elite ? 'e' : ''}${spear ? 'l' : ''}${k}`, [-0.8, -2.1, 0.7, 0.12], (c, p) => cheerer(c, p.look, elite, k / (REACH - 1), spear)));
 const TEAM = { plain: cheer(false, false), elite: cheer(true, false), plainSpear: cheer(false, true), eliteSpear: cheer(true, true) };
-const ANIMAL = Object.fromEntries([...SPECIES_IDS, 'colosso', 'geleira', 'brasa'].map((id) => [id, prop(`bicho-${id}`, [-1.9, -2.7, 1.9, 0.3], (c, p) => beast(c, id as SpeciesId, p.look), 1.5)])) as Record<SpeciesId, Prop>;
+const ANIMAL = Object.fromEntries([...SPECIES_IDS, ...BOSS_IDS].map((id) => [id, prop(`bicho-${id}`, id === 'kraken' ? [-2.5, -3.05, 2.5, 0.42] : [-1.9, -2.8, 1.9, 0.3], (c, p) => beast(c, id as SpeciesId, p.look), 1.5)])) as Record<SpeciesId, Prop>;
 const WINGS = [1.12, 0.62, 0.05, -0.45, -0.6, -0.2, 0.36, 0.86];
 const FLIES = WINGS.map((w, k) => prop(`festa-dragao${k}`, [-1.35, -2.0, 1.2, 0.5], (c, p) => flying(c, 'dragao', p.look, w), 1.2));
 

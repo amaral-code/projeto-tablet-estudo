@@ -20,6 +20,11 @@ export const BEAST_FACE: Record<SpeciesId, Box> = {
   colosso: [0.42, -2.12, 1.32, -1.48],
   geleira: [0.42, -2.12, 1.32, -1.48],
   brasa: [0.64, -1.78, 1.58, -0.8],
+  kraken: [-0.8, -2.02, 0.92, -0.6],
+  verme: [-0.3, -2.44, 0.3, -1.6],
+  mamute: [0.5, -1.32, 0.96, -0.96],
+  gorila: [0.68, -1.42, 1.22, -0.8],
+  naja: [0.36, -1.68, 1.02, -1.04],
 };
 /** Onde fica a boca aberta de cada bicho: x, y, meia largura e meia altura. O rex e a aranha já mostram a deles. */
 const MOUTH: Partial<Record<SpeciesId, readonly [number, number, number, number]>> = {
@@ -31,6 +36,8 @@ const MOUTH: Partial<Record<SpeciesId, readonly [number, number, number, number]
   colosso: [0.87, -1.6, 0.17, 0.085],
   geleira: [0.87, -1.6, 0.17, 0.085],
   brasa: [1.22, -1.04, 0.18, 0.12],
+  gorila: [1, -0.95, 0.15, 0.1],
+  naja: [0.78, -1.2, 0.13, 0.08],
 };
 
 /** Olho apertado, `>` ou `<`: a ponta fica do lado do nariz. `r` é a meia altura. */

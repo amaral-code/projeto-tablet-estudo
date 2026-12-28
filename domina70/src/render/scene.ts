@@ -5,12 +5,12 @@ import { BALANCE, TICK_RATE } from '../config/balance';
 import { powerOf, type PowerIcon, type PowerId, type PowerKind } from '../config/powers';
 import { FEEL } from '../config/feel';
 import { DRAWING, type Quality } from '../config/quality';
-import { GIANT, isBoss, type BossId, type SpeciesId } from '../config/species';
+import { FERA_SIZE, GIANT, isBoss, SPECIES, type BossId, type SpeciesId } from '../config/species';
 import { ITEMS, RARES } from '../config/items';
 import { weaponIdOf } from '../config/weapons';
 import type { Session } from '../game/session';
 import { backOpen, basePads, inYard, leftOf, payable } from '../sim/base';
-import { bossUnit } from '../sim/boss';
+import { bossUnit, wormUp } from '../sim/boss';
 import { asleep, bedOf } from '../sim/bed';
 import { shopPads, type ShopPad } from '../sim/merchant';
 import { huntPrize, padBill, padShown, sitePad, soldierCap, tameCost } from '../sim/pads';
@@ -181,6 +181,8 @@ export class Stage extends Phaser.Scene {
   private nicks: Phaser.GameObjects.Image[] = [];
   private bolts: { pts: number[]; age: number; storm: boolean }[] = [];
   private flames: Phaser.GameObjects.Image[] = [];
+  /** Tentáculos do Kraken de pé onde ele marcou. `hit`: a hora em que caiu, ou -1. */
+  private arms: { img: Phaser.GameObjects.Image; x: number; y: number; hit: number }[] = [];
   private readonly orbs = new Map<number, OrbView>();
   private seller: { body: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; sign: Phaser.GameObjects.Image; walk: number } | null = null;
   /** De 0 a 1: a câmera sobe para mostrar o mapa inteiro na onda final. */
@@ -395,6 +397,7 @@ export class Stage extends Phaser.Scene {
     this.bolts = [];
     for (const f of this.flames) this.pool.give(f);
     this.flames = [];
+    this.arms = [];
     if (this.seller) for (const img of [this.seller.body, this.seller.shadow, this.seller.sign]) this.pool.give(img);
     this.seller = null;
     for (const id of [...this.choices.keys()]) this.dropChoice(id);
@@ -572,6 +575,7 @@ export class Stage extends Phaser.Scene {
   /** Chefe secreto: a rachadura crescendo antes de ele sair do chão, e onde o pé vai cair. */
   private drawBoss(m: Match, alpha: number): void {
     const b = m.boss;
+    this.drawArms(m, alpha);
     if (!b) return;
     const g = this.lines;
     if (b.unit < 0) {
@@ -579,6 +583,25 @@ export class Stage extends Phaser.Scene {
       const k = clamp((m.tick + alpha - b.warnAt) / (b.from - b.warnAt), 0, 1);
       const x = b.x * CELL;
       const y = b.y * CELL;
+      if (b.kind === 'kraken') {
+        // Redemoinho escuro que abre, com espuma girando para dentro.
+        g.fillStyle(0x0b3f66, 0.55).fillEllipse(x, y, CELL * 8 * k, CELL * 4.6 * k);
+        g.fillStyle(0x06263f, 0.6).fillEllipse(x, y, CELL * 4.4 * k, CELL * 2.4 * k);
+        for (let i = 0; i < 7; i++) {
+          const go = (this.clock * 0.3 + i / 7) % 1;
+          const r = (4 - go * 3.2) * k * CELL;
+          const from = this.clock * 1.6 + i * 0.9 + go * 2;
+          g.lineStyle(CELL * 0.13, 0xe9fbff, 0.85 * Math.sin(go * Math.PI)).beginPath();
+          for (let q = 0; q <= 7; q++) {
+            const t = from + q * 0.17;
+            if (q) g.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r * 0.56);
+            else g.moveTo(x + Math.cos(t) * r, y + Math.sin(t) * r * 0.56);
+          }
+          g.strokePath();
+        }
+        if (this.frameNo % 26 === 0) this.wake.add(b.x, b.y, 5.4 * k, 2);
+        return;
+      }
       g.fillStyle(0x2a1636, 0.35).fillEllipse(x, y, CELL * 5.6 * k, CELL * 3.4 * k);
       for (let i = 0; i < 9; i++) {
         const t = (i / 9) * Math.PI * 2 + 0.3;
@@ -605,6 +628,38 @@ export class Stage extends Phaser.Scene {
       g.lineStyle(CELL * 0.17, 0x2a1636, 0.85).strokeCircle(x, y, r * CELL);
       g.lineStyle(CELL * 0.09, 0xff5a4e, 1).strokeCircle(x, y, r * CELL);
     });
+  }
+
+  /** Os tentáculos sobem com a marca, caem no golpe e somem. */
+  private drawArms(m: Match, alpha: number): void {
+    const mark = m.boss?.kind === 'kraken' ? m.boss.mark : null;
+    if (mark) {
+      const k = clamp(1 - (mark.at - m.tick - alpha) / ticks(m.cfg.boss.stomp.aimSec), 0, 1);
+      for (let i = 1; i < mark.spots.length; i++) {
+        const p = mark.spots[i];
+        if (!this.onScreen(p.x, p.y, 4)) continue;
+        let a = this.arms.find((o) => o.hit < 0 && o.x === p.x && o.y === p.y);
+        if (!a) this.arms.push((a = { img: this.pool.take('tentaculo'), x: p.x, y: p.y, hit: -1 }));
+        const up = popScale(Math.min(1, k * 1.7));
+        // No fim do aviso ele arma o golpe para trás.
+        a.img.setPosition(p.x * CELL, (p.y + 0.2) * CELL).setDepth(depthAt(p.y + 0.2)).setAlpha(1).setFlipX(i % 2 === 0).setScale(SCALE * 1.25, SCALE * 1.25 * up).setAngle((i % 2 ? -1 : 1) * 16 * k * k);
+      }
+    }
+    for (let i = this.arms.length - 1; i >= 0; i--) {
+      const a = this.arms[i];
+      if (a.hit < 0) {
+        if (mark && mark.spots.some((p) => p.x === a.x && p.y === a.y)) continue;
+        a.hit = this.clock;
+      }
+      const k = (this.clock - a.hit) / 0.5;
+      if (k >= 1) {
+        this.pool.give(a.img);
+        this.arms.splice(i, 1);
+        continue;
+      }
+      const fall = Math.min(1, k * 4);
+      a.img.setAngle((a.img.flipX ? -1 : 1) * 62 * fall).setScale(SCALE * 1.25, SCALE * 1.25 * (1 - Math.max(0, k - 0.5) * 1.7)).setAlpha(k < 0.6 ? 1 : (1 - k) / 0.4);
+    }
   }
 
   private drawRams(m: Match, dt: number): void {
@@ -946,7 +1001,7 @@ export class Stage extends Phaser.Scene {
       // A pé e andando: as pernas se revezam. Montado, na jangada ou dormindo, não.
       const strides = moving && u.kind !== 'beast' && u.raft === 0 && u.mount < 0 && !nap;
       if (strides) v.stride += dt * (3.4 + speed * 1.9);
-      const frame = nap ? NAP[u.owner] : rows ? this.pullOf(m, u, moving) : strides ? this.strideOf(u, v) : u.raft > 0 ? this.seaOf(m, u, v, moving) : v.frame;
+      const frame = nap ? NAP[u.owner] : rows ? this.pullOf(m, u, moving) : strides ? this.strideOf(u, v) : u.raft > 0 ? this.seaOf(m, u, v, moving) : boss && u.owner === NEUTRAL ? this.bossFrame(m, u, v, moving) : v.frame;
       const rise = strides && frame !== v.frame && u.kind === 'hero' ? RISE : 0;
       alive++;
       v.seen = this.frameNo;
@@ -1014,7 +1069,7 @@ export class Stage extends Phaser.Scene {
       const wide = u.kind !== 'beast' ? 0.8 : boss ? 2.2 : u.giant ? 1.7 : 1.15;
       const covers = me !== null && me.alive && u !== me && u.rider < 0 && (u.owner === this.human || u.kind === 'beast') && y > me.y - 0.1 && y - me.y < wide + 0.7 && Math.abs(x - me.x) < wide || (boss && this.hides(m, x, y, wide));
       const shuts = u !== me && u.owner === this.human && u.rider < 0 && this.onOpening(x, y);
-      v.alpha += ((shuts ? FEEL.clear.alpha : covers ? 0.55 : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
+      v.alpha += ((shuts ? FEEL.clear.alpha : covers ? (boss ? 0.72 : 0.55) : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
       body
         .setPosition((x + v.lungeX * push + kx) * CELL, (y + 0.12 - bob - hop - seat + ky) * CELL)
         .setDepth(depthAt(y + 0.12 + (u === me ? ABOVE : 0)) + (seat ? 0.2 : 0))
@@ -1030,7 +1085,7 @@ export class Stage extends Phaser.Scene {
       else if (v.flash > 0) body.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0xff9d8f);
       else if (frozen) body.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0x8fd3ff);
       else body.clearTint();
-      this.hurtFace(v, body, face < 0, v.pain > 0 && !nap, rows ? OAR_SINK : sea ? sea.sink : u.raft > 0 && u.kind === 'soldier' ? KNEEL : -rise);
+      this.hurtFace(v, body, face < 0, v.pain > 0 && !nap && frame !== BURROW, rows ? OAR_SINK : sea ? sea.sink : frame.startsWith('kraken') ? AFLOAT.kraken.sink : u.raft > 0 && u.kind === 'soldier' ? KNEEL : -rise);
       const afloat = u.raft > 0;
       this.unitShade(u, v, x, y, bob, hop, pop, big, afloat && !sea, !seat && !nap && (!sea || sea.way === 'fly'));
       if (afloat && sea?.way !== 'fly') this.ripple(u, v, x, y, big, moving, dt);
@@ -1071,6 +1126,15 @@ export class Stage extends Phaser.Scene {
     const k = Math.floor(this.clock * beat + u.id * 1.7) % SWIM;
     // Só asas e patas precisam dos quatro quadros; para a espuma mexer bastam dois.
     return AT_SEA[u.owner][u.species][way === 'fly' || way === 'swim' ? k : k & 2];
+  }
+
+  /** O Kraken na água fica com a parte de baixo escondida, e o Verme anda e mergulha por baixo do chão. */
+  private bossFrame(m: Match, u: Unit, v: UnitView, moving: boolean): string {
+    if (u.mood === 'weak') return v.frame;
+    if (u.species === 'verme') return wormUp(m) ? v.frame : BURROW;
+    if (u.species !== 'kraken' || m.map.terrain[Math.floor(u.y) * m.map.w + Math.floor(u.x)] !== WATER) return v.frame;
+    if (moving && this.frameNo % 12 === 0) this.wake.add(u.x, u.y + 0.3, 3.4, 1.4);
+    return KRAKEN_SEA[Math.floor(this.clock * 2) % KRAKEN_SEA.length];
   }
 
   /** O quadro do passo. O herói da pessoa tem os oito; o rival, quatro; o soldado, que é pequeno e são muitos, dois e a pose parada. */
@@ -2257,7 +2321,7 @@ export class Stage extends Phaser.Scene {
           if (!this.onScreen(e.x, e.y, 2)) break;
           this.pulses.push({ x: e.x, y: e.y, r: e.radius * 1.15, age: 0, color: BOSS_LIGHT[e.boss] });
           this.fx.dust(e.x, e.y, true);
-          this.fx.burst(e.boss === 'brasa' ? 'ember' : e.boss === 'geleira' ? 'flake' : 'chipStone', e.x, e.y - 0.2, 18, { speed: 4.6, up: 3.2, gravity: 9, life: 0.7, from: 1.8, to: 0.4 });
+          this.fx.burst(BOSS_CHIP[e.boss], e.x, e.y - 0.2, 18, { speed: 4.6, up: 3.2, gravity: 9, life: 0.7, from: 1.8, to: 0.4 });
           this.shake(0.35);
           break;
         }
@@ -2265,7 +2329,7 @@ export class Stage extends Phaser.Scene {
           if (!this.onScreen(e.x, e.y, 3)) break;
           this.pulses.push({ x: e.x, y: e.y, r: 5, age: 0, color: BOSS_LIGHT[e.boss] });
           for (const dx of [-1, 0, 1]) this.fx.dust(e.x + dx, e.y, true);
-          this.fx.burst('chipStone', e.x, e.y - 0.5, 26, { speed: 5.4, up: 5, gravity: 10, life: 1, from: 2, to: 0.5 });
+          this.fx.burst(BOSS_CHIP[e.boss], e.x, e.y - 0.5, 26, { speed: 5.4, up: 5, gravity: 10, life: 1, from: 2, to: 0.5 });
           break;
         case 'bossWeak':
           if (this.onScreen(e.x, e.y, 3)) this.fx.burst('spark', e.x, e.y - 1.6, 24, { speed: 4, up: 2.4, life: 0.9, from: 1.5, to: 0.2 });
@@ -2459,13 +2523,17 @@ function nodeFrame(m: Match, n: ResourceNode, full: boolean): string {
 }
 /** Tamanho do animal na tela: gigante solto é enorme, e domado encolhe um pouco para não cobrir o herói. */
 function bulk(u: Unit): number {
-  if (!u.giant) return 1;
+  if (!u.giant) return SPECIES[u.species].fera ? (u.owner === NEUTRAL ? FERA_SIZE : FERA_SIZE * 0.88) : 1;
   const wild = u.owner === NEUTRAL;
-  return isBoss(u) ? (wild ? 1.6 : 1.05) : wild ? GIANT.size : GIANT.size * 0.86;
+  return isBoss(u) ? (wild ? (u.species === 'kraken' ? 1.75 : 1.6) : u.species === 'kraken' ? 0.88 : 1.05) : wild ? GIANT.size : GIANT.size * 0.86;
 }
 /** Altura do lombo de cada chefe domado, em vezes o tamanho dele. */
-const BOSS_SEAT: Record<BossId, number> = { colosso: 1.75, geleira: 1.8, brasa: 0.92 };
-const BOSS_LIGHT: Record<BossId, number> = { colosso: 0xffb02e, geleira: 0x8fdcff, brasa: 0xff7a2b };
+const BOSS_SEAT: Record<BossId, number> = { colosso: 1.75, geleira: 1.8, brasa: 0.92, kraken: 2.3, verme: 1.5 };
+const BOSS_LIGHT: Record<BossId, number> = { colosso: 0xffb02e, geleira: 0x8fdcff, brasa: 0xff7a2b, kraken: 0x5fe0f0, verme: 0xebc27a };
+/** O que voa do chão em cada pancada e quando cada chefe levanta. */
+const BOSS_CHIP: Record<BossId, string> = { colosso: 'chipStone', geleira: 'flake', brasa: 'ember', kraken: 'flake', verme: 'chipStone' };
+const BURROW = 'verme-fundo';
+const KRAKEN_SEA = ['kraken-mar~0', 'kraken-mar~1', 'kraken-mar~2', 'kraken-mar~3'];
 const WORK_VIEW = 9;
 const WORK_ICON: Record<WorkKind, string> = { road: 'i-road', bridge: 'i-bridge', ram: 'i-ram', feast: 'i-feast', evolve: 'i-evolve', elite: 'i-elite' };
 /** Quanto dura o corpo esticado da arrancada. */

@@ -1,7 +1,7 @@
 import { TICK_RATE } from '../config/balance';
 import { powerOf, type PowerId, type PowerKind } from '../config/powers';
 import { DISASTER_IDS } from '../config/disasters';
-import { isBoss } from '../config/species';
+import { isBoss, SPECIES } from '../config/species';
 import { bossUnit } from '../sim/boss';
 import { canStorm } from '../sim/items';
 import { DIFFICULTY, HABITS, REACT, type BotProfile, type Difficulty } from '../config/bots';
@@ -621,7 +621,10 @@ export class Bot {
       if (wounded < 0.6 || boss) continue;
       // Gigante só com bando: sozinho o herói perde.
       if (u.giant && power < giantBand) continue;
-      const useful = (e.food >= tameCost(m, this.empire, u) ? 5.6 : 3.4) + (u.giant ? 2.4 : 0);
+      // Fera vale quase um gigante e pede metade do bando.
+      const fera = SPECIES[u.species].fera === true;
+      if (fera && power < giantBand * 0.55) continue;
+      const useful = (e.food >= tameCost(m, this.empire, u) ? 5.6 : 3.4) + (u.giant ? 2.4 : fera ? 1.6 : 0);
       consider('wolf', u.id, p.tame * (useful - d * step - (this.enemyLand(m, u.x, u.y) ? 1.5 : 0)));
     }
 

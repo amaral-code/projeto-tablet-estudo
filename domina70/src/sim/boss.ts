@@ -4,8 +4,9 @@ import { hitWall, inYard } from './base';
 import { fallTower, hurt, surrender } from './combat';
 import { anywhere, sweepAway } from './disasters';
 import { Rng } from './rng';
-import { NEUTRAL, type Boss, type Empire, type Match, type Site, type Unit } from './types';
+import { NEUTRAL, WATER, type Boss, type Empire, type Match, type Site, type Unit } from './types';
 import { spawnUnit, ticks } from './units';
+import { SEA } from './water';
 import { needHelp } from './wheel';
 
 /**
@@ -67,7 +68,7 @@ export function stepBoss(m: Match): void {
 /** Avisa o lugar e marca a hora. Os testes e as gravações chamam direto. */
 export function summon(m: Match, kind: BossId, at?: { x: number; y: number }): Boss {
   const c = m.cfg.boss;
-  const cell = at ? -1 : anywhere(m, c.clear, true);
+  const cell = at ? -1 : kind === 'kraken' ? shallows(m) : anywhere(m, c.clear, true);
   const x = at ? at.x : (cell % m.map.w) + 0.5;
   const y = at ? at.y : Math.floor(cell / m.map.w) + 0.5;
   const from = m.tick + ticks(c.warnSec);
@@ -81,6 +82,22 @@ export function summon(m: Match, kind: BossId, at?: { x: number; y: number }): B
   return b;
 }
 
+/** O Kraken nasce no mar, perto da praia do continente, onde dá para ver da terra. */
+function shallows(m: Match): number {
+  const { w, h, terrain, water, land } = m.map;
+  const ok: number[] = [];
+  for (let y = 4; y < h - 4; y++) {
+    for (let x = 4; x < w - 4; x++) {
+      const i = y * w + x;
+      if (terrain[i] !== WATER || water[i] !== SEA) continue;
+      // Água em volta e continente a quatro passos.
+      if ([i - 2, i + 2, i - 2 * w, i + 2 * w].some((n) => terrain[n] !== WATER)) continue;
+      if ([i - 4, i + 4, i - 4 * w, i + 4 * w].some((n) => land[n] === 1)) ok.push(i);
+    }
+  }
+  return ok.length > 0 ? ok[m.rng.int(ok.length)] : anywhere(m, m.cfg.boss.clear, true);
+}
+
 /** O tempo acabou: ele volta para debaixo da terra. */
 function leave(m: Match, b: Boss): void {
   const u = m.byId.get(b.unit);
@@ -90,6 +107,13 @@ function leave(m: Match, b: Boss): void {
 }
 
 /** Um passo dele: anda por cima de tudo até a próxima base e pisa no que estiver perto. */
+/** O Verme acabou de sair do chão e fica exposto: é a hora de bater nele. */
+export function wormUp(m: Match): boolean {
+  const b = m.boss;
+  const c = m.cfg.boss;
+  return b?.kind === 'verme' && !b.mark && m.tick < b.nextAt - ticks(c.dive.restSec - c.dive.upSec);
+}
+
 export function stepBossUnit(m: Match, u: Unit): void {
   const b = m.boss;
   const c = m.cfg.boss;
@@ -119,6 +143,7 @@ export function stepBossUnit(m: Match, u: Unit): void {
     raise(m, u, b);
     return;
   }
+  if (wormUp(m)) return;
   const home = b.to >= 0 && m.sites[b.to].throne ? m.sites[b.to] : nextBase(m, u, b);
   if (!home) return;
   if (b.leaveAt > 0 && m.tick >= b.leaveAt) {
@@ -136,7 +161,8 @@ export function stepBossUnit(m: Match, u: Unit): void {
     if (b.leaveAt === 0) b.leaveAt = m.tick + ticks(c.baseSec);
     return;
   }
-  const v = SPECIES[u.species].wildSpeed;
+  const wet = b.kind === 'kraken' && m.map.terrain[Math.floor(u.y) * m.map.w + Math.floor(u.x)] === WATER;
+  const v = SPECIES[u.species].wildSpeed * (wet ? c.arms.swim : 1);
   u.vx = (dx / d) * v;
   u.vy = (dy / d) * v;
   u.x += u.vx * SEC;
@@ -185,7 +211,8 @@ function standing(m: Match, u: Unit, home: Site): Site | null {
 
 /** Há em quem ou no que pisar? */
 function near(m: Match, u: Unit): boolean {
-  const r = m.cfg.boss.stomp.reach;
+  const c = m.cfg.boss;
+  const r = m.boss?.kind === 'kraken' ? c.arms.reach * 0.7 : m.boss?.kind === 'verme' ? c.dive.reach : c.stomp.reach;
   const close = (p: { x: number; y: number }, k: number) => (p.x - u.x) * (p.x - u.x) + (p.y - u.y) * (p.y - u.y) < k * k;
   return m.units.some((o) => o.alive && o.owner !== NEUTRAL && close(o, r)) || m.sites.some((s) => s.owner !== NEUTRAL && s.level > 0 && close(s, r + 0.5)) || m.walls.some((w) => close(w, r));
 }
@@ -194,6 +221,17 @@ function near(m: Match, u: Unit): boolean {
 function raise(m: Match, u: Unit, b: Boss): void {
   const c = m.cfg.boss.stomp;
   const spots = [{ x: u.x, y: u.y + 0.2 }];
+  if (b.kind === 'verme') {
+    // Mergulha e sai embaixo do posto ou de quem estiver mais perto.
+    const at = prey(m, u, m.cfg.boss.dive.reach)[0];
+    if (at) spots[0] = { x: at.x, y: at.y };
+  } else if (b.kind === 'kraken') {
+    // Cada tentáculo procura um lugar diferente.
+    for (const p of prey(m, u, m.cfg.boss.arms.reach)) {
+      if (spots.length > m.cfg.boss.arms.count) break;
+      if (spots.every((k) => (k.x - p.x) * (k.x - p.x) + (k.y - p.y) * (k.y - p.y) > 5)) spots.push({ x: p.x, y: p.y });
+    }
+  }
   if (b.kind === 'brasa') {
     // A Brasa cospe também em quem está mais longe.
     const far = m.units
@@ -208,11 +246,29 @@ function raise(m: Match, u: Unit, b: Boss): void {
   m.events.push({ type: 'stomp', boss: b.kind, spots, radius: c.radius, sec: c.aimSec });
 }
 
+/** Construção e gente ao alcance, do mais perto ao mais longe. Casa fica de fora: ela já apanha do corpo dele. */
+function prey(m: Match, u: Unit, reach: number): { x: number; y: number }[] {
+  const out: { x: number; y: number; d: number; id: number }[] = [];
+  const add = (x: number, y: number, id: number) => {
+    const d = (x - u.x) * (x - u.x) + (y - u.y) * (y - u.y);
+    if (d <= reach * reach) out.push({ x, y, d, id });
+  };
+  for (const s of m.sites) if (!s.throne && s.owner !== NEUTRAL && s.level > 0) add(s.x, s.y, s.id);
+  for (const o of m.units) if (o.alive && o.owner !== NEUTRAL && o.rider < 0) add(o.x, o.y, 10000 + o.id);
+  return out.sort((a, b) => a.d - b.d || a.id - b.id);
+}
+
 function crash(m: Match, u: Unit, b: Boss): void {
   const c = m.cfg.boss;
   const { spots } = b.mark!;
   b.mark = null;
   const damage = SPECIES[u.species].wildDamage;
+  if (b.kind === 'verme') {
+    // Saiu onde a marca estava.
+    u.x = u.px = spots[0].x;
+    u.y = u.py = spots[0].y;
+    b.nextAt = m.tick + ticks(c.dive.restSec);
+  }
   spots.forEach((p, i) => {
     const r = i === 0 ? c.stomp.radius : c.stomp.radius * 0.55;
     const at = (o: { x: number; y: number }, k: number) => (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y) <= k * k;
@@ -222,7 +278,8 @@ function crash(m: Match, u: Unit, b: Boss): void {
       const landed = hurt(m, o, NEUTRAL, damage, u.id, p.x, p.y);
       if (landed && o.alive && b.kind === 'geleira') o.frozenUntil = Math.max(o.frozenUntil, m.tick + ticks(c.chill));
     }
-    if (i > 0) return;
+    // As cuspidas do Rei Dragão só pegam gente; os tentáculos do Kraken quebram também.
+    if (i > 0 && b.kind !== 'kraken') return;
     for (const w of m.walls.slice()) if (at(w, r)) hitWall(m, w, NEUTRAL, c.stomp.wall);
     for (const s of m.sites) if (s.owner !== NEUTRAL && s.level > 0 && at(s, r + 0.6)) wreck(m, s);
   });

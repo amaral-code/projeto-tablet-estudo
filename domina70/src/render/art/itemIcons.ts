@@ -2,7 +2,7 @@ import type { BossId } from '../../config/species';
 import type { ItemId, RareId } from '../../config/items';
 import type { Part } from './icons';
 
-export type ItemIconId = `t-${ItemId}` | `r-${RareId}` | 'bag' | 'boss' | 'boss-geleira' | 'boss-brasa' | 'lock' | 'star' | 'shop';
+export type ItemIconId = `t-${ItemId}` | `r-${RareId}` | 'bag' | 'boss' | 'boss-geleira' | 'boss-brasa' | 'boss-kraken' | 'boss-verme' | 'lock' | 'star' | 'shop';
 
 /** Consumíveis da loja (`t-`), itens fortes do mapa (`r-`) e os botões que abrem tudo isso. Caixa de 24 x 24. */
 export const ITEM_ICONS: Record<ItemIconId, Part[]> = {
@@ -100,6 +100,20 @@ export const ITEM_ICONS: Record<ItemIconId, Part[]> = {
     ['#FFC21A', 'M6.8 7.6 7 2.2 9.8 4.6 12 .8 14.2 4.6 17 2.2 17.2 7.6Z'],
     ['#FFB02E', 'M6.4 10.4 10.6 12 9.8 14.2 6.8 13.4ZM17.6 10.4 13.4 12 14.2 14.2 17.2 13.4Z'],
     ['#2A1636', 'M9.4 17.6A1 1 0 1 1 9.39 17.6ZM14.6 17.6A1 1 0 1 1 14.59 17.6ZM9.6 20.2 14.4 20.2 13.6 21.2 10.4 21.2Z', 0],
+  ],
+  // Cúpula de polvo com dois olhos e tentáculos enrolados.
+  'boss-kraken': [
+    ['#A3234A', 'M1.4 21.4C.4 17 3 14 7 14.6L8.400 18.400C6 17.400 4.400 18.400 5.600 20.400ZM22.6 21.4C23.6 17 21 14 17 14.6L15.600 18.400C18 17.400 19.600 18.400 18.400 20.400Z'],
+    ['#D23A5A', 'M4.4 12C3.6 4.8 7.4 1.4 12 1.4 16.6 1.4 20.4 4.8 19.6 12 19.4 15 17 16 16.8 18.6 16.6 22.6 13.4 23 12.6 19.6L11.4 19.6C10.6 23 7.4 22.6 7.2 18.6 7 16 4.600 15 4.4 12Z'],
+    ['#7F1A44', 'M6 7C7 3.6 9.600 2.800 12 2.800 14.400 2.800 17 3.600 18 7 16 5.600 14.600 6.600 12 5.400 9.400 6.600 8 5.600 6 7Z', 0],
+    ['#FFC21A', 'M5.8 9.2 11 11.600C10.800 14 6.400 14.200 5.8 9.2ZM18.2 9.2 13 11.600C13.200 14 17.600 14.200 18.2 9.2Z'],
+  ],
+  // Boca redonda do verme, cheia de dentes.
+  'boss-verme': [
+    ['#FFF0CE', 'M2 9 .8 2.4 7.400 5.400ZM22 9 23.2 2.4 16.600 5.400ZM3.400 18.400 1.400 22.800 8 21.400ZM20.600 18.400 22.600 22.800 16 21.400Z'],
+    ['#B4683A', 'M12 1.8A10.2 10.2 0 1 1 11.99 1.8Z'],
+    ['#8E1F2F', 'M12 5.200A6.800 6.800 0 1 1 11.99 5.200Z'],
+    ['#FFFFFF', 'M12 10.200 10 5.600 14 5.600ZM12 13.800 10 18.400 14 18.400ZM10.200 12 5.600 10 5.600 14ZM13.800 12 18.400 10 18.400 14ZM10.600 10.600 6.400 8.800 8.800 6.400ZM13.400 13.400 17.600 15.200 15.200 17.600ZM13.400 10.600 15.200 6.400 17.600 8.800ZM10.600 13.400 8.800 17.600 6.400 15.200Z', 0.6],
   ],
   lock: [
     ['#C9D2E6', 'M6.4 11 6.4 8C6.4 .8 17.6 .8 17.6 8L17.6 11 14.8 11 14.8 8C14.8 4.4 9.2 4.4 9.2 8L9.2 11Z'],

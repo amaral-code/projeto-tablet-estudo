@@ -47,13 +47,13 @@ describe('chefe secreto', () => {
     const cfg = newMatch(1).cfg;
     const times = Array.from({ length: 400 }, (_, i) => bossTime(cfg, i + 1));
     const comes = times.filter((t) => t.at >= 0);
-    expect(comes.length / 400).toBeGreaterThan(0.5);
-    expect(comes.length / 400).toBeLessThan(0.7);
+    expect(comes.length / 400).toBeGreaterThan(0.78);
+    expect(comes.length / 400).toBeLessThan(0.92);
     for (const t of comes) {
       expect(t.at).toBeGreaterThanOrEqual(sec(cfg.boss.fromSec[0]));
       expect(t.at).toBeLessThanOrEqual(sec(cfg.boss.fromSec[1]) + 1);
     }
-    expect(new Set(comes.map((t) => t.kind)).size).toBe(3);
+    expect(new Set(comes.map((t) => t.kind)).size).toBe(BOSS_IDS.length);
   });
 
   it.each(BOSS_IDS)('%s vai de base em base, derruba postos e nunca derruba uma casa', (kind) => {

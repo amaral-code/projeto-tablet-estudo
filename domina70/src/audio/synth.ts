@@ -547,10 +547,38 @@ export function beastVoice(o: Out, id: SpeciesId, giant: boolean): void {
       tone(b, { f: 560, to: 120, dur: 0.75 * k, vol: 0.4, type: 'sawtooth', dull: 1500, delay: 0.24 * k, attack: 0.03, shake: [33, 46] });
       hiss(b, { f: 1500, to: 380, dur: 0.95 * k, vol: 0.42, q: 0.8, delay: 0.1, attack: 0.05 });
       break;
+    case 'mamute':
+      // Trombeta: sobe, treme e cai.
+      tone(b, { f: 300, to: 720, dur: 0.26 * k, vol: 0.28, type: 'sawtooth', dull: 2000, attack: 0.03, shake: [22, 22] });
+      tone(b, { f: 720, to: 380, dur: 0.55 * k, vol: 0.32, type: 'sawtooth', dull: 1800, delay: 0.22 * k, attack: 0.02, shake: [28, 34] });
+      hiss(b, { f: 1100, to: 600, dur: 0.6 * k, vol: 0.2, q: 1.2, delay: 0.1, attack: 0.05 });
+      break;
+    case 'gorila':
+      // Bate no peito e ronca.
+      for (let i = 0; i < 6; i++) tone(b, { f: 330, to: 150, dur: 0.09, vol: 0.4, type: 'triangle', delay: i * 0.085 });
+      tone(b, { f: 210, to: 330, dur: 0.4 * k, vol: 0.3, type: 'sawtooth', dull: 1200, delay: 0.5, attack: 0.04, shake: [26, 24] });
+      break;
+    case 'naja':
+      hiss(b, { type: 'highpass', f: 2600, dur: 0.6 * k, vol: 0.3, attack: 0.12 });
+      hiss(b, { f: 2200, to: 3400, dur: 0.5 * k, vol: 0.34, q: 2.4, delay: 0.1, attack: 0.1 });
+      break;
     // Chefes: pedra arrastando, gelo estalando e o dragão com dois fôlegos.
     case 'colosso':
       for (let i = 0; i < 4; i++) hiss(b, { f: 900 - i * 90, to: 420, dur: 0.24, vol: 0.5, q: 1.2, delay: i * 0.17, attack: 0.02 });
       tone(b, { f: 250, to: 95, dur: 1.1, vol: 0.42, type: 'sawtooth', dull: 1300, delay: 0.12, attack: 0.05, shake: [19, 26] });
+      break;
+    case 'kraken':
+      // Um chamado fundo que sobe do mar, e a água correndo por cima.
+      tone(b, { f: 170, to: 420, dur: 0.8, vol: 0.36, type: 'sawtooth', dull: 1200, attack: 0.12, shake: [12, 26] });
+      tone(b, { f: 420, to: 140, dur: 1.1, vol: 0.42, type: 'sawtooth', dull: 1500, delay: 0.7, attack: 0.05, shake: [17, 38] });
+      hiss(b, { f: 700, to: 1900, dur: 1.5, vol: 0.4, q: 0.7, attack: 0.3 });
+      for (let i = 0; i < 5; i++) tone(b, { f: 480 + i * 90, to: 900 + i * 120, dur: 0.07, vol: 0.16, type: 'sine', delay: 0.9 + i * 0.13 });
+      break;
+    case 'verme':
+      // Areia escorrendo, estalos de couraça e um guincho grosso.
+      hiss(b, { f: 1500, to: 700, dur: 1.2, vol: 0.44, q: 0.8, attack: 0.1 });
+      for (let i = 0; i < 6; i++) hiss(b, { f: 2100 - i * 150, dur: 0.04, vol: 0.4, q: 4, delay: 0.1 + i * 0.09 });
+      tone(b, { f: 520, to: 180, dur: 0.95, vol: 0.4, type: 'sawtooth', dull: 1700, delay: 0.4, attack: 0.04, shake: [44, 60] });
       break;
     case 'geleira':
       for (let i = 0; i < 6; i++) tone(b, { f: 2600 - i * 260, to: 1700 - i * 160, dur: 0.12, vol: 0.2, type: 'triangle', delay: i * 0.06 });

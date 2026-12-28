@@ -63,7 +63,7 @@ export interface GameMap {
   thrones: number[];
   nodes: { kind: ResourceKind; cx: number; cy: number }[];
   /** `isle`: mora numa ilha; esses nascem sempre. */
-  dens: { x: number; y: number; species: SpeciesId; giant: boolean; isle?: boolean }[];
+  dens: { x: number; y: number; species: SpeciesId; giant: boolean; isle?: boolean; fera?: boolean }[];
   /** Onde o continente fica dentro do mapa. Fora daqui é mar aberto. */
   main: { x: number; y: number; w: number; h: number };
   /** Número da terra firme de cada célula: 0 água e montanha, 1 continente, 2 em diante cada ilha. */

@@ -2,6 +2,7 @@ import type { TextId } from '../i18n';
 import { petName, powerName } from '../i18n/names';
 import { TICK_RATE } from '../config/balance';
 import { powerOf } from '../config/powers';
+import { SPECIES } from '../config/species';
 import type { IconId } from '../render/art/icons';
 import { bossIcon } from '../render/art/itemIcons';
 import { basePads, leftOf } from '../sim/base';
@@ -171,7 +172,7 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   if (s.tamed + s.hunted === 0) {
     // Um animal comum: o gigante fica para quando já houver bando.
     // Um que a comida já paga ganha do mais perto: com dois bichos de preços diferentes, a dica ficava trocando.
-    const wild = m.units.filter((u) => u.alive && u.owner === NEUTRAL && !u.giant);
+    const wild = m.units.filter((u) => u.alive && u.owner === NEUTRAL && !u.giant && !SPECIES[u.species].fera);
     const w = near(wild.filter((u) => e.food >= tameCost(m, empire, u))) ?? near(wild);
     const c = tameCost(m, empire, w ?? undefined);
     if (e.food < c) return { text: 'hintTameFood', icon: 'food', have: e.food, need: c, at: node('food') };

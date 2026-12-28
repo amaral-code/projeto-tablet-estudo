@@ -30,6 +30,11 @@ export const AFLOAT: Record<SpeciesId, Afloat> = {
   colosso: { way: 'wade', sink: 0.62, from: -1.72, to: 1.6 },
   geleira: { way: 'ride', sink: -0.2, from: -1.6, to: 1.6 },
   brasa: { way: 'fly', sink: 0, from: 0, to: 0 },
+  kraken: { way: 'wade', sink: 0.5, from: -2.1, to: 2.1 },
+  verme: { way: 'wade', sink: 0.42, from: -1.3, to: 0.62 },
+  mamute: { way: 'wade', sink: 0.3, from: -1, to: 0.9 },
+  gorila: { way: 'ride', sink: -0.2, from: -0.95, to: 0.95 },
+  naja: { way: 'swim', sink: 0.3, from: -1.05, to: 0.9 },
 };
 /** Quadros de cada um. */
 export const SWIM = 4;
@@ -52,7 +57,7 @@ export function floating(c: C, id: SpeciesId, look: EmpireLook | null, k: number
     return beast(c, id, look);
   }
   if (a.way === 'ride') {
-    if (id === 'urso') log(c, k);
+    if (id === 'urso' || id === 'gorila') log(c, k);
     else if (id === 'geleira') floe(c);
     else leaf(c);
     foamLine(c, a.from * 0.96, a.to * 0.96, k, 0.13);

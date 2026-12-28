@@ -32,6 +32,11 @@ const SPECIES_NAMES: Record<Lang, Record<SpeciesId, [small: string, giant: strin
     colosso: ['Colosso de Pedra', 'Colosso de Pedra'],
     geleira: ['Titã de Gelo', 'Titã de Gelo'],
     brasa: ['Rei Dragão', 'Rei Dragão'],
+    mamute: ['mamute', 'mamute'],
+    gorila: ['gorila', 'gorila'],
+    naja: ['naja', 'naja'],
+    kraken: ['Kraken', 'Kraken'],
+    verme: ['Verme das Dunas', 'Verme das Dunas'],
   },
   en: {
     lobo: ['wolf', 'giant wolf'],
@@ -44,6 +49,11 @@ const SPECIES_NAMES: Record<Lang, Record<SpeciesId, [small: string, giant: strin
     colosso: ['Stone Colossus', 'Stone Colossus'],
     geleira: ['Ice Titan', 'Ice Titan'],
     brasa: ['Dragon King', 'Dragon King'],
+    mamute: ['mammoth', 'mammoth'],
+    gorila: ['gorilla', 'gorilla'],
+    naja: ['king cobra', 'king cobra'],
+    kraken: ['Kraken', 'Kraken'],
+    verme: ['Dune Worm', 'Dune Worm'],
   },
   es: {
     lobo: ['lobo', 'lobo gigante'],
@@ -56,6 +66,11 @@ const SPECIES_NAMES: Record<Lang, Record<SpeciesId, [small: string, giant: strin
     colosso: ['Coloso de Piedra', 'Coloso de Piedra'],
     geleira: ['Titán de Hielo', 'Titán de Hielo'],
     brasa: ['Rey Dragón', 'Rey Dragón'],
+    mamute: ['mamut', 'mamut'],
+    gorila: ['gorila', 'gorila'],
+    naja: ['cobra real', 'cobra real'],
+    kraken: ['Kraken', 'Kraken'],
+    verme: ['Gusano de las Dunas', 'Gusano de las Dunas'],
   },
 };
 /** Lugar na disputa: 2º, 2nd. */

@@ -112,7 +112,7 @@ export const SOUNDS = {
   },
   bow: (o: Out) => {
     tone(o, { f: 330, to: 170, dur: 0.1, vol: 0.18, type: 'sawtooth', dull: 1600 });
-    hiss(o, { f: 3200, to: 1500, dur: 0.12, vol: 0.11, q: 2 });
+    hiss(o, { f: 3200, to: 1500, dur: 0.12, vol: 0.15, q: 2 });
   },
   // Bater em construção: batida (250 a 450 Hz), estalo (1.200 a 2.500 Hz) e pedaços caindo, um jeito por material.
   hitWood: (o: Out) => {

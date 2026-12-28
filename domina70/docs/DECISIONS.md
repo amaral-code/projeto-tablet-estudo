@@ -461,7 +461,7 @@ Pedidos de quem é dono do jogo, em duas mensagens do mesmo dia.
 - **10, 5 e 2 minutos contra o computador; 2 minutos no online normal, 3 na ranqueada e 10 nas duplas.** Partida curta faz jogar mais vezes. Acabou o tempo, vence quem tem mais terra. Antes a normal ia a 16 minutos e a rápida a 7.
 - **O primeiro mapa encolheu e ganhou cinco jeitos** (vale do rio, lago, serra, dois rios, campo aberto): a mesma receita, mudando por onde a água corre e quanta pedra há. São 15 mapas por tamanho, conferidos um a um.
 - **Na curta não há ilha, desastre, chefe, mercador nem roda.** Em dois minutos eles tiram a pessoa da disputa por terra. A base é menor e a primeira briga vem aos 11 segundos.
-- **Medido em 64 partidas de cada** (rápida: 80), só com bots: relâmpago 1:55 em média e 72% no relógio; ranqueada 2:41 e 44%; rápida 4:01 e 11%; completa 8:16 e 8%; duplas 7:39 e 6% (antes da última troca de mapas).
+- **Medido em 64 partidas de cada** (rápida 80, duplas 48), só com bots: relâmpago 1:55 em média e 72% no relógio; ranqueada 2:41 e 44%; rápida 4:01 e 11%; completa 8:16 e 8%; duplas 7:31 e 6%.
 - **Duplas: três times de dois, com seis cores parecidas duas a duas.** O parceiro nasce vizinho, não se machuca, e poder de cura, escudo e conserto vale para ele. A terra soma, e por isso a paga é menor que a da completa. Quem perde a casa sai com o resultado, mesmo que o parceiro continue.
 - **Código de amigo.** Quatro letras, para cair na mesma mesa. Não vale na ranqueada: seria fácil combinar o resultado.
 - **Nada mudou no servidor.** Tamanho e código entram no número da fila, que ele já usava para separar versões. Sala mais curta é menos tempo ligado por partida. O código de amigo pode abrir até seis salas de poucos segundos enquanto o amigo não chega.

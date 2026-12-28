@@ -152,3 +152,9 @@ A pintura na placa simulada subiu de 135 para 170 ms na alta: é a beirada das m
 ## Versão 0.19.0
 
 Contra a 0.18.0 na mesma máquina e na mesma hora, qualidade alta. Minuto 4: 12,3 a 14,6 ms por quadro em três medidas (a anterior, 11,3 e 12,1). Minuto 8: 9,5 a 13,5 ms (a anterior, 9,9 nas duas). As medidas altas foram com a máquina ainda ocupada; na comparação seguida, 12,5 contra 11,7 no minuto 4 e 9,9 contra 9,9 no minuto 8. Imagens iguais, 20,8 MB: as poses novas só entram na memória quando o chefe aparece. Baixa 0,48 MB (antes 0,47). Falta medir num celular de verdade, com o chefe na tela.
+
+## Versão 0.21.0
+
+Mesma máquina, qualidade alta. Na mesma partida da 0.19.0 (mapa e números antigos no código novo): 9,5 ms por quadro no minuto 4 e 8,6 no minuto 8, contra 9,3 e 9,6 da 0.19.0. O código não ficou mais lento.
+
+A partida normal nova, porém, põe mais coisa na tela no mesmo minuto, porque chefe e desastre vêm mais cedo: 13,6 a 15,0 ms no minuto 4 e 14,6 a 16,0 no minuto 8 (o pior de cada 20, até 39,5), com 24,7 MB de imagens. Uma passada de regra custa menos que antes, porque o mapa é menor. Baixa 0,49 MB. Falta medir num celular de verdade.

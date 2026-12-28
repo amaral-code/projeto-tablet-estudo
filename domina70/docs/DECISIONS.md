@@ -11,6 +11,11 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Tela de fim em janela quase quadrada (28/12/2026)
+
+- Em janela de computador com 521 ou mais de altura e até 1060 de largura, o mapa do fim encolhe com a largura. Antes ficava com 430 de altura e espremia o texto, e o botão Compartilhar cobria a porcentagem. Com 720 ou menos, o mapa sai.
+- O teste da tela de fim agora também confere 600x560, 784x627, 900x700, 1024x768, 1061x640 e 1366x768.
+
 ## Segunda porta na muralha (28/12/2026, versão 0.16.0)
 
 - **Toda muralha tem duas portas:** a da frente, embaixo, no lado que a pessoa escolhe, e a dos fundos, no meio do lado de cima. Não custa nada a mais e vale para todos, também no online. Dá para sair e fugir pelos dois lados, e o inimigo também pode entrar pelos dois.

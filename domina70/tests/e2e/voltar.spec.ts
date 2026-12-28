@@ -35,16 +35,17 @@ test('tela de fim: tudo dentro do cartão e nada se cobre, do celular pequeno ao
   await open(page, REGULAR);
   await end(page, { won: false, fall: FALL });
   await expect(page.locator('.result h1 small')).toHaveText(/12.*tsunami/i);
-  for (const [w, h] of [[320, 568], [390, 844], [667, 375], [844, 390], [820, 1180], [1280, 720]]) {
+  for (const [w, h] of [[320, 568], [390, 844], [667, 375], [844, 390], [820, 1180], [1280, 720], [600, 560], [784, 627], [900, 700], [1024, 768], [1061, 640], [1366, 768]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(120);
     const bad = await page.evaluate(() => {
       const card = document.querySelector('.result .card')!.getBoundingClientRect();
-      const parts = ['h1', '.feel', '.score', '.share', '.replay', '.rank', '.stats', '.earned', '.prize', '.missions', '.links'].map((q) => ({ q, r: document.querySelector(`.result ${q}`)!.getBoundingClientRect() }));
+      const parts = ['h1', '.feel', '.score', '.share', '.replay', '.rank', '.stats', '.earned', '.prize', '.missions', '.links'].map((q) => ({ q, r: document.querySelector(`.result ${q}`)!.getBoundingClientRect() })).filter(({ r }) => r.width > 0);
       const out = parts.filter(({ r }) => r.left < card.left || r.right > card.right || r.top < card.top || r.bottom > card.bottom).map(({ q }) => `${q} fora do cartão`);
       for (const a of parts) for (const b of parts) if (a !== b && a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1) out.push(`${a.q} sobre ${b.q}`);
       // Texto que não cabe na própria peça.
-      for (const e of document.querySelectorAll<HTMLElement>('.result :is(.share, .prize b, .prize i, .cta)')) if (e.scrollWidth > e.clientWidth + 1) out.push(`${e.className || e.tagName} transborda`);
+      for (const e of document.querySelectorAll<HTMLElement>('.result :is(.share, .score strong, .prize b, .prize i, .cta)')) if (e.scrollWidth > e.clientWidth + 1) out.push(`${e.className || e.tagName} transborda`);
+      if (document.querySelector('.result .score')!.getBoundingClientRect().width < 84) out.push('texto da pontuação espremido');
       const again = document.querySelector('.result .cta')!.getBoundingClientRect();
       if (again.top < 0 || again.bottom > innerHeight) out.push('jogar de novo fora da tela');
       return out;

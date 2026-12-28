@@ -118,6 +118,25 @@
   .result .card h1 small { margin-top: 4px; font-size: 16px; }
   .result .card .cta { font-size: 34px; padding: 18px 20px 11px; }
 }
+/* Janela de computador quase quadrada: o mapa encolhe junto com a largura e deixa lugar para o que é de ler. */
+@media (orientation: landscape) and (min-height: 521px) and (max-width: 1060px) {
+  .result .card.card { gap: 9px 18px; padding: 16px 18px 18px; }
+  .result .card.card .replay.replay { height: 32vw; }
+  .result .card .best { gap: 8px; }
+  .result .card .best strong { font-size: 50px; padding-top: 9px; }
+  .result .card .best strong span { font-size: 27px; }
+  .result .card .best small { font-size: 14px; }
+  .feel { height: 84px; }
+  .result .card .cta { font-size: 28px; padding: 14px 14px 8px; }
+}
+@media (orientation: landscape) and (min-height: 521px) and (max-width: 860px) {
+  .share:not(.fail) b { display: none; }
+}
+/* Estreita demais para três colunas: fica o que é de ler, sem o mapa. */
+@media (orientation: landscape) and (min-height: 521px) and (max-width: 720px) {
+  .result .card.card { grid-template-columns: 0 minmax(0, 1.12fr) minmax(0, 1fr); column-gap: 9px; }
+  .result .card .replay { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .glad, .glad *, .low * { animation: none; }
   .prize u { animation: none; }

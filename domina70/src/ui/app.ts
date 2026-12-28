@@ -35,6 +35,7 @@ import { MeetScreen } from './meet';
 import { Talk } from './talk';
 import { missionList } from './missions';
 import { collectionChip, nearLine } from './goals';
+import './title.css';
 import { BALANCE } from '../config/balance';
 import { iconSvg, type IconId } from '../render/art/icons';
 import { wareTag } from '../render/art/wares';
@@ -573,7 +574,7 @@ export class App {
     // Quem volta já sabe a meta do mapa: no lugar dela vai o que está mais perto de ganhar, se houver.
     const line = nearLine(this.save, this.wardrobe) || t('goalLine', { goal: BALANCE.match.winShare * 100 });
     // O botão largo é o melhor passo de agora: continuar, a primeira partida (que ensina) ou, depois dela, jogar com gente.
-    const mode = (css: string, icon: IconId, name: string, info: string, say = '') => `<button class="cta mode ${css}"${say ? ` aria-label="${say}"` : ''}>${iconSvg(icon)}<span><b>${name}</b><small>${info}</small></span></button>`;
+    const mode = (css: string, icon: IconId, name: string, info: string, say = '') => `<button class="cta mode ${css}"${say ? ` aria-label="${say}"` : ''}><i class="medal">${iconSvg(icon)}</i><span><b>${name}</b><small>${info}</small></span></button>`;
     const online = this.net.on ? mode('net', 'globe', t('online'), t('onlineInfo'), t('onlineSay')) : '';
     const quick = mode('quick', 'clock', t('quick'), t('quickInfo'), t('quickSay'));
     const full = back ? mode('fresh', 'crown', t('newShort'), t('playInfo'), t('newMatch')) : mode('play', 'crown', t('play'), t('playInfo'));
@@ -581,7 +582,7 @@ export class App {
     const cta = `<div class="modes">${first}${[online, full, quick].filter((b) => b && b !== first).join('')}</div>`;
     const mineTag = this.account.mode === 'off' ? '' : `<button class="round to-account">${iconSvg('person')}<b>${t(this.account.inside ? 'accMineShort' : 'accOpen')}</b></button>`;
     const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t(this.notice)}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
-    this.face.innerHTML = `<nav><span><button class="round flip" aria-label="${t('langSwitch')}">${getLang().toUpperCase()}</button>${mineTag}</span><span><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button><button class="round to-account to-missions">${iconSvg('goal')}<b>${t('missions')}</b></button></span></nav>${logo}<div class="bottom">${notice}<p>${line}<small>${t('rivals', { n: PHASE1.empires - 1 })}</small><small class="level">${t('levelLine', { level: levelName(back ? this.saved!.plan.difficulty : this.level).toLowerCase() })}</small></p>${cta}${this.shelf()}</div>`;
+    this.face.innerHTML = `<nav><span><button class="round flip" aria-label="${t('langSwitch')}">${getLang().toUpperCase()}</button>${mineTag}</span><span><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button><button class="round to-account to-missions">${iconSvg('goal')}<b>${t('missions')}</b></button></span></nav>${logo}<div class="bottom">${notice}<p class="aim"><span>${line}</span><small>${t('rivals', { n: PHASE1.empires - 1 })}</small><small class="level">${t('levelLine', { level: levelName(back ? this.saved!.plan.difficulty : this.level).toLowerCase() })}</small></p>${cta}${this.shelf()}</div>`;
     this.gallery.hang(this.face);
     if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
     this.title.classList.add('on');

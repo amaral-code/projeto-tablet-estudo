@@ -5,6 +5,7 @@ import type { BossId } from '../config/species';
 import { Gain } from './gain';
 import { Herald } from './herald';
 import { Loss } from './loss';
+import { Rise } from './rise';
 import { iconSvg, symbolSvg } from '../render/art/icons';
 import { bossIcon } from '../render/art/itemIcons';
 import { bossUnit } from '../sim/boss';
@@ -98,6 +99,7 @@ export class Hud {
   private readonly banner = el('div', 'combo-banner');
   /** Desastre ou chefe a caminho: grande no meio e depois pequeno embaixo do placar. */
   private readonly herald = new Herald();
+  private readonly rise = new Rise();
   /** "-3" no contador: quem da tropa caiu agora há pouco. */
   readonly loss = new Loss();
   /** Herói caído: quanto falta para voltar, até o último segundo. */
@@ -142,7 +144,8 @@ export class Hud {
     this.pauseButton.append(this.clock);
     right.append(this.pauseButton, this.mapButton);
     const { middle } = this;
-    middle.append(this.pct, this.goal);
+    middle.append(this.pct, this.goal, this.rise.root);
+    this.rise.onStep = (name) => this.toast(t('riseUp', { name: `<b>${name}</b>` }), 'good', 'degrau', 0, 3);
     this.below.append(this.boss, this.buffs, this.herald.root, this.hint);
     const row = el('div', 'row');
     row.append(left, middle, this.below, right);
@@ -229,6 +232,7 @@ export class Hud {
     this.loss.clear();
     this.relics.replaceChildren();
     this.last = {};
+    this.rise.clear();
     this.slow = 0;
     this.gain.clear();
     this.setDash('dash');
@@ -261,6 +265,7 @@ export class Hud {
       this.pct.firstElementChild!.textContent = pct;
       if (up) bump(this.pct);
     }
+    if (!this.gain.flying) this.rise.update(share(m, me), e.bestShare, m.cfg.match.winShare);
     const s = Math.ceil(secondsLeft(m));
     const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     if (this.last.clock !== clock) {

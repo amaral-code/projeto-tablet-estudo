@@ -32,7 +32,7 @@ function layers(id: HeroId, outfit: number, won: boolean): Layer[] {
     c.translate(...SHOULDER);
     c.rotate(RAISE);
     c.translate(-SHOULDER[0], -SHOULDER[1]);
-    part(c, 'fore', 'upper');
+    part(c, 'right');
     c.restore();
   };
   if (won) {

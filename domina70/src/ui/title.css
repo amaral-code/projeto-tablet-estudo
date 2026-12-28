@@ -1,0 +1,78 @@
+/* A cara da tela de início: faixa da meta, botões com brilho e banca com toldo. As medidas por tela moram em style.css. */
+.face::before { content: ''; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, rgba(20, 12, 70, .62) 55%); pointer-events: none; }
+.face > * { position: relative; }
+
+/* A meta numa faixa dourada, e embaixo uma linha só com quem está do outro lado. */
+.bottom p.aim { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; padding: 0; background: none; border-radius: 0; }
+.bottom p.aim > span { position: relative; flex: none; max-width: 100%; padding: 6px 24px 4px; margin-bottom: 5px; background: linear-gradient(#ffd55a, var(--gold)); color: var(--ink); border: 3px solid var(--ink); border-radius: 9px; font-size: 16px; line-height: 1.15; box-shadow: 0 4px 0 var(--ink); }
+.bottom p.aim .near { color: inherit; }
+.bottom p.aim small { font-size: 13.5px; opacity: 1; text-shadow: 0 1px 0 var(--ink), 0 0 4px var(--ink); }
+.bottom p.aim .level::before { content: '· '; }
+
+.mode { position: relative; overflow: hidden; }
+.mode > * { position: relative; }
+/* Luz de cima e uma beira mais escura embaixo: o botão ganha volume. */
+.mode::before { content: ''; position: absolute; inset: 0; border-radius: 14px; box-shadow: inset 0 4px 0 rgba(255, 255, 255, .5), inset 0 -6px 0 rgba(42, 22, 54, .16); }
+.medal { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); }
+.mode .medal .ico { width: 28px; height: 28px; }
+.mode:first-child { background: linear-gradient(#ffe06b, #ffc21a 55%, #ffab0f); }
+.mode:first-child .medal { width: 66px; height: 66px; border-width: 4px; background: radial-gradient(circle at 50% 35%, #fff, #ffe9a8); }
+.mode:first-child .medal .ico { width: 46px; height: 46px; }
+/* Um brilho passa no botão principal de vez em quando. */
+.mode:first-child::after { content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 46px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent); transform: translateX(-90px) rotate(16deg); animation: sheen 5.5s 1.2s ease-in-out infinite; }
+/* Tela esquecida: o brilho para junto com o resto. */
+.title:not(.on) .mode::after, .title.rest .mode::after { animation-play-state: paused !important; }
+@keyframes sheen { 0%, 72% { transform: translateX(-90px) rotate(16deg); } 100% { transform: translateX(440px) rotate(16deg); } }
+.mode.net { background: linear-gradient(#4fd67f, #1fa65a); }
+.mode.net.net small { font-weight: 800; text-shadow: 0 1px 0 #0b5a2d; }
+.mode.quick { background: linear-gradient(#b5ecff, #6fd0fa); }
+.mode.fresh { background: linear-gradient(#fff, #ffeccb); }
+.modes:has(> :nth-child(4)) .mode:not(:first-child) .medal { display: none; }
+
+/* O toldo com a beira em ondas, e os produtos numa prateleira. */
+.shelf { position: relative; background: linear-gradient(#c98f55, #a8693a); }
+.shelf .open-shop { position: relative; height: 50px; padding-bottom: 6px; border: 0; background: none; }
+.shelf .open-shop::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(255, 255, 255, .28), transparent 45%), repeating-linear-gradient(90deg, #ef4b41 0 26px, #fff3dc 26px 52px); -webkit-mask: radial-gradient(circle at 13px calc(100% - 13px), #000 12.5px, transparent 13px) 0 0 / 26px 100%, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 13px) no-repeat; mask: radial-gradient(circle at 13px calc(100% - 13px), #000 12.5px, transparent 13px) 0 0 / 26px 100%, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 13px) no-repeat; }
+.shelf .open-shop > * { position: relative; }
+.shelf > div { padding: 5px 8px 9px; }
+.shelf > div button { box-shadow: 0 4px 0 rgba(42, 22, 54, .55); }
+
+@media (max-height: 700px) { .medal { width: 34px; height: 34px; } .mode .medal .ico { width: 23px; height: 23px; } .mode:first-child .medal { width: 50px; height: 50px; } .mode:first-child .medal .ico { width: 36px; height: 36px; } .bottom p.aim > span { font-size: 14.5px; padding: 4px 18px 2px; margin-bottom: 4px; } .bottom p.aim small { font-size: 12.5px; } .shelf .open-shop { height: 46px; } }
+@media (max-height: 600px) and (orientation: portrait), (max-height: 380px) and (orientation: landscape) { .mode:first-child .medal { width: 38px; height: 38px; border-width: 3px; } .mode:first-child .medal .ico { width: 27px; height: 27px; } .mode:not(:first-child) .medal { width: 29px; height: 29px; border-width: 2px; } .mode:not(:first-child) .medal .ico { width: 20px; height: 20px; } }
+/* Deitada, a linha dos rivais cai em cima do céu claro: ganha um fundo. */
+@media (orientation: landscape) { .face::before { display: none; } .bottom p.aim small { padding: 2px 8px; margin: 0 -6px; background: var(--ink); text-shadow: none; } .bottom p.aim small:nth-of-type(1) { border-radius: 9px 0 0 9px; } .bottom p.aim small:last-child { border-radius: 0 9px 9px 0; } }
+@media (orientation: landscape) and (max-height: 380px) { .bottom p.aim small:nth-of-type(1) { border-radius: 9px; } }
+/* Computador e tablet deitado: a coluna de jogar cresce. */
+@media (min-width: 1100px) and (min-height: 640px) and (orientation: landscape) {
+  .bottom, .modes, .shelf { width: 400px; }
+  .bottom p.aim > span { font-size: 18px; }
+  .bottom p.aim small { font-size: 15px; }
+  .mode { font-size: 29px; }
+  .mode small { font-size: 14.5px; }
+  .mode:first-child { font-size: 43px; }
+  .mode:first-child small { font-size: 17px; }
+  .shelf > div button { height: 104px; }
+  .shelf .portrait { height: 76px; }
+  .shelf > div .ico { width: 58px; height: 58px; }
+  .shelf > div em .ico { width: 17px; height: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .mode:first-child::after { animation: none; display: none; } }
+/* Tablet em pé: a mesma tela, maior. */
+@media (min-width: 700px) and (min-height: 900px) and (orientation: portrait) {
+  .logo { font-size: 104px; }
+  .bottom, .modes, .shelf { width: 520px; max-width: 100%; }
+  .bottom p.aim > span { font-size: 21px; padding: 8px 30px 5px; }
+  .bottom p.aim small { font-size: 18px; }
+  .mode { font-size: 32px; padding-block: 13px 11px; }
+  .mode small { font-size: 16px; }
+  .mode:first-child { font-size: 52px; }
+  .mode:first-child small { font-size: 20px; }
+  .shelf .open-shop { height: 60px; }
+  .shelf > div button { height: 122px; }
+  .shelf .portrait { height: 90px; }
+  .shelf > div .ico { width: 68px; height: 68px; }
+  .shelf > div em { font-size: 21px; }
+  .shelf > div em .ico { width: 19px; height: 19px; }
+  .round { width: 62px; height: 62px; }
+  .round.to-account b { font-size: 12.5px; }
+}

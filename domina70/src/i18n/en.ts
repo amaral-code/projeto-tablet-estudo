@@ -101,6 +101,8 @@ export const en: Record<TextId, string> = {
   hintPost: 'Stand on the circle to raise an outpost',
   hintFood: 'Pick apples from the bushes',
   hintRecruit: 'Call soldiers in front of your house',
+  riseUp: 'You are now a: {name}!',
+  riseBest: 'You reached: {name}',
   passNext: '{place} · pass {name}: {pct}%',
   hintWolf: 'Touch the animal to fight',
   hintChoose: 'Apple: food. Heart: friend',

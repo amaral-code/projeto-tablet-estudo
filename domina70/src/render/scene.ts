@@ -129,7 +129,14 @@ interface PadView {
   good: Phaser.GameObjects.Image | null;
   cost: Label;
   seen: number;
+  cover: Cover;
 }
+/** A última vez que alguém da tropa passou por cima de um terreno. */
+interface Cover {
+  at: number;
+}
+/** Terreno aberto perto do herói: empurra a tropa e avisa quando ela o tapa. */
+type Opening = Member & { cover: Cover };
 /** O que um terreno de obra mostra: ícone, preço, quanto já foi pago e se dá para pagar agora. */
 interface PadLook {
   x: number;
@@ -149,6 +156,7 @@ interface ChoiceView {
   pads: Phaser.GameObjects.Image[];
   icons: Phaser.GameObjects.Image[];
   labels: Label[];
+  covers: Cover[];
 }
 
 /** O que a pessoa sente em cada momento forte. A tela de texto e a vibração escutam daqui. */
@@ -165,6 +173,8 @@ export class Stage extends Phaser.Scene {
   private lines!: Phaser.GameObjects.Graphics;
   /** Raios: por cima de todo mundo. */
   private sky!: Phaser.GameObjects.Graphics;
+  /** O que passa na frente da tropa: a borda dos terrenos tapados. */
+  private front!: Phaser.GameObjects.Graphics;
   /** Apelido de cada império, um desenho por partida. */
   private nicks: Phaser.GameObjects.Image[] = [];
   private bolts: { pts: number[]; age: number; storm: boolean }[] = [];
@@ -202,7 +212,7 @@ export class Stage extends Phaser.Scene {
   private halo: Phaser.GameObjects.Image | null = null;
   private choices = new Map<number, ChoiceView>();
   /** Terrenos abertos perto do herói: a tropa não pode tapar. */
-  private readonly spots: Member[] = [];
+  private readonly spots: Opening[] = [];
   private openings = 0;
   private bars: { back: Phaser.GameObjects.Image; fill: Phaser.GameObjects.Image }[] = [];
   private barCount = 0;
@@ -278,6 +288,7 @@ export class Stage extends Phaser.Scene {
     this.scenery = new Scenery(this.pool);
     this.lines = this.add.graphics().setDepth(-5);
     this.sky = this.add.graphics().setDepth(TOP + 4);
+    this.front = this.add.graphics().setDepth(TOP - 7);
     this.storm = new Storm(this.pool, this.fx, this.lines, this.sky, this.add.graphics().setDepth(TOP - 4), (x, y, pad) => this.onScreen(x, y, pad), this.wake);
     this.cameras.main.setBackgroundColor('#1C8AB2');
     this.ready();
@@ -452,6 +463,7 @@ export class Stage extends Phaser.Scene {
     const m = s.match;
     this.lines.clear();
     this.sky.clear();
+    this.front.clear();
     this.barCount = 0;
     this.scenery.update(this.cameras.main.worldView, this.finale > 0.45);
     this.drawFires(m);
@@ -1671,13 +1683,14 @@ export class Stage extends Phaser.Scene {
 
   /** O terreno marcado mostra ícone, quanto falta e um anel que enche. */
   private drawPad(key: string, p: PadLook): void {
-    if (!p.full) this.opening(p.x, p.y);
     // O terreno do soldado troca de cara quando a tropa enche: aí não há preço.
     let v = this.pads.get(key);
     if (!v) {
-      v = { pad: this.pool.take('pad'), icon: this.pool.take(p.icon), good: null, cost: new Label(this.pool), seen: 0 };
+      v = { pad: this.pool.take('pad'), icon: this.pool.take(p.icon), good: null, cost: new Label(this.pool), seen: 0, cover: { at: -9 } };
       this.pads.set(key, v);
     }
+    if (!p.full) this.opening(p.x, p.y, v.cover);
+    const above = !p.full && this.covered(v.cover);
     // Com a pessoa em cima, o corpo dela e a tropa tapam o preço: ele sobe para cima da cabeça, junto do que se paga.
     const head = !p.full && this.standing(p.x, p.y);
     const good = p.good ?? (head ? p.pay : undefined);
@@ -1692,24 +1705,26 @@ export class Stage extends Phaser.Scene {
     v.pad.setPosition(p.x * CELL, p.y * CELL).setScale(SCALE * pulse * p.size).setDepth(-6).setAlpha(p.full ? 0.5 : 1);
     this.pool.dress(v.icon, p.icon);
     const lift = p.can ? (1 + Math.sin(this.clock * 2.6)) * 0.02 : 0;
-    v.icon.setPosition(p.x * CELL, (p.y - 0.2 - lift) * CELL).setScale(SCALE * p.size).setDepth(-3).setAlpha(p.full ? 0.5 : 1);
+    v.icon.setPosition(p.x * CELL, (p.y - 0.2 - lift) * CELL).setScale(SCALE * p.size).setDepth(above ? TOP - 6 : -3).setAlpha(p.full ? 0.5 : 1);
     const shift = v.good ? 0.17 : 0;
     const x = head ? this.feet!.x : p.x;
     const y = head ? this.feet!.y - PRICE_UP : p.y + 0.39;
     const big = head ? 1.3 : 1;
-    const deep = head ? TOP - 5 : -2;
+    const deep = head || above ? TOP - 5 : -2;
     v.good?.setPosition((x - (0.15 * p.text.length + 0.12) * big) * CELL, (y - 0.02) * CELL).setScale(SCALE * 0.5 * big).setDepth(deep);
     v.cost.set(p.text, (x + shift * big) * CELL, y * CELL, head ? 0.78 : (p.full ? 0.5 : 0.62) * p.size, deep, 1, p.full || p.can || p.progress > 0 ? 0xffffff : 0xffd9c9);
     // Quem conta é o pé, e o corpo tapa o desenho: a borda acende quando a pessoa está mesmo dentro.
-    if (head) this.ring(p.x, p.y, 1.06 * p.size, 1, 0xfff8e7);
-    if (p.progress > 0) this.ring(p.x, p.y, 0.92 * p.size, p.progress, 0x2f5bea);
+    const on = above ? this.front : this.lines;
+    if (head || above) this.ring(p.x, p.y, 1.06 * p.size, 1, 0xfff8e7, on);
+    if (p.progress > 0) this.ring(p.x, p.y, 0.92 * p.size, p.progress, 0x2f5bea, on);
   }
 
   /** Guarda o lugar de um terreno que a pessoa precisa enxergar, na lista fixa que `drawUnits` lê no quadro seguinte. */
-  private opening(x: number, y: number): void {
+  private opening(x: number, y: number, cover: Cover): void {
     const h = this.feet;
     if (!h || Math.abs(h.x - x) > FEEL.clear.near || Math.abs(h.y - y) > FEEL.clear.near) return;
-    const o = (this.spots[this.openings] ??= { x: 0, y: 0, offX: 0, offY: 0, fixed: true });
+    const o = (this.spots[this.openings] ??= { x: 0, y: 0, offX: 0, offY: 0, fixed: true, cover });
+    o.cover = cover;
     o.x = x;
     o.y = y;
     this.openings++;
@@ -1718,11 +1733,14 @@ export class Stage extends Phaser.Scene {
   /** Este ajudante está desenhado em cima de um terreno aberto? */
   private onOpening(x: number, y: number): boolean {
     const c = FEEL.clear;
+    let on = false;
     for (let i = 0; i < this.openings; i++) {
       const o = this.spots[i]!;
-      if (Math.abs(x - o.x) < c.wide && y > o.y - c.up && y < o.y + c.down) return true;
+      if (Math.abs(x - o.x) >= c.wide || y <= o.y - c.up || y >= o.y + c.down) continue;
+      o.cover.at = this.clock;
+      on = true;
     }
-    return false;
+    return on;
   }
 
   /** O herói da pessoa está dentro deste terreno, com a mesma conta da regra? */
@@ -1731,11 +1749,16 @@ export class Stage extends Phaser.Scene {
     return h !== null && (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y) <= this.padReach;
   }
 
-  private ring(x: number, y: number, r: number, part: number, color: number): void {
-    this.lines.lineStyle(CELL * 0.16, color, 1);
-    this.lines.beginPath();
-    this.lines.arc(x * CELL, y * CELL, r * CELL, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, part), false);
-    this.lines.strokePath();
+  /** A tropa está, ou estava agora mesmo, em cima dele? A folga evita que o desenho pisque quando passa gente em fila. */
+  private covered(c: Cover): boolean {
+    return this.clock - c.at < FEEL.clear.holdSec;
+  }
+
+  private ring(x: number, y: number, r: number, part: number, color: number, on = this.lines): void {
+    on.lineStyle(CELL * 0.16, color, 1);
+    on.beginPath();
+    on.arc(x * CELL, y * CELL, r * CELL, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, part), false);
+    on.strokePath();
   }
 
   // ------------------------------------------------------------ caçar ou domar
@@ -1761,6 +1784,7 @@ export class Stage extends Phaser.Scene {
         // A terceira é a maçã ao lado do preço de domar: um número com menos na frente não dizia o que se gasta.
         icons: [this.pool.take('i-food'), this.pool.take('i-heart'), this.pool.take('i-food')],
         labels: [new Label(this.pool), new Label(this.pool)],
+        covers: [{ at: -9 }, { at: -9 }],
       };
       this.choices.set(u.id, v);
     }
@@ -1773,15 +1797,19 @@ export class Stage extends Phaser.Scene {
       { x: u.tameX, y: u.tameY, text: `-${left}`, part: paid, ok: can, color: 0xc2185b },
     ];
     spots.forEach((s, i) => {
-      this.opening(s.x, s.y);
+      this.opening(s.x, s.y, v.covers[i]);
+      const above = this.covered(v.covers[i]);
+      const on = above ? this.front : this.lines;
+      if (above) this.ring(s.x, s.y, 1.04, 1, 0xfff8e7, on);
       const pulse = s.ok ? 1 + Math.sin(this.clock * 2.6 + i * 2) * 0.025 : 0.94;
       v.pads[i].setPosition(s.x * CELL, s.y * CELL).setScale(SCALE * 0.98 * pulse).setDepth(-6).setAlpha(s.ok ? 1 : 0.65);
-      v.icons[i].setPosition(s.x * CELL, (s.y - 0.22) * CELL).setScale(SCALE * 1.05 * pulse).setDepth(-3).setAlpha(s.ok ? 1 : 0.7);
-      v.labels[i].set(s.text, s.x * CELL, (s.y + 0.4) * CELL, 0.6, -2, 1, s.ok ? 0xffffff : 0xff8a7a);
-      if (s.part > 0) this.ring(s.x, s.y, 0.9, s.part, s.color);
+      v.icons[i].setPosition(s.x * CELL, (s.y - 0.22) * CELL).setScale(SCALE * 1.05 * pulse).setDepth(above ? TOP - 6 : -3).setAlpha(s.ok ? 1 : 0.7);
+      v.labels[i].set(s.text, s.x * CELL, (s.y + 0.4) * CELL, 0.6, above ? TOP - 5 : -2, 1, s.ok ? 0xffffff : 0xff8a7a);
+      if (s.part > 0) this.ring(s.x, s.y, 0.9, s.part, s.color, on);
     });
-    v.labels[1].set(spots[1].text, (u.tameX - 0.2) * CELL, (u.tameY + 0.4) * CELL, 0.6, -2, 1, can ? 0xffffff : 0xff8a7a);
-    v.icons[2].setPosition((u.tameX + 0.42) * CELL, (u.tameY + 0.4) * CELL).setScale(SCALE * 0.56).setDepth(-2).setAlpha(can ? 1 : 0.8);
+    const deep = this.covered(v.covers[1]) ? TOP - 5 : -2;
+    v.labels[1].set(spots[1].text, (u.tameX - 0.2) * CELL, (u.tameY + 0.4) * CELL, 0.6, deep, 1, can ? 0xffffff : 0xff8a7a);
+    v.icons[2].setPosition((u.tameX + 0.42) * CELL, (u.tameY + 0.4) * CELL).setScale(SCALE * 0.56).setDepth(deep).setAlpha(can ? 1 : 0.8);
   }
 
   private dropChoice(id: number): void {

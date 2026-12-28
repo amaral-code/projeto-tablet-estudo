@@ -614,3 +614,13 @@ const WAYS: Record<Lang, Record<StyleId, [name: string, shout: string]>> = {
 export const styleName = (id: StyleId): string => WAYS[getLang()][id][0];
 export const styleShout = (id: StyleId): string => WAYS[getLang()][id][1];
 export const levelName = (id: Difficulty): string => t(id === 'facil' ? 'levelEasy' : id === 'normal' ? 'levelNormal' : 'levelHard');
+
+/** O nome de cada degrau de `LAND_RANKS`, do menor ao maior. */
+const RANK_NAMES: Record<Lang, readonly string[]> = {
+  pt: ['Acampamento', 'Aldeia', 'Vila', 'Cidade', 'Fortaleza', 'Condado', 'Ducado', 'Principado', 'Reino', 'Grande reino', 'Império'],
+  en: ['Camp', 'Hamlet', 'Village', 'Town', 'Fortress', 'County', 'Duchy', 'Principality', 'Kingdom', 'Great kingdom', 'Empire'],
+  es: ['Campamento', 'Aldea', 'Villa', 'Ciudad', 'Fortaleza', 'Condado', 'Ducado', 'Principado', 'Reino', 'Gran reino', 'Imperio'],
+};
+export function rankName(rank: number): string {
+  return RANK_NAMES[getLang()][rank]!;
+}

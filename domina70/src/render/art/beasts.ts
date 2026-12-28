@@ -43,12 +43,19 @@ function eye(c: C, x: number, y: number, r: number, look: EmpireLook | null, iri
 const ring = (x: number, y: number, rx: number, ry: number): string =>
   `M${x - rx} ${y}C${x - rx} ${y - ry * 1.33} ${x + rx} ${y - ry * 1.33} ${x + rx} ${y}C${x + rx} ${y + ry * 1.33} ${x - rx} ${y + ry * 1.33} ${x - rx} ${y}Z`;
 
-function collar(c: C, look: EmpireLook | null, x: number, y: number): void {
+/** Coleira que dá a volta no pescoço, da nuca à garganta. É pintada depois do corpo e antes da cabeça, que cobre a beira dela. */
+function collar(c: C, look: EmpireLook | null, x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, w = 0.13): void {
   if (!look) return;
-  poly(c, [[x - 0.12, y - 0.24], [x + 0.03, y - 0.3], [x + 0.18, y + 0.04], [x + 0.03, y + 0.12]], look.color, 0.055);
-  line(c, [[x - 0.05, y - 0.23], [x + 0.09, y + 0.06]], look.light, 0.028);
-  oval(c, x + 0.13, y + 0.13, 0.09, 0.09, GOLD, 0.045);
-  gleam(c, x + 0.1, y + 0.095, 0.03, 0.022, -0.5, 0.9);
+  const band = [[x0, y0, cx, cy, x1, y1]] as const;
+  strands(c, band, INK, w + 0.115);
+  strands(c, band, look.color, w);
+  strands(c, [[x0 - 0.02, y0 + 0.02, cx - 0.025, cy + 0.025, x1, y1 + 0.03]], look.light, 0.026);
+}
+/** A medalha, pendurada na frente da coleira: vai por último. */
+function tag(c: C, look: EmpireLook | null, x: number, y: number): void {
+  if (!look) return;
+  oval(c, x, y, 0.085, 0.09, GOLD, 0.045);
+  gleam(c, x - 0.025, y - 0.03, 0.03, 0.022, -0.5, 0.9);
 }
 /** Garras ou unhas na ponta da pata. */
 function claws(c: C, xs: readonly number[], y: number, size: number, fill = BONE): void {
@@ -86,6 +93,7 @@ function wolf(c: C, look: EmpireLook | null): void {
   poly(c, [[0.2, -1.04], [0.24, -1.46], [0.46, -1.14]], dark, 0.06);
   tufts(c, [[0.17, -1.02, -0.14, -0.04, 0.075], [0.13, -0.88, -0.15, 0.05, 0.075], [0.18, -0.73, -0.12, 0.12, 0.075]], hair);
   tufts(c, [[0.34, -0.6, -0.03, 0.17, 0.085], [0.48, -0.6, 0.01, 0.15, 0.075], [0.22, -0.64, -0.08, 0.14, 0.075]], pale);
+  collar(c, look, 0.1, -0.8, 0.15, -0.54, 0.5, -0.56);
   const skull = 'M.12 -.86C.1 -1.16 .32 -1.24 .54 -1.2 .76 -1.16 .82 -1.02 1 -.94 1.06 -.78 .92 -.66 .72 -.64 .52 -.54 .16 -.56 .12 -.86Z';
   curve(c, skull, hair, 0.07, 0.07);
   within(c, skull, () => curve(c, 'M.06 -1.3L.86 -1.3 .8 -1.06 .66 -1.13 .52 -1.09 .42 -1.13 .34 -1.05 .22 -1.05 .2 -.94 .1 -.9Z', back, 0));
@@ -99,7 +107,7 @@ function wolf(c: C, look: EmpireLook | null): void {
   oval(c, 1, -0.91, 0.08, 0.068, INK, 0);
   gleam(c, 0.98, -0.94, 0.026, 0.016, 0, 0.9);
   eye(c, 0.63, -0.98, 0.055, look);
-  collar(c, look, 0.22, -0.72);
+  tag(c, look, 0.36, -0.42);
 }
 
 function scorpion(c: C, look: EmpireLook | null): void {
@@ -179,6 +187,7 @@ function bear(c: C, look: EmpireLook | null): void {
   oval(c, 0.32, -1.32, 0.12, 0.12, hair, 0.06);
   oval(c, 0.32, -1.31, 0.055, 0.055, '#F0B7B0', 0);
   tufts(c, [[0.18, -0.9, -0.13, 0.06, 0.08], [0.24, -0.74, -0.11, 0.12, 0.08], [0.4, -0.65, -0.05, 0.13, 0.08]], hair);
+  collar(c, look, 0.12, -0.88, 0.18, -0.56, 0.56, -0.6, 0.14);
   const skull = 'M.16 -.94C.12 -1.28 .4 -1.4 .64 -1.34 .88 -1.28 .92 -1.12 1.08 -1.02 1.14 -.82 .98 -.7 .76 -.68 .54 -.56 .2 -.62 .16 -.94Z';
   curve(c, skull, hair, 0.07, 0.07);
   shag(c, [[0.28, -1.1], [0.3, -0.92], [0.42, -0.8], [0.44, -1.2]], ink);
@@ -192,7 +201,7 @@ function bear(c: C, look: EmpireLook | null): void {
   if (!look) poly(c, [[0.88, -0.785], [0.95, -0.795], [0.915, -0.715]], '#FFFFFF', 0.024, 0);
   oval(c, 0.55, -0.92, 0.07, 0.045, 'rgba(255,150,150,.4)', 0);
   eye(c, 0.67, -1.1, 0.055, look);
-  collar(c, look, 0.26, -0.78);
+  tag(c, look, 0.42, -0.44);
 }
 /** Pelo branco: poucos tufos de três riscos, em azul claro. */
 function shag(c: C, at: readonly (readonly [number, number])[], color: string): void {
@@ -315,6 +324,7 @@ function dragon(c: C, look: EmpireLook | null, skin?: readonly [string, string, 
   gleam(c, -0.2, -1.2, 0.03, 0.09, -0.6, 0.35);
   // Cabeça, chifres com anéis e focinho
   poly(c, [[0.28, -1.18], [0.12, -1.52], [0.44, -1.3]], BONE, 0.055);
+  collar(c, look, 0.12, -0.86, 0.18, -0.57, 0.54, -0.6);
   const skull = 'M.16 -.9C.14 -1.22 .36 -1.32 .58 -1.26 .8 -1.22 .84 -1.08 1.02 -1.02 1.1 -.84 .96 -.7 .74 -.68 .52 -.58 .2 -.6 .16 -.9Z';
   curve(c, skull, scale, 0.07, 0.07);
   scales(c, 'M.16 -.9C.14 -1.22 .36 -1.32 .5 -1.26L.46 -.62C.3 -.58 .2 -.64 .16 -.9Z', scale, { gap: 0.14, edge: 0 });
@@ -328,7 +338,7 @@ function dragon(c: C, look: EmpireLook | null, skin?: readonly [string, string, 
   poly(c, [[0.7, -0.76], [0.76, -0.755], [0.73, -0.69]], '#FFFFFF', 0.024, 0);
   oval(c, 0.98, -0.98, 0.04, 0.032, INK, 0);
   eye(c, 0.63, -1.05, 0.06, look, look ? '#9BE05A' : '#FFD23A');
-  collar(c, look, 0.24, -0.76);
+  tag(c, look, 0.42, -0.46);
 }
 
 /** Três chifres e gola: o bicho de carga da ilha pré-histórica. */
@@ -369,6 +379,7 @@ function tricera(c: C, look: EmpireLook | null): void {
   curve(c, 'M.26 -.66C.14 -.8 .18 -1.06 .34 -1.18 .46 -1.28 .62 -1.24 .66 -1.12Z', inner, 0);
   strands(c, [[0.4, -0.8, 0.26, -0.82, 0.17, -0.86], [0.42, -0.9, 0.28, -1.02, 0.18, -1.1], [0.5, -0.98, 0.42, -1.16, 0.37, -1.3]], tone(frill, -0.24), 0.034);
   dots(c, [[0.13, -0.8, 0.036], [0.15, -1.03, 0.036], [0.27, -1.22, 0.036], [0.48, -1.36, 0.036]], tone(frill, -0.36));
+  collar(c, look, 0.3, -0.66, 0.36, -0.35, 0.64, -0.38);
   // Cabeça com bico
   curve(c, 'M.36 -.62C.3 -.96 .5 -1.14 .74 -1.08 .94 -1.02 1.02 -.88 1.1 -.76 1.2 -.62 1.12 -.44 .98 -.42 .74 -.34 .42 -.36 .36 -.62Z', hide, 0.07, 0.07);
   dots(c, [[0.48, -0.66, 0.028], [0.55, -0.56, 0.022], [0.46, -0.54, 0.018], [0.62, -0.5, 0.02]], tone(hide, -0.24));
@@ -381,7 +392,7 @@ function tricera(c: C, look: EmpireLook | null): void {
   strands(c, [[0.56, -1.14, 0.66, -1.1, 0.75, -1.13], [0.61, -1.24, 0.7, -1.2, 0.79, -1.22], [0.79, -1.07, 0.88, -1.02, 0.95, -1.04], [0.87, -1.16, 0.95, -1.11, 1.02, -1.12]], tone(BONE, -0.3), 0.025);
   oval(c, 1.02, -0.68, 0.034, 0.03, INK, 0);
   eye(c, 0.75, -0.8, 0.055, look);
-  collar(c, look, 0.16, -0.62);
+  tag(c, look, 0.42, -0.24);
 }
 
 /** O dono da ilha: cabeça enorme e braço curtinho. Só nasce gigante. */
@@ -417,6 +428,7 @@ function rex(c: C, look: EmpireLook | null): void {
   scales(c, 'M-.36 -.62C-.14 -.72 .06 -.56 .02 -.36L-.04 -.2 -.24 -.22C-.34 -.3 -.42 -.48 -.36 -.62Z', hide, { gap: 0.13, edge: 0 });
   strands(c, [[-0.24, -0.56, -0.12, -0.6, -0.06, -0.48]], tone(hide, 0.4), 0.04);
   claws(c, [0.0, 0.09, 0.18], 0.01, 0.055);
+  collar(c, look, 0.14, -1.14, 0.24, -0.86, 0.62, -0.88);
   // Bracinho com dedos
   rod(c, [[0.46, -0.8], [0.6, -0.68], [0.7, -0.74]], hide, 0.08, 0.05);
   claws(c, [0.72, 0.68], -0.73, 0.035);
@@ -436,5 +448,5 @@ function rex(c: C, look: EmpireLook | null): void {
   strands(c, [[1.08, -1.24, 1.18, -1.21, 1.24, -1.26], [0.94, -1.22, 1.0, -1.2, 1.04, -1.22]], tone(hide, -0.3), 0.026);
   curve(c, 'M.58 -1.53C.7 -1.65 .86 -1.62 .92 -1.52', null, 0.065);
   eye(c, 0.75, -1.4, 0.062, look, look ? '#9BE05A' : '#FFD23A');
-  collar(c, look, 0.3, -0.92);
+  tag(c, look, 0.52, -0.77);
 }

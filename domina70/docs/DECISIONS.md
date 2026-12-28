@@ -11,6 +11,13 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Círculos à vista, degraus do império e tela inicial (28/12/2026, versão 0.14.3)
+
+- **O círculo tapado passa para a frente da tropa.** Borda, ícone e preço são desenhados por cima enquanto alguém está em cima dele e por mais 0,6 s, para não piscar. Só perto do herói e só na tela: a regra não mudou.
+- **Onze degraus, de Acampamento a Império** (`src/config/ranks.ts`), com barra embaixo da porcentagem, aviso ao subir e o degrau alcançado no resultado. São curtos no começo, onde a porcentagem parecia parada. Vale o ponto mais alto da partida. É só placar: não dá força, preço nem ouro, então o equilíbrio é o mesmo.
+- **Tela inicial:** a caixa escura do meio virou uma faixa dourada com uma linha embaixo, o herói cresceu, os botões ganharam volume, medalha e cor própria (Online verde), a loja ganhou toldo e o tablet e o computador ganharam medidas próprias. A linha "Você contra 5 rivais do computador" continua.
+- **Personagens (pedido em 28/12/2026).** O braço é uma curva só, do ombro à mão, com um contorno único: sem dobra de boneco articulado e sem mão solta. O aceno gira o braço inteiro no ombro. Soldado e mercador ganharam braço. Cabelo embaixo de chapéu usa sempre `tucked` (`people.ts`), que pinta só dentro do rosto; capuz usa `bangs`. A coleira dos bichos dá a volta no pescoço, é pintada antes da cabeça e a medalha vai por último. O chapéu do Cogumelo subiu para não cortar os olhos.
+
 ## Dica certa na hora certa e servidor de teste (28/12/2026, versão 0.14.2)
 
 - **Defender e refazer a tropa vêm antes de atacar.** Três rivais perto de casa: "Defenda sua casa!". Tropa abaixo de 60%: recrutar. Antes a dica mandava atacar com um soldado só.

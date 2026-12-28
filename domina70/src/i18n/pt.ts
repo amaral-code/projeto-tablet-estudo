@@ -99,6 +99,8 @@ export const pt = {
   hintPost: 'Pise no círculo para erguer um posto',
   hintFood: 'Pegue maçãs nas moitas',
   hintRecruit: 'Chame soldados na frente da sua casa',
+  riseUp: 'Você agora é: {name}!',
+  riseBest: 'Chegou a: {name}',
   passNext: '{place} · passe {name}: {pct}%',
   hintWolf: 'Encoste no animal para lutar',
   hintChoose: 'Maçã: comida. Coração: amigo',

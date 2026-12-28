@@ -161,46 +161,93 @@ const ARMS: Record<Pose, readonly [Joint, Joint]> = {
 const LONG: readonly HeroId[] = ['maga', 'alquimista', 'cavaleira', 'robo', 'carteiro', 'lenhadora'];
 const BARE: readonly HeroId[] = ['gladiador', 'ferreira'];
 
-/** Um pedaço de braço, com luz em cima e sombra embaixo. */
-function limb(c: C, x0: number, y0: number, x1: number, y1: number, color: string, w: number): void {
-  rod(c, [[x0, y0], [x1, y1]], color, w, 0.066);
-  const d = w * 0.24;
-  line(c, [[x0 + d, y0 + d], [x1 + d, y1 + d]], tone(color, -0.2), w * 0.32);
-  line(c, [[x0 - d, y0 - d], [x1 - d, y1 - d]], tone(color, 0.3), w * 0.24);
+/** Um pedaço, de `a` a `b`, da curva que sai do ombro, passa pelo cotovelo e chega na mão. */
+function bend(c: C, [sx, sy, ex, ey, hx, hy]: Joint, a: number, b: number, color: string, w: number, off = 0, cap: CanvasLineCap = 'butt'): void {
+  // O braço é uma peça só, macia: o cotovelo puxa a curva, sem virar uma dobradiça.
+  const cx = ex + (ex - (sx + hx) / 2) * 0.45;
+  const cy = ey + (ey - (sy + hy) / 2) * 0.45;
+  const at = (t: number, u: number, p0: number, p1: number, p2: number) => (1 - t) * (1 - u) * p0 + ((1 - t) * u + t * (1 - u)) * p1 + t * u * p2;
+  c.beginPath();
+  c.moveTo(at(a, a, sx, cx, hx) + off, at(a, a, sy, cy, hy) + off);
+  c.quadraticCurveTo(at(a, b, sx, cx, hx) + off, at(a, b, sy, cy, hy) + off, at(b, b, sx, cx, hx) + off, at(b, b, sy, cy, hy) + off);
+  c.lineWidth = w;
+  c.lineCap = cap;
+  c.strokeStyle = color;
+  c.stroke();
 }
-/** Punho fechado, com o dedão e a dobra dos dedos. */
-function fist(c: C, x: number, y: number, skin: string): void {
-  oval(c, x, y, 0.108, 0.1, skin, 0.058);
-  strands(c, [[x - 0.045, y + 0.03, x - 0.035, y + 0.055, x - 0.01, y + 0.06], [x + 0.005, y + 0.035, x + 0.02, y + 0.058, x + 0.045, y + 0.05]], tone(skin, -0.42), 0.022);
-  gleam(c, x - 0.035, y - 0.045, 0.028, 0.018, -0.4, 0.5);
+/** Dedos da mão aberta e o dedão, a partir do pulso. */
+const FINGERS = [[-0.075, -0.215], [0.012, -0.24], [0.096, -0.205]] as const;
+/** Mão, primeiro só o contorno e depois a pele: assim ela sai do punho sem risco no meio. `open` é a de quem acena. */
+function hand(c: C, x: number, y: number, skin: string, open: boolean, border: boolean): void {
+  const w = border ? 0.115 : 0;
+  const fill = border ? INK : skin;
+  if (!open) {
+    // O dedão fica do lado do corpo.
+    const s = x < 0 ? 1 : -1;
+    oval(c, x, y, 0.1 + w / 2, 0.096 + w / 2, fill, 0);
+    oval(c, x + s * 0.07, y - 0.035, 0.044 + w / 2, 0.052 + w / 2, fill, 0);
+    if (border) return;
+    strands(c, [[x + s * 0.035, y - 0.045, x + s * 0.03, y + 0.005, x + s * 0.068, y + 0.022]], tone(skin, -0.45), 0.024);
+    strands(c, [[x - s * 0.045, y + 0.045, x - s * 0.04, y + 0.068, x - s * 0.02, y + 0.08], [x + s * 0.008, y + 0.05, x + s * 0.012, y + 0.072, x + s * 0.03, y + 0.076]], tone(skin, -0.35), 0.02);
+    gleam(c, x - 0.03, y - 0.05, 0.03, 0.018, -0.4, 0.45);
+    return;
+  }
+  c.save();
+  c.translate(x, y);
+  c.rotate(0.24);
+  line(c, [[0, -0.02], [-0.135, -0.075]], fill, 0.08 + w);
+  for (const [fx, fy] of FINGERS) line(c, [[fx * 0.5, -0.06], [fx, fy]], fill, 0.078 + w);
+  oval(c, 0.008, -0.05, 0.1 + w / 2, 0.105 + w / 2, fill, 0);
+  if (!border) {
+    // A dobra entre os dedos e a palma.
+    line(c, [[-0.032, -0.165], [-0.024, -0.135]], tone(skin, -0.45), 0.022);
+    line(c, [[0.05, -0.17], [0.042, -0.137]], tone(skin, -0.45), 0.022);
+    strands(c, [[-0.05, -0.03, 0.005, 0.0, 0.06, -0.035]], tone(skin, -0.3), 0.022);
+  }
+  c.restore();
 }
-/** Mão aberta, de quem acena: dedos para cima a partir de (0, 0). */
-function palm(c: C, skin: string): void {
-  rod(c, [[-0.02, -0.02], [-0.15, -0.09]], skin, 0.066, 0.052);
-  for (const [x, y] of [[-0.085, -0.225], [-0.02, -0.255], [0.048, -0.24], [0.105, -0.195]] as const) rod(c, [[x * 0.62, -0.08], [x, y]], skin, 0.06, 0.052);
-  oval(c, 0.005, -0.055, 0.1, 0.105, skin, 0.05);
-  for (const [x, y] of [[-0.085, -0.225], [-0.02, -0.255], [0.048, -0.24], [0.105, -0.195]] as const) line(c, [[x * 0.62, -0.08], [x, y]], skin, 0.056);
-  line(c, [[-0.02, -0.03], [-0.14, -0.084]], skin, 0.056);
-  strands(c, [[-0.05, -0.03, 0.0, -0.005, 0.055, -0.035]], tone(skin, -0.3), 0.02);
+function arm(c: C, id: HeroId, o: Outfit, joint: Joint, open = false): void {
+  const [, , , , hx, hy] = joint;
+  const long = LONG.includes(id);
+  const bare = BARE.includes(id);
+  // Até onde vai a manga, e a cor do que cobre o braço.
+  const cuff = bare ? 0 : long ? 0.9 : 0.6;
+  const wide = 0.2;
+  const slim = 0.145;
+  bend(c, joint, 0, 1, INK, slim + 0.115);
+  if (cuff) bend(c, joint, 0, cuff + 0.03, INK, wide + 0.11);
+  else bend(c, joint, 0, 0.5, INK, 0.17 + 0.11);
+  hand(c, hx, hy, o.skin, open, true);
+  bend(c, joint, 0, 1, o.skin, slim, 0, 'round');
+  bend(c, joint, 0.1, 0.95, tone(o.skin, -0.2), slim * 0.3, slim * 0.24);
+  hand(c, hx, hy, o.skin, open, false);
+  if (!cuff) {
+    bend(c, joint, 0, 0.5, o.skin, 0.17, 0, 'round');
+    bend(c, joint, 0.08, 0.6, tone(o.skin, 0.3), 0.04, -0.04, 'round');
+    bend(c, joint, 0.62, 0.84, INK, slim + 0.1);
+    return bend(c, joint, 0.66, 0.8, LEATHER, slim + 0.03);
+  }
+  // Ombro redondo que se funde com a roupa, manga e a barra dela.
+  bend(c, joint, 0, 0.12, o.cloth, wide, 0, 'round');
+  bend(c, joint, 0, cuff, o.cloth, wide);
+  bend(c, joint, 0.1, cuff - 0.12, tone(o.cloth, -0.2), wide * 0.3, wide * 0.23);
+  bend(c, joint, 0.06, cuff - 0.16, tone(o.cloth, 0.34), wide * 0.2, -wide * 0.22, 'round');
+  bend(c, joint, cuff - 0.03, cuff + 0.03, INK, wide + 0.02);
+  bend(c, joint, cuff - 0.14, cuff - 0.03, o.trim, wide + 0.01);
 }
-/** Do cotovelo para baixo. */
-function forearm(c: C, id: HeroId, o: Outfit, x0: number, y0: number, x1: number, y1: number): void {
-  limb(c, x0, y0, x1, y1, LONG.includes(id) ? o.cloth : o.skin, 0.13);
-  // Punho da manga comprida, ou munhequeira de couro.
-  const at = LONG.includes(id) ? 0.72 : 0.55;
-  const x = x0 + (x1 - x0) * at;
-  const y = y0 + (y1 - y0) * at;
-  const k = 0.05 / Math.max(0.01, Math.hypot(x1 - x0, y1 - y0));
-  if (LONG.includes(id) || BARE.includes(id) || id === 'novato') rod(c, [[x - (x1 - x0) * k, y - (y1 - y0) * k], [x + (x1 - x0) * k, y + (y1 - y0) * k]], LONG.includes(id) ? o.trim : LEATHER, 0.15, 0.045);
+/** Orelhas: de quem tem a cabeça de fora do cabelo ou do capuz. Vão antes do rosto. */
+export function ears(c: C, skin: string): void {
+  for (const x of [-0.41, 0.43]) {
+    oval(c, x, -1.06, 0.08, 0.105, skin, 0.055);
+    strands(c, [[x - 0.02, -1.11, x + 0.03, -1.07, x - 0.01, -1.02]], tone(skin, -0.36), 0.024);
+  }
 }
-function sleeve(c: C, id: HeroId, o: Outfit, x0: number, y0: number, x1: number, y1: number): void {
-  limb(c, x0, y0, x1, y1, BARE.includes(id) ? o.skin : o.cloth, 0.172);
-  if (!LONG.includes(id) && !BARE.includes(id)) line(c, [[x1 - (x1 - x0) * 0.05 - 0.02, y1 + 0.07], [x1 + 0.02 - (x1 - x0) * 0.05, y1 - 0.07]], o.trim, 0.045);
-}
-function arm(c: C, id: HeroId, o: Outfit, [sx, sy, ex, ey, hx, hy]: Joint): void {
-  forearm(c, id, o, ex, ey, hx, hy);
-  fist(c, hx, hy, o.skin);
-  sleeve(c, id, o, sx, sy, ex, ey);
+/** O cabelo que aparece embaixo de chapéu, capuz ou elmo: só dentro do rosto, com costeletas curtas. Nada vaza para fora. */
+export function tucked(c: C, hair: string, low = -1.1): void {
+  within(c, FACE, () => {
+    curve(c, `M-.6 -1.8L.62 -1.8 .62 ${low}L.42 ${low}C.35 ${low - 0.05} .35 -1.26 .31 -1.33 .2 -1.38 .1 -1.33 .02 -1.37 -.08 -1.33 -.2 -1.38 -.29 -1.33 -.33 -1.26 -.33 ${low - 0.05} -.4 ${low}L-.6 ${low}Z`, hair, 0.045, 0);
+  });
+  curve(c, FACE, null, 0.07);
 }
 
 export function hero(c: C, look: EmpireLook, id: HeroId, outfit: number, pose: Pose = 'rest', mood?: Mood): void {
@@ -265,26 +312,19 @@ export function strider(c: C, look: EmpireLook, id: HeroId, outfit: number, fram
   c.restore();
 }
 
-/** As partes soltas, para a tela de início mexer cada uma. O braço da direita acena: a mão dele gira no cotovelo. */
-export type HeroPart = 'back' | 'legs' | 'body' | 'left' | 'upper' | 'fore' | 'pads' | 'head' | 'lids';
-/** Cotovelo do braço que acena. */
-export const WAVE_ELBOW = [0.6, -0.76] as const;
+/** As partes soltas, para a tela de início mexer cada uma. O braço da direita acena inteiro, a partir do ombro. */
+export type HeroPart = 'back' | 'legs' | 'body' | 'left' | 'right' | 'pads' | 'head' | 'lids';
+const WAVE: Joint = [0.27, -0.7, 0.58, -0.7, 0.72, -1.02];
+/** De quem o chapéu é tão largo que esconderia a mão: o braço que acena passa pela frente dele. */
+export const ARM_OVER: readonly HeroId[] = ['pirata', 'cogumelo', 'carteiro', 'maga', 'pescadora'];
 export function heroPart(c: C, look: EmpireLook, id: HeroId, outfit: number, part: HeroPart, mood?: Mood): void {
   const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
-  const [ex, ey] = WAVE_ELBOW;
   if (part === 'back') back(c, look, id, outfit, o);
   else if (part === 'legs') legs(c, o);
   else if (part === 'body') trunk(c, look, id, outfit, o);
   else if (part === 'left') arm(c, id, o, ARMS.tool[0]);
-  else if (part === 'upper') sleeve(c, id, o, 0.29, -0.7, ex, ey);
-  else if (part === 'fore') {
-    forearm(c, id, o, ex, ey, ex + 0.12, ey - 0.28);
-    c.save();
-    c.translate(ex + 0.13, ey - 0.33);
-    c.rotate(0.3);
-    palm(c, o.skin);
-    c.restore();
-  } else if (part === 'pads') shoulders(c, id, outfit, o);
+  else if (part === 'right') arm(c, id, o, WAVE, true);
+  else if (part === 'pads') shoulders(c, id, outfit, o);
   else if (part === 'head') head(c, look, id, outfit, o, mood);
   else if (id !== 'robo' && id !== 'alquimista') {
     // Pálpebras para a piscada; o tapa-olho do pirata fica onde está. Tela e óculos não piscam.
@@ -556,27 +596,28 @@ function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?
   const mood: Mood = as ?? (id === 'gladiador' || id === 'demolidor' ? 'bravo' : id === 'maga' || id === 'ventania' ? 'calmo' : 'alegre');
   switch (id) {
     case 'novato':
-      for (const x of [-0.42, 0.44]) {
-        oval(c, x, -1.06, 0.085, 0.11, o.skin, 0.055);
-        strands(c, [[x - 0.02, -1.11, x + 0.03, -1.07, x - 0.01, -1.02]], tone(o.skin, -0.36), 0.024);
-      }
+      ears(c, o.skin);
       face(c, id, o.skin, mood);
       if (outfit === 1) {
         // Chapéu de aventureiro
+        tucked(c, o.hair);
         curve(c, 'M-.62 -1.38C-.4 -1.5 .44 -1.5 .66 -1.38 .5 -1.26 -.46 -1.26 -.62 -1.38Z', LEATHER);
         curve(c, 'M-.36 -1.42C-.4 -1.86 -.16 -1.94 .02 -1.82 .22 -1.94 .44 -1.86 .4 -1.42Z', LEATHER);
         strands(c, [[0.02, -1.8, 0.04, -1.7, 0.02, -1.6], [-0.27, -1.78, -0.31, -1.68, -0.29, -1.58]], tone(LEATHER, -0.34), 0.034);
         poly(c, [[-0.36, -1.52], [0.4, -1.52], [0.4, -1.4], [-0.36, -1.4]], look.color, 0.045);
         stitches(c, [-0.5, -1.345], [0.54, -1.345], '#D99A5E', 0.022);
       } else if (outfit === 2) {
-        // Balde na cabeça
+        // Balde na cabeça, com a alça embaixo do queixo
+        tucked(c, o.hair);
+        c.save();
+        c.translate(0, -0.1);
         curve(c, 'M-.44 -1.24 -.34 -1.86C-.2 -1.94 .24 -1.94 .38 -1.86L.48 -1.24C.24 -1.14 -.2 -1.14 -.44 -1.24Z', '#AEB9CF');
         line(c, [[-0.4, -1.38], [0.44, -1.38]], '#7C86A3', 0.045);
-        curve(c, 'M-.44 -1.24C-.36 -.98 .4 -.98 .48 -1.24', null, 0.045);
         gleam(c, -0.22, -1.62, 0.04, 0.12, 0.1);
         gleam(c, -0.14, -1.64, 0.014, 0.09, 0.1, 0.5);
         for (const x of [-0.4, 0.44]) oval(c, x, -1.27, 0.035, 0.035, '#7C86A3', 0.02);
         strands(c, [[0.2, -1.74, 0.26, -1.68, 0.22, -1.6]], '#7C86A3', 0.035);
+        c.restore();
       } else {
         // Cabelo em mechas soltas, com o topete para a frente
         const hair = 'M-.45 -1.1C-.56 -1.26 -.58 -1.44 -.52 -1.56L-.64 -1.62C-.56 -1.7 -.5 -1.72 -.44 -1.72L-.48 -1.88C-.36 -1.88 -.28 -1.85 -.22 -1.8 -.16 -1.98 0 -2.08 .2 -2.08 .15 -2 .16 -1.94 .2 -1.88 .3 -1.95 .42 -1.95 .54 -1.88 .47 -1.83 .46 -1.78 .47 -1.72 .56 -1.72 .62 -1.68 .67 -1.6 .6 -1.58 .57 -1.55 .56 -1.5 .6 -1.36 .56 -1.22 .47 -1.1 .47 -1.22 .45 -1.31 .4 -1.39 .37 -1.32 .32 -1.28 .25 -1.25 .27 -1.33 .26 -1.39 .23 -1.45 .14 -1.33 -.02 -1.27 -.2 -1.28 -.15 -1.33 -.12 -1.38 -.12 -1.43 -.22 -1.35 -.32 -1.31 -.4 -1.32 -.43 -1.25 -.45 -1.18 -.45 -1.1Z';
@@ -599,7 +640,7 @@ function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?
         poly(c, [[x - 0.06, -0.77], [x + 0.06, -0.77], [x + 0.05, -0.71], [x - 0.05, -0.71]], look.color, 0.03, 0.015);
       }
       face(c, id, o.skin, mood);
-      curve(c, 'M-.42 -1.26C-.4 -1.4 -.1 -1.44 0 -1.36 .1 -1.44 .4 -1.4 .44 -1.26L.44 -1.5 -.42 -1.5Z', o.hair, 0.055);
+      tucked(c, o.hair);
       const wool = outfit === 2 ? '#8E83A6' : o.cloth;
       const cap = 'M-.44 -1.42C-.46 -1.86 .46 -1.86 .47 -1.42Z';
       curve(c, cap, wool);
@@ -628,17 +669,14 @@ function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?
       strands(c, [[-0.5, -1.2, -0.54, -1, -0.48, -0.82], [0.54, -1.2, 0.58, -1, 0.52, -0.82], [-0.3, -1.68, -0.44, -1.52, -0.49, -1.32]], tone(o.cloth, -0.34), 0.034);
       stitches(c, [-0.45, -0.795], [0.5, -0.795], o.trim, 0.024);
       face(c, id, o.skin, mood);
-      curve(c, 'M-.42 -1.14C-.44 -1.56 -.2 -1.66 .02 -1.66 .28 -1.66 .48 -1.56 .46 -1.14 .4 -1.36 .3 -1.42 .1 -1.46 -.06 -1.3 -.3 -1.36 -.42 -1.14Z', o.hair, 0.05);
-      strands(c, [[0.06, -1.6, -0.1, -1.5, -0.28, -1.42], [0.1, -1.59, 0.26, -1.52, 0.38, -1.38]], tone(o.hair, 0.3), 0.03);
-      curve(c, 'M-.5 -1.16C-.54 -1.7 -.2 -1.82 .02 -1.84 .28 -1.82 .58 -1.7 .54 -1.16', null, 0.07);
+      bangs(c, o.hair);
       curve(c, 'M.34 -1.7C.42 -1.98 .62 -2.06 .74 -2.04 .7 -1.88 .6 -1.68 .42 -1.58Z', look.color, 0.05);
       strands(c, [[0.4, -1.66, 0.54, -1.84, 0.68, -1.98]], look.light, 0.028);
       strands(c, [[0.48, -1.78, 0.47, -1.84, 0.49, -1.89], [0.56, -1.87, 0.55, -1.93, 0.58, -1.97], [0.52, -1.75, 0.57, -1.75, 0.61, -1.78], [0.6, -1.84, 0.64, -1.84, 0.68, -1.87]], look.dark, 0.022);
       break;
     case 'maga':
       face(c, id, o.skin, mood);
-      curve(c, 'M-.42 -1.04C-.46 -1.5 -.2 -1.6 .02 -1.6 .28 -1.6 .5 -1.5 .46 -1.04 .4 -1.3 .24 -1.42 .06 -1.4 -.14 -1.42 -.36 -1.3 -.42 -1.04Z', o.hair, 0.055);
-      strands(c, [[-0.32, -1.38, -0.37, -1.28, -0.39, -1.16], [0.36, -1.38, 0.41, -1.28, 0.43, -1.16]], tone(o.hair, -0.26), 0.028);
+      tucked(c, o.hair, -1.02);
       curve(c, 'M-.72 -1.36C-.4 -1.54 .44 -1.54 .76 -1.36 .5 -1.22 -.46 -1.22 -.72 -1.36Z', o.cloth);
       strands(c, [[-0.56, -1.33, 0, -1.24, 0.6, -1.33]], tone(o.cloth, -0.36), 0.03);
       const hat = 'M-.4 -1.42C-.3 -1.8 -.1 -2.1 .36 -2.3 .3 -2.1 .36 -1.8 .44 -1.42 .2 -1.34 -.2 -1.34 -.4 -1.42Z';
@@ -666,12 +704,12 @@ function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?
       fur(c, hood, o.cloth, { gap: 0.15, size: 0.075, lean: 0.5, strong: 0.8 });
       if (outfit === 2) for (const x of [-0.26, 0.02, 0.3]) line(c, [[x, -1.8], [x * 0.8, -1.6]], o.second, 0.07);
       face(c, id, o.skin, mood);
-      curve(c, 'M-.44 -1.2C-.44 -1.5 -.2 -1.62 .02 -1.62 .26 -1.62 .5 -1.5 .48 -1.2 .36 -1.42 .2 -1.36 .1 -1.44 -.04 -1.34 -.3 -1.42 -.44 -1.2Z', o.hair, 0.05);
-      strands(c, [[0.08, -1.58, -0.1, -1.5, -0.3, -1.4], [0.12, -1.57, 0.28, -1.5, 0.4, -1.36]], tone(o.hair, 0.4), 0.03);
+      bangs(c, o.hair);
       for (const s of [-1, 1]) line(c, [[0.05 + s * 0.25, -1.0], [0.05 + s * 0.355, -1.02]], look.color, 0.05);
       break;
     }
     case 'demolidor':
+      ears(c, o.skin);
       face(c, id, o.skin, mood);
       // Barba
       curve(c, 'M-.38 -1.1C-.4 -.74 -.16 -.56 .04 -.58 .26 -.56 .46 -.74 .42 -1.1 .32 -.98 .2 -1.02 .06 -.98 -.1 -1.02 -.28 -.98 -.38 -1.1Z', o.hair);
@@ -700,6 +738,14 @@ function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?
     default:
       newHead(c, look, id, o, face, as);
   }
+}
+/** Franja de lado, de quem usa capuz: fica toda dentro da abertura do rosto. */
+function bangs(c: C, hair: string): void {
+  within(c, FACE, () => {
+    curve(c, 'M-.6 -1.8L.62 -1.8 .62 -1.1 .42 -1.1C.38 -1.28 .28 -1.38 .1 -1.45 -.04 -1.33 -.22 -1.31 -.31 -1.27 -.35 -1.22 -.36 -1.16 -.4 -1.1L-.6 -1.1Z', hair, 0.05, 0.04);
+    strands(c, [[0.04, -1.55, -0.1, -1.44, -0.27, -1.38], [0.14, -1.55, 0.26, -1.49, 0.34, -1.36]], tone(hair, 0.35), 0.03);
+  });
+  curve(c, FACE, null, 0.07);
 }
 function tone2nd(hex: string): string {
   return hex === '#33487A' ? '#46609C' : hex === '#3C4530' ? '#56633F' : '#3C3058';
@@ -737,7 +783,14 @@ export function soldier(c: C, look: EmpireLook, elite = false, ouch = false, ste
   poly(c, [[-0.36, -1.3], [-0.25, -1.05], [-0.36, -0.96], [-0.47, -1.05]], metal, 0.055);
   poly(c, [[-0.36, -1.24], [-0.36, -1], [-0.43, -1.05]], '#FFFFFF', 0, 0);
   line(c, [[-0.4, -0.93], [-0.32, -0.93]], look.color, 0.05);
-  oval(c, -0.36, -0.42, 0.08, 0.08, '#D99A66', 0.05);
+  // Braço que segura a lança: manga, punho e mão numa peça só.
+  const hold: Joint = [-0.17, -0.57, -0.3, -0.52, -0.36, -0.42];
+  bend(c, hold, 0, 1, INK, 0.25);
+  oval(c, -0.36, -0.41, 0.135, 0.13, INK, 0);
+  bend(c, hold, 0, 0.8, look.color, 0.15, 0, 'round');
+  bend(c, hold, 0.1, 0.75, look.light, 0.035, -0.035, 'round');
+  oval(c, -0.36, -0.41, 0.085, 0.08, '#D99A66', 0);
+  strands(c, [[-0.4, -0.385, -0.36, -0.365, -0.315, -0.385]], '#8A5A3A', 0.022);
   // Cabeça e capacete
   oval(c, 0, -0.84, 0.29, 0.28, '#D99A66', 0.065);
   if (ouch) {
@@ -802,7 +855,11 @@ export function merchant(c: C, step = 0): void {
   poly(c, [[-0.3, -0.4], [0.33, -0.4], [0.34, -0.29], [-0.31, -0.29]], '#FFF6E0', 0.045);
   for (const x of [-0.2, -0.04, 0.12, 0.27]) line(c, [[x - 0.03, -0.375], [x, -0.315]], '#E23D4B', 0.03);
   // Mão com moeda
-  oval(c, 0.44, -0.46, 0.09, 0.085, '#E8A877', 0.05);
+  const give: Joint = [0.22, -0.56, 0.38, -0.44, 0.47, -0.47];
+  bend(c, give, 0, 1, INK, 0.27);
+  oval(c, 0.47, -0.48, 0.145, 0.14, INK, 0);
+  bend(c, give, 0, 0.8, '#8A5CC8', 0.165, 0, 'round');
+  oval(c, 0.47, -0.48, 0.095, 0.09, '#E8A877', 0);
   oval(c, 0.52, -0.62, 0.135, 0.135, GOLD, 0.05);
   oval(c, 0.52, -0.62, 0.08, 0.08, '#FFD95A', 0.022);
   gleam(c, 0.475, -0.675, 0.032, 0.02, -0.6, 1);

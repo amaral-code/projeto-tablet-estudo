@@ -2,7 +2,7 @@ import { ANCIENT, DESERT, FIELD, JUNGLE, SNOW } from '../../config/biomes';
 import { EMPIRE_LOOKS } from '../../config/empires';
 import { HERO_IDS, type HeroId } from '../../config/heroes';
 import { beast } from './beasts';
-import { drawSymbol, heroPart, rower, soldier, WAVE_ELBOW, type HeroPart } from './people';
+import { ARM_OVER, drawSymbol, heroPart, rower, soldier, type HeroPart } from './people';
 import { CASTLE_FLAG, flag, house, raft, shadow, tower, TOWER_FLAG } from './pieces';
 import { bush, deco, tree } from './nature';
 import { INK } from './icons';
@@ -205,8 +205,7 @@ const BODY: readonly (readonly [HeroPart, Box, readonly [number, number]])[] = [
   ['legs', [-0.5, -0.4, 0.5, 0.12], [0, 0]],
   ['body', [-0.72, -1.02, 0.72, 0.06], [0, -0.1]],
   ['left', [-0.76, -0.95, 0.02, -0.12], [-0.27, -0.7]],
-  ['fore', [0.36, -1.52, 1.12, -0.58], WAVE_ELBOW],
-  ['upper', [0.04, -1, 0.82, -0.48], [0.29, -0.7]],
+  ['right', [0.06, -1.5, 1.12, -0.44], [0.27, -0.7]],
   ['pads', [-0.76, -1.05, 0.76, -0.4], [0, -0.1]],
   ['head', [-1.08, -2.45, 1.08, -0.5], [0.02, -0.82]],
   ['lids', [-0.32, -1.32, 0.42, -0.94], [0, -1.12]],
@@ -259,7 +258,7 @@ function people(to: HTMLElement, { tall, x, y, u, sky }: Spot, k: number, me: { 
   face.className = 'skull';
   face.style.transformOrigin = `0 ${-0.82 * u}px`;
   for (const [part, box, pivot] of BODY) {
-    const home = part === 'legs' ? doll : part === 'fore' || part === 'upper' ? arm : part === 'head' || part === 'lids' ? face : chest;
+    const home = part === 'legs' ? doll : part === 'right' ? arm : part === 'head' || part === 'lids' ? face : chest;
     if (part === 'legs') {
       // A capa fica atrás das pernas.
       const cape = document.createElement('div');
@@ -268,8 +267,10 @@ function people(to: HTMLElement, { tall, x, y, u, sky }: Spot, k: number, me: { 
       doll.append(cape);
     }
     piece(home, k, `p-${part}`, 0, 0, u, box, pivot, (c) => heroPart(c, mine, me.hero, me.outfit, part));
-    if (part === 'left') chest.append(arm);
+    const over = ARM_OVER.includes(me.hero);
+    if (part === 'left' && !over) chest.append(arm);
     if (part === 'pads') chest.append(face);
+    if (part === 'pads' && over) chest.append(arm);
   }
   doll.append(chest);
 }

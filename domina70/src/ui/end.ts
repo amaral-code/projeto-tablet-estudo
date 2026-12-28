@@ -3,7 +3,8 @@ import { FAR, type Fall } from '../game/fall';
 import type { Prize } from '../game/goals';
 import { t } from '../i18n';
 import { prizeText } from '../i18n/goals';
-import { disasterName, speciesName } from '../i18n/names';
+import { landRank } from '../config/ranks';
+import { disasterName, rankName, speciesName } from '../i18n/names';
 import { feelingDoll } from '../render/art/feeling';
 import { portraitTag } from '../render/art/atlas';
 import { iconSvg, type IconId } from '../render/art/icons';
@@ -35,6 +36,7 @@ export function scoreBox({ hero, outfit }: Empire, won: boolean, pct: number, re
   // O número grande é o pico da partida: quem terminou com menos precisa ver os dois.
   const under = !record ? t('bestOld', { n: old }) : !won && last < pct ? t('bestLast', { n: last }) : '';
   const text = el('div', 'score', `<small>${top}</small><strong>${pct}<span>%</span></strong>${under ? `<small class="old">${under}</small>` : ''}`);
+  text.append(el('small', 'reached', t('riseBest', { name: `<b>${rankName(landRank(pct / 100))}</b>` })));
   box.append(feelingDoll(hero, outfit, won, DOLL), text);
   return box;
 }

@@ -40,8 +40,9 @@ export const FEEL = {
   herald: { size: 2, at: [0.36, 0.27], sec: 5.2 },
   /** Bando aberto só no desenho, em casas: largura de cada um, do herói, quanto é achatado, força, volta para o lugar e teto. */
   crowd: { wide: 1.15, hero: 1.3, flat: 0.9, push: 7, home: 4, most: 0.8 },
-  /** Terreno perto do herói: quem da tropa fica por cima clareia até `alpha`, a até `near` células, e o centro empurra para os lados. */
-  clear: { alpha: 0.32, near: 6, wide: 1.05, up: 0.35, down: 1.75 },
+  /** Terreno perto do herói: quem da tropa fica por cima clareia até `alpha`, a até `near` células, e o centro empurra para os lados.
+   * Enquanto alguém passa por cima, e por mais `holdSec`, o ícone, o preço e a borda ficam na frente da tropa. */
+  clear: { alpha: 0.32, near: 6, wide: 1.05, up: 0.35, down: 1.75, holdSec: 0.6 },
   /** Quanto tempo o "-3" fica no contador da tropa. */
   lossSec: 1.6,
   /** A câmera respira: sobe um pouco e volta, sem ir para lado nenhum. */

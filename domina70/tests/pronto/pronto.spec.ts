@@ -13,6 +13,11 @@ test('o jogo pronto abre, joga, guarda e volta, sem porta de teste e sem nenhum 
   await expect(page.locator('.title.on')).toBeVisible();
   expect(await page.evaluate(() => 'domina' in window)).toBe(false);
 
+  // Primeira visita: o cartão do nome abre sozinho e já traz uma sugestão.
+  await expect(page.locator('.accounts.on')).toBeVisible();
+  await page.locator('.accounts .done').click();
+  await expect(page.locator('.accounts.on')).toBeHidden();
+
   await page.locator('.play').dispatchEvent('click');
   // A cena de entrada passa primeiro: um toque pula.
   await expect(page.locator('.trip.on')).toBeVisible();

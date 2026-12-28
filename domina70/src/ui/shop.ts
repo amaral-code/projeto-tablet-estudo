@@ -173,7 +173,7 @@ export class ShopScreen {
     const using = w.loadout.hero === id;
     const veiled = isSecret(id) && !owned;
     const label = using ? t('using') : owned ? heroName(id) : veiled ? iconSvg('lock') : `${iconSvg('coin')}${price}`;
-    const b = el('button', `card-hero ${id === this.hero ? 'on' : ''}${veiled ? ' veiled' : ''}`, `${portraitTag(id, using ? w.loadout.outfit : 0)}<span>${label}</span>`);
+    const b = el('button', `card-hero ${id === this.hero ? 'on' : ''}${veiled ? ' veiled' : ''}`, `${portraitTag(id, using ? w.loadout.outfit : 0)}<span${label === heroName(id) && label.length > 11 ? ' class="long"' : ''}>${label}</span>`);
     b.style.setProperty('--r', RARITY[rarity].color);
     b.setAttribute('aria-label', veiled ? t('secret') : `${heroName(id)}, ${rarityName(rarity)}`);
     b.dataset.hero = id;
@@ -313,6 +313,8 @@ export class ShopScreen {
     const next = w.nextAd;
     const done = Math.min(SHOP.adsForSpeed, Math.max(0, w.ads - SHOP.adsForSkin));
     const percent = Math.round((SPEED_PERK - 1) * 100);
+    // Conta de dono: não há o que liberar com anúncio, só o aviso de que está ligado.
+    if (w.free) return el('section', 'shop-ad', `<div><b>${t('adSpeedTitle', { percent })}</b><p>${t('adSpeedOn', { percent })}</p></div>`);
     const box = el(
       'section',
       'shop-ad',

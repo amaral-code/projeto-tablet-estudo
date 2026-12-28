@@ -29,8 +29,10 @@ export function fur(c: C, d: string, color: string, o: { gap?: number; size?: nu
     let row = 0;
     for (let y = y0 + gap * 0.5; y < y1; y += gap * 0.78, row++) {
       for (let x = x0 + (row % 2) * gap * 0.5; x < x1; x += gap) {
-        const light = (row + Math.round(x / gap)) % 3 === 0;
-        stroke(c, light ? tone(color, 0.34 * strong) : tone(color, -0.2 * strong), size * 0.34);
+        // Um tufo a cada três: o pelo se entende sem virar chuvisco.
+        const n = (row * 2 + Math.round(x / gap)) % 6;
+        if (n !== 0 && n !== 3) continue;
+        stroke(c, n === 0 ? tone(color, 0.3 * strong) : tone(color, -0.16 * strong), size * 0.44);
         c.beginPath();
         c.moveTo(x + size * 0.5 * lean, y - size * 0.45);
         c.quadraticCurveTo(x, y - size * 0.1, x - size * 0.5 * lean, y + size * 0.45);
@@ -49,12 +51,14 @@ export function scales(c: C, d: string, color: string, o: { gap?: number; strong
     let row = 0;
     for (let y = y0; y < y1; y += gap * 0.62, row++) {
       for (let x = x0 + (row % 2) * gap * 0.5; x < x1 + gap; x += gap) {
-        stroke(c, tone(color, -0.24 * strong), gap * 0.16);
+        // Escamas em grupos, com pele lisa no meio.
+        if ((row * 3 + Math.round(x / gap)) % 5 > 1) continue;
+        stroke(c, tone(color, -0.2 * strong), gap * 0.2);
         c.beginPath();
         c.arc(x, y, gap * 0.42, 0.25, Math.PI - 0.25);
         c.stroke();
-        if ((row * 2 + Math.round(x / gap)) % 5 !== 0) continue;
-        stroke(c, tone(color, 0.36 * strong), gap * 0.13);
+        if ((row * 3 + Math.round(x / gap)) % 5 !== 0) continue;
+        stroke(c, tone(color, 0.32 * strong), gap * 0.15);
         c.beginPath();
         c.arc(x, y - gap * 0.04, gap * 0.24, 0.5, Math.PI - 0.5);
         c.stroke();

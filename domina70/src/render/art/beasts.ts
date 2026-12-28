@@ -108,6 +108,22 @@ export function claws(c: C, xs: readonly number[], y: number, size: number, fill
   for (const x of xs) curve(c, `M${x - size * 0.6} ${y - size}C${x + size * 0.5} ${y - size * 1.1} ${x + size * 1.1} ${y - size * 0.3} ${x + size * 1.1} ${y + size * 0.2}L${x - size * 0.5} ${y + size * 0.2}Z`, fill, 0.026, 0);
 }
 
+/** Pata de bicho: coxa larga que se funde com o corpo, afina no tornozelo e abre no pé redondo. `up`: recolhida. */
+function limb(c: C, x: number, top: number, w: number, foot: number, fill: string, o: { up?: number; toes?: string; sock?: string; hip?: boolean } = {}): void {
+  const g = -(o.up ?? 0);
+  const d = `M${x - w} ${top}C${x - w * 1.08} ${top * 0.55 + g} ${x - w * 0.62} ${-0.2 + g} ${x - w * 0.72} ${-0.1 + g} ${x - w * 0.95} ${-0.02 + g} ${x - w * 0.7} ${0.02 + g} ${x - w * 0.4} ${0.02 + g}L${x + foot * 0.7} ${0.02 + g}C${x + foot * 1.15} ${0.02 + g} ${x + foot * 1.1} ${-0.13 + g} ${x + foot * 0.62} ${-0.14 + g} ${x + w * 0.6} ${-0.2 + g} ${x + w * 1.05} ${top * 0.6 + g} ${x + w} ${top}Z`;
+  curve(c, d, fill, 0.065, 0.05);
+  if (o.sock) {
+    within(c, d, () => oval(c, x + foot * 0.2, -0.02 + g, w * 1.5 + foot * 0.4, 0.14, o.sock!, 0));
+    curve(c, d, null, 0.065);
+  }
+  if (o.hip) {
+    // O alto da coxa entra no corpo: some o corte reto da perna de mesa.
+    within(c, `M${x - w * 1.3} ${top - 0.2}L${x + w * 1.3} ${top - 0.2} ${x + w * 1.3} ${top + 0.055} ${x - w * 1.3} ${top + 0.055}Z`, () => oval(c, x, top + 0.02, w * 0.95, 0.12, fill, 0));
+  }
+  if (o.toes) for (const k of [0.25, 0.62]) line(c, [[x + foot * k, -0.055 + g], [x + foot * k, 0.0 + g]], o.toes, 0.03);
+}
+
 function wolf(c: C, look: EmpireLook | null): void {
   const hair = look ? '#B9C0DA' : '#A0764F';
   const dark = look ? '#868DB0' : '#6E4830';
@@ -119,8 +135,8 @@ function wolf(c: C, look: EmpireLook | null): void {
   curve(c, tail, hair);
   fur(c, tail, hair, { lean: 0.6 });
   curve(c, 'M-.94 -1.14C-1.03 -.93 -.93 -.78 -.78 -.68 -.8 -.76 -.74 -.78 -.76 -.86 -.7 -.88 -.74 -.94 -.7 -.99 -.8 -1.04 -.88 -1.1 -.94 -1.14Z', pale, 0.04, 0.03);
-  paw(c, -0.28, 0.12, () => poly(c, [[-0.36, -0.34], [-0.2, -0.34], [-0.17, 0], [-0.37, 0]], dark, 0.06));
-  paw(c, 0.28, 0.56, () => poly(c, [[0.2, -0.34], [0.36, -0.34], [0.39, 0], [0.19, 0]], dark, 0.06));
+  paw(c, -0.28, 0.12, () => limb(c, -0.27, -0.36, 0.12, 0.17, dark));
+  paw(c, 0.28, 0.56, () => limb(c, 0.29, -0.36, 0.11, 0.16, dark));
   const body = 'M-.52 -.42C-.58 -.78 -.3 -.84 0 -.8 .24 -.88 .52 -.76 .48 -.42 .42 -.18 -.44 -.18 -.52 -.42Z';
   curve(c, body, hair, 0.07, 0.08);
   // Lombo escuro, que desce em pontas
@@ -130,11 +146,7 @@ function wolf(c: C, look: EmpireLook | null): void {
   // Patas com meia clara e dedos
   for (const [x0, x1, late] of [[-0.54, -0.33, 0], [0.02, 0.215, 0.44]] as const) {
     paw(c, (x0 + x1) / 2, late, () => {
-      const leg = `M${x0} -.42L${x1 - 0.02} -.42 ${x1 + 0.04} .01 ${x0 - 0.02} .01Z`;
-      curve(c, leg, hair, 0.06, 0.05);
-      within(c, leg, () => curve(c, `M${x0 - 0.1} -.13L${x0 + 0.05} -.17 ${x0 + 0.1} -.12 ${x0 + 0.16} -.17 ${x1 + 0.1} -.12 ${x1 + 0.1} .1 ${x0 - 0.1} .1Z`, pale, 0));
-      curve(c, leg, null, 0.06);
-      for (const k of [0.36, 0.66]) line(c, [[x0 + (x1 - x0) * k, -0.06], [x0 + (x1 - x0) * k, 0]], INK, 0.028);
+      limb(c, (x0 + x1) / 2, -0.44, x0 < 0 ? 0.15 : 0.12, 0.18, hair, { toes: INK, sock: pale, hip: true });
       // Correndo, a pata gira: o quadril redondo esconde o corte de cima.
       if (gait !== null) oval(c, (x0 + x1) / 2, -0.44, 0.135, 0.13, hair, 0);
     });
@@ -163,13 +175,11 @@ function wolf(c: C, look: EmpireLook | null): void {
 function scorpion(c: C, look: EmpireLook | null): void {
   const shell = look ? '#D9A23B' : '#C2602C';
   const dark = look ? '#9C6A1C' : '#7E351B';
-  const pale = look ? '#FFE08A' : '#F0A060';
   const venom = look ? '#8FE08A' : '#B8F04A';
   // Pernas com joelho e ponta escura
-  for (const [x, k] of [[-0.34, -0.22], [-0.12, -0.06], [0.1, 0.08], [0.3, 0.24]] as const) {
-    rod(c, [[x, -0.3], [x + k * 0.9, -0.46], [x + k * 1.5, 0]], dark, 0.075, 0.055);
-    line(c, [[x + k * 0.95, -0.42], [x + k * 1.15, -0.27]], tone(dark, 0.28), 0.03);
-    oval(c, x + k * 0.9, -0.45, 0.05, 0.05, shell, 0.03);
+  for (const [x, k] of [[-0.36, -0.2], [-0.14, -0.1], [0.08, 0.1], [0.28, 0.2]] as const) {
+    rod(c, [[x, -0.3], [x + k * 1.1, -0.34], [x + k * 1.35, -0.02]], shell, 0.085, 0.055);
+    line(c, [[x + k * 1.3, -0.08], [x + k * 1.35, -0.02]], dark, 0.085);
   }
   // Cauda que sobe e volta por cima, cada gomo com brilho
   const tail = [[-0.52, -0.44, 0.19], [-0.78, -0.66, 0.175], [-0.86, -0.94, 0.16], [-0.72, -1.2, 0.15], [-0.46, -1.34, 0.14]] as const;
@@ -191,7 +201,6 @@ function scorpion(c: C, look: EmpireLook | null): void {
       strands(c, [[x, -0.72, x + 0.1, -0.44, x, -0.16]], INK, 0.036);
       strands(c, [[x + 0.075, -0.62, x + 0.14, -0.5, x + 0.13, -0.4]], tone(shell, 0.45), 0.035);
     }
-    dots(c, [[-0.46, -0.44, 0.022], [-0.44, -0.33, 0.018], [-0.23, -0.4, 0.022], [-0.2, -0.29, 0.018], [0.02, -0.4, 0.022], [0.0, -0.29, 0.018], [0.26, -0.48, 0.022], [0.3, -0.3, 0.018]], tone(shell, -0.34));
   });
   // Coleira logo atrás da cabeça, na curva das placas: recortada no corpo, com o contorno dele por cima.
   if (look) {
@@ -205,14 +214,12 @@ function scorpion(c: C, look: EmpireLook | null): void {
     curve(c, claw, near ? shell : dark, 0.06);
     if (!near) continue;
     gleam(c, 0.88, -0.7 + dy, 0.075, 0.032, -0.5, 0.55);
-    dots(c, [[0.84, -0.42 + dy, 0.02], [0.92, -0.38 + dy, 0.017], [0.81, -0.52 + dy, 0.017]], tone(shell, -0.34));
   }
   gleam(c, -0.14, -0.63, 0.17, 0.032, 0.05, 0.55);
   // Boca e ferrõezinhos
-  oval(c, 0.45, -0.385, 0.085, 0.055, pale, 0);
-  strands(c, [[0.4, -0.36, 0.46, -0.32, 0.52, -0.37]], INK, 0.026);
-  eye(c, 0.34, -0.58, 0.055, look);
-  eye(c, 0.51, -0.55, 0.047, look);
+  strands(c, [[0.37, -0.34, 0.43, -0.29, 0.5, -0.34]], INK, 0.034);
+  eye(c, 0.31, -0.55, 0.075, look);
+  eye(c, 0.5, -0.53, 0.066, look);
   tag(c, look, 0.17, -0.2);
 }
 
@@ -221,18 +228,17 @@ function bear(c: C, look: EmpireLook | null): void {
   const dark = '#B9C9DC';
   const ink = '#C3D2E4';
   oval(c, -0.76, -0.62, 0.13, 0.12, hair, 0.06);
-  poly(c, [[-0.42, -0.36], [-0.18, -0.36], [-0.16, 0], [-0.44, 0]], dark, 0.06);
-  poly(c, [[0.24, -0.36], [0.46, -0.36], [0.48, 0], [0.22, 0]], dark, 0.06);
+  limb(c, -0.29, -0.36, 0.15, 0.2, dark);
+  limb(c, 0.36, -0.36, 0.14, 0.2, dark);
   // Barriga peluda em pontas
   tufts(c, [[-0.3, -0.24, -0.08, 0.12, 0.08], [-0.12, -0.22, -0.06, 0.13, 0.08]], hair);
   const body = 'M-.76 -.5C-.82 -1 -.4 -1.12 0 -1.06 .36 -1.14 .66 -.9 .62 -.5 .54 -.14 -.68 -.12 -.76 -.5Z';
   curve(c, body, hair, 0.075, 0.1);
-  shag(c, [[-0.62, -0.78], [-0.42, -0.9], [-0.2, -0.86], [-0.52, -0.6], [-0.28, -0.68], [-0.04, -0.72], [-0.12, -0.5], [0.08, -0.9], [-0.36, -0.46]], ink);
+  shag(c, [[-0.58, -0.78], [-0.24, -0.86], [-0.36, -0.6], [0.0, -0.66]], ink);
   // Patas grandes, com almofada e garra
   for (const [x0, x1] of [[-0.7, -0.4], [-0.01, 0.27]] as const) {
-    curve(c, `M${x0} -.44L${x1 - 0.02} -.44 ${x1 + 0.02} -.12C${x1 + 0.08} -.08 ${x1 + 0.08} .02 ${x1 + 0.01} .02L${x0 - 0.02} .02Z`, hair, 0.06, 0.06);
-    claws(c, [x0 + 0.1, x0 + 0.2, x0 + 0.3], 0, 0.045, '#5A6A86');
-    shag(c, [[x0 + 0.1, -0.24], [x0 + 0.2, -0.33]], ink);
+    limb(c, (x0 + x1) / 2, -0.46, x0 < 0 ? 0.21 : 0.17, 0.25, hair, { hip: true });
+    claws(c, [x0 + 0.17, x0 + 0.26, x0 + 0.35], 0, 0.042, '#5A6A86');
   }
   oval(c, 0.32, -1.32, 0.12, 0.12, hair, 0.06);
   oval(c, 0.32, -1.31, 0.055, 0.055, '#F0B7B0', 0);
@@ -240,7 +246,7 @@ function bear(c: C, look: EmpireLook | null): void {
   collar(c, look, 0.12, -0.88, 0.18, -0.56, 0.56, -0.6, 0.14);
   const skull = 'M.16 -.94C.12 -1.28 .4 -1.4 .64 -1.34 .88 -1.28 .92 -1.12 1.08 -1.02 1.14 -.82 .98 -.7 .76 -.68 .54 -.56 .2 -.62 .16 -.94Z';
   curve(c, skull, hair, 0.07, 0.07);
-  shag(c, [[0.28, -1.1], [0.3, -0.92], [0.42, -0.8], [0.44, -1.2]], ink);
+  shag(c, [[0.3, -1.06], [0.34, -0.84]], ink);
   oval(c, 0.6, -1.4, 0.12, 0.12, hair, 0.06);
   oval(c, 0.6, -1.39, 0.055, 0.055, '#F0B7B0', 0);
   curve(c, 'M.72 -.98C.86 -1.07 1 -1.07 1.09 -1 1.12 -.82 .98 -.71 .78 -.7 .67 -.78 .65 -.9 .72 -.98Z', look ? '#EAF1F8' : '#FFFFFF', 0);
@@ -274,11 +280,6 @@ function spider(c: C, look: EmpireLook | null): void {
     line(c, [at(0.24), at(0.36)], band, w * 0.95);
     line(c, [at(0.62), at(0.72)], band, w * 0.95);
     oval(c, kx, ky, w * 0.85, w * 0.85, color, 0.04);
-    const side = dx > 0 ? 1 : -1;
-    for (const k of [0.12, 0.5]) {
-      const [px, py] = at(k);
-      line(c, [[px + side * w * 0.6, py], [px + side * (w * 0.6 + 0.07), py - 0.05]], INK, 0.028);
-    }
   };
   for (const [x, dx, h] of [[-0.12, -0.72, 0.98], [0.02, -0.36, 1.06], [0.16, 0.34, 1.06], [0.28, 0.66, 0.96]] as const) leg(x, -0.46, dx, h, -0.1, dark, 0.06);
   // Barrigão peludo, com listras e a marca de perigo em cima, onde as pernas não tapam
@@ -334,8 +335,8 @@ function dragon(c: C, look: EmpireLook | null): void {
   });
   // No ar as patas ficam recolhidas.
   const tuck = flap === null ? 1 : 0.62;
-  poly(c, [[-0.34, -0.34], [-0.16, -0.34], [-0.12, 0.34 * (tuck - 1)], [-0.36, 0.34 * (tuck - 1)]], dark, 0.06);
-  poly(c, [[0.2, -0.34], [0.36, -0.34], [0.42, 0.34 * (tuck - 1)], [0.19, 0.34 * (tuck - 1)]], dark, 0.06);
+  limb(c, -0.25, -0.36, 0.13, 0.18, dark, { up: 0.34 * (1 - tuck) });
+  limb(c, 0.3, -0.36, 0.12, 0.18, dark, { up: 0.34 * (1 - tuck) });
   // Espinhos do lombo
   for (const [x, y, k] of [[-0.62, -0.84, 0.75], [-0.44, -0.86, 0.9], [-0.25, -0.89, 1], [0.2, -0.93, 0.8]] as const)
     curve(c, `M${x - 0.09 * k} ${y + 0.07}C${x - 0.08 * k} ${y - 0.06 * k} ${x - 0.05 * k} ${y - 0.16 * k} ${x - 0.1 * k} ${y - 0.22 * k} ${x + 0.03 * k} ${y - 0.17 * k} ${x + 0.09 * k} ${y - 0.05 * k} ${x + 0.1 * k} ${y + 0.07}Z`, belly, 0.045, 0.03);
@@ -350,10 +351,8 @@ function dragon(c: C, look: EmpireLook | null): void {
   });
   for (const [x0, x1] of [[-0.54, -0.31], [0.01, 0.225]] as const) {
     const low = 0.42 * (tuck - 1);
-    const leg = `M${x0} -.42L${x1 - 0.01} -.42 ${x1 + 0.03} ${0.01 + low} ${x0} ${0.01 + low}Z`;
-    curve(c, leg, scale, 0.06, 0.05);
-    scales(c, leg, scale, { gap: 0.13, edge: 0.06 });
-    claws(c, [x0 + 0.06, x0 + 0.15, x0 + 0.24], low, 0.045);
+    limb(c, (x0 + x1) / 2, -0.44, x0 < 0 ? 0.17 : 0.14, 0.2, scale, { up: -low, hip: true });
+    claws(c, [x0 + 0.13, x0 + 0.21, x0 + 0.29], low, 0.042);
   }
   // Asa da frente: braço grosso, três nervuras e beira recortada
   wing(c, () => {
@@ -392,8 +391,8 @@ function tricera(c: C, look: EmpireLook | null): void {
   const tail = 'M-.5 -.62C-.82 -.7 -1.08 -.52 -1.22 -.26 -1 -.36 -.78 -.32 -.5 -.32Z';
   curve(c, tail, hide);
   strands(c, [[-0.98, -0.52, -0.94, -0.44, -0.96, -0.36], [-0.82, -0.58, -0.76, -0.46, -0.79, -0.35]], tone(hide, -0.3), 0.034);
-  poly(c, [[-0.42, -0.36], [-0.16, -0.36], [-0.14, 0], [-0.44, 0]], dark, 0.06);
-  poly(c, [[0.14, -0.36], [0.38, -0.36], [0.4, 0], [0.12, 0]], dark, 0.06);
+  limb(c, -0.28, -0.36, 0.16, 0.19, dark);
+  limb(c, 0.27, -0.36, 0.15, 0.19, dark);
   const body = 'M-.72 -.46C-.78 -.92 -.4 -1.06 -.04 -1 .34 -1.02 .56 -.8 .5 -.46 .42 -.12 -.64 -.1 -.72 -.46Z';
   curve(c, body, hide, 0.075, 0.1);
   // Couro: manchas largas no lombo e pedrinhas soltas
@@ -401,8 +400,7 @@ function tricera(c: C, look: EmpireLook | null): void {
     for (const [x, y, k] of [[-0.52, -0.84, 1], [-0.24, -0.86, 1.15], [0.04, -0.84, 1]] as const)
       curve(c, `M${x - 0.12 * k} ${y - 0.2}C${x - 0.14 * k} ${y + 0.05} ${x - 0.04 * k} ${y + 0.17 * k} ${x} ${y + 0.17 * k} ${x + 0.06 * k} ${y + 0.17 * k} ${x + 0.13 * k} ${y + 0.05} ${x + 0.1 * k} ${y - 0.2}Z`, dark, 0);
   });
-  dots(c, [[-0.58, -0.56, 0.028], [-0.5, -0.48, 0.02], [-0.38, -0.6, 0.024], [-0.3, -0.5, 0.03], [-0.16, -0.56, 0.02], [-0.08, -0.62, 0.028], [-0.02, -0.5, 0.022], [0.12, -0.6, 0.024], [0.06, -0.72, 0.018]], tone(hide, -0.24));
-  dots(c, [[-0.62, -0.66, 0.02], [-0.42, -0.52, 0.018], [-0.22, -0.64, 0.02], [0.02, -0.6, 0.018]], tone(hide, 0.34));
+  dots(c, [[-0.4, -0.58, 0.04], [-0.12, -0.6, 0.035], [0.12, -0.62, 0.035]], tone(hide, -0.2));
   curve(c, 'M-.5 -.24C-.3 -.13 .12 -.13 .36 -.28 .2 -.36 -.34 -.36 -.5 -.24Z', belly, 0);
   // Placas nas costas
   for (const [x, y] of [[-0.5, -0.94], [-0.26, -1.02], [-0.02, -1.02]] as const) {
@@ -410,9 +408,8 @@ function tricera(c: C, look: EmpireLook | null): void {
     line(c, [[x - 0.02, y - 0.05], [x - 0.01, y + 0.03]], tone(frill, -0.34), 0.026);
   }
   for (const [x0, x1] of [[-0.66, -0.36], [-0.06, 0.21]] as const) {
-    curve(c, `M${x0} -.42L${x1 - 0.01} -.42 ${x1 + 0.02} .02 ${x0 - 0.01} .02Z`, hide, 0.06, 0.055);
-    strands(c, [[x0 + 0.04, -0.2, x0 + 0.13, -0.16, x1 - 0.02, -0.2]], tone(hide, -0.28), 0.028);
-    for (const k of [0.17, 0.5, 0.83]) curve(c, `M${x0 + (x1 - x0) * k - 0.042} .02C${x0 + (x1 - x0) * k - 0.042} -.07 ${x0 + (x1 - x0) * k + 0.042} -.07 ${x0 + (x1 - x0) * k + 0.042} .02Z`, BONE, 0.026, 0);
+    limb(c, (x0 + x1) / 2, -0.45, x0 < 0 ? 0.21 : 0.17, 0.22, hide, { hip: true });
+    for (const k of [0.02, 0.13, 0.24]) curve(c, `M${(x0 + x1) / 2 + k - 0.045} .02C${(x0 + x1) / 2 + k - 0.045} -.07 ${(x0 + x1) / 2 + k + 0.045} -.07 ${(x0 + x1) / 2 + k + 0.045} .02Z`, BONE, 0.026, 0);
   }
   // Gola em leque, com pontas de osso e pintas
   for (const [x, y, dx, dy] of [[0.09, -0.92, -0.1, 0.0], [0.13, -1.2, -0.1, -0.05], [0.32, -1.42, -0.05, -0.1], [0.56, -1.45, 0.03, -0.11]] as const) tufts(c, [[x, y, dx, dy, 0.06]], BONE, 0.045);
@@ -423,7 +420,6 @@ function tricera(c: C, look: EmpireLook | null): void {
   collar(c, look, 0.3, -0.66, 0.36, -0.35, 0.64, -0.38);
   // Cabeça com bico
   curve(c, 'M.36 -.62C.3 -.96 .5 -1.14 .74 -1.08 .94 -1.02 1.02 -.88 1.1 -.76 1.2 -.62 1.12 -.44 .98 -.42 .74 -.34 .42 -.36 .36 -.62Z', hide, 0.07, 0.07);
-  dots(c, [[0.48, -0.66, 0.028], [0.55, -0.56, 0.022], [0.46, -0.54, 0.018], [0.62, -0.5, 0.02]], tone(hide, -0.24));
   curve(c, 'M.98 -.8C1.14 -.76 1.24 -.6 1.16 -.42 1.08 -.36 1.02 -.4 .96 -.44 1 -.56 1 -.68 .98 -.8Z', BONE, 0.055, 0.04);
   curve(c, 'M.7 -.46C.8 -.42 .9 -.44 .98 -.5', null, 0.037);
   // Chifres com anéis na base

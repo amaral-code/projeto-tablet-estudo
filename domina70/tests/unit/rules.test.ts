@@ -563,6 +563,20 @@ describe('poder do herói', () => {
     expect(POWER_IDS).toHaveLength(73);
   });
 
+  it.each(['lanche', 'machadada', 'remendo', 'turma'] as const)('%s: sem nada para fazer, não é gasto', (id) => {
+    const m = armed(powerOf(id).hero);
+    const e = m.empires[0];
+    e.powers = [id];
+    e.power = id;
+    for (const n of m.nodes) n.left = 0;
+    for (const u of m.units) if (u.owner === 0) u.hp = u.maxHp;
+    e.soldiers = 99;
+    const events = use(m);
+    expect(events.some((k) => k.type === 'noTarget')).toBe(true);
+    expect(events.some((k) => k.type === 'power')).toBe(false);
+    expect(m.tick).toBeGreaterThanOrEqual(e.powerAt);
+  });
+
   it.each(POWER_IDS)('%s: tem efeito e recarrega', (id) => {
     const c = powerOf(id);
     const m = armed(c.hero);

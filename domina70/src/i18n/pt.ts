@@ -166,7 +166,7 @@ export const pt = {
   eliteOn: 'Tropa nível {n}! Bate mais forte e aguenta mais',
   feastOn: 'Banquete! O bando está mais forte por {sec} s',
   evolved: '{name} evoluiu!',
-  noTarget: 'Nenhum alvo por perto: o poder continua guardado',
+  noTarget: 'Nada para este poder fazer aqui: ele continua guardado',
   hintPower: 'Seu poder está pronto: {power}',
   usePower: 'Usar poder: {power}',
   hintOrb: 'Pegue o cristal: poder novo',

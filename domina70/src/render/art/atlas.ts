@@ -18,6 +18,7 @@ import * as P from './pieces';
 import { fin, shark } from './shark';
 import { floating, SWIM } from './afloat';
 import { POWER_ICONS, type PowerIconId } from './powerIcons';
+import { holder, HOLD_IDS, prop, PROP_IDS } from './props';
 import { HERO_IDS } from '../../config/heroes';
 import * as S from './storms';
 import { orb, orbRing, pedestal, weapon, WEAPON_BOX } from './weapons';
@@ -153,8 +154,11 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
   for (const id of Object.keys(POWER_ICONS).filter((k) => k.startsWith('p-')) as PowerIconId[]) {
-    pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
+    // Grande, para o poder que acontece no mundo ter o mesmo desenho do botão.
+    pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) }, { name: `pw-${id.slice(2)}`, box: [-0.95, -0.95, 0.95, 0.95], paint: (c) => P.icon(c, id, 0, 0, 1.66) });
   }
+  for (const id of PROP_IDS) pieces.push({ name: `mg-${id}`, box: [-1.05, -1.05, 1.05, 1.05], paint: (c) => prop(c, id) });
+  for (const id of HOLD_IDS) pieces.push({ name: `preso-${id}`, box: [-0.95, -1.1, 0.95, 0.35], paint: (c) => holder(c, id) });
   for (const id of ['d-tsunami', 'd-meteoros', 'd-tornado', 'd-nevasca', 'd-manada', 'gift', 'wheel', 'boss', ...ITEM_IDS.map((i) => `t-${i}` as const)] satisfies IconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }

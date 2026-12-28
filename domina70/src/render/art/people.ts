@@ -99,8 +99,8 @@ function face(c: C, id: HeroId, skin: string, mood: Mood): void {
   }
   // Nariz
   strands(c, [[0.05, -1.035, 0.085, -1.02, 0.055, -1.0]], tone(skin, -0.42), 0.026);
-  oval(c, -0.25, -0.98, 0.075, 0.046, 'rgba(232,84,63,.4)', 0);
-  oval(c, 0.325, -0.98, 0.06, 0.046, 'rgba(232,84,63,.4)', 0);
+  oval(c, -0.25, -0.975, 0.07, 0.042, 'rgba(232,84,63,.32)', 0);
+  oval(c, 0.32, -0.975, 0.056, 0.042, 'rgba(232,84,63,.32)', 0);
   c.strokeStyle = INK;
   c.lineCap = 'round';
   c.lineWidth = 0.035;
@@ -145,8 +145,7 @@ function droop(c: C, skin: string): void {
 function boot(c: C, x0: number, x1: number, toe: number): void {
   poly(c, [[x0, -0.12], [x1, -0.12], [x1 + toe, 0.01], [x0 - 0.01, 0.01]], LEATHER, 0.055);
   line(c, [[x0 + 0.02, -0.005], [x1 + toe - 0.02, -0.005]], '#4A2816', 0.03);
-  line(c, [[x0 + 0.03, -0.115], [x1 - 0.03, -0.115]], '#D99A5E', 0.034);
-  gleam(c, x1 + toe * 0.3 - 0.05, -0.055, 0.028, 0.015, 0, 0.45);
+  line(c, [[x0 + 0.03, -0.11], [x1 - 0.03, -0.11]], '#D99A5E', 0.036);
 }
 
 /** Como estão os braços: parado na vitrine, com a ferramenta na mão (ela fica em (0.42, -0.42)). */
@@ -187,9 +186,8 @@ function hand(c: C, x: number, y: number, skin: string, open: boolean, border: b
     oval(c, x, y, 0.1 + w / 2, 0.096 + w / 2, fill, 0);
     oval(c, x + s * 0.07, y - 0.035, 0.044 + w / 2, 0.052 + w / 2, fill, 0);
     if (border) return;
-    strands(c, [[x + s * 0.035, y - 0.045, x + s * 0.03, y + 0.005, x + s * 0.068, y + 0.022]], tone(skin, -0.45), 0.024);
-    strands(c, [[x - s * 0.045, y + 0.045, x - s * 0.04, y + 0.068, x - s * 0.02, y + 0.08], [x + s * 0.008, y + 0.05, x + s * 0.012, y + 0.072, x + s * 0.03, y + 0.076]], tone(skin, -0.35), 0.02);
-    gleam(c, x - 0.03, y - 0.05, 0.03, 0.018, -0.4, 0.45);
+    // Mão limpa: só o dedão separa.
+    strands(c, [[x + s * 0.03, y - 0.05, x + s * 0.02, y + 0.005, x + s * 0.062, y + 0.028]], tone(skin, -0.42), 0.028);
     return;
   }
   c.save();
@@ -219,7 +217,6 @@ function arm(c: C, id: HeroId, o: Outfit, joint: Joint, open = false): void {
   else bend(c, joint, 0, 0.5, INK, 0.17 + 0.11);
   hand(c, hx, hy, o.skin, open, true);
   bend(c, joint, 0, 1, o.skin, slim, 0, 'round');
-  bend(c, joint, 0.1, 0.95, tone(o.skin, -0.2), slim * 0.3, slim * 0.24);
   hand(c, hx, hy, o.skin, open, false);
   if (!cuff) {
     bend(c, joint, 0, 0.5, o.skin, 0.17, 0, 'round');
@@ -230,8 +227,8 @@ function arm(c: C, id: HeroId, o: Outfit, joint: Joint, open = false): void {
   // Ombro redondo que se funde com a roupa, manga e a barra dela.
   bend(c, joint, 0, 0.12, o.cloth, wide, 0, 'round');
   bend(c, joint, 0, cuff, o.cloth, wide);
-  bend(c, joint, 0.1, cuff - 0.12, tone(o.cloth, -0.2), wide * 0.3, wide * 0.23);
-  bend(c, joint, 0.06, cuff - 0.16, tone(o.cloth, 0.34), wide * 0.2, -wide * 0.22, 'round');
+  bend(c, joint, 0.04, cuff - 0.12, tone(o.cloth, -0.16), wide * 0.34, wide * 0.24);
+  bend(c, joint, 0.1, cuff - 0.3, tone(o.cloth, 0.3), wide * 0.2, -wide * 0.2, 'round');
   bend(c, joint, cuff - 0.03, cuff + 0.03, INK, wide + 0.02);
   bend(c, joint, cuff - 0.14, cuff - 0.03, o.trim, wide + 0.01);
 }
@@ -519,24 +516,14 @@ function legs(c: C, o: Outfit): void {
 function trunk(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): void {
   if (id === 'maga') curve(c, 'M-.26 -.84 .28 -.84 .46 -.1C.2 -.02 -.2 -.02 -.44 -.1Z', o.cloth);
   else curve(c, 'M-.29 -.84 .3 -.84 .36 -.22C.2 -.16 -.2 -.16 -.35 -.22Z', o.cloth);
-  // Dobras do pano e barra costurada
-  const dark = tone(o.cloth, -0.3);
-  if (id === 'maga') {
-    strands(c, [[-0.24, -0.3, -0.27, -0.2, -0.33, -0.1], [0.26, -0.3, 0.3, -0.2, 0.35, -0.1], [-0.19, -0.3, -0.19, -0.2, -0.22, -0.08]], dark, 0.03);
-    stitches(c, [-0.4, -0.115], [0.42, -0.115], o.trim, 0.03);
-  } else {
-    strands(c, [[-0.2, -0.3, -0.19, -0.25, -0.21, -0.2], [0.18, -0.3, 0.18, -0.25, 0.2, -0.2], [0.27, -0.8, 0.24, -0.66, 0.28, -0.52]], dark, 0.03);
-    if (id !== 'gladiador') stitches(c, [-0.31, -0.235], [0.33, -0.235], tone(o.cloth, 0.5), 0.022);
-  }
+  // Barra lisa na beira da roupa: uma faixa só, no lugar de dobra e costura.
+  if (id === 'maga') line(c, [[-0.38, -0.12], [0.4, -0.12]], o.trim, 0.045);
+  else if (id !== 'gladiador') line(c, [[-0.3, -0.225], [0.31, -0.225]], tone(o.cloth, -0.28), 0.045);
   chest(c, look, id, outfit, o);
   // Cinto na cor do império
   poly(c, [[-0.34, -0.46], [0.35, -0.46], [0.37, -0.32], [-0.36, -0.32]], look.color, 0.05);
-  stitches(c, [-0.31, -0.435], [0.32, -0.435], look.light, 0.02);
-  line(c, [[-0.33, -0.345], [0.34, -0.345]], look.dark, 0.026);
   poly(c, [[-0.085, -0.47], [0.105, -0.47], [0.11, -0.31], [-0.09, -0.31]], GOLD, 0.04, 0.025);
   poly(c, [[-0.03, -0.425], [0.05, -0.425], [0.055, -0.355], [-0.035, -0.355]], look.dark, 0, 0);
-  // Bolsinha
-  if (id !== 'maga' && id !== 'gladiador') curve(c, 'M.17 -.37L.31 -.37C.34 -.3 .33 -.24 .24 -.24 .15 -.24 .14 -.3 .17 -.37Z', LEATHER, 0.036, 0.03);
 }
 
 /** O que vai por cima dos ombros, depois dos braços. */
@@ -757,13 +744,7 @@ function chest(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): v
         // Colete de couro aberto, alça da mochila e o lenço do time
         curve(c, 'M-.3 -.84L-.1 -.84C-.13 -.66 -.13 -.54 -.12 -.44L-.33 -.44Z', o.trim, 0.045);
         curve(c, 'M.31 -.84L.13 -.84C.16 -.66 .16 -.54 .15 -.44L.35 -.44Z', o.trim, 0.045);
-        stitches(c, [-0.14, -0.8], [-0.15, -0.48], '#F3CE92', 0.02);
-        stitches(c, [0.17, -0.8], [0.18, -0.48], '#F3CE92', 0.02);
-        for (const y of [-0.6, -0.53]) line(c, [[-0.05, y], [0.08, y - 0.02]], LEATHER, 0.024);
-        poly(c, [[0.2, -0.64], [0.31, -0.65], [0.32, -0.54], [0.21, -0.53]], '#E8B45A', 0.03, 0.02);
         curve(c, 'M-.27 -.85C-.1 -.76 .14 -.76 .3 -.85L.26 -.74C.16 -.68 .1 -.67 .06 -.66L.02 -.52 -.05 -.66C-.12 -.67 -.2 -.69 -.24 -.75Z', look.color, 0.045);
-        strands(c, [[-0.18, -0.76, 0.01, -0.7, 0.2, -0.76]], look.light, 0.024);
-        dots(c, [[0.01, -0.61, 0.018]], '#FFFFFF');
       } else if (outfit === 1) {
         line(c, [[-0.26, -0.78], [0.3, -0.48]], LEATHER, 0.09);
         oval(c, 0.02, -0.63, 0.05, 0.05, GOLD, 0.035);
@@ -1005,9 +986,7 @@ export function soldier(c: C, look: EmpireLook, elite = false, ouch = false, ste
   }
   curve(c, 'M-.25 -.62 .25 -.62 .3 -.14 -.3 -.14Z', look.color, 0.065);
   line(c, [[-0.27, -0.3], [0.05, -0.3]], LEATHER, 0.05);
-  strands(c, [[-0.2, -0.24, -0.2, -0.21, -0.22, -0.18], [-0.09, -0.24, -0.09, -0.21, -0.1, -0.18]], look.dark, 0.026);
   rod(c, [[-0.36, -0.02], [-0.36, -1.02]], '#C98446', 0.055);
-  line(c, [[-0.375, -0.1], [-0.375, -0.9]], '#E8B075', 0.016);
   poly(c, [[-0.36, -1.3], [-0.25, -1.05], [-0.36, -0.96], [-0.47, -1.05]], metal, 0.055);
   poly(c, [[-0.36, -1.24], [-0.36, -1], [-0.43, -1.05]], '#FFFFFF', 0, 0);
   line(c, [[-0.4, -0.93], [-0.32, -0.93]], look.color, 0.05);
@@ -1017,45 +996,38 @@ export function soldier(c: C, look: EmpireLook, elite = false, ouch = false, ste
   oval(c, -0.36, -0.41, 0.135, 0.13, INK, 0);
   bend(c, hold, 0, 0.8, look.color, 0.15, 0, 'round');
   bend(c, hold, 0.1, 0.75, look.light, 0.035, -0.035, 'round');
-  oval(c, -0.36, -0.41, 0.085, 0.08, '#D99A66', 0);
-  strands(c, [[-0.4, -0.385, -0.36, -0.365, -0.315, -0.385]], '#8A5A3A', 0.022);
-  helm(c, look, metal, elite, ouch);
-  // Escudo com aro de metal
-  const shield = 'M.26 -.72C.36 -.66 .46 -.64 .56 -.64 .58 -.34 .46 -.12 .26 -.02 .06 -.12 -.06 -.34 -.04 -.64 .06 -.64 .16 -.66 .26 -.72Z';
+  oval(c, -0.36, -0.41, 0.085, 0.08, '#E0A06C', 0);
+  helm(c, look, metal, ouch);
+  // Escudo menor e mais baixo: o rosto e a roupa do time ficam à vista.
+  const shield = 'M.31 -.53C.4 -.48 .48 -.465 .57 -.465 .59 -.23 .5 -.06 .31 .02 .12 -.06 .03 -.23 .05 -.465 .14 -.465 .22 -.48 .31 -.53Z';
   curve(c, shield, metal, 0.065);
-  dots(c, [[0.26, -0.665, 0.018], [0.51, -0.6, 0.018], [0.01, -0.6, 0.018], [0.26, -0.065, 0.018]], elite ? '#B4700F' : '#7C86A3');
-  const field = 'M.26 -.62C.34 -.58 .42 -.57 .49 -.57 .5 -.34 .4 -.18 .26 -.1 .12 -.18 .02 -.34 .03 -.57 .1 -.57 .18 -.58 .26 -.62Z';
-  curve(c, field, look.color, 0.035, 0.03);
-  within(c, field, () => {
-    c.fillStyle = 'rgba(255,255,255,.14)';
-    c.fillRect(0, -0.7, 0.26, 0.7);
-  });
-  drawSymbol(c, look, 0.26, -0.38, 0.27, '#fff');
+  curve(c, 'M.31 -.44C.38 -.41 .44 -.4 .505 -.4 .505 -.23 .44 -.12 .31 -.055 .18 -.12 .115 -.23 .115 -.4 .18 -.4 .24 -.41 .31 -.44Z', look.color, 0, 0);
+  drawSymbol(c, look, 0.31, -0.25, 0.24, '#fff');
 }
 
-function helm(c: C, look: EmpireLook, metal: string, elite: boolean, ouch: boolean, joy = false): void {
-  // Cabeça e capacete
-  oval(c, 0, -0.84, 0.29, 0.28, '#D99A66', 0.065);
+function helm(c: C, look: EmpireLook, metal: string, ouch: boolean, joy = false): void {
+  // Cabeça e capacete: rosto grande e aberto, elmo liso com a faixa do time.
+  oval(c, 0, -0.83, 0.32, 0.29, '#E0A06C', 0.065);
   if (ouch) {
-    squint(c, -0.09, -0.79, 0.075, 1);
-    squint(c, 0.16, -0.79, 0.075, -1);
-    scream(c, -0.1, -0.665, 0.075, 0.055);
+    squint(c, -0.1, -0.79, 0.08, 1);
+    squint(c, 0.17, -0.79, 0.08, -1);
+    scream(c, 0.035, -0.645, 0.085, 0.055);
   } else if (joy) {
     // Olhos que riem e a boca aberta de quem grita viva.
-    for (const x of [-0.08, 0.17]) strands(c, [[x - 0.065, -0.745, x, -0.84, x + 0.065, -0.745]], INK, 0.042);
-    curve(c, 'M-.06 -.7L.15 -.7C.14 -.6 -.04 -.6 -.06 -.7Z', '#8E2A34', 0.035, 0);
-  } else for (const x of [-0.06, 0.16]) {
-    oval(c, x, -0.775, 0.05, 0.072, INK, 0);
-    oval(c, x, -0.755, 0.034, 0.036, '#7A4A22', 0);
-    gleam(c, x - 0.012, -0.805, 0.019, 0.023, 0, 1);
+    for (const x of [-0.09, 0.17]) strands(c, [[x - 0.065, -0.745, x, -0.84, x + 0.065, -0.745]], INK, 0.045);
+    curve(c, 'M-.07 -.69L.16 -.69C.15 -.59 -.05 -.59 -.07 -.69Z', '#8E2A34', 0.035, 0);
+  } else {
+    for (const x of [-0.08, 0.17]) {
+      oval(c, x, -0.775, 0.058, 0.082, INK, 0);
+      oval(c, x, -0.752, 0.038, 0.04, '#7A4A22', 0);
+      gleam(c, x - 0.014, -0.81, 0.023, 0.028, 0, 1);
+    }
+    strands(c, [[0.0, -0.655, 0.05, -0.635, 0.1, -0.655]], INK, 0.032);
   }
-  curve(c, 'M-.33 -.86C-.36 -1.32 .36 -1.32 .34 -.86L.2 -.9 -.18 -.9Z', metal, 0.065);
-  gleam(c, -0.17, -1.09, 0.032, 0.062, 0.6, 0.85);
-  strands(c, [[0.0, -1.2, 0.02, -1.1, 0.0, -1.0]], elite ? '#D98E1A' : '#8E99B8', 0.028);
-  poly(c, [[-0.35, -0.98], [0.36, -0.98], [0.35, -0.86], [-0.34, -0.86]], look.color, 0.045);
-  dots(c, [[-0.22, -0.92, 0.021], [0.0, -0.92, 0.021], [0.22, -0.92, 0.021]], GOLD);
-  curve(c, 'M-.06 -1.16C-.1 -1.36 .1 -1.42 .2 -1.36 .16 -1.28 .14 -1.2 .1 -1.14Z', look.light, 0.045);
-  strands(c, [[0.02, -1.18, 0.06, -1.27, 0.14, -1.33]], look.dark, 0.022);
+  curve(c, 'M-.37 -.88C-.4 -1.37 .4 -1.37 .38 -.88 .2 -.93 -.18 -.93 -.37 -.88Z', metal, 0.065);
+  gleam(c, -0.19, -1.12, 0.04, 0.075, 0.55, 0.85);
+  curve(c, 'M-.385 -1C-.2 -1.05 .2 -1.05 .395 -1L.385 -.87C.2 -.92 -.18 -.92 -.375 -.87Z', look.color, 0.05, 0.03);
+  curve(c, 'M-.07 -1.22C-.12 -1.42 .1 -1.5 .23 -1.43 .18 -1.34 .16 -1.26 .11 -1.2Z', look.light, 0.05);
 }
 
 /** Soldado em festa, sem escudo: `up` é o quanto os braços já subiram, de 0 (na cintura) a 1 (esticados). Com `spear`, sacode a lança. */
@@ -1068,7 +1040,7 @@ export function cheerer(c: C, look: EmpireLook, elite: boolean, up: number, spea
   curve(c, 'M-.25 -.62 .25 -.62 .3 -.14 -.3 -.14Z', look.color, 0.065);
   line(c, [[-0.27, -0.3], [0.28, -0.3]], LEATHER, 0.05);
   drawSymbol(c, look, 0, -0.45, 0.2, '#fff');
-  if (!spear) helm(c, look, metal, elite, false, true);
+  if (!spear) helm(c, look, metal, false, true);
   for (const s of [-1, 1]) {
     // Os braços sobem por fora do capacete.
     const hx = s * (0.5 - up * 0.08);
@@ -1086,9 +1058,9 @@ export function cheerer(c: C, look: EmpireLook, elite: boolean, up: number, spea
     oval(c, hx, hy, 0.135, 0.13, INK, 0);
     bend(c, hold, 0, 0.8, look.color, 0.15, 0, 'round');
     bend(c, hold, 0.1, 0.75, look.light, 0.035, -0.035, 'round');
-    oval(c, hx, hy, 0.085, 0.08, '#D99A66', 0);
+    oval(c, hx, hy, 0.085, 0.08, '#E0A06C', 0);
   }
-  if (spear) helm(c, look, metal, elite, false, true);
+  if (spear) helm(c, look, metal, false, true);
 }
 
 /** Taça de ouro com duas alças, a estrela no meio e a fita do império. O apoio é a mão, na haste. */
@@ -1170,10 +1142,9 @@ export function paddler(c: C, look: EmpireLook, elite: boolean, k: number): void
     oval(c, hx, hy, 0.13, 0.125, INK, 0);
     bend(c, hold, 0, 0.8, look.color, 0.14, 0, 'round');
     bend(c, hold, 0.1, 0.75, look.light, 0.032, -0.03, 'round');
-    oval(c, hx, hy, 0.082, 0.077, '#D99A66', 0);
-    strands(c, [[hx - 0.04, hy + 0.025, hx, hy + 0.045, hx + 0.045, hy + 0.025]], '#8A5A3A', 0.022);
+    oval(c, hx, hy, 0.082, 0.077, '#E0A06C', 0);
   }
-  helm(c, look, metal, elite, false);
+  helm(c, look, metal, false);
   c.restore();
 }
 

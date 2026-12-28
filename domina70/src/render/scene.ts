@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { ANCIENT, FIELD, LAVA, SNOW } from '../config/biomes';
 import type { EmpireLook } from '../config/empires';
 import { BALANCE, TICK_RATE } from '../config/balance';
-import { powerOf, type PowerIcon, type PowerId, type PowerKind } from '../config/powers';
+import { powerOf, type PowerId } from '../config/powers';
 import { FEEL } from '../config/feel';
 import { DRAWING, type Quality } from '../config/quality';
 import { FERA_SIZE, GIANT, isBoss, SPECIES, type BossId, type SpeciesId } from '../config/species';
@@ -28,6 +28,7 @@ import { ART, Atlas } from './art/atlas';
 import { AFLOAT, SWIM } from './art/afloat';
 import { BLADES, KNEEL, OAR_SINK, PULL, RISE, ROWS, STRIDE } from './art/people';
 import { nickPlate } from './art/pieces';
+import type { HoldId } from './art/props';
 import { Blows } from './blow';
 import { Crowd, type Member } from './crowd';
 import { Falls } from './fall';
@@ -35,6 +36,7 @@ import { Lead } from './lead';
 import { Effects, Label, pageKey, Pool, SCALE } from './fx';
 import { canvasTexture, CELL, Ground, patchTexture } from './ground';
 import { Scenery, type Prop } from './scenery';
+import { colorOf, holdOf, Spells } from './spells';
 import { Storm } from './storm';
 import { SAFE, Trail } from './trail';
 import { Wake } from './wake';
@@ -105,6 +107,8 @@ interface UnitView {
   lit: boolean;
   /** Só o herói: a lua que a arma deixa no ar, e se o golpe foi em gente ou no trabalho. */
   arc: Phaser.GameObjects.Image | null;
+  /** Gelo, rede ou armadilha em cima de quem está preso. */
+  hold: Phaser.GameObjects.Image | null;
   toil: boolean;
   /** Onde ele está sem o passo para o lado que abre o bando. */
   baseX: number;
@@ -267,6 +271,9 @@ export class Stage extends Phaser.Scene {
   /** Primeiras partidas: além da seta, um rastro no chão que contorna os obstáculos até ela. */
   teach = false;
   private trail!: Trail;
+  private spells!: Spells;
+  /** O que segura cada unidade presa, enquanto ela não se solta. */
+  private readonly holds = new Map<number, HoldId>();
   /** Poeira, neve e fagulhas. */
   effectsOn = true;
   private shadows: 0 | 1 | 2 = 2;
@@ -302,6 +309,7 @@ export class Stage extends Phaser.Scene {
     this.lines = this.add.graphics().setDepth(-5);
     this.sky = this.add.graphics().setDepth(TOP + 4);
     this.front = this.add.graphics().setDepth(TOP - 7);
+    this.spells = new Spells(this.pool, this.fx, this.lines, this.sky, this.still);
     this.storm = new Storm(this.pool, this.fx, this.lines, this.sky, this.add.graphics().setDepth(TOP - 4), (x, y, pad) => this.onScreen(x, y, pad), this.wake);
     this.cameras.main.setBackgroundColor('#1C8AB2');
     this.ready();
@@ -360,6 +368,8 @@ export class Stage extends Phaser.Scene {
     this.fx.clear();
     this.blows.clear();
     this.falls.clear();
+    this.spells.clear();
+    this.holds.clear();
     this.breath = 0;
     this.ache = 0;
     this.wake.clear();
@@ -503,6 +513,7 @@ export class Stage extends Phaser.Scene {
     this.drawCheers(m, dt);
     this.drawRams(m, dt);
     this.drawAims(m, alpha);
+    this.spells.update(dt, (id) => this.units.get(id) ?? null);
     this.drawBoss(m, alpha);
     this.drawPads(m);
     this.drawChoices(m);
@@ -548,8 +559,10 @@ export class Stage extends Phaser.Scene {
       const a = e.cast;
       if (!a) continue;
       const k = clamp(1 - (a.at - m.tick - alpha) / ticks(m.cfg.aim.sec), 0, 1);
-      const color = e.id === this.human ? flairOf(a.power).color : 0xff3b3b;
+      const color = e.id === this.human ? colorOf(a.power) : 0xff3b3b;
       const spots = a.marks.length ? a.marks : [{ x: a.x, y: a.y }];
+      const by = this.units.get(e.heroId);
+      if (by && this.onScreen(a.x, a.y, 6)) this.spells.aim(a.power, k, spots, by);
       for (const p of spots) {
         if (!this.onScreen(p.x, p.y, a.radius)) continue;
         const x = p.x * CELL;
@@ -852,13 +865,13 @@ export class Stage extends Phaser.Scene {
     if (v.sign) this.pool.give(v.sign);
   }
 
-  /** Flecha, cometa ou rojão chegando no lugar marcado. */
+  /** Flecha, cometa, laser ou rojão chegando no lugar marcado. */
   private land(power: PowerId, x: number, y: number): void {
-    const p = flairOf(power);
     const { icon, spot } = powerOf(power);
-    if (icon === 'cometa' || icon === 'foguete') this.fx.burst(p.piece, x, y - 0.3, 16, { speed: 3.4, up: 2.2, gravity: 4, life: 0.6, from: 1.8, to: 0.3 });
-    else this.fx.fly('arrowShot', x - 1.2, y - 5, x, y - 0.3, 0.16, 0.12, true);
-    this.pulses.push({ x, y, r: (spot ?? 0.8) * 1.15, age: 0, color: p.color });
+    const r = (spot ?? 0.8) * 1.15;
+    if (icon === 'flechas' && power === 'flechas') this.fx.fly('arrowShot', x - 1.2, y - 5, x, y - 0.3, 0.16, 0.12, true);
+    this.spells.land(power, x, y, r);
+    this.pulses.push({ x, y, r, age: 0, color: colorOf(power) });
   }
 
   private drawMerchant(m: Match, alpha: number, dt: number): void {
@@ -1158,7 +1171,7 @@ export class Stage extends Phaser.Scene {
       if (nap) body.setPosition(x * CELL, y * CELL).setScale(SCALE * BED_SIZE, SCALE * BED_SIZE * (1 + Math.sin(this.clock * 1.7) * 0.008));
       if (v.flash > 0 && v.lit) body.setTintMode(Phaser.TintModes.ADD).setTint(boss ? BOSS_GLOW : GLOW);
       else if (v.flash > 0) body.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0xff9d8f);
-      else if (frozen) body.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0x8fd3ff);
+      else if (frozen) body.setTintMode(Phaser.TintModes.MULTIPLY).setTint(HOLD_TINT[this.holds.get(u.id) ?? 'gelo']);
       else body.clearTint();
       this.hurtFace(v, body, face < 0, v.pain > 0 && !nap && frame !== BURROW && !frame.startsWith('arma'), rows ? OAR_SINK : sea ? sea.sink : frame.startsWith('kraken') ? AFLOAT.kraken.sink : u.raft > 0 && u.kind === 'soldier' ? KNEEL : -rise);
       const afloat = u.raft > 0;
@@ -1170,6 +1183,11 @@ export class Stage extends Phaser.Scene {
       if (nap) {
         v.tool?.setVisible(false);
         if (this.frameNo % 46 === 0) this.fx.burst('zed', x + 0.45, y - 0.9, 1, { speed: 0.12, up: 0.75, wind: 0.25, life: 1.9, from: 0.55, to: 1.15, level: true });
+      }
+      if (v.hold && !frozen) {
+        this.pool.give(v.hold);
+        v.hold = null;
+        this.holds.delete(u.id);
       }
       if (u.kind === 'hero') this.heroSigns(u, body, x, y, seat, rows ? (moving ? HALO_ROW[this.pullAt(m, u)] : 'haloRow') : rise ? HALO_WALK[stepOf(v.stride)] : 'halo', nap, u === me);
       if (u.evolved > 0 || frozen || weak || u.kind !== 'beast' || u.owner === NEUTRAL || m.tick < u.wardUntil || m.tick < m.empires[u.owner].heartUntil) this.unitSigns(m, u, v, x, y, big, boss, frozen, weak, moving && !afloat);
@@ -1263,6 +1281,7 @@ export class Stage extends Phaser.Scene {
       heft: 0,
       lit: false,
       arc: null,
+      hold: null,
       toil: false,
       baseX: u.x,
       baseY: u.y,
@@ -1327,8 +1346,16 @@ export class Stage extends Phaser.Scene {
         this.fx.burst('star', x + ((this.frameNo * 7 + u.id) % 9) / 10 - 0.4, y - 1.2, 1, { speed: 0.35, up: 0.7, life: 0.9, from: 0.75, to: 0.1 });
       }
     }
-    if (frozen && this.frameNo % 12 === 0 && this.onScreen(x, y)) this.fx.burst('flake', x, y - 0.6 * big, 1, { speed: 0.8, up: 0.3, life: 0.6, from: 1, to: 0.2 });
-    else if (u.owner === NEUTRAL && (u.giant || u.mood === 'angry')) this.bar(x, y - (boss ? 2.45 : 1.45) * big, boss ? 3 : u.giant ? 1.8 : 0.9, u.hp / u.maxHp, 0xffc21a, true);
+    if (frozen) {
+      const held = this.holds.get(u.id) ?? 'gelo';
+      if (held === 'gelo' && this.frameNo % 12 === 0) this.fx.burst('flake', x, y - 0.6 * big, 1, { speed: 0.8, up: 0.3, life: 0.6, from: 1, to: 0.2 });
+      v.hold = v.hold ? this.pool.dress(v.hold, `preso-${held}`) : this.pool.take(`preso-${held}`);
+      // No fim ele afina: dá para ver que vai se soltar.
+      const left = Math.min(1, (u.frozenUntil - m.tick) / 8);
+      const wide = (u.kind === 'beast' ? 1.15 * big : 0.8) * SCALE;
+      v.hold.setPosition(x * CELL, (y + 0.14) * CELL).setDepth(depthAt(y + 0.14) + 0.3).setScale(wide * (0.8 + 0.2 * left), wide * left);
+    }
+    if (u.owner === NEUTRAL && (u.giant || u.mood === 'angry')) this.bar(x, y - (boss ? 2.45 : 1.45) * big, boss ? 3 : u.giant ? 1.8 : 0.9, u.hp / u.maxHp, 0xffc21a, true);
     if (weak && this.frameNo % 14 === 0 && this.onScreen(x, y)) {
       this.fx.burst('spark', x + 0.3 * u.face, y - 1.35, 1, { speed: 0.5, up: 0.4, life: 0.6, from: 0.7, to: 0.1 });
     }
@@ -1461,14 +1488,31 @@ export class Stage extends Phaser.Scene {
       this.lines.lineStyle(CELL * 0.07, 0xdff4ff, 0.9 * k).strokeEllipse(x * CELL, y * CELL, 0.95 * big * CELL, 0.5 * big * CELL);
       return;
     }
-    const r = 0.95 * big * CELL;
-    this.sky.fillStyle(0x9fd4ff, 0.2 * k).fillCircle(x * CELL, (y - 0.55 * big) * CELL, r);
-    this.sky.lineStyle(CELL * 0.07, 0xdff4ff, 0.8 * k).strokeCircle(x * CELL, (y - 0.55 * big) * CELL, r);
+    // Bolha de vidro: miolo quase limpo, borda firme e dois brilhos. Respira de leve.
+    const r = (0.98 + Math.sin(this.clock * 3) * 0.02) * big * CELL * k;
+    const [cx, cy] = [x * CELL, (y - 0.62 * big) * CELL];
+    this.sky.fillStyle(0x9fd4ff, 0.13).fillCircle(cx, cy, r);
+    this.sky.lineStyle(CELL * 0.13, 0x3f8fe0, 0.55).strokeCircle(cx, cy, r);
+    this.sky.lineStyle(CELL * 0.055, 0xdff4ff, 1).strokeCircle(cx, cy, r);
+    this.sky.lineStyle(CELL * 0.11, 0xffffff, 0.85).beginPath().arc(cx, cy, r * 0.8, Math.PI * 1.08, Math.PI * 1.36).strokePath();
+    this.sky.beginPath().arc(cx, cy, r * 0.8, Math.PI * 1.44, Math.PI * 1.5).strokePath();
   }
 
   /** Relíquia que dá para ver no corpo: brasas da Fúria e folhas da Terra viva. */
   private glow(m: Match, u: Unit, x: number, y: number): void {
     const e = m.empires[u.owner];
+    // Correndo com poder: riscos de vento atrás. Tropa motivada: anel dourado no pé do herói.
+    if (m.tick < e.hasteUntil && (u.vx !== 0 || u.vy !== 0)) {
+      const d = Math.sqrt(u.vx * u.vx + u.vy * u.vy);
+      const [dx, dy] = [u.vx / d, u.vy / d];
+      for (let i = 0; i < 4; i++) {
+        const go = (this.clock * 3.4 + i * 0.37) % 1;
+        const side = (i - 1.5) * 0.3;
+        const [ox, oy] = [x - dx * (0.4 + go) - dy * side, y - 0.5 - dy * (0.4 + go) + dx * side];
+        this.lines.lineStyle(CELL * 0.08, 0xffffff, 0.85 * (1 - go)).lineBetween(ox * CELL, oy * CELL, (ox - dx * 0.7) * CELL, (oy - dy * 0.7) * CELL);
+      }
+    }
+    if (m.tick < e.feastUntil) this.lines.lineStyle(CELL * 0.08, 0xffc21a, 0.6 + 0.25 * Math.sin(this.clock * 4)).strokeEllipse(x * CELL, (y + 0.1) * CELL, CELL * 1.75, CELL * 0.85);
     if (e.armed && this.frameNo % 22 === 0) this.fx.burst('spark', x + 0.6 * u.face, y - 1.3, 1, { speed: 0.4, up: 0.5, life: 0.6, from: 0.8, to: 0.1 });
     if (furious(e, u) && this.frameNo % 6 === 0) this.fx.burst('ember', x, y - 1, 1, { speed: 0.7, up: 1.6, life: 0.6, from: 2.4, to: 0.4 });
     if (has(e, 'terra') && this.frameNo % 26 === 0 && ownerAt(m, u.x, u.y) === u.owner) this.fx.burst('leaf', x, y - 0.3, 1, { speed: 0.7, up: 1.1, gravity: 1.2, life: 0.9, from: 1, to: 0.5 });
@@ -1490,6 +1534,8 @@ export class Stage extends Phaser.Scene {
     if (v.foam) this.pool.give(v.foam);
     if (v.wince) this.pool.give(v.wince);
     if (v.arc) this.pool.give(v.arc);
+    if (v.hold) this.pool.give(v.hold);
+    v.hold = null;
     for (const b of v.badges) this.pool.give(b);
     v.body = v.shadow = v.tool = v.tag = v.foam = v.wince = v.arc = null;
     v.badges.length = 0;
@@ -2290,17 +2336,29 @@ export class Stage extends Phaser.Scene {
           break;
         }
         case 'power': {
-          const p = flairOf(e.power);
           const what = powerOf(e.power);
+          const hero = m.empires[e.empire].heroId;
+          const inside = (p: { x: number; y: number }, r: number) => (p.x - e.x) * (p.x - e.x) + (p.y - e.y) * (p.y - e.y) <= r * r;
+          // Quem ficou preso leva o desenho do que prendeu.
+          if (what.durationSec > 0 && what.kind === 'blow') for (const u of m.units) if (u.alive && u.frozenUntil > m.tick && inside(u, what.radius + 0.5)) this.holds.set(u.id, holdOf(e.power));
           if (!this.onScreen(e.x, e.y, 6)) break;
-          this.pulses.push({ x: e.x, y: e.y, r: e.radius, age: 0, color: p.color });
-          this.fx.burst(p.piece, e.x, e.y - 0.5, p.count, { speed: Math.min(7, 1.6 + e.radius * 1.3), up: 1.6, gravity: 3, life: 0.7, from: 1.5, to: 0.2 });
-          this.lungeTo(m.empires[e.empire].heroId, e.x + 1);
-          if (what.kind === 'heal' && mine(e.empire)) this.fx.number(`+${what.amount}`, e.x, e.y - 2.4, 'i-heart', 0.95, 0xa8f08a);
-          if (what.wreck) {
-            this.fx.dust(e.x, e.y, true);
-            this.shake(0.5);
-          } else if (mine(e.empire)) this.shake(0.15);
+          const reach = what.radius || 7;
+          const pals = m.units.filter((u) => u.alive && u.owner === e.empire && u.rider < 0 && inside(u, reach) && this.onScreen(u.x, u.y));
+          const foes: { x: number; y: number }[] =
+            what.kind === 'mend'
+              ? [...m.sites.filter((s) => s.owner === e.empire && s.level > 0 && inside(s, reach)), ...m.walls.filter((w, i) => w.empire === e.empire && i % 3 === 0 && inside(w, reach))]
+              : what.kind === 'befriend'
+                ? m.units.filter((u) => u.alive && u.kind === 'beast' && u.owner === NEUTRAL && u.mood === 'weak' && inside(u, reach))
+                : m.units.filter((u) => u.alive && u.owner !== e.empire && inside(u, reach + 0.5));
+          this.spells.cast(e.power, e.x, e.y, e.radius, hero, foes.map(spotOf), pals.map(spotOf));
+          if (!what.warns && what.radius > 0) this.pulses.push({ x: e.x, y: e.y, r: e.radius, age: 0, color: colorOf(e.power) });
+          this.lungeTo(hero, e.x + 1);
+          if (e.power === 'pulo') {
+            const v = this.units.get(hero);
+            if (v) v.hop = 0.35;
+          }
+          if (what.kind === 'heal' && mine(e.empire)) this.fx.number(`+${what.amount}`, e.x, e.y - 2.1, 'i-heart', 0.95, 0xa8f08a);
+          if (what.wreck && mine(e.empire)) this.shake(0.4);
           break;
         }
         case 'income':
@@ -2683,43 +2741,11 @@ const GLOW = 0x5c4630;
 const BOSS_GLOW = 0x2e2414;
 /** Quanto dura a volta no ar de quem o tornado jogou. */
 const WHIRL_SEC = 0.8;
+/** A cor de quem está preso: azul só no gelo. */
+const HOLD_TINT: Record<HoldId, number> = { gelo: 0x8fd3ff, rede: 0xe6ddd0, armadilha: 0xdcd4e0, gelatina: 0xb4f0a8, farinha: 0xfff4dc, pedra: 0xe0c8b4, cogumelo: 0xd8f0b0 };
 const BOLT_SEC = 0.36;
 const wareIcon = (p: ShopPad): string => (p.ware === 'relic' ? 'i-relic' : p.ware === 'heal' ? 'i-heart' : `i-${p.kind}`);
-/** Cor da onda e das faíscas de cada poder. */
-interface Flair {
-  color: number;
-  piece: string;
-  count: number;
-}
-/** Cor e estilhaço de cada tipo de poder; alguns desenhos têm os seus. */
-const BY_KIND: Record<PowerKind, Flair> = {
-  heal: { color: 0x6fdb95, piece: 'heart', count: 10 },
-  chop: { color: 0xffb268, piece: 'chipWood', count: 18 },
-  blow: { color: 0xffffff, piece: 'spark', count: 14 },
-  rain: { color: 0xffe08a, piece: 'spark', count: 6 },
-  befriend: { color: 0xff9bbb, piece: 'heart', count: 14 },
-  haste: { color: 0xffffff, piece: 'puff', count: 12 },
-  shield: { color: 0x9fd4ff, piece: 'spark', count: 12 },
-  call: { color: 0x6fdb95, piece: 'puff', count: 10 },
-  rally: { color: 0xffc21a, piece: 'ember', count: 16 },
-  fire: { color: 0xff8a2b, piece: 'ember', count: 20 },
-  mend: { color: 0x6fdb95, piece: 'chipWood', count: 14 },
-};
-const BY_ICON: Partial<Record<PowerIcon, Flair>> = {
-  neve: { color: 0x9fe4ff, piece: 'flake', count: 34 },
-  bomba: { color: 0xff8a2b, piece: 'ember', count: 34 },
-  empurrao: { color: 0xff8a2b, piece: 'ember', count: 24 },
-  terremoto: { color: 0xd98f52, piece: 'chipStone', count: 26 },
-  armadilha: { color: 0xc9d2e6, piece: 'chipStone', count: 16 },
-  tora: { color: 0xffb268, piece: 'chipWood', count: 20 },
-  manada: { color: 0xffd9a0, piece: 'puff', count: 16 },
-  rajada: { color: 0xdff4ff, piece: 'puff', count: 16 },
-  redemoinho: { color: 0x9fe4ff, piece: 'puff', count: 16 },
-  folhas: { color: 0x9fdb6f, piece: 'leaf', count: 22 },
-  cometa: { color: 0x9fe4ff, piece: 'flake', count: 8 },
-  foguete: { color: 0xff8a2b, piece: 'ember', count: 8 },
-};
-const flairOf = (id: PowerId): Flair => BY_ICON[powerOf(id).icon] ?? BY_KIND[powerOf(id).kind];
+const spotOf = (p: { x: number; y: number }): { x: number; y: number } => ({ x: p.x, y: p.y });
 /** Filtra a lista nela mesma, sem criar outra a cada quadro. */
 function keep<T>(list: T[], stays: (item: T) => boolean): void {
   let n = 0;

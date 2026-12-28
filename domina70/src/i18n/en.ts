@@ -168,7 +168,7 @@ export const en: Record<TextId, string> = {
   eliteOn: 'Troops level {n}! They hit harder and last longer',
   feastOn: 'Feast! Your band is stronger for {sec} s',
   evolved: '{name} evolved!',
-  noTarget: 'No target nearby: your power is still ready',
+  noTarget: 'Nothing for this power to do here: it is still ready',
   hintPower: 'Your power is ready: {power}',
   usePower: 'Use power: {power}',
   hintOrb: 'Grab the crystal: new power',

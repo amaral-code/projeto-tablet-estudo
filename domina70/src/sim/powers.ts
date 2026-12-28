@@ -18,7 +18,11 @@ const AROUND = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-
 export function usePower(m: Match, grid: SpatialGrid, u: Unit): void {
   const e = m.empires[u.owner];
   const c = powerOf(e.power);
-  if (!c.warns) return release(m, grid, u, null);
+  if (!c.warns) {
+    if (useful(m, u, c)) return release(m, grid, u, null);
+    m.events.push({ type: 'noTarget', empire: e.id });
+    return;
+  }
   const cast: Cast = { power: e.power, at: m.tick + ticks(m.cfg.aim.sec), x: u.x, y: u.y, radius: c.radius, marks: [] };
   if (c.marks) {
     const foes = around(m, grid, u.owner, u.x, u.y, c.radius);
@@ -33,6 +37,24 @@ export function usePower(m: Match, grid: SpatialGrid, u: Unit): void {
   e.cast = cast;
   e.powerAt = m.tick + ticks(cooldownOf(m, e));
   m.events.push({ type: 'aim', empire: e.id, power: e.power, x: cast.x, y: cast.y, radius: cast.radius, marks: cast.marks });
+}
+
+/** Faria alguma coisa agora? Curar quem está inteiro, cortar onde não há nada ou chamar gente sem vaga não gasta o poder. */
+function useful(m: Match, u: Unit, c: PowerSpec): boolean {
+  const near = (p: { x: number; y: number }) => (p.x - u.x) * (p.x - u.x) + (p.y - u.y) * (p.y - u.y) <= c.radius * c.radius;
+  const hurt = () => m.units.some((o) => o.alive && o.owner === u.owner && o.hp < o.maxHp && near(o));
+  switch (c.kind) {
+    case 'heal':
+      return hurt();
+    case 'chop':
+      return m.nodes.some((n) => n.left > 0 && near(n));
+    case 'call':
+      return m.empires[u.owner].soldiers < soldierCap(m, u.owner) || hurt();
+    case 'mend':
+      return hurt() || m.sites.some((s) => s.owner === u.owner && s.level > 0 && s.hp < s.maxHp && near(s)) || m.walls.some((w) => w.empire === u.owner && w.hp < w.maxHp && near(w));
+    default:
+      return true;
+  }
 }
 
 /** Poderes mirados que chegaram na hora. */

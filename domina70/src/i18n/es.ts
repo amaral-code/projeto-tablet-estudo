@@ -169,7 +169,7 @@ export const es: Record<TextId, string> = {
   eliteOn: '¡Tropa nivel {n}! Golpea más fuerte y aguanta más',
   feastOn: '¡Banquete! Tu grupo está más fuerte por {sec} s',
   evolved: '¡{name} evolucionó!',
-  noTarget: 'Ningún blanco cerca: el poder sigue guardado',
+  noTarget: 'Aquí este poder no haría nada: sigue guardado',
   hintPower: 'Tu poder está listo: {power}',
   usePower: 'Usar poder: {power}',
   hintOrb: 'Toma el cristal: poder nuevo',

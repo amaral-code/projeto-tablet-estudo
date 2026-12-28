@@ -8,7 +8,7 @@ import { INK } from './icons';
  */
 type Box = [left: number, top: number, right: number, bottom: number];
 export const HERO_FACE: Box = [-0.4, -1.36, 0.46, -0.76];
-export const SOLDIER_FACE: Box = [-0.27, -0.94, 0.3, -0.58];
+export const SOLDIER_FACE: Box = [-0.27, -0.88, 0.29, -0.58];
 export const BEAST_FACE: Record<SpeciesId, Box> = {
   lobo: [0.44, -1.2, 1.04, -0.56],
   escorpiao: [0.2, -0.74, 0.64, -0.2],

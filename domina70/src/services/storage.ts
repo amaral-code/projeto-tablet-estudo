@@ -16,6 +16,8 @@ export interface SaveData {
   shake: boolean;
   /** Balanço da construção que apanha. */
   jolt: boolean;
+  /** Cena desenhada entre o botão de jogar e a partida. */
+  trip: boolean;
   /** Qualidade do desenho. No automático o jogo mede e ajusta. */
   quality: QualityId | 'auto';
   gold: number;
@@ -74,7 +76,7 @@ const COPY = 'domina70-copia';
 /** Registro que não abriu, guardado do jeito que estava. */
 const BAD = 'domina70-ruim';
 const EMPTY: SaveData = {
-  v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, items: {},
+  v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, trip: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, items: {},
   music: true, sound: true, vibrate: true, auto: true, steer: null, seen: [], missions: { next: 0, open: [] },
   rivals: 'auto', form: { at: 'normal', run: 0 },
   region: null, nick: -1,
@@ -105,6 +107,7 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     lang: raw.lang === 'pt' || raw.lang === 'en' || raw.lang === 'es' ? raw.lang : null,
     shake: raw.shake === true && Number(raw.v) >= 2,
     jolt: raw.jolt !== false,
+    trip: raw.trip !== false,
     quality: QUALITY_IDS.find((q) => q === raw.quality) ?? 'auto',
     gold: count(raw.gold),
     owned: [...new Set(words(raw.owned, EMPTY.owned).filter((o) => PIECE.test(o)))].slice(0, MAX_PIECES),

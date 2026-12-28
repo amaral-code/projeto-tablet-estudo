@@ -4,7 +4,7 @@ import { curve, gleam, inside, line, oval, poly, rod, tone, type C } from './bru
 import { INK, SYMBOLS } from './icons';
 import { finery, NEW_OUTFITS, newBack, newChest, newHead, wardrobe, type Mood, type Outfit } from './cast';
 import { scream, squint } from './pain';
-import { oar } from './pieces';
+import { oar, toolSword } from './pieces';
 import { dots, fur, stitches, strands, within } from './textures';
 
 /**
@@ -312,6 +312,147 @@ export function strider(c: C, look: EmpireLook, id: HeroId, outfit: number, fram
   c.restore();
 }
 
+// ---------------------------------------------------------------- poses das cenas de entrada
+
+/** Espada presa na mão: a lâmina passa por trás dos dedos fechados. */
+function grip(c: C, o: Outfit, x: number, y: number, tilt: number): void {
+  c.save();
+  c.translate(x, y);
+  c.rotate(tilt);
+  toolSword(c);
+  c.restore();
+  hand(c, x, y, o.skin, false, true);
+  hand(c, x, y, o.skin, false, false);
+}
+const outfitOf = (id: HeroId, outfit: number): Outfit => OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
+/** Braço que ergue a espada: sobe por fora do chapéu. */
+const HIGH: Joint = [0.28, -0.7, 0.64, -0.62, 0.72, -0.94];
+
+/** Correndo com a espada na mão. */
+export function runner(c: C, look: EmpireLook, id: HeroId, outfit: number, frame: number): void {
+  strider(c, look, id, outfit, frame);
+  grip(c, outfitOf(id, outfit), 0.43, -0.42 - RISE, 0.72);
+}
+/** De pé, com a espada para o alto. */
+export function victor(c: C, look: EmpireLook, id: HeroId, outfit: number): void {
+  const o = outfitOf(id, outfit);
+  back(c, look, id, outfit, o);
+  legs(c, o);
+  trunk(c, look, id, outfit, o);
+  arm(c, id, o, ARMS.rest[0]);
+  shoulders(c, id, outfit, o);
+  head(c, look, id, outfit, o, 'alegre');
+  arm(c, id, o, HIGH);
+  grip(c, o, HIGH[4], HIGH[5], 0.22);
+}
+/** Espada guardada nas costas: só o cabo passa do ombro. */
+function sheathed(c: C): void {
+  c.save();
+  c.translate(-0.4, -0.9);
+  c.rotate(2.5);
+  toolSword(c);
+  c.restore();
+}
+
+/** Como vai quem está montado: com as duas mãos no pescoço do bicho, com a espada na mão ou com ela para o alto. */
+export type Ride = 'hold' | 'sword' | 'up';
+/** Montado, de lado para a direita. O apoio é o assento. */
+export function rider(c: C, look: EmpireLook, id: HeroId, outfit: number, how: Ride): void {
+  const o = outfitOf(id, outfit);
+  c.save();
+  c.translate(0, 0.2);
+  c.rotate(how === 'up' ? 0 : 0.07);
+  if (how === 'hold') sheathed(c);
+  back(c, look, id, outfit, o);
+  trunk(c, look, id, outfit, o);
+  // A perna de cá abraça o bicho, com o pé para trás.
+  const cloth = id === 'maga' ? o.cloth : o.second;
+  rod(c, [[0.03, -0.17], [0.34, -0.06], [0.2, 0.22]], cloth, 0.17, 0.055);
+  c.save();
+  c.translate(0.18, 0.36);
+  c.rotate(0.18);
+  boot(c, -0.12, 0.1, 0.06);
+  c.restore();
+  if (how === 'hold') arm(c, id, o, [-0.27, -0.7, -0.2, -0.38, 0.24, -0.34]);
+  else if (how === 'up') arm(c, id, o, ARMS.rest[0]);
+  if (how !== 'up') arm(c, id, o, [0.29, -0.7, 0.4, -0.42, 0.56, -0.36]);
+  shoulders(c, id, outfit, o);
+  head(c, look, id, outfit, o, how === 'up' ? 'alegre' : undefined);
+  if (how === 'sword') {
+    arm(c, id, o, [-0.28, -0.7, -0.56, -0.62, -0.62, -0.4]);
+    grip(c, o, -0.62, -0.4, -0.8);
+  }
+  if (how === 'up') {
+    arm(c, id, o, HIGH);
+    grip(c, o, HIGH[4], HIGH[5], 0.22);
+  }
+  c.restore();
+}
+
+/** Quadros de uma braçada. */
+export const CRAWL = 8;
+/** Nadando para a direita: a linha da água é o zero, e o que fica embaixo dela a cena cobre. */
+export function swimmer(c: C, look: EmpireLook, id: HeroId, outfit: number, k: number): void {
+  const o = outfitOf(id, outfit);
+  const at = (k / CRAWL) * Math.PI * 2;
+  c.save();
+  c.translate(-0.06, 0.6 + Math.sin(at * 2) * 0.02);
+  c.rotate(0.2);
+  sheathed(c);
+  back(c, look, id, outfit, { ...o, cape: false });
+  trunk(c, look, id, outfit, o);
+  // Uma mão puxa a água enquanto a outra volta por cima.
+  const reach = (side: 1 | -1, a: number): Joint => {
+    const hx = side * 0.5 + 0.16 + Math.cos(a) * 0.26;
+    const hy = -0.62 - Math.sin(a) * 0.3;
+    return [side * 0.28, -0.7, side * 0.42 + 0.06, -0.56 - Math.max(0, Math.sin(a)) * 0.2, hx, hy];
+  };
+  arm(c, id, o, reach(-1, at + Math.PI));
+  shoulders(c, id, outfit, o);
+  c.save();
+  c.translate(0, -0.7);
+  c.rotate(-0.16);
+  c.translate(0, 0.7);
+  head(c, look, id, outfit, o);
+  c.restore();
+  arm(c, id, o, reach(1, at));
+  c.restore();
+}
+
+const NIGHTWEAR = '#8FC4F2';
+/** De pijama: parado, se espreguiçando (`yawn`) ou andando no quadro `frame`. */
+export function sleeper(c: C, look: EmpireLook, id: HeroId, outfit: number, frame: number | 'rest' | 'yawn'): void {
+  const mine = outfitOf(id, outfit);
+  const o: Outfit = { ...mine, cloth: NIGHTWEAR, second: NIGHTWEAR, trim: '#FFFFFF', cape: false };
+  // A maga tem o cabelo comprido, que aparece por trás do corpo.
+  if (id === 'maga') back(c, look, id, outfit, o);
+  const walking = typeof frame === 'number';
+  const at = walking ? (frame / STRIDE) * Math.PI * 2 : 0;
+  c.save();
+  if (walking) {
+    step(c, o.second, 0.06, at + Math.PI, true);
+    step(c, o.second, -0.01, at, false);
+    c.translate(0, -RISE);
+  } else legs(c, o);
+  const top = 'M-.29 -.84 .3 -.84 .37 -.2C.2 -.13 -.2 -.13 -.36 -.2Z';
+  curve(c, top, NIGHTWEAR);
+  within(c, top, () => strands(c, [[-0.22, -0.9, -0.23, -0.5, -0.26, -0.1], [0.23, -0.9, 0.24, -0.5, 0.27, -0.1], [-0.1, -0.9, -0.1, -0.5, -0.12, -0.1], [0.12, -0.9, 0.12, -0.5, 0.14, -0.1]], '#FFFFFF', 0.045));
+  curve(c, top, null);
+  dots(c, [[0.01, -0.62, 0.03], [0.01, -0.45, 0.03], [0.01, -0.28, 0.03]], GOLD);
+  const swing = walking ? Math.cos(at) : 0;
+  // `carteiro` só empresta a manga comprida.
+  if (frame === 'yawn') {
+    head(c, look, id, outfit, mine, 'sono');
+    arm(c, 'carteiro', o, [-0.28, -0.7, -0.64, -0.7, -0.66, -1.06]);
+    arm(c, 'carteiro', o, [0.29, -0.7, 0.66, -0.7, 0.68, -1.06]);
+  } else {
+    arm(c, 'carteiro', o, [-0.27, -0.7, -0.44, -0.54, -0.4 - swing * 0.14, -0.35]);
+    arm(c, 'carteiro', o, [0.29, -0.7, 0.48, -0.56, 0.41 + swing * 0.12, -0.35]);
+    head(c, look, id, outfit, mine, 'alegre');
+  }
+  c.restore();
+}
+
 /** As partes soltas, para a tela de início mexer cada uma. O braço da direita acena inteiro, a partir do ombro. */
 export type HeroPart = 'back' | 'legs' | 'body' | 'left' | 'right' | 'pads' | 'head' | 'lids';
 const WAVE: Joint = [0.27, -0.7, 0.58, -0.7, 0.72, -1.02];
@@ -490,12 +631,12 @@ function blanket(c: C, look: EmpireLook, full: boolean): void {
 }
 
 /** Quem dorme: a cabeça no travesseiro, de olho fechado, e a coberta por cima. Vai em cima da peça `bed`. */
-export function napper(c: C, look: EmpireLook, id: HeroId, outfit: number): void {
+export function napper(c: C, look: EmpireLook, id: HeroId, outfit: number, mood: Mood = 'sono'): void {
   const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
   c.save();
   c.translate(0, 0.44);
   c.scale(0.8, 0.8);
-  head(c, look, id, outfit, o, 'sono');
+  head(c, look, id, outfit, o, mood);
   c.restore();
   blanket(c, look, true);
   // Mãos segurando a dobra

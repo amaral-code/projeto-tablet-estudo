@@ -21,7 +21,7 @@
 .servers em.poor::before { background: var(--bad); }
 .netbox .cta:disabled { opacity: .45; }
 .netbox .wait { gap: 14px; }
-.netbox .left { font: 400 26px/1.1 var(--big); }
+.netbox .left { grid-row: auto; font: 400 26px/1.1 var(--big); }
 .netbox .where { font-size: 16px; font-weight: 700; }
 .radar { position: relative; width: 120px; height: 120px; }
 .radar i { position: absolute; inset: 0; border-radius: 50%; border: 5px solid var(--you); opacity: 0; animation: radar 2.4s linear infinite; }

@@ -1,0 +1,16 @@
+/* As cenas entre o botão de jogar e a partida. */
+.trip { position: absolute; inset: 0; opacity: 0; visibility: hidden; background: #2a1636; }
+.trip.on { opacity: 1; visibility: visible; }
+.trip canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.trip p { position: absolute; left: 0; right: 0; bottom: calc(var(--bottom) + 16px); text-align: center; color: var(--paper); font: 400 22px/1 var(--big); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; animation: trip-say .4s 1s both; }
+@keyframes trip-say { from { opacity: 0; } }
+
+/* Esperando a mesa: a cena passa por trás, e o aviso fica embaixo, pequeno. */
+.netbox > .reel { position: fixed; inset: 0; width: 100%; height: 100%; }
+.netbox.on:has(.reel) { place-items: end center; }
+.netbox:has(.reel) .card { position: relative; }
+.netbox:has(.reel) .wait { gap: 7px; padding: 14px 16px; max-width: 420px; }
+.netbox:has(.reel) .wait h2 { font-size: 27px; }
+.netbox:has(.reel) .wait .radar { display: none; }
+/* Celular deitado: o aviso vai para o canto, e o herói corre livre do outro lado. */
+@media (orientation: landscape) { .netbox.on:has(.reel) { place-items: end; } .netbox:has(.reel) .wait { max-width: 330px; } }

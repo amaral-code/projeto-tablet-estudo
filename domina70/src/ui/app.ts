@@ -32,6 +32,7 @@ import { AUDIO } from '../config/audio';
 import { FEEL } from '../config/feel';
 import { DRAWING } from '../config/quality';
 import { MeetScreen } from './meet';
+import { TripScreen } from './trip';
 import { Talk } from './talk';
 import { missionList } from './missions';
 import { collectionChip, nearLine } from './goals';
@@ -108,6 +109,11 @@ export class App {
   private readonly vista = new Vista();
   /** Retratos da banca da loja na tela de início. */
   private readonly gallery = new Gallery();
+  private readonly tripBox = new TripScreen((id, o) => this.sound.play(id, o));
+  /** Quem pediu menos movimento no aparelho não vê a cena. A porta de teste também a desliga. */
+  trips = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Qual cena vem agora: cada partida mostra a seguinte. */
+  private tripAt = 0;
   private readonly meet = new MeetScreen();
   /** Balões dos rivais, e a última mudança do nível automático, dita uma vez. */
   private readonly talk = new Talk();
@@ -265,6 +271,8 @@ export class App {
     this.accounts = new AccountScreen(account);
     this.accounts.onClose = () => this.rewrite();
     this.net = new OnlineScreen(this.save, () => storage.save(this.save));
+    this.net.film = () => (this.trips && this.save.trip ? this.nextTrip() : null);
+    this.net.sound = (id, o) => this.sound.play(id, o);
     this.net.onReady = (go, link) => this.behind(() => this.sit(go, link));
     void this.net.look().then(() => this.rewrite());
     account.progress = {
@@ -280,7 +288,7 @@ export class App {
     this.title.append(this.vista.root, this.face);
     this.vista.onRest = (on) => this.sound.doze(on);
     this.hud.root.prepend(this.talk.root);
-    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.count, this.pauseBox, this.result.root, this.shop.root, this.accounts.root, this.net.root);
+    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.tripBox.root, this.count, this.pauseBox, this.result.root, this.shop.root, this.accounts.root, this.net.root);
     this.count.onpointerdown = () => this.resume();
     this.hud.pauseButton.onclick = () => this.pause();
     this.hud.mapButton.onclick = this.controls.onMap = () => this.openMap();
@@ -391,7 +399,8 @@ export class App {
 
   /** Fecha o que estiver aberto por cima, ou pausa. Diz se havia o que fazer. */
   private back(): boolean {
-    if (this.net.isOpen) this.net.back();
+    if (this.tripBox.isOpen) this.tripBox.end();
+    else if (this.net.isOpen) this.net.back();
     else if (this.accounts.isOpen) this.accounts.back();
     else if (this.shop.isOpen) this.shop.back();
     else if (this.armory.isOpen) this.armory.back();
@@ -509,6 +518,7 @@ export class App {
     this.stage.running = false;
     this.reveal(false);
     this.meet.drop();
+    this.tripBox.drop();
     this.next = null;
     this.saved = this.recall();
     this.writeTitle();
@@ -719,10 +729,24 @@ export class App {
     this.enter(session, false);
     if (meet) {
       this.freeze();
-      this.meet.open(session, ME, newsText(session.plan.nth ?? -1), this.shift);
+      const { shift } = this;
       this.shift = null;
+      const present = () => {
+        this.reveal(true);
+        this.meet.open(session, ME, newsText(session.plan.nth ?? -1), shift);
+      };
+      if (this.trips && this.save.trip) {
+        // Com a cena na frente o mapa nem é desenhado: o aparelho fica só com ela.
+        this.reveal(false);
+        const { hero, outfit } = session.match.empires[ME];
+        this.tripBox.open(this.nextTrip(), ME, hero, outfit, present);
+      } else present();
     } else this.thank();
     this.metrics.send('match_start', { nth: this.save.matches + 1, mode: session.plan.mode ?? 'normal', level: session.plan.difficulty, hero: this.wardrobe.loadout.hero });
+  }
+  /** As cenas se revezam; a contagem de partidas continua a fila de onde ela parou na última vez. */
+  private nextTrip(): number {
+    return this.save.matches + this.tripAt++;
   }
   /** O ouro da partida que ficou para trás, dito quando a nova começa a andar. */
   private thank(): void {
@@ -748,6 +772,7 @@ export class App {
     this.result.hide();
     this.pauseBox.classList.remove('on');
     this.meet.drop();
+    this.tripBox.drop();
     this.vista.hide();
     this.gallery.clear();
     this.scenes++;
@@ -1047,12 +1072,13 @@ export class App {
 
   private pause(): void {
     // Partida decidida: a tela final já está a caminho.
-    if (!this.playing || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
+    if (!this.playing || this.tripBox.isOpen || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
     this.halt();
   }
   private halt(): void {
     this.stopCount();
     this.meet.drop();
+    this.tripBox.drop();
     if (this.online) {
       this.freeze();
       return this.showTableMenu();

@@ -43,6 +43,26 @@ export function flying(c: C, id: SpeciesId, look: EmpireLook | null, beat: numbe
   beast(c, id, look);
   flap = null;
 }
+/** Quadros de um galope. */
+export const GALLOP = 8;
+/** Em que ponto do galope estão as patas do lobo. Nulo: parado. */
+let gait: number | null = null;
+/** Gira uma pata no quadril. `late`: quanto ela vem atrás das outras, em voltas. */
+function paw(c: C, x: number, late: number, draw: () => void): void {
+  if (gait === null) return draw();
+  c.save();
+  c.translate(x, -0.4);
+  c.rotate(Math.sin((gait - late) * Math.PI * 2) * 0.72);
+  c.translate(-x, 0.4);
+  draw();
+  c.restore();
+}
+/** O lobo correndo. */
+export function runningWolf(c: C, look: EmpireLook | null, k: number): void {
+  gait = k / GALLOP;
+  wolf(c, look);
+  gait = null;
+}
 const GOLD = '#FFC21A';
 const BONE = '#FFF3D6';
 
@@ -91,8 +111,8 @@ function wolf(c: C, look: EmpireLook | null): void {
   curve(c, tail, hair);
   fur(c, tail, hair, { lean: 0.6 });
   curve(c, 'M-.94 -1.14C-1.03 -.93 -.93 -.78 -.78 -.68 -.8 -.76 -.74 -.78 -.76 -.86 -.7 -.88 -.74 -.94 -.7 -.99 -.8 -1.04 -.88 -1.1 -.94 -1.14Z', pale, 0.04, 0.03);
-  poly(c, [[-0.36, -0.34], [-0.2, -0.34], [-0.17, 0], [-0.37, 0]], dark, 0.06);
-  poly(c, [[0.2, -0.34], [0.36, -0.34], [0.39, 0], [0.19, 0]], dark, 0.06);
+  paw(c, -0.28, 0.12, () => poly(c, [[-0.36, -0.34], [-0.2, -0.34], [-0.17, 0], [-0.37, 0]], dark, 0.06));
+  paw(c, 0.28, 0.56, () => poly(c, [[0.2, -0.34], [0.36, -0.34], [0.39, 0], [0.19, 0]], dark, 0.06));
   const body = 'M-.52 -.42C-.58 -.78 -.3 -.84 0 -.8 .24 -.88 .52 -.76 .48 -.42 .42 -.18 -.44 -.18 -.52 -.42Z';
   curve(c, body, hair, 0.07, 0.08);
   // Lombo escuro, que desce em pontas
@@ -100,12 +120,16 @@ function wolf(c: C, look: EmpireLook | null): void {
   fur(c, body, hair);
   curve(c, 'M-.34 -.28C-.1 -.2 .2 -.2 .38 -.3 .3 -.4 .22 -.34 .16 -.38 .08 -.34 0 -.4 -.08 -.35 -.18 -.4 -.24 -.34 -.34 -.28Z', pale, 0);
   // Patas com meia clara e dedos
-  for (const [x0, x1] of [[-0.54, -0.33], [0.02, 0.215]] as const) {
-    const leg = `M${x0} -.42L${x1 - 0.02} -.42 ${x1 + 0.04} .01 ${x0 - 0.02} .01Z`;
-    curve(c, leg, hair, 0.06, 0.05);
-    within(c, leg, () => curve(c, `M${x0 - 0.1} -.13L${x0 + 0.05} -.17 ${x0 + 0.1} -.12 ${x0 + 0.16} -.17 ${x1 + 0.1} -.12 ${x1 + 0.1} .1 ${x0 - 0.1} .1Z`, pale, 0));
-    curve(c, leg, null, 0.06);
-    for (const k of [0.36, 0.66]) line(c, [[x0 + (x1 - x0) * k, -0.06], [x0 + (x1 - x0) * k, 0]], INK, 0.028);
+  for (const [x0, x1, late] of [[-0.54, -0.33, 0], [0.02, 0.215, 0.44]] as const) {
+    paw(c, (x0 + x1) / 2, late, () => {
+      const leg = `M${x0} -.42L${x1 - 0.02} -.42 ${x1 + 0.04} .01 ${x0 - 0.02} .01Z`;
+      curve(c, leg, hair, 0.06, 0.05);
+      within(c, leg, () => curve(c, `M${x0 - 0.1} -.13L${x0 + 0.05} -.17 ${x0 + 0.1} -.12 ${x0 + 0.16} -.17 ${x1 + 0.1} -.12 ${x1 + 0.1} .1 ${x0 - 0.1} .1Z`, pale, 0));
+      curve(c, leg, null, 0.06);
+      for (const k of [0.36, 0.66]) line(c, [[x0 + (x1 - x0) * k, -0.06], [x0 + (x1 - x0) * k, 0]], INK, 0.028);
+      // Correndo, a pata gira: o quadril redondo esconde o corte de cima.
+      if (gait !== null) oval(c, (x0 + x1) / 2, -0.44, 0.135, 0.13, hair, 0);
+    });
   }
   // Orelha de trás, juba e cabeça
   poly(c, [[0.2, -1.04], [0.24, -1.46], [0.46, -1.14]], dark, 0.06);

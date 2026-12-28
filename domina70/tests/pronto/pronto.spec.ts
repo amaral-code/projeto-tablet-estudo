@@ -14,6 +14,9 @@ test('o jogo pronto abre, joga, guarda e volta, sem porta de teste e sem nenhum 
   expect(await page.evaluate(() => 'domina' in window)).toBe(false);
 
   await page.locator('.play').dispatchEvent('click');
+  // A cena de entrada passa primeiro: um toque pula.
+  await expect(page.locator('.trip.on')).toBeVisible();
+  await page.locator('.trip.on').click();
   await expect(page.locator('.meet.on')).toBeVisible();
   await page.locator('.meet').dispatchEvent('pointerdown');
   await expect(page.locator('.hud.on')).toBeVisible();

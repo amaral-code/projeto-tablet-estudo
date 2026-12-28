@@ -9,7 +9,9 @@ import type { Seat } from '../net/table';
 import { HERO_IDS, type HeroId } from '../config/heroes';
 import type { SaveData } from '../services/storage';
 import { iconSvg } from '../render/art/icons';
+import type { SoundId } from '../audio/synth';
 import { el } from './hud';
+import { Trip } from './trip';
 import './online.css';
 
 const PLACE: Record<RegionId, [name: TextId, lands: TextId]> = {
@@ -29,6 +31,10 @@ const RETRIES = 3;
 export class OnlineScreen {
   readonly root = el('div', 'netbox');
   onReady: (go: Go, link: Link) => void = () => {};
+  /** Qual cena passa enquanto a mesa enche, ou nula para não passar nenhuma. */
+  film: () => number | null = () => null;
+  sound: (id: SoundId, o: { vol?: number; pitch?: number }) => void = () => {};
+  private readonly reel = new Trip((id, o) => this.sound(id, o));
   private link: Link | null = null;
   private room: Awaited<ReturnType<typeof hall>> = null;
   private readonly speed = new Map<RegionId, number | null>();
@@ -68,6 +74,7 @@ export class OnlineScreen {
   close(): void {
     clearTimeout(this.clock);
     this.link = null;
+    this.reel.stop();
     this.root.classList.remove('on');
     this.root.replaceChildren();
   }
@@ -103,6 +110,7 @@ export class OnlineScreen {
   }
 
   private pick(): void {
+    this.reel.stop();
     const best = [...this.speed].filter(([, v]) => v !== null).sort((a, b) => a[1]! - b[1]!)[0]?.[0];
     const rows = this.offered.map((r) => {
       const ms = this.speed.get(r);
@@ -196,6 +204,15 @@ export class OnlineScreen {
     }
     const card = el('div', 'card wait', `<h2>${t('netWait')}</h2><span class="radar"><i></i><i></i><i></i></span><p class="where">${t(PLACE[this.region][0])} · <b>${NICKS[this.save.nick]}</b></p><p class="left" role="status">${text}</p><p class="hush">${t('netFill')}</p><button class="lang stop">${t('netCancel')}</button>`);
     card.querySelector<HTMLButtonElement>('.stop')!.onclick = () => this.back();
+    if (this.reel.running) return this.root.replaceChildren(this.reel.canvas, card);
     this.root.replaceChildren(card);
+    const first = this.film();
+    if (first === null) return;
+    this.reel.canvas.className = 'reel';
+    this.reel.raise = 0.08;
+    this.root.prepend(this.reel.canvas);
+    // Uma atrás da outra até a mesa fechar: a partida nunca espera a cena.
+    const roll = (n: number) => this.reel.start(n, 0, HERO_IDS.find((h) => h === this.save.hero) ?? 'novato', this.save.outfit, () => roll(n + 1));
+    roll(first);
   }
 }

@@ -11,6 +11,16 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Cenas ao entrar na partida (28/12/2026, versão 0.16.0)
+
+Pedido da pessoa dona do jogo: uma animação ao tocar em jogar, com o personagem dela.
+
+- **Quatro cenas que se revezam** (`render/art/trip.ts`): correr, pular dois blocos, nadar e voar no dragão até a montanha; atravessar a mata no lobo e ver as montanhas do penhasco; acordar com o despertador, trocar o pijama e pegar a espada; remar fugindo do tubarão até a base. Usam o herói e a roupa da pessoa e os mesmos pincéis do jogo, sem vídeo nem imagem baixada.
+- **Nunca atrasam ninguém.** Contra o computador a partida espera parada e um toque, uma tecla ou o voltar do celular pula; o mesmo toque não aperta nada do que vem depois. No online a cena passa atrás do aviso de espera, e a partida começa quando a mesa fecha, no meio da cena ou não.
+- **Dá para desligar** em Opções ("Cena ao entrar na partida"). Quem pediu menos movimento no aparelho não vê.
+- **Tudo é função do tempo.** Nenhum valor sorteado por quadro: nada treme.
+- **Memória:** os desenhos são feitos na hora, de 3 a 13 MB conforme a tela, e devolvidos quando a cena acaba. O mapa não é desenhado enquanto ela passa.
+
 ## Online liso e cada um na sua região (28/12/2026, versão 0.15.1)
 
 - **Região pelo fuso do aparelho** (`net/place.ts`). Antes valia a resposta mais rápida do instante, e alguém no Brasil podia cair na fila da América do Norte por 10 ms. Agora Brasil e vizinhos, Estados Unidos e vizinhos, Europa, Ásia, Oceania e África não se misturam, e a lista não aparece. Preço: amigos em regiões diferentes não se encontram.

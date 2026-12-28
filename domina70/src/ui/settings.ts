@@ -6,7 +6,7 @@ import { levelName } from '../i18n/names';
 import { el } from './hud';
 import './rivals.css';
 
-type Switch = 'music' | 'sound' | 'vibrate' | 'auto' | 'jolt' | 'shake';
+type Switch = 'music' | 'sound' | 'vibrate' | 'auto' | 'jolt' | 'shake' | 'trip';
 const LOOKS = { auto: 'qAuto', low: 'qLow', mid: 'qMid', high: 'qHigh' } as const;
 const ROWS: [Switch, TextId][] = [
   ['music', 'optMusic'],
@@ -15,6 +15,7 @@ const ROWS: [Switch, TextId][] = [
   ['auto', 'optAuto'],
   ['jolt', 'optJolt'],
   ['shake', 'effects'],
+  ['trip', 'optTrip'],
 ];
 
 /** Computador: tem ponteiro fino que passa por cima. Celular e tablet no dedo, não. */

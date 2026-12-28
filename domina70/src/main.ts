@@ -50,6 +50,8 @@ async function boot(): Promise<void> {
     const { BOT_PROFILES } = await import('./config/bots');
     const synth = await import('./audio/synth');
     const music = await import('./audio/music');
+    // A cena de entrada só passa nos testes que são dela.
+    app.trips &&= new URLSearchParams(location.search).has('cena');
     // Sem placa de vídeo tudo é lento: as capturas saem sempre na nitidez cheia.
     stage.adapt = false;
     Object.assign(window, { domina: { app, stage, engine, Bot, BOT_PROFILES, synth, music } });

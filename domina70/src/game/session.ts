@@ -76,6 +76,7 @@ export class Session {
         wheel: plan.me !== null && on('wheel'),
         merchant: on('merchant'),
         rares: on('rares'),
+        hoard: on('hoard'),
         boss: on('boss'),
         gentle: plan.nth === 0,
         // Entre pessoas a raridade do personagem não dá bônus.

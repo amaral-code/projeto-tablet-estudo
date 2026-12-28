@@ -389,6 +389,16 @@ export const SOUNDS = {
     [E6, E6 - 1, B5, B5 - 1, G5, F5].forEach((n, i) => ring(o, { f: hz(n + 12), ratio: 3.5, index: 0.5, fade: 0.3, dur: 0.7, vol: 0.13, delay: 0.48 + i * 0.16 }));
     for (let i = 0; i < 6; i++) hiss(o, { type: 'highpass', f: 4200, dur: 0.24, vol: 0.09, attack: 0.08, delay: 0.5 + i * 0.2 });
   },
+  manadaWarn: (o: Out) => {
+    siren(o);
+    // Berrante e cascos que vêm chegando.
+    for (const n of [0, 7]) tone(o, { f: hz(n), dur: 0.8, hold: 0.55, attack: 0.1, vol: 0.18, type: 'sawtooth', dull: 1500, delay: 0.48 });
+    for (let i = 0; i < 10; i++) hoof(o, 0.7 + i * 0.085, 0.12 + i * 0.028);
+  },
+  stampede: (o: Out) => {
+    for (let i = 0; i < (o.lite ? 8 : 14); i++) hoof(o, i * 0.083 + (i % 3) * 0.013, 0.34);
+    hiss(o, { f: 480, to: 760, dur: 1.1, vol: 0.2, q: 0.7, attack: 0.15 });
+  },
   // A onda que chega: água grossa que cresce e estoura.
   surge: (o: Out) => {
     hiss(o, { f: 420, to: 1500, dur: 2.2, vol: 0.4, q: 0.5, attack: 0.9 });
@@ -506,6 +516,11 @@ export const SOUNDS = {
 };
 
 /** Uma subida de sirene: "perigo", clara no alto-falante do celular. */
+/** Um casco no chão: estalo curto que ainda se ouve no alto-falante do celular. */
+function hoof(o: Out, delay: number, vol: number): void {
+  tone(o, { f: 620, to: 170, dur: 0.07, vol, type: 'triangle', delay });
+  hiss(o, { f: 900, dur: 0.05, vol: vol * 0.6, q: 1, delay });
+}
 function siren(o: Out): void {
   tone(o, { f: 440, to: 988, dur: 0.42, vol: 0.26, type: 'square', dull: 2200, attack: 0.04 });
   tone(o, { f: 220, to: 494, dur: 0.42, vol: 0.14, attack: 0.04 });

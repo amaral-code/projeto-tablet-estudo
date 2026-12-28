@@ -44,6 +44,10 @@ function quick(): Balance {
   c.orbs.weapon.firstSec = 45;
   c.rares.firstSec = 55;
   c.rares.againSec = 45;
+  c.hoard.firstSec = [80, 120];
+  c.hoard.againSec = [90, 130];
+  c.hoard.coin = 22;
+  c.hoard.goods = 6;
   c.disasters.firstSec = 75;
   c.disasters.gapSec = [35, 50];
   c.wheel.perMatch = 1;
@@ -63,7 +67,7 @@ export const QUICK_MAPS = [24, 27, 53, 61, 62, 65, 66, 73];
  * O que ainda não aparece nas primeiras partidas, para ninguém aprender tudo de uma vez: `from` é quantas partidas a
  * pessoa já jogou quando a novidade entra. Os rivais seguem a mesma regra: o que está fora, está fora para todos.
  */
-export const NEWS = { merchant: 1, wheel: 1, rares: 2, weapons: 2, boss: 2 } as const;
+export const NEWS = { merchant: 1, wheel: 1, hoard: 1, rares: 2, weapons: 2, boss: 2 } as const;
 
 /**
  * A primeira partida da vida começa sempre no mesmo lugar, escolhido entre todos os começos dos mapas oficiais: campo aberto,

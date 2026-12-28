@@ -26,7 +26,7 @@ import { distracted, foeSiteNear, leaderOf, marked, openLand, weakest } from './
 import { evolvable, ramSpots, roadTarget, worksNear } from '../sim/works';
 import { NEUTRAL, RESOURCES, WARES, type Command, type Match, type ResourceKind, type Site, type Tool, type Unit } from '../sim/types';
 
-const GOALS = ['idle', 'gather', 'build', 'tower', 'recruit', 'wolf', 'attack', 'defend', 'home', 'base', 'corner', 'shop', 'orb', 'boss', 'flee', 'road', 'bridge', 'ram', 'feast', 'evolve', 'elite'] as const;
+const GOALS = ['idle', 'gather', 'build', 'tower', 'recruit', 'wolf', 'attack', 'defend', 'home', 'base', 'corner', 'shop', 'orb', 'hoard', 'boss', 'flee', 'road', 'bridge', 'ram', 'feast', 'evolve', 'elite'] as const;
 type GoalKind = (typeof GOALS)[number];
 
 interface Goal {
@@ -79,6 +79,8 @@ const NAP_NEAR = 9;
 /** Força do bando para entrar na briga com o chefe secreto, e o quanto perto dele parece longe para quem não vai brigar. */
 const BOSS_BAND = 6;
 const BOSS_NEAR = 5;
+/** Força do bando para mexer com a guarda do tesouro. */
+const HOARD_BAND = 4;
 /** De quanto em quanto tempo olha se é hora de jogar o desastre guardado, em passos. */
 const STORM_EVERY = 90;
 const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
@@ -458,6 +460,7 @@ export class Bot {
     if (g.kind === 'shop') return this.shopPad(m, g.id) !== null;
     if (g.kind === 'flee') return timeLeft(m, heroOf(m, this.empire).x, heroOf(m, this.empire).y) !== Infinity;
     if (g.kind === 'boss') return bossUnit(m) !== null && bossUnit(m)!.mood !== 'weak';
+    if (g.kind === 'hoard') return m.hoard?.free === true;
     if (g.kind === 'orb') return m.orbs.some((o) => o.id === g.id);
     if (g.kind === 'wolf') {
       const w = m.byId.get(g.id);
@@ -575,6 +578,11 @@ export class Bot {
     for (const o of m.orbs) if (o.kind === 'rare' && far(o.x, o.y) < 30) consider('orb', o.id, 8.4 - far(o.x, o.y) * 0.2 - (this.enemyLand(m, o.x, o.y) ? 1.5 : 0));
     this.considerBoss(m, e, power * wounded, far, consider);
 
+    // Baú com a guarda vencida: quem estiver perto corre.
+    if (m.hoard?.free) {
+      const d = far(m.hoard.x, m.hoard.y);
+      if (d < 32) consider('hoard', 0, 11.5 - d * 0.2);
+    }
     // Presente que o desastre deixou: quem chega primeiro leva.
     for (const o of m.orbs) if (o.kind === 'gift' && far(o.x, o.y) < 22) consider('orb', o.id, 6.6 - far(o.x, o.y) * 0.24);
 
@@ -624,7 +632,10 @@ export class Bot {
       // Fera vale quase um gigante e pede metade do bando.
       const fera = SPECIES[u.species].fera === true;
       if (fera && power < giantBand * 0.55) continue;
-      const useful = (e.food >= tameCost(m, this.empire, u) ? 5.6 : 3.4) + (u.giant ? 2.4 : fera ? 1.6 : 0);
+      // Bicho da guarda do tesouro vale pelo baú que ele esconde.
+      const chest = m.hoard !== null && m.hoard.guards.includes(u.id);
+      if (chest && power < HOARD_BAND) continue;
+      const useful = (chest ? 2.2 : 0) + (e.food >= tameCost(m, this.empire, u) ? 5.6 : 3.4) + (u.giant ? 2.4 : fera ? 1.6 : 0);
       consider('wolf', u.id, p.tame * (useful - d * step - (this.enemyLand(m, u.x, u.y) ? 1.5 : 0)));
     }
 
@@ -899,6 +910,8 @@ export class Bot {
         const o = m.orbs.find((k) => k.id === g.id);
         return o ? { x: o.x, y: o.y, stop: 0.3 } : null;
       }
+      case 'hoard':
+        return m.hoard ? { x: m.hoard.x, y: m.hoard.y, stop: 0.6 } : null;
       case 'boss': {
         const u = bossUnit(m);
         return u ? { x: u.x, y: u.y, stop: 1.7 } : null;

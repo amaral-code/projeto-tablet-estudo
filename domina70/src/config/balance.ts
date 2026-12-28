@@ -322,6 +322,20 @@ export const BALANCE = {
     /** Desastres guardados ao mesmo tempo, no máximo. */
     storms: 2,
   },
+  /** Tesouro guardado: quando vem, por quanto tempo espera, e o que tem dentro além de um item forte. */
+  hoard: {
+    on: true,
+    firstSec: [150, 210],
+    againSec: [130, 190],
+    staySec: 150,
+    /** Distância das bases, da guarda até o baú, e a que distância ela ataca. */
+    clear: 5,
+    ring: 1.5,
+    watch: 4.6,
+    reach: 1.2,
+    coin: 45,
+    goods: 12,
+  },
   /** Consumíveis: quantos por partida, de quanto em quanto tempo, e o que cada um faz. */
   items: {
     perMatch: 3,
@@ -404,6 +418,8 @@ export const BALANCE = {
       /** Alcance que arranca posto, dano na torre, voo e distância da queda. */
       lift: 2, tower: 0.35, flySec: 1.6, hop: [7, 26], giftSec: 6,
     },
+    /** Estouro da manada: faixa reta por onde ela passa correndo, `runs` vezes. `half`: metade da largura; `tail`: comprimento do bando. */
+    manada: { long: 34, half: 2.7, tail: 7, runs: 3, everySec: 8, speed: 7, unit: 15, site: 420, fling: 1.5, hitSec: 1.1 },
     nevasca: { radius: 12.5, sec: 30, spreadSec: 3, slow: 0.62, bite: 0.025, floor: 0.35, water: 70 },
   },
   /** Roda da sorte: só da pessoa, só contra o computador. Toda volta ganha, e as chances aparecem antes. */

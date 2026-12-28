@@ -1,6 +1,7 @@
 import { ANCIENT, DESERT, FIELD, JUNGLE, LAVA, SNOW } from '../../config/biomes';
 import { NONE, curve, gleam, line, oval, poly, rod, type C, type Pt, tone } from './brush';
 import { INK } from './icons';
+import { strands, tufts, within } from './textures';
 
 /** Árvore, pedra, moita, montanha e enfeite de cada região. O número da região vem de `config/biomes.ts`. */
 const BARK = '#A8642F';
@@ -16,6 +17,40 @@ function apple(c: C, x: number, y: number, r: number, color = '#E8362F'): void {
   gleam(c, x - r * 0.45, y - r * 0.2, r * 0.18, r * 0.32, 0.5);
 }
 
+/**
+ * Copa feita de tufos, do fundo para a frente: cada um tem a sombra embaixo, a luz em cima e umas folhas soltas. O contorno
+ * é um só, em volta de todos.
+ */
+type Ball = readonly [x: number, y: number, r: number];
+function clumps(c: C, balls: readonly Ball[], color: string, edge = 0.075): void {
+  const disc = (x: number, y: number, rx: number, ry: number, fill: string) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    c.fill();
+  };
+  for (const [x, y, r] of balls) disc(x, y, r + edge, r * 0.93 + edge, INK);
+  balls.forEach(([x, y, r], i) => {
+    // Quem está atrás fica um pouco mais escuro: a copa ganha fundo.
+    const own = tone(color, -0.13 + (0.2 * i) / balls.length);
+    disc(x, y, r, r * 0.93, tone(own, -0.28));
+    disc(x - r * 0.07, y - r * 0.12, r * 0.88, r * 0.78, own);
+    disc(x - r * 0.24, y - r * 0.36, r * 0.52, r * 0.36, tone(own, 0.2));
+    // Folhas soltas: claras em cima, escuras embaixo, cada uma para um lado.
+    const u = Math.min(0.075, r * 0.2);
+    for (const [dx, dy, a, lit] of [[-0.46, -0.24, -0.7, 1], [-0.1, -0.58, 0.3, 1], [0.34, -0.3, 0.9, 1], [-0.2, 0.22, 0.6, 0], [0.44, 0.3, -0.5, 0]] as const) {
+      c.fillStyle = tone(own, lit ? 0.36 : -0.22);
+      c.beginPath();
+      c.ellipse(x + dx * r, y + dy * r, u, u * 0.5, a + i, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+}
+/** Capim no pé: prende a árvore e a pedra no chão. */
+function foot(c: C, color: string, spots: readonly (readonly [number, number])[]): void {
+  for (const [x, y] of spots) tufts(c, [[x - 0.05, y, -0.07, -0.13, 0.035], [x + 0.05, y, 0.07, -0.12, 0.035], [x, y, 0, -0.18, 0.035]], color, 0.04);
+}
+
 export function tree(c: C, biome: number, v: number): void {
   if (biome === DESERT) palm(c, v);
   else if (biome === SNOW) pine(c, v);
@@ -27,17 +62,12 @@ export function tree(c: C, biome: number, v: number): void {
 
 function oak(c: C, v: number): void {
   const s = v ? -1 : 1;
-  curve(c, 'M-.16 .08C-.1 -.2 -.12 -.5 -.1 -.74L.12 -.74C.1 -.5 .12 -.2 .2 .08 .1 .04 -.06 .04 -.16 .08Z', BARK);
-  line(c, [[0, -0.1], [0.01, -0.5]], BARK_DARK, 0.045);
-  const leaf = (x: number, y: number, r: number, fill: string) => oval(c, x * s, y, r, r * 0.92, fill, 0.07);
-  leaf(-0.42, -0.94, 0.4, '#4FA845');
-  leaf(0.44, -0.9, 0.38, '#46993F');
-  leaf(0.02, -1.26, 0.52, '#62BE50');
-  // Miolo sem contorno, para as três copas virarem uma só.
-  oval(c, 0, -0.94, 0.4, 0.26, '#58B34A', 0);
-  curve(c, `M${-0.3 * s} -1.4C${-0.2 * s} -1.58 ${0.1 * s} -1.62 ${0.24 * s} -1.52`, null, 0);
-  for (const [x, y] of [[-0.5, -1], [0.1, -1.36], [0.46, -0.86], [-0.14, -1.02]] as const) curve(c, `M${x * s - 0.08} ${y}C${x * s - 0.03} ${y + 0.07} ${x * s + 0.05} ${y + 0.07} ${x * s + 0.09} ${y}`, null, 0.035);
-  gleam(c, -0.18 * s, -1.54, 0.17, 0.07, -0.3 * s, 0.4);
+  curve(c, 'M-.28 .1C-.14 .02 -.13 -.2 -.12 -.74L.14 -.74C.12 -.3 .16 0 .3 .1 .2 .08 .14 .08 .08 .13 .02 .08 -.06 .07 -.1 .12 -.16 .08 -.22 .08 -.28 .1Z', BARK);
+  strands(c, [[-0.04, 0, -0.02, -0.2, -0.04, -0.46], [0.07, -0.04, 0.05, -0.18, 0.07, -0.34]], BARK_DARK, 0.042);
+  strands(c, [[-0.08, -0.12, -0.07, -0.26, -0.08, -0.4]], tone(BARK, 0.3), 0.03);
+  const at = (list: readonly Ball[]) => list.map(([x, y, r]): Ball => [x * s, y, r]);
+  clumps(c, at([[0.12, -1.42, 0.38], [-0.56, -0.98, 0.31], [0.58, -0.96, 0.32], [-0.3, -1.3, 0.36], [0.4, -1.24, 0.34], [-0.24, -0.86, 0.32], [0.26, -0.84, 0.32], [0.02, -1.08, 0.36]]), '#55B048');
+  foot(c, '#6FBF4C', v ? [[-0.3, 0.13]] : [[0.32, 0.13], [-0.3, 0.12]]);
 }
 
 function palm(c: C, v: number): void {
@@ -53,6 +83,8 @@ function palm(c: C, v: number): void {
     c.rotate(a);
     curve(c, `M0 .02C${len * 0.3} -.28 ${len * 0.75} -.26 ${len} .12 ${len * 0.82} .02 ${len * 0.74} .14 ${len * 0.62} .06 ${len * 0.5} .16 ${len * 0.36} .1 0 .1Z`, fill, 0.06, 0.04);
     line(c, [[0.06, 0.02], [len * 0.7, -0.06]], 'rgba(255,255,255,.35)', 0.025);
+    // Nervuras da folha
+    strands(c, [0.28, 0.44, 0.6].map((k) => [len * k, -0.05, len * (k + 0.04), 0.01, len * (k + 0.02), 0.06] as const), tone(fill, -0.3), 0.026);
     c.restore();
   };
   leaf(Math.PI * 0.86, 0.88, '#2E8B4E');
@@ -71,6 +103,8 @@ function pine(c: C, v: number): void {
   poly(c, [[-0.12, 0.07], [-0.1, -0.3], [0.1, -0.3], [0.13, 0.07]], BARK_DARK);
   const tier = (y: number, w: number, h: number, fill: string) => {
     curve(c, `M0 ${y - h}L${w} ${y - 0.04}C${w * 0.7} ${y + 0.08} ${w * 0.5} ${y - 0.04} ${w * 0.3} ${y + 0.05} ${w * 0.1} ${y - 0.04} ${-w * 0.1} ${y + 0.08} ${-w * 0.3} ${y} ${-w * 0.5} ${y + 0.08} ${-w * 0.8} ${y + 0.06} ${-w} ${y - 0.04}Z`, fill);
+    // Agulhas
+    strands(c, [-0.62, -0.3, 0.02, 0.34, 0.66].map((k) => [w * k * 0.92, y - 0.12 - (1 - Math.abs(k)) * 0.05, w * k, y - 0.06, w * k * 1.08, y - 0.005] as const), tone(fill, -0.32), 0.035);
     // Neve em cada andar
     curve(c, `M0 ${y - h}L${w * 0.66} ${y - h * 0.36}C${w * 0.4} ${y - h * 0.22} ${w * 0.3} ${y - h * 0.42} ${w * 0.1} ${y - h * 0.24} ${-w * 0.12} ${y - h * 0.42} ${-w * 0.36} ${y - h * 0.2} ${-w * 0.66} ${y - h * 0.36}Z`, '#FFFFFF', 0.05, 0.04);
   };
@@ -84,12 +118,13 @@ function giantTree(c: C, v: number): void {
   curve(c, 'M-.36 .1C-.2 0 -.2 -.4 -.16 -.8L.18 -.8C.2 -.4 .22 0 .4 .1 .24 .06 .18 .02 .1 .08 0 .02 -.06 .04 -.14 .08 -.2 .02 -.28 .06 -.36 .1Z', '#8F5A34');
   line(c, [[-0.05, -0.04], [-0.04, -0.6]], '#5E3820', 0.05);
   line(c, [[0.09, -0.1], [0.08, -0.5]], '#5E3820', 0.04);
-  curve(c, `M${-0.86 * s} -.84C${-0.98 * s} -1.2 ${-0.6 * s} -1.38 ${-0.4 * s} -1.28 ${-0.3 * s} -1.72 ${0.36 * s} -1.76 ${0.44 * s} -1.32 ${0.8 * s} -1.4 ${1 * s} -1.08 ${0.84 * s} -.84 ${0.5 * s} -.66 ${-0.5 * s} -.66 ${-0.86 * s} -.84Z`, '#2C7D43', 0.075, 0.09);
-  curve(c, `M${-0.5 * s} -1.06C${-0.52 * s} -1.26 ${-0.3 * s} -1.3 ${-0.2 * s} -1.22 ${-0.12 * s} -1.5 ${0.26 * s} -1.5 ${0.28 * s} -1.24 ${0.4 * s} -1.2 ${0.34 * s} -1.04 ${0.2 * s} -1.02 ${-0.1 * s} -.96 ${-0.36 * s} -.96 ${-0.5 * s} -1.06Z`, '#4FAE5C', 0);
+  clumps(c, ([[0.06, -1.5, 0.36], [-0.66, -1.02, 0.31], [0.72, -1.04, 0.32], [-0.36, -1.32, 0.36], [0.44, -1.32, 0.36], [-0.34, -0.9, 0.32], [0.34, -0.9, 0.33], [0, -1.12, 0.38]] as const).map(([x, y, r]): Ball => [x * s, y, r]), '#2F8A49', 0.08);
   // Cipós e flores
   for (const [x, h] of [[-0.54, 0.38], [0.36, 0.44], [0.62, 0.3]] as const) rod(c, [[x * s, -0.78], [x * s + 0.03, -0.78 + h]], '#57B35F', 0.035, 0.045);
   oval(c, -0.52 * s, -0.42, 0.07, 0.07, '#FF7FB0', 0.04);
   oval(c, 0.38 * s, -0.36, 0.07, 0.07, '#FFD95A', 0.04);
+  strands(c, [[0.02, -0.02, 0.04, -0.2, 0.02, -0.36]], tone('#8F5A34', 0.28), 0.035);
+  foot(c, '#3F9A4E', [[-0.36, 0.14], [0.42, 0.14]]);
 }
 
 function burnt(c: C, v: number): void {
@@ -158,6 +193,16 @@ export function rock(c: C, biome: number, v: number): void {
   poly(c, [[-0.34, -0.26], [-0.02, -0.4], [0.22, -0.2], [0.18, 0.12], [-0.3, 0.1]], front, 0);
   curve(c, 'M.12 .2 .16 -.16 .42 -.36 .7 -.16 .72 .18Z', small);
   poly(c, [[0.19, -0.14], [0.42, -0.32], [0.66, -0.15], [0.42, -0.04]], shine, 0);
+  // Sombra no pé, lascas claras nas quinas e o que cresce em cada região.
+  within(c, 'M-.7 .14 -.62 -.34 -.36 -.68 .06 -.74 .38 -.42 .42 .16Z', () => curve(c, 'M-.8 .02C-.4 -.04 0 .06 .5 -.02L.5 .3 -.8 .3Z', tone(side, -0.2), 0));
+  strands(c, [[-0.34, -0.27, -0.16, -0.34, -0.03, -0.4], [-0.58, -0.32, -0.46, -0.28, -0.36, -0.27]], tone(top, 0.5), 0.032);
+  strands(c, [[0.08, -0.12, 0.02, -0.04, 0.06, 0.06], [-0.2, -0.16, -0.16, -0.08, -0.22, 0]], tone(front, -0.28), 0.032);
+  if (biome === FIELD || biome === JUNGLE) {
+    const moss = biome === FIELD ? '#7DB84E' : '#4E9A4A';
+    curve(c, 'M-.44 -.6C-.3 -.74 -.02 -.76 .1 -.7 .06 -.6 .02 -.58 -.02 -.5 -.08 -.6 -.14 -.52 -.2 -.46 -.26 -.56 -.36 -.52 -.44 -.6Z', moss, 0.04, 0.03);
+    foot(c, moss, [[-0.62, 0.17], [0.06, 0.2]]);
+  } else if (biome === SNOW) curve(c, 'M-.48 -.56C-.36 -.78 .1 -.86 .3 -.56 .2 -.56 .16 -.48 .08 -.5 0 -.46 -.06 -.54 -.16 -.5 -.26 -.44 -.36 -.54 -.48 -.56Z', '#FFFFFF', 0.045, 0.03);
+  else if (biome === DESERT) for (const y of [-0.16, 0]) strands(c, [[-0.3, y, 0, y + 0.03, 0.2, y - 0.02]], tone(front, -0.18), 0.04);
   if (biome === LAVA) {
     line(c, [[-0.4, -0.5], [-0.24, -0.22], [-0.32, 0.06]], '#FF8A2B', 0.055);
     line(c, [[0.42, -0.02], [0.36, 0.14]], '#FF8A2B', 0.05);
@@ -208,7 +253,7 @@ export function bush(c: C, biome: number, v: number): void {
     return;
   }
   const [base, light, berry] =
-    biome === SNOW ? ['#3C8573', '#5BA890', '#E8362F'] : biome === JUNGLE ? ['#2C7D43', '#57B35F', '#FF9A2B'] : biome === LAVA ? ['#6B3040', '#96475A', '#FFC93A'] : ['#3E9E4B', '#67C46A', '#E8362F'];
+    biome === SNOW ? ['#3C8573', '#5BA890', '#E8362F'] : biome === JUNGLE ? ['#2C7D43', '#57B35F', '#FF9A2B'] : biome === LAVA ? ['#6B3040', '#96475A', '#FFC93A'] : ['#46A848', '#67C46A', '#E8362F'];
   poly(c, [[-0.1, 0.12], [-0.08, -0.2], [0.1, -0.2], [0.13, 0.12]], BARK, 0.06);
   if (biome === JUNGLE) {
     // Folhas largas em leque
@@ -221,8 +266,8 @@ export function bush(c: C, biome: number, v: number): void {
       c.restore();
     }
   } else {
-    curve(c, 'M-.64 -.02C-.86 -.24 -.72 -.56 -.44 -.56 -.4 -.94 .22 -1.02 .36 -.62 .7 -.66 .84 -.26 .62 -.02 .4 .1 -.42 .1 -.64 -.02Z', base, 0.07, 0.09);
-    curve(c, 'M-.42 -.36C-.46 -.6 -.2 -.62 -.1 -.52 0 -.84 .24 -.78 .26 -.58 .2 -.46 -.2 -.3 -.42 -.36Z', light, 0);
+    clumps(c, [[0, -0.62, 0.32], [-0.46, -0.3, 0.28], [0.48, -0.3, 0.28], [-0.24, -0.48, 0.27], [0.28, -0.46, 0.27], [-0.2, -0.16, 0.25], [0.2, -0.16, 0.25]], base, 0.07);
+    if (biome === FIELD) foot(c, light, [[-0.5, 0.12], [0.52, 0.12]]);
   }
   if (biome === SNOW) curve(c, 'M-.6 -.42C-.56 -.58 -.44 -.56 -.42 -.58 -.36 -.92 .2 -1 .34 -.64 .5 -.66 .62 -.58 .66 -.44 .5 -.52 .42 -.4 .28 -.5 .14 -.4 0 -.54 -.14 -.42 -.3 -.52 -.44 -.36 -.6 -.42Z', '#FFFFFF', 0.05, 0.05);
   for (const [x, y] of fruit) apple(c, x, y, 0.15, berry);
@@ -239,6 +284,25 @@ const PEAKS: readonly (readonly [top: string, mid: string, low: string])[] = [
   ['#6E5A74', '#4C3B54', '#33263C'],
   ['#B4C65E', '#B98A6C', '#6F4A45'],
 ];
+/** Riscos deitados da parede: altura, começo e fim em partes da largura, e grossura. */
+const STRATA = [[-0.42, 0.56, 0.9, 0.04], [-0.14, 0.42, 0.72, 0.045], [-0.02, 0.06, 0.24, 0.045], [0.12, 0.66, 0.94, 0.045], [0.24, 0.1, 0.3, 0.05], [0.3, 0.44, 0.62, 0.045]] as const;
+/** O que pende da beira do alto: capim, gelo ou areia. */
+function fringe(c: C, biome: number, cap: readonly Pt[], top: string): void {
+  // A beira de baixo é a volta do polígono, da direita para a esquerda.
+  const rim = cap.slice(3).concat([cap[0]]);
+  if (biome === LAVA || rim.length < 2) return;
+  const dark = biome === SNOW ? '#D6EEFA' : tone(top, -0.16);
+  const drop = biome === DESERT ? 0.07 : 0.13;
+  for (let i = 0; i + 1 < rim.length; i++) {
+    const [x0, y0] = rim[i];
+    const [x1, y1] = rim[i + 1];
+    const n = Math.max(1, Math.round(Math.abs(x1 - x0) / 0.15));
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      tufts(c, [[x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - 0.02, 0.01, drop * (0.7 + ((k * 5 + i * 3) % 4) * 0.2), 0.06]], dark, 0.04);
+    }
+  }
+}
 /** Montanha que não se atravessa. Três formatos, seis climas. */
 export function mesa(c: C, biome: number, v: number): void {
   const [top, mid, low] = PEAKS[biome];
@@ -250,8 +314,20 @@ export function mesa(c: C, biome: number, v: number): void {
   const block = (pts: Pt[], shade: Pt[], cap: Pt[]) => {
     poly(c, pts, mid);
     poly(c, shade, low, 0);
+    // Camadas da rocha: riscos deitados que acompanham a parede, uma luz na quina e rachaduras.
+    const [[lx, ly], [tx, ty], [rx, ry], [bx]] = pts;
+    const wide = (y: number, k: number) => {
+      const t = (y - ty) / (ly - ty);
+      const from = tx + (lx - tx) * t;
+      return from + (rx + (bx - rx) * t - from) * k;
+    };
+    for (const [y, a, b, w] of STRATA) if (y > ry + 0.3) strands(c, [[wide(y, a), y, wide(y, (a + b) / 2), y + 0.035, wide(y, b), y - 0.01]], a < 0.3 ? tone(low, -0.2) : tone(mid, -0.2), w);
+    strands(c, [[shade[2][0], shade[2][1], (shade[2][0] + shade[3][0]) / 2 + 0.02, (shade[2][1] + shade[3][1]) / 2, shade[3][0], shade[3][1]]], tone(mid, 0.28), 0.045);
     poly(c, pts, NONE);
-    poly(c, cap, top);
+    fringe(c, biome, cap, top);
+    poly(c, cap, top, biome === LAVA ? undefined : 0, 0.07);
+    // Com franja, só o alto leva contorno: embaixo quem termina a forma são os tufos.
+    if (biome !== LAVA) line(c, [cap[3], cap[2], cap[1], cap[0]], INK, 0.07);
     // Beira clara no alto: a pedra ganha volume sem mais desenho.
     line(c, [[cap[0][0] + 0.1, cap[0][1] - 0.02], [cap[1][0] + 0.03, cap[1][1] + 0.09], [cap[2][0] - 0.06, cap[2][1] + 0.09]], tone(top, 0.45), 0.05);
   };

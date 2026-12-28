@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { EmpireLook } from '../config/empires';
 import { DISASTER_COLOR } from '../config/disasters';
-import { dangerReach, frontOf, levelOf } from '../sim/disasters';
+import { depthIn, frontOf, levelOf } from '../sim/disasters';
 import { LAND, NEUTRAL, WATER, type Disaster, type Match } from '../sim/types';
 import { buildSymbolStrip } from './art/atlas';
 import { waterKinds } from '../sim/water';
@@ -173,11 +173,9 @@ export class Ground {
       this.storm = d;
       const f = d.kind === 'tsunami' || d.kind === 'nevasca' ? frontOf(m, d) : null;
       for (let i = 0; i < this.w * this.h; i++) {
-        const dx = (i % this.w) + 0.5 - d.x;
-        const dy = Math.floor(i / this.w) + 0.5 - d.y;
         this.front[i * 4] = f && f[i] < 1 ? Math.round(f[i] * 200) : 255;
         // Meio tom bem na beira: é o que deixa o contorno redondo.
-        const deep = f ? (f[i] < 1 ? 1 : 0) : 0.5 + dangerReach(m, d) - Math.sqrt(dx * dx + dy * dy);
+        const deep = f ? (f[i] < 1 ? 1 : 0) : 0.5 + depthIn(m, d, (i % this.w) + 0.5, Math.floor(i / this.w) + 0.5);
         this.front[i * 4 + 1] = Math.round(Math.min(1, Math.max(0, deep)) * 255);
       }
       this.send(this.frontTexture, this.front);
@@ -191,7 +189,7 @@ export class Ground {
     const wet = d !== null && (d.kind === 'tsunami' || d.kind === 'nevasca');
     stormAt[1] = wet ? levelOf(m, d, ahead) : 0;
     // O aviso aparece aos poucos e some quando a água já tomou tudo; nos meteoros fica até o último cair.
-    const warn = d !== null && (m.tick < d.from || d.kind === 'meteoros' || (d.kind === 'tsunami' && stormAt[1] < 1 && m.tick < d.from + 300));
+    const warn = d !== null && (m.tick < d.from || d.kind === 'meteoros' || d.kind === 'manada' || (d.kind === 'tsunami' && stormAt[1] < 1 && m.tick < d.from + 300));
     stormAt[2] = Math.max(0, Math.min(1, stormAt[2] + (warn ? dt : -dt) * 1.6));
     if (!d && stormAt[2] === 0) {
       stormAt[0] = 0;
@@ -394,6 +392,25 @@ vec3 pebble(vec3 c, vec2 p, vec3 dark, vec3 light) {
   return mix(c, light, smoothstep(0.02, 0.0, length((s.xy + vec2(0.012, 0.028)) * vec2(1.0, 1.6)) - size * 0.72) * 0.9);
 }
 
+// Mancha com beirada: o capim (ou a areia, ou a neve) de cima avança em pontas sobre o de baixo e faz uma sombra fina.
+// x é a mancha, y é a sombra, z é o fio de luz na beira.
+vec3 patches(vec2 p, float seed, float teeth) {
+  float tri = abs(fract(p.x * 2.3 + 0.35 * sin(p.y * 3.1)) * 2.0 - 1.0);
+  vec2 q = p - vec2(0.0, tri * teeth);
+  float n = noise(q * 0.42 + seed);
+  float up = noise((q - vec2(0.0, 0.20)) * 0.42 + seed);
+  float down = noise((q + vec2(0.0, 0.13)) * 0.42 + seed);
+  float s = smoothstep(0.492, 0.508, n);
+  return vec3(s, s * smoothstep(0.508, 0.492, up), (1.0 - s) * smoothstep(0.492, 0.508, down));
+}
+// Risquinhos bem claros, só para o chão não ser uma chapa.
+float ticks(vec2 p) {
+  vec2 g = floor(p * vec2(2.6, 3.4));
+  vec2 pick = noise2(g * 5.0 + 41.0);
+  vec2 q = p * vec2(2.6, 3.4) - g - 0.5 - (pick - 0.5) * 0.5;
+  return step(0.60, pick.x) * smoothstep(0.10, 0.05, abs(q.y + q.x * q.x * 1.6 - 0.05)) * smoothstep(0.30, 0.24, abs(q.x));
+}
+
 // O chão de cada região: duas cores em manchas e um desenho próprio.
 vec3 soil(float b, vec2 p) {
   float spots = smoothstep(0.46, 0.54, noise(p * 0.42 + b * 7.0));
@@ -405,33 +422,50 @@ vec3 soil(float b, vec2 p) {
     if (b > 4.5) return mix(vec3(0.678, 0.694, 0.353), vec3(0.612, 0.627, 0.298), spots);
     return mix(vec3(0.396, 0.329, 0.396), vec3(0.341, 0.278, 0.345), spots);
   }
+  // Em qualidade média a mancha é lisa; na alta ela ganha beirada, sombra e risquinhos.
+  bool rich = uDetail > 1.5;
+  float teeth = b < 0.5 || (b > 2.5 && b < 3.5) || b > 4.5 ? 0.17 : 0.03;
+  vec3 s = rich ? patches(p, b * 7.0, teeth) : vec3(spots, 0.0, 0.0);
+  float tick = rich ? ticks(p) : 0.0;
   if (b < 0.5) {
-    vec3 c = mix(vec3(0.596, 0.800, 0.400), vec3(0.541, 0.757, 0.357), spots);
+    vec3 c = mix(vec3(0.596, 0.800, 0.400), vec3(0.541, 0.757, 0.357), s.x);
+    c = mix(c, vec3(0.408, 0.643, 0.286), s.y * 0.55);
+    c = mix(c, vec3(0.700, 0.880, 0.490), s.z * 0.45 + tick * 0.42);
     return grass(c, p, vec3(0.408, 0.643, 0.286), vec3(0.700, 0.880, 0.490));
   }
   if (b < 1.5) {
-    vec3 c = mix(vec3(0.949, 0.831, 0.573), vec3(0.918, 0.784, 0.498), spots);
+    vec3 c = mix(vec3(0.949, 0.831, 0.573), vec3(0.918, 0.784, 0.498), s.x);
+    c = mix(c, vec3(0.835, 0.678, 0.400), s.y * 0.55);
+    c = mix(c, vec3(0.985, 0.900, 0.690), s.z * 0.45 + tick * 0.5);
     float dune = sin(p.y * 2.1 + sin(p.x * 0.7) * 1.3 + sin(p.x * 0.23 + p.y * 0.17) * 3.0);
     c = mix(c, vec3(0.835, 0.678, 0.400), smoothstep(0.93, 0.97, dune) * smoothstep(0.42, 0.62, noise(p * 0.6)));
     return pebble(c, p, vec3(0.780, 0.600, 0.380), vec3(0.985, 0.900, 0.690));
   }
   if (b < 2.5) {
-    vec3 c = mix(vec3(0.941, 0.965, 0.988), vec3(0.863, 0.918, 0.961), spots);
+    vec3 c = mix(vec3(0.941, 0.965, 0.988), vec3(0.863, 0.918, 0.961), s.x);
+    c = mix(c, vec3(0.740, 0.835, 0.922), s.y * 0.55);
+    c = mix(c, vec3(1.0), s.z * 0.45 + tick * 0.6);
     c = mix(c, vec3(0.773, 0.859, 0.929), smoothstep(0.93, 0.97, sin(p.y * 1.7 + sin(p.x * 0.5) * 2.0)) * smoothstep(0.5, 0.65, noise(p * 0.5 + 9.0)));
     return pebble(c, p, vec3(0.690, 0.800, 0.900), vec3(1.0));
   }
   if (b < 3.5) {
-    vec3 c = mix(vec3(0.357, 0.600, 0.318), vec3(0.302, 0.533, 0.278), spots);
+    vec3 c = mix(vec3(0.357, 0.600, 0.318), vec3(0.302, 0.533, 0.278), s.x);
+    c = mix(c, vec3(0.200, 0.408, 0.200), s.y * 0.55);
+    c = mix(c, vec3(0.455, 0.710, 0.380), s.z * 0.45 + tick * 0.35);
     c = mix(c, vec3(0.545, 0.427, 0.290), smoothstep(0.70, 0.74, noise(p * 0.33 + 21.0)) * 0.75);
     return grass(c, p, vec3(0.200, 0.408, 0.200), vec3(0.455, 0.710, 0.380));
   }
   if (b > 4.5) {
     // Musgo antigo com barro à mostra.
-    vec3 c = mix(vec3(0.678, 0.694, 0.353), vec3(0.612, 0.627, 0.298), spots);
+    vec3 c = mix(vec3(0.678, 0.694, 0.353), vec3(0.612, 0.627, 0.298), s.x);
+    c = mix(c, vec3(0.455, 0.478, 0.200), s.y * 0.55);
+    c = mix(c, vec3(0.800, 0.808, 0.470), s.z * 0.45 + tick * 0.4);
     c = mix(c, vec3(0.690, 0.545, 0.353), smoothstep(0.66, 0.70, noise(p * 0.36 + 13.0)) * 0.8);
     return grass(c, p, vec3(0.455, 0.478, 0.200), vec3(0.800, 0.808, 0.470));
   }
-  vec3 c = mix(vec3(0.396, 0.329, 0.396), vec3(0.341, 0.278, 0.345), spots);
+  vec3 c = mix(vec3(0.396, 0.329, 0.396), vec3(0.341, 0.278, 0.345), s.x);
+  c = mix(c, vec3(0.235, 0.180, 0.255), s.y * 0.55);
+  c = mix(c, vec3(0.500, 0.420, 0.490), s.z * 0.45 + tick * 0.3);
   // Rachaduras acesas, só em algumas manchas.
   float crack = abs(noise(p * 0.95 + 31.0) - 0.5);
   float hot = smoothstep(0.56, 0.68, noise(p * 0.21 + 4.0));

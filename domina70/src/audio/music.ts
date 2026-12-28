@@ -282,7 +282,9 @@ export class Score {
     else if (kind === 'meteoros') {
       if (s % 3 === 0) ring(o, { f: hz(chord[2 - ((s / 3) % 3)] + 36 - (s > 8 ? 12 : 0)), ratio: 1.4, index: 0.6, fade: 0.06, dur: 0.22, vol: 0.08 });
     } else if (kind === 'tornado') tone(o, { f: hz(chord[0] + 12 + [0, 1, 2, 3, 4, 3, 2, 1][s % 8]), dur: beat * 1.1, vol: 0.055, type: 'square', dull: 1700 });
-    else if (s % 4 === 0) bell(o, hz(chord[(s >> 2) % 3] + 36), beat * 4, 0.05);
+    else if (kind === 'manada') {
+      if (s % 4 !== 3) tone(o, { f: hz(chord[0] + (s % 4 === 0 ? 0 : 12)), to: hz(chord[0]), dur: 0.12, vol: 0.16, type: 'triangle' });
+    } else if (s % 4 === 0) bell(o, hz(chord[(s >> 2) % 3] + 36), beat * 4, 0.05);
   }
 }
 

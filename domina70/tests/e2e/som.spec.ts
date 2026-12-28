@@ -28,7 +28,7 @@ test('todo som toca, não estoura e termina', async ({ page }) => {
     const res: Record<string, { peak: number; end: number; rms: number }> = {};
     const at = (ctx: BaseAudioContext, to: AudioNode) => ({ ctx, to, at: 0.01, pitch: 1 });
     for (const [id, play] of Object.entries(synth.SOUNDS) as [string, (o: unknown) => void][]) res[id] = await measure(LONG.includes(id) ? 7 : 4, (c, to) => play(at(c, to)));
-    for (const id of ['lobo', 'escorpiao', 'urso', 'aranha', 'dragao', 'colosso', 'geleira', 'brasa']) for (const big of [false, true]) res[`${id}${big ? '-gigante' : ''}`] = await measure(4, (c, to) => synth.beastVoice(at(c, to), id, big));
+    for (const id of ['lobo', 'escorpiao', 'urso', 'aranha', 'dragao', 'mamute', 'gorila', 'naja', 'colosso', 'geleira', 'brasa', 'kraken', 'verme']) for (const big of [false, true]) res[`${id}${big ? '-gigante' : ''}`] = await measure(4, (c, to) => synth.beastVoice(at(c, to), id, big));
     for (const id of ['novato', 'lenhadora', 'gladiador', 'arqueira', 'maga', 'domador', 'demolidor', 'ventania']) res[id] = await measure(3, (c, to) => synth.heroVoice(at(c, to), id));
     // Uma volta inteira da música, uma camada por vez, com tudo o que ela pode ter ligado.
     for (const layer of [...(music.LAYERS as string[]), 'inicio']) {
@@ -57,7 +57,7 @@ test('todo som toca, não estoura e termina', async ({ page }) => {
 const IMPORTANT = [
   'chop', 'pick', 'swing', 'hitWood', 'hitStone', 'hitTower', 'hitWall', 'crack1', 'crack2', 'crack3', 'crash', 'houseDown', 'cheer', 'thud', 'hurt', 'heroDown',
   'alarm', 'warn', 'built', 'evolve', 'claim', 'recruit', 'coin', 'denied', 'bow', 'zap', 'relic', 'offer', 'dash', 'mount', 'win', 'lose', 'lost', 'tap',
-  'tsunamiWarn', 'meteorosWarn', 'tornadoWarn', 'nevascaWarn', 'bossWarn', 'bossRise', 'bossFall', 'friend', 'house', 'wallUp', 'buy', 'reveal', 'mission', 'treasure', 'brand', 'surge', 'gale', 'impact', 'lift', 'tick', 'prize',
+  'tsunamiWarn', 'meteorosWarn', 'tornadoWarn', 'nevascaWarn', 'manadaWarn', 'stampede', 'bossWarn', 'bossRise', 'bossFall', 'friend', 'house', 'wallUp', 'buy', 'reveal', 'mission', 'treasure', 'brand', 'surge', 'gale', 'impact', 'lift', 'tick', 'prize',
 ];
 test('no alto-falante do celular, que quase não toca abaixo de 400 Hz, todo som importante aparece', async ({ page }) => {
   await page.goto('/?teste');

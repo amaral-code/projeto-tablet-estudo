@@ -15,7 +15,8 @@ export function tone(hex: string, k: number): string {
   const to = k > 0 ? [255, 250, 225] : [58, 22, 70];
   const a = Math.abs(k);
   const mix = [v >> 16, (v >> 8) & 255, v & 255].map((x, i) => Math.round(x + (to[i] - x) * a));
-  return `rgb(${mix.join(',')})`;
+  // Sai no mesmo formato em que entra: dá para clarear uma cor que já foi mudada.
+  return `#${mix.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
 }
 
 function outline(c: C, p: Path2D, w: number): void {

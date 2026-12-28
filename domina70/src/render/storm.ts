@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { TICK_RATE } from '../config/balance';
-import { levelOf } from '../sim/disasters';
+import { herdAt, levelOf } from '../sim/disasters';
 import { valueNoise } from '../sim/rng';
 import type { Disaster, Match, SimEvent } from '../sim/types';
 import { SCALE, type Effects, type Pool } from './fx';
@@ -21,6 +21,9 @@ const DRIFT = ['chipWood', 'leaf', 'i-wood', 'twig', 'leaf', 'chipWood', 'stump'
 const DRIFT_MAX = 16;
 
 const TRAIL = { speed: 0.5, up: 0.7, life: 0.55, from: 2.6, to: 0.3 };
+/** Búfalos no bando, e a poeira que eles levantam. */
+const HERD = 15;
+const DUST = { speed: 0.9, up: 0.6, life: 0.8, from: 1.3, to: 0.5, tint: 0xe6cfa8 };
 const SMOKE = { speed: 0.3, up: 0.4, life: 0.7, from: 0.9, to: 0.3, tint: 0x8c7a86 };
 
 interface Air {
@@ -45,6 +48,7 @@ export class Storm {
   private readonly holes: { img: Phaser.GameObjects.Image; age: number }[] = [];
   private readonly air: Air[] = [];
   private readonly drift: Phaser.GameObjects.Image[] = [];
+  private readonly herd: Phaser.GameObjects.Image[] = [];
   private funnel: { x: number; y: number; size: number; rings: Phaser.GameObjects.Image[]; junk: Phaser.GameObjects.Image[] } | null = null;
   /** De 0 a 1: quanto a câmera está dentro da nevasca. */
   private snow = 0;
@@ -71,6 +75,7 @@ export class Storm {
     this.drawRocks(m, d, alpha, clock, fancy);
     this.drawHoles(dt);
     this.drawFunnel(m, d, alpha, dt, clock, fancy);
+    this.drawHerd(m, d, alpha, clock, fancy);
     this.drawAir(dt);
     this.drawSnow(m, d, dt, clock, view, fancy);
   }
@@ -249,6 +254,66 @@ export class Storm {
     while (this.rocks.length > n) this.pool.give(this.rocks.pop()!);
   }
 
+  /** Estouro da manada: poeira no começo da faixa durante o aviso, e o bando galopando até sumir no fim dela. */
+  private drawHerd(m: Match, d: Disaster | null, alpha: number, clock: number, fancy: boolean): void {
+    let n = 0;
+    if (d?.kind === 'manada') {
+      const c = m.cfg.disasters.manada;
+      const [x0, y0, x1, y1] = d.box;
+      const long = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+      const ux = (x1 - x0) / long;
+      const uy = (y1 - y0) / long;
+      const g = this.lines;
+      // Setas no chão, andando para onde ela vai correr.
+      if (m.tick < d.from) {
+        for (let i = 0; i < long / 3.4; i++) {
+          const at = (i + ((clock * 0.6) % 1)) * 3.4;
+          if (at > long - 0.8) continue;
+          const x = (x0 + ux * at) * CELL;
+          const y = (y0 + uy * at) * CELL;
+          if (!this.onScreen(x / CELL, y / CELL, 2)) continue;
+          const fade = Math.min(1, at / 3, (long - at) / 3);
+          for (const [w, color] of [[0.56, 0x2a1636], [0.34, 0xfff0ce]] as const) {
+            g.lineStyle(CELL * w, color, 0.85 * fade).beginPath();
+            g.moveTo(x + (-ux * 0.6 - uy * 0.9) * CELL, y + (-uy * 0.6 + ux * 0.9) * CELL);
+            g.lineTo(x + ux * 0.4 * CELL, y + uy * 0.4 * CELL);
+            g.lineTo(x + (-ux * 0.6 + uy * 0.9) * CELL, y + (-uy * 0.6 - ux * 0.9) * CELL);
+            g.strokePath();
+          }
+        }
+        if (fancy && this.frame % 9 === 0 && this.onScreen(x0, y0, 4)) this.fx.burst('puff', x0 + (Math.random() - 0.5) * 4, y0 + (Math.random() - 0.5) * 3, 1, DUST);
+      }
+      const front = m.tick >= d.until ? 1e9 : herdAt(m, d, alpha);
+      for (let i = 0; i < HERD && front >= 0; i++) {
+        // Fileiras desencontradas: cada um no seu lugar do bando, com um vaivém pequeno.
+        const at = front - ((i * 0.618) % 1) * 1.2 - (i / HERD) * (c.tail - 1.6) + Math.sin(clock * 1.3 + i * 2.1) * 0.22;
+        const off = (((i * 0.382 + 0.19) % 1) - 0.5) * 2 * (c.half - 0.55);
+        if (at < 0 || at > long) continue;
+        const x = x0 + ux * at - uy * off;
+        const y = y0 + uy * at + ux * off;
+        if (!this.onScreen(x, y, 2)) continue;
+        const beat = clock * 2.9 + i * 0.37;
+        const img = n < this.herd.length ? this.herd[n] : (this.herd[n] = this.pool.take('bufalo~0'));
+        n++;
+        this.pool.dress(img, beat % 1 < 0.5 ? 'bufalo~0' : 'bufalo~1');
+        const hop = Math.abs(Math.sin(beat * Math.PI)) * 0.2;
+        // Entra e sai da faixa crescendo e sumindo na poeira.
+        const k = Math.min(1, at / 1.5, (long - at) / 1.5);
+        const left = ux < -0.05;
+        img
+          .setFlipX(left)
+          .setPosition(x * CELL, (y + 0.1 - hop) * CELL)
+          .setScale(SCALE * 1.05 * (0.6 + 0.4 * k))
+          .setAlpha(k)
+          .setAngle(0)
+          .setDepth((y + 0.1) * 10);
+        g.fillStyle(0x2a1636, 0.24 * k).fillEllipse(x * CELL, (y + 0.1) * CELL, 1.9 * CELL * (1 - hop), 0.6 * CELL);
+        if (fancy && (this.frame + i * 5) % 14 === 0) this.fx.burst('puff', x - ux * 0.9, y + 0.05, 1, DUST);
+      }
+    }
+    while (this.herd.length > n) this.pool.give(this.herd.pop()!);
+  }
+
   private drawHoles(dt: number): void {
     for (let i = this.holes.length - 1; i >= 0; i--) {
       const h = this.holes[i];
@@ -421,8 +486,8 @@ export class Storm {
   }
 
   clear(): void {
-    for (const img of [...this.rocks, ...this.drift, ...this.holes.map((h) => h.img), ...this.air.flatMap((a) => [a.img, a.shadow]), ...(this.funnel ? [...this.funnel.rings, ...this.funnel.junk] : [])]) this.pool.give(img);
-    this.rocks.length = this.holes.length = this.air.length = this.drift.length = 0;
+    for (const img of [...this.rocks, ...this.herd, ...this.drift, ...this.holes.map((h) => h.img), ...this.air.flatMap((a) => [a.img, a.shadow]), ...(this.funnel ? [...this.funnel.rings, ...this.funnel.junk] : [])]) this.pool.give(img);
+    this.herd.length = this.rocks.length = this.holes.length = this.air.length = this.drift.length = 0;
     this.swell.clear();
     this.funnel = null;
     this.snow = 0;

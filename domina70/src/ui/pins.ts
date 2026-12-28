@@ -19,7 +19,10 @@ const EDGE_LOW = { side: 74, top: 92, bottom: 74 };
 const HOME_HOLD = 4;
 const HOME_FAR = 6;
 
-type PinId = 'storm' | 'boss' | 'rare' | 'home';
+/** Tesouro guardado: mais longe que isto ele fica só no mapinha. */
+const HOARD_NEAR = 34;
+
+type PinId = 'storm' | 'boss' | 'rare' | 'home' | 'hoard';
 interface Pin {
   box: HTMLElement;
   icon: HTMLElement;
@@ -53,7 +56,7 @@ export class Pins {
       this.root.append(box);
       return { box, icon, arrow, text, last: '', drawn: '', half: 0 };
     };
-    this.pins = { rare: make('rare'), storm: make('storm'), boss: make('boss'), home: make('home') };
+    this.pins = { rare: make('rare'), storm: make('storm'), boss: make('boss'), hoard: make('hoard'), home: make('home') };
   }
 
   update(m: Match, hero: Unit, to: ToScreen, wide: number, high: number, low: number): void {
@@ -85,6 +88,10 @@ export class Pins {
       if (b.unit < 0 || u) this.place('boss', bossIcon(b.kind), at.x, at.y - (u ? 2.6 : 0), wait, hero, to, wide, high);
       else this.hide('boss');
     } else this.hide('boss');
+
+    const g = m.hoard;
+    if (g && steps(g.x, g.y, hero) <= HOARD_NEAR) this.place('hoard', 'hoard', g.x, g.y - 1.2, null, hero, to, wide, high);
+    else this.hide('hoard');
 
     const o = m.orbs.find((k) => k.kind === 'rare');
     if (o && steps(o.x, o.y, hero) <= RARE_NEAR) this.place('rare', `r-${o.item!}`, o.x, o.y - 1, null, hero, to, wide, high);

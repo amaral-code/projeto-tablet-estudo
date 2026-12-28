@@ -36,7 +36,7 @@ const settleAll = (m: Match, level: 1 | 2): Site[] => {
 };
 
 describe('desastres', () => {
-  it.each(MAPS)('mapa %i: os quatro passam e o mapa volta a ser exatamente o que era', (map) => {
+  it.each(MAPS)('mapa %i: todos passam e o mapa volta a ser exatamente o que era', (map) => {
     const m = newMatch(map % 97, 6, map);
     const blocked = m.paths.blocked.slice();
     const float = m.paths.float.slice();
@@ -114,7 +114,7 @@ describe('desastres', () => {
 
   it('há sempre para onde fugir a tempo, a pé, de qualquer ponto da região', () => {
     for (const [i, map] of MAPS.entries()) {
-      for (const kind of ['tsunami', 'meteoros', 'tornado'] as const) {
+      for (const kind of ['tsunami', 'meteoros', 'tornado', 'manada'] as const) {
         const m = newMatch(40 + i, 6, map);
         const d = start(m, kind);
         for (const s of m.sites) {
@@ -159,9 +159,50 @@ describe('desastres', () => {
       if (flew?.type !== 'flew') continue;
       flown++;
       expect(seen.some((e) => e.type === 'built' && e.flown && e.empire === 3 && e.site === flew.to)).toBe(true);
-      expect(m.sites[flew.to].owner).toBe(3);
+      // O tornado pode passar de novo por cima do lugar novo.
+      const again = seen.some((e) => (e.type === 'flew' && e.from === flew.to) || (e.type === 'swept' && e.site === flew.to));
+      if (!again) expect(m.sites[flew.to].owner).toBe(3);
     }
     expect(flown).toBeGreaterThan(2);
+  });
+
+  it('a manada corre só na faixa avisada, joga gente para o lado, derruba posto e nunca a casa', () => {
+    const m = newMatch(6);
+    const d = start(m, 'manada');
+    const [x0, y0, x1, y1] = d.box;
+    expect(Math.sqrt((x1 - x0) ** 2 + (y1 - y0) ** 2)).toBeGreaterThan(20);
+    const inLane = settleAll(m, 1);
+    const outside = m.sites.filter((s) => s.kind === 'post' && s.owner === NEUTRAL).slice(0, 6);
+    outside.forEach((s, i) => foundPost(m, s, i % m.empires.length));
+    const home = m.sites[m.empires[1].throneSite];
+    home.hp = home.maxHp * 0.31;
+    const before = outside.map((s) => s.level);
+    const seen = calm(m);
+    const gone = seen.filter((e) => e.type === 'swept').map((e) => (e as { site: number }).site);
+    if (inLane.length > 0) expect(gone.length).toBeGreaterThan(0);
+    for (const id of gone) expect(inLane.some((s) => s.id === id)).toBe(true);
+    expect(outside.map((s) => s.level)).toEqual(before);
+    expect(m.empires.every((e) => e.alive)).toBe(true);
+  });
+
+  it('quem fica parado na faixa da manada apanha e sai jogado; quem está ao lado, não', () => {
+    const m = newMatch(6);
+    const d = start(m, 'manada');
+    run(m, d.from - m.tick - 1);
+    const [x0, y0, x1, y1] = d.box;
+    const long = Math.sqrt((x1 - x0) ** 2 + (y1 - y0) ** 2);
+    const t = [0.5, 0.4, 0.6, 0.3, 0.7].find((k) => m.paths.walkable(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k))!;
+    teleport(m, 0, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+    const hero = heroOf(m, 0);
+    hero.safeUntil = 0;
+    let least = hero.hp;
+    for (let i = 0; i < m.cfg.disasters.manada.everySec * TICK_RATE; i++) {
+      run(m, 1);
+      least = Math.min(least, hero.hp);
+    }
+    expect(least).toBeLessThan(hero.maxHp);
+    const off = Math.abs(((hero.y - y0) * (x1 - x0) - (hero.x - x0) * (y1 - y0)) / long);
+    expect(off).toBeGreaterThan(0.5);
   });
 
   it('na nevasca o frio atrasa e machuca, mas sozinho não derruba; a água vira caminho', () => {

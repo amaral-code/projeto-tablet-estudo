@@ -9,6 +9,8 @@
 .herald.on span { animation: herald-text var(--sec) both; }
 .herald.tsunami > div { background: #1f7fc4; }
 .herald.nevasca > div { background: #4a7fb8; }
+
+.herald.manada > div { background: #9a5a2c; }
 .herald.tornado > div { background: #6d55a8; }
 .herald.boss > div { background: #6b2a5c; }
 @keyframes herald { 0%, 94% { opacity: 1; } 100% { opacity: 0; } }

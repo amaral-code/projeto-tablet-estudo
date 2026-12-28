@@ -12,7 +12,7 @@ import { settle, ticks } from './units';
 import { needHelp } from './wheel';
 
 /**
- * Desastres naturais: um por vez, em região sorteada, sempre com aviso. A regra que vale para os quatro: posto de
+ * Desastres naturais: um por vez, em região sorteada, sempre com aviso. A regra que vale para todos: posto de
  * madeira pode ir embora, torre de pedra aguenta, casa nunca cai. Quem perde posto recebe a madeira de volta, e a
  * terra que sobra fica barata para todos por um tempo.
  */
@@ -44,6 +44,7 @@ export function stepDisaster(m: Match): void {
     if (d.kind === 'tsunami') tide(m, d, 1);
     else if (d.kind === 'nevasca') blizzard(m, d);
     else if (d.kind === 'meteoros') meteors(m, d);
+    else if (d.kind === 'manada') stampede(m, d);
     else tornado(m, d);
   }
   if (m.tick >= d.until && d.marks.length === 0 && d.flying.length === 0) finish(m, d);
@@ -51,7 +52,7 @@ export function stepDisaster(m: Match): void {
 
 // ------------------------------------------------------------ começo e fim
 
-/** Sorteia o próximo do baralho: os quatro aparecem antes de algum se repetir. */
+/** Sorteia o próximo do baralho: todos aparecem antes de algum se repetir. */
 function announce(m: Match): void {
   const s = m.storm;
   if (s.deck.length === 0) {
@@ -94,6 +95,12 @@ export function start(m: Match, kind: DisasterId, call?: { x: number; y: number;
     d.left = c.meteoros.count;
     d.until = from + ticks(c.meteoros.count * c.meteoros.everySec);
     place(m, d, call ? cellAt(m, call) : anywhere(m, 0));
+  } else if (kind === 'manada') {
+    d.radius = c.manada.half;
+    d.until = from + ticks(c.manada.runs * c.manada.everySec);
+    d.box = lane(m, call ?? null);
+    d.x = (d.box[0] + d.box[2]) / 2;
+    d.y = (d.box[1] + d.box[3]) / 2;
   } else {
     const t = c.tornado;
     d.radius = t.pull;
@@ -122,6 +129,11 @@ export function start(m: Match, kind: DisasterId, call?: { x: number; y: number;
 export function aimArea(m: Match, kind: DisasterId, at: { x: number; y: number }): { side: number; box: [number, number, number, number]; radius: number } {
   const c = m.cfg.disasters;
   if (kind === 'tsunami') return { ...waveAt(m, at), radius: 0 };
+  if (kind === 'manada') {
+    const [x0, y0, x1, y1] = lane(m, at);
+    const r = c.manada.half;
+    return { side: 0, box: [Math.min(x0, x1) - r, Math.min(y0, y1) - r, Math.max(x0, x1) + r, Math.max(y0, y1) + r], radius: 0 };
+  }
   return { side: 0, box: [0, 0, 0, 0], radius: kind === 'tornado' ? c.tornado.pull : c[kind].radius };
 }
 
@@ -132,6 +144,8 @@ function finish(m: Match, d: Disaster): void {
     // O que a água e a neve trouxeram fica no chão.
     drop(m, c.gift.count, (x, y) => inside(m, d, x, y));
   }
+  // A manada derruba pelo caminho o que vinha carregando.
+  if (d.kind === 'manada') drop(m, c.gift.count, (x, y) => inside(m, d, x, y));
   for (const s of m.sites) {
     if (s.kind === 'post' && (d.touched.includes(s.id) || (d.kind === 'tsunami' && inside(m, d, s.x, s.y)))) s.richUntil = m.tick + ticks(c.richSec);
   }
@@ -258,13 +272,27 @@ export function frontOf(m: Match, d: Disaster): Float32Array {
 /** Este ponto está na região do desastre, avisado ou acontecendo? */
 export function inside(m: Match, d: Disaster, x: number, y: number): boolean {
   if (d.kind === 'tsunami' || d.kind === 'nevasca') return frontOf(m, d)[Math.floor(y) * m.map.w + Math.floor(x)] < 1;
-  const r = dangerReach(m, d);
-  return (x - d.x) * (x - d.x) + (y - d.y) * (y - d.y) < r * r;
+  return depthIn(m, d, x, y) > 0;
 }
 
-/** Raio perigoso de meteoros e tornado. O tornado avisa uma área maior do que a que ele puxa. */
+/** Quanto este ponto está para dentro da região redonda ou da faixa da manada, em células. Negativo: fora. */
+export function depthIn(m: Match, d: Disaster, x: number, y: number): number {
+  let px = d.x;
+  let py = d.y;
+  if (d.kind === 'manada') {
+    const [x0, y0, x1, y1] = d.box;
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const k = Math.min(1, Math.max(0, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)));
+    px = x0 + dx * k;
+    py = y0 + dy * k;
+  }
+  return dangerReach(m, d) - Math.sqrt((x - px) * (x - px) + (y - py) * (y - py));
+}
+
+/** Raio perigoso de meteoros, tornado e manada (metade da faixa). O tornado avisa uma área maior do que a que ele puxa. */
 export function dangerReach(m: Match, d: Disaster): number {
-  return d.kind === 'meteoros' ? d.radius + 1 : m.tick < d.from ? m.cfg.disasters.tornado.area : d.radius + 1.5;
+  return d.kind === 'meteoros' ? d.radius + 1 : d.kind === 'manada' ? d.radius + 0.6 : m.tick < d.from ? m.cfg.disasters.tornado.area : d.radius + 1.5;
 }
 
 /** Quanto falta para este ponto ficar perigoso, em segundos. Infinito fora da região; 0 quando já está. */
@@ -608,6 +636,78 @@ function landPost(m: Match, d: Disaster, i: number): void {
   recountPosts(m);
   m.events.push({ type: 'built', empire: e.id, site: s.id, level: 1, flown: true });
   claimAround(m, s);
+}
+
+// ------------------------------------------------------------ manada
+
+/**
+ * A reta por onde ela passa. Sozinha, numa direção qualquer pelo meio de um ponto sorteado; chamada, deitada e centrada
+ * no ponto escolhido. Nunca sai do continente mais do que o necessário.
+ */
+function lane(m: Match, at: { x: number; y: number } | null): [number, number, number, number] {
+  const { w, h, main } = m.map;
+  const half = m.cfg.disasters.manada.long / 2;
+  if (at) {
+    const x = Math.min(w - 2 - half, Math.max(2 + half, at.x));
+    // Corre do lado mais perto da borda para dentro.
+    const go = at.x < w / 2 ? 1 : -1;
+    return [x - half * go, at.y, x + half * go, at.y];
+  }
+  const cell = anywhere(m, 0, true);
+  const [rx, ry] = RAYS[m.rng.int(RAYS.length)];
+  const fit = (v: number, from: number, size: number, reach: number) => {
+    const low = from + reach;
+    const high = from + size - reach;
+    return low > high ? from + size / 2 : Math.min(high, Math.max(low, v));
+  };
+  const x = fit((cell % w) + 0.5, main.x, main.w, Math.abs(rx) * half);
+  const y = fit(Math.floor(cell / w) + 0.5, main.y, main.h, Math.abs(ry) * half);
+  const inX = (v: number) => Math.min(w - 2, Math.max(2, v));
+  const inY = (v: number) => Math.min(h - 2, Math.max(2, v));
+  return [inX(x - rx * half), inY(y - ry * half), inX(x + rx * half), inY(y + ry * half)];
+}
+
+/** Onde está a frente do bando, em células desde o começo da faixa. Passa do fim até o último bicho sair. */
+export function herdAt(m: Match, d: Disaster, ahead = 0): number {
+  const c = m.cfg.disasters.manada;
+  if (m.tick < d.from) return -1;
+  const every = ticks(c.everySec);
+  return (((m.tick + ahead - d.from) % every) / TICK_RATE) * c.speed;
+}
+
+function stampede(m: Match, d: Disaster): void {
+  if (m.tick >= d.until) return;
+  const c = m.cfg.disasters.manada;
+  const [x0, y0, x1, y1] = d.box;
+  const long = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+  const ux = (x1 - x0) / long;
+  const uy = (y1 - y0) / long;
+  const front = herdAt(m, d);
+  if (front - c.tail > long) return;
+  const was = front - c.speed * SEC;
+  for (const u of m.units.slice()) {
+    if (!u.alive || u.rider >= 0 || m.tick < u.pushAt || (u.owner === NEUTRAL && (isBoss(u) || u.mood === 'weak'))) continue;
+    const along = (u.x - x0) * ux + (u.y - y0) * uy;
+    if (along < 0 || along > long || along > front || along < front - c.tail) continue;
+    const off = (u.y - y0) * ux - (u.x - x0) * uy;
+    if (Math.abs(off) > c.half || sheltered(m, u)) continue;
+    // Joga para o lado mais perto da saída: quem apanha uma vez já fica quase fora da faixa.
+    const side = off < 0 ? -1 : 1;
+    const k = c.fling * (u.giant ? 0.3 : 1) * 12;
+    u.kx = (-uy * side * 0.9 + ux * 0.4) * k;
+    u.ky = (ux * side * 0.9 + uy * 0.4) * k;
+    u.pushAt = m.tick + ticks(c.hitSec);
+    strike(m, u, c.unit, u.x - ux, u.y - uy);
+  }
+  for (const s of m.sites) {
+    if (s.owner === NEUTRAL || s.level === 0) continue;
+    const along = (s.x - x0) * ux + (s.y - y0) * uy;
+    // Cada construção apanha uma vez por passada, quando a frente chega nela.
+    if (along < 0 || along > long || along > front || along <= was) continue;
+    const off = (s.y - y0) * ux - (s.x - x0) * uy;
+    if (Math.abs(off) > c.half + 0.4) continue;
+    batter(m, d, s, c.site);
+  }
 }
 
 // ------------------------------------------------------------ o que sobra

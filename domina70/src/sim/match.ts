@@ -7,6 +7,7 @@ import { generateMap } from './map';
 import { stepMerchant } from './merchant';
 import { stepDisaster } from './disasters';
 import { bossTime, stepBoss, stepBossUnit } from './boss';
+import { hoardTime, stepHoard } from './hoard';
 import { stepItems } from './items';
 import { stepOrbs } from './orbs';
 import { stepWheel } from './wheel';
@@ -115,6 +116,8 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     storm: { at: ticks(cfg.disasters.firstSec), deck: [], last: null, side: -1 },
     boss: null,
     bossAt: bossTime(cfg, setup.seed).at,
+    hoard: null,
+    hoardAt: hoardTime(cfg, setup.seed),
     tide: new Uint8Array(size),
     wave: null,
     sharks: [],
@@ -294,6 +297,7 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
   stepItems(m, commands);
   stepDisaster(m);
   stepBoss(m);
+  stepHoard(m);
   stepSharks(m);
   if (m.tick % 10 === 0) formUp(m);
   for (const e of m.empires) stepGuard(m, e);

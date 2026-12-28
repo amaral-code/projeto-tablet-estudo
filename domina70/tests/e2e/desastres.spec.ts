@@ -33,7 +33,7 @@ async function warned(page: Page, seed: number): Promise<string> {
 
 test('o desastre avisa com nome, contagem e seta para fugir, e aparece no mapinha e no mapa inteiro', async ({ page }) => {
   const kind = await warned(page, 21);
-  const names: Record<string, string> = { tsunami: 'Tsunami', meteoros: 'Chuva de meteoros', tornado: 'Tornado', nevasca: 'Nevasca' };
+  const names: Record<string, string> = { tsunami: 'Tsunami', meteoros: 'Chuva de meteoros', tornado: 'Tornado', nevasca: 'Nevasca', manada: 'Estouro da manada' };
   await expect(page.locator('.herald.storm b')).toHaveText(`${names[kind]}!`);
   await expect(page.locator('.storm-tag.on')).toBeVisible();
   // O frio só vira pressa quando machuca; os outros mandam correr na hora, com o tempo de verdade.

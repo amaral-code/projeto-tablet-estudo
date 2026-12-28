@@ -334,7 +334,7 @@ export interface Disaster {
   x: number;
   y: number;
   radius: number;
-  /** Tsunami: de onde vem (0 cima, 1 baixo, 2 esquerda, 3 direita) e a caixa que alaga. */
+  /** Tsunami: de onde vem (0 cima, 1 baixo, 2 esquerda, 3 direita) e a caixa que alaga. Na manada a caixa é a reta: começo e fim. */
   side: number;
   box: [number, number, number, number];
   /** Tornado: velocidade e próximos pontos da rota. */
@@ -373,6 +373,16 @@ export interface Boss {
   /** Dano que cada império deu, e quanto cada um já pagou para domar, de 0 a 1. */
   hurt: number[];
   tame: number[];
+}
+
+/** Baú com a guarda dele. `free`: a guarda já caiu e ele espera um herói. */
+export interface Hoard {
+  x: number;
+  y: number;
+  at: number;
+  until: number;
+  guards: number[];
+  free: boolean;
 }
 
 /** Pedaço de chão pegando fogo. */
@@ -533,6 +543,11 @@ export type SimEvent =
   | { type: 'bossWeak'; boss: BossId; x: number; y: number }
   | { type: 'bossShare'; empire: number; coin: number }
   | { type: 'bossOver'; boss: BossId; how: 'tame' | 'hunt' | 'gone'; empire: number; x: number; y: number }
+  /** Tesouro guardado: apareceu, a guarda caiu, alguém abriu, ou foi embora. */
+  | { type: 'hoard'; x: number; y: number }
+  | { type: 'hoardFree'; x: number; y: number }
+  | { type: 'hoardOpen'; empire: number; x: number; y: number; coin: number; goods: number }
+  | { type: 'hoardGone'; x: number; y: number }
   /** Consumível usado e item forte achado. */
   | { type: 'item'; empire: number; item: ItemId; x: number; y: number }
   | { type: 'rare'; empire: number; item: RareId; x: number; y: number }
@@ -596,6 +611,8 @@ export interface MatchSetup {
   /** Falso tira o chefe secreto, e falso tira os itens fortes do mapa. */
   boss?: boolean;
   rares?: boolean;
+  /** Falso tira o tesouro guardado. */
+  hoard?: boolean;
   /** Falso tira o mercador. */
   merchant?: boolean;
   /** Falso tira o bônus de raridade dos personagens: é assim entre pessoas. */
@@ -668,6 +685,9 @@ export interface Match {
   boss: Boss | null;
   /** Quando vem o chefe secreto, ou -1 se não vem mais. */
   bossAt: number;
+  /** Tesouro guardado que está no mapa, e quando vem o próximo. */
+  hoard: Hoard | null;
+  hoardAt: number;
   /** O que o desastre fez com cada célula: 0 nada, 1 alagada, 2 água congelada. */
   tide: Uint8Array;
   wave: Wave | null;

@@ -48,6 +48,7 @@ export class MapScreen {
     if (m.merchant) mini.icon('merchant', m.merchant.x, m.merchant.y, 7);
     if (m.disaster) mini.icon(`d-${m.disaster.kind}`, m.disaster.x, m.disaster.y, 12);
     for (const o of m.orbs) if (o.kind === 'weapon') mini.icon('weapon', o.x, o.y, 7.5);
+    if (m.hoard) mini.icon('hoard', m.hoard.x, m.hoard.y, 6);
     for (const o of m.orbs) if (o.kind === 'gift') mini.icon('gift', o.x, o.y, 4.2);
     const rare = m.orbs.find((o) => o.kind === 'rare');
     if (rare) mini.icon(`r-${rare.item!}`, rare.x, rare.y, 7.5);
@@ -92,6 +93,7 @@ export class MapScreen {
     if (m.merchant) key.push([iconSvg('merchant'), t('mapMerchant')]);
     if (m.disaster) key.push([iconSvg(`d-${m.disaster.kind}`), disasterName(m.disaster.kind)]);
     if (m.orbs.some((o) => o.kind === 'gift')) key.push([iconSvg('gift'), t('mapGift')]);
+    if (m.hoard) key.push([iconSvg('hoard'), t('mapHoard')]);
     if (rare) key.push([iconSvg(`r-${rare.item!}`), rareName(rare.item!)]);
     if (boss) key.push([iconSvg(bossIcon(m.boss!.kind)), speciesName(m.boss!.kind, true)]);
 
@@ -106,7 +108,7 @@ export class MapScreen {
     this.root.classList.add('on');
   }
 
-  /** Quatro desastres para escolher, a área marcada no mapa onde o dedo tocar, e um botão que solta. */
+  /** Os desastres para escolher, a área marcada no mapa onde o dedo tocar, e um botão que solta. */
   private aimer(s: Session, sheet: HTMLElement): HTMLElement {
     const m = s.match;
     const { w, h } = m.map;

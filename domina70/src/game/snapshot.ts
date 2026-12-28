@@ -4,13 +4,13 @@ import type { Match } from '../sim/types';
 import { Session, type Plan } from './session';
 
 /** Muda quando o formato muda. Partida guardada em outro formato é descartada. */
-const FORMAT = 10;
+const FORMAT = 11;
 
 type Grid = Int8Array | Int16Array | Uint8Array | Uint16Array | Int32Array;
 /** Listas por célula que mudam durante a partida. O resto do mapa nasce de novo da semente. */
 const CELLS = ['owner', 'claim', 'nodeAt', 'nearBlocked', 'wallAt', 'road', 'tide'] as const;
 const PATHS = ['blocked', 'float', 'building'] as const;
-const PLAIN = ['tick', 'walls', 'bridges', 'rams', 'sites', 'nodes', 'units', 'empires', 'nextUnitId', 'wildRespawns', 'fires', 'orbs', 'orbNext', 'merchant', 'disaster', 'storm', 'boss', 'bossAt', 'wave', 'sharks'] as const;
+const PLAIN = ['tick', 'walls', 'bridges', 'rams', 'sites', 'nodes', 'units', 'empires', 'nextUnitId', 'wildRespawns', 'fires', 'orbs', 'orbNext', 'merchant', 'disaster', 'storm', 'boss', 'bossAt', 'hoard', 'hoardAt', 'wave', 'sharks'] as const;
 
 /** Listas de peças iguais entre si: a primeira conta a forma de todas. */
 const PIECES = ['empires', 'units', 'sites', 'nodes'] as const;

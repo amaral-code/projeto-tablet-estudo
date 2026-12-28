@@ -49,7 +49,7 @@ function fromStorm(m: Match, hero: { x: number; y: number; hp: number; maxHp: nu
   if (left === Infinity) return null;
   // O frio só vira pressa quando já machucou.
   if (d.kind === 'nevasca' && (m.tick < d.from || hero.hp > hero.maxHp * 0.7)) return null;
-  const text: TextId = d.kind === 'tsunami' ? (left > 0 ? 'fleeTsunami' : 'fleeAfloat') : d.kind === 'meteoros' ? 'fleeMeteoros' : d.kind === 'tornado' ? 'fleeTornado' : 'fleeNevasca';
+  const text: TextId = d.kind === 'tsunami' ? (left > 0 ? 'fleeTsunami' : 'fleeAfloat') : d.kind === 'meteoros' ? 'fleeMeteoros' : d.kind === 'tornado' ? 'fleeTornado' : d.kind === 'manada' ? 'fleeManada' : 'fleeNevasca';
   const to = refuge(m, hero.x, hero.y);
   return {
     text,
@@ -59,6 +59,9 @@ function fromStorm(m: Match, hero: { x: number; y: number; hp: number; maxHp: nu
     count: left > 0 ? Math.ceil(left) : undefined,
   };
 }
+
+/** A partir de quantos passos o tesouro guardado se explica. */
+const HOARD_NEAR = 9;
 
 /** Segundos que o aviso de perigo segura na tela depois que a pessoa sai da região. */
 const DANGER_HOLD = 2;
@@ -109,6 +112,13 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
     const cost = tameCost(m, empire, boss);
     const left = cost - Math.floor(m.boss.tame[empire] * cost + 1e-6);
     return e.food >= left ? { text: 'hintBossTame', icon: 'heart', at: { x: boss.tameX, y: boss.tameY } } : { text: 'hintBossFood', icon: 'food', at: near(m.nodes.filter((n) => n.kind === 'food' && n.left > 0)), have: e.food, need: left };
+  }
+
+  // Tesouro guardado à vista: primeiro a guarda, depois o baú.
+  const k = m.hoard;
+  if (k && (k.x - hero.x) ** 2 + (k.y - hero.y) ** 2 < HOARD_NEAR * HOARD_NEAR && !known.includes('hintHoardOpen')) {
+    if (k.free) return { text: 'hintHoardOpen', icon: 'hoard', at: k };
+    if (!known.includes('hintHoard')) return { text: 'hintHoard', icon: 'hoard', at: null };
   }
 
   const home = m.sites[e.throneSite];

@@ -366,6 +366,7 @@ export class Hud {
     for (const o of m.orbs) if (o.kind === 'power') this.mini!.gem(o.x, o.y, '#8A5CF0');
     const beast = m.boss && (bossUnit(m) ?? (m.boss.unit < 0 ? m.boss : null));
     if (beast) this.mini!.icon(bossIcon(m.boss!.kind), beast.x, beast.y, 13);
+    if (m.hoard) this.mini!.icon('hoard', m.hoard.x, m.hoard.y, 11);
     if (m.merchant) this.mini!.icon('merchant', m.merchant.x, m.merchant.y, 8);
     for (const o of m.orbs) {
       if (o.kind === 'weapon') this.mini!.icon('weapon', o.x, o.y, 10);

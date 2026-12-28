@@ -1,4 +1,5 @@
 import { FIELD, JUNGLE } from '../../config/biomes';
+import { buffalo } from './manada';
 import type { DisasterId } from '../../config/disasters';
 import { EMPIRE_LOOKS } from '../../config/empires';
 import type { HeroId } from '../../config/heroes';
@@ -426,12 +427,24 @@ const STORMS: Record<DisasterId, (c: C) => void> = {
     c.restore();
     for (let i = 0; i < 24; i++) form(c, ball(((i * 0.618) % 1) * 97, ((i * 0.381) % 1) * 122, 1.2 + (i % 3) * 0.7), '#FFFFFF', '#FFFFFF', [0, 128], 0);
   },
+  // Búfalos saindo da poeira no fim da tarde, direto para quem olha.
+  manada(c) {
+    backdrop(c, '#E8632F', '#FFE3A0');
+    form(c, ball(50, 40, 20), '#FFF6D0', '#FFC94A', [20, 60], 0);
+    form(c, 'M-4 74C14 56 30 66 46 58 66 50 84 62 101 54L101 132 -4 132Z', '#A9553A', '#6E2F33', [54, 90], 2.4);
+    form(c, 'M-4 92C30 84 70 86 101 92L101 132 -4 132Z', '#E9B96B', '#B4743C', [88, 128], 2.4);
+    for (const [x, y, r] of [[8, 84, 12], [30, 78, 14], [56, 76, 15], [82, 80, 14]] as const) form(c, ball(x, y, r, r * 0.8), '#FFE9C4', '#D9A968', [y - r, y + r], 2);
+    put(c, 72, 90, 17, (d) => buffalo(d, 0));
+    put(c, 24, 96, 19, (d) => buffalo(d, 1));
+    put(c, 55, 116, 31, (d) => buffalo(d, 1));
+    for (const [x, y, r] of [[4, 120, 9], [18, 124, 7], [90, 122, 8], [74, 126, 6]] as const) form(c, ball(x, y, r, r * 0.8), '#FFF3D6', '#D9B27C', [y - r, y + r], 2.2);
+  },
 };
 function backdrop(c: C, top: string, low: string): void {
   form(c, 'M-4 -4 101 -4 101 132 -4 132Z', top, low, [0, 104], 0);
 }
 
-/** Os quatro desastres do passe, um quadrinho para cada. */
+/** Os desastres do passe, um quadrinho para cada. */
 export function stormsPicture(ids: readonly DisasterId[]): HTMLCanvasElement {
   const gap = 4;
   const w = ids.length * (PANEL.w + gap) - gap;

@@ -81,7 +81,7 @@ const KEEP_EVERY = 15;
 const PICK_EVERY = 4;
 /** Quadros seguidos com erro até a partida ser dada por perdida. */
 const BAD_FRAMES = 5;
-const STORM_TEXT: Record<DisasterId, TextId> = { tsunami: 'stormTsunami', meteoros: 'stormMeteoros', tornado: 'stormTornado', nevasca: 'stormNevasca' };
+const STORM_TEXT: Record<DisasterId, TextId> = { tsunami: 'stormTsunami', meteoros: 'stormMeteoros', tornado: 'stormTornado', nevasca: 'stormNevasca', manada: 'stormManada' };
 const SIDES: readonly TextId[] = ['sideTop', 'sideBottom', 'sideLeft', 'sideRight'];
 const LESSON_SEC = 20;
 /** Quanto dura cada número da contagem ao voltar da pausa. */
@@ -1441,6 +1441,21 @@ export class App {
           shiver(BUZZ.built);
           this.hud.toast(t('itemUsed', { name: itemName(e.item) }), 'good');
           break;
+        case 'hoard':
+          this.hud.toast(t('hoardNew', { place: this.whereIs(e.x, e.y) }), 'good', 'tesouro', 0, 5);
+          break;
+        case 'hoardFree':
+          if (heroOf(m, ME).alive && steps(e.x, e.y, heroOf(m, ME)) < MERCHANT_NEAR) this.hud.toast(t('hoardFree'), 'good', 'tesouro', 0, 4);
+          break;
+        case 'hoardOpen':
+          if (e.empire === ME) {
+            shiver(BUZZ.win);
+            this.hud.toast(t('hoardMine', { coin: e.coin, goods: e.goods }), 'good', 'tesouro', 0, 5);
+          } else this.hud.toast(t('hoardBy', { name: this.tag(e.empire) }), 'info', 'tesouro', 0, 3.4);
+          break;
+        case 'hoardGone':
+          this.hud.toast(t('hoardGone'), 'info', 'tesouro', 0, 3);
+          break;
         case 'rare':
           if (e.empire === ME) {
             shiver(BUZZ.win);
@@ -1706,7 +1721,7 @@ export class App {
 
 /** O que entra de novo na partida de número `nth` (0 é a primeira). */
 function newsText(nth: number): string {
-  return nth === NEWS.merchant ? t('news1') : nth === NEWS.rares ? t('news2') : nth === NEWS.boss ? t('news3') : '';
+  return nth === NEWS.merchant ? t('news1') : nth === NEWS.rares ? t('news2') : '';
 }
 function clock(sec: number): string {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;

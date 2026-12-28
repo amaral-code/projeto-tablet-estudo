@@ -74,9 +74,8 @@ describe('partida rápida', () => {
 describe('novidades aos poucos', () => {
   const setup = (nth?: number) => new Session({ ...planMatch(5, 'normal', LOADOUT), nth }).match.setup;
   it('a primeira partida é só o essencial, e cada novidade entra na vez dela', () => {
-    expect(setup(0)).toMatchObject({ merchant: false, rares: false, wheel: false, weapons: false, boss: false });
-    expect(setup(NEWS.merchant)).toMatchObject({ merchant: true, wheel: true, rares: false, weapons: false, boss: false });
-    expect(setup(NEWS.rares)).toMatchObject({ merchant: true, rares: true, wheel: true, weapons: true, boss: false });
+    expect(setup(0)).toMatchObject({ merchant: false, rares: false, hoard: false, wheel: false, weapons: false, boss: false });
+    expect(setup(NEWS.merchant)).toMatchObject({ merchant: true, wheel: true, hoard: true, rares: false, weapons: false, boss: false });
     expect(setup(NEWS.boss)).toMatchObject({ merchant: true, rares: true, wheel: true, weapons: true, boss: true });
   });
   it('partida guardada por uma versão antiga não perde nada', () => {

@@ -490,9 +490,9 @@ export function weaponPerks(id: HeroId): string[] {
 }
 
 const DISASTER_NAME: Record<Lang, Record<DisasterId, string>> = {
-  pt: { tsunami: 'Tsunami', meteoros: 'Chuva de meteoros', tornado: 'Tornado', nevasca: 'Nevasca' },
-  en: { tsunami: 'Tsunami', meteoros: 'Meteor shower', tornado: 'Tornado', nevasca: 'Blizzard' },
-  es: { tsunami: 'Tsunami', meteoros: 'Lluvia de meteoros', tornado: 'Tornado', nevasca: 'Tormenta de nieve' },
+  pt: { tsunami: 'Tsunami', meteoros: 'Chuva de meteoros', tornado: 'Tornado', nevasca: 'Nevasca', manada: 'Estouro da manada' },
+  en: { tsunami: 'Tsunami', meteoros: 'Meteor shower', tornado: 'Tornado', nevasca: 'Blizzard', manada: 'Stampede' },
+  es: { tsunami: 'Tsunami', meteoros: 'Lluvia de meteoros', tornado: 'Tornado', nevasca: 'Tormenta de nieve', manada: 'Estampida' },
 };
 export const disasterName = (id: DisasterId): string => DISASTER_NAME[getLang()][id];
 

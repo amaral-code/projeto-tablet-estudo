@@ -5,11 +5,11 @@ import { BOT_PROFILES } from '../../src/config/bots';
 import { BOSS_IDS, SPECIES } from '../../src/config/species';
 import { planMatch, Session } from '../../src/game/session';
 import { pack, unpack } from '../../src/game/snapshot';
-import { bossTime, bossUnit, summon, truce, woundBoss } from '../../src/sim/boss';
+import { bossTime, bossUnit, summon, truce, woundBoss, wormUp } from '../../src/sim/boss';
 import { start } from '../../src/sim/disasters';
 import { fingerprint, step } from '../../src/sim/match';
 import { foundPost } from '../../src/sim/pads';
-import { NEUTRAL, type Match, type Unit } from '../../src/sim/types';
+import { NEUTRAL, WATER, type Match, type Unit } from '../../src/sim/types';
 import { heroOf, spawnUnit } from '../../src/sim/units';
 import { newMatch, run, teleport } from './helpers';
 
@@ -270,5 +270,49 @@ describe('o bando e os bichos', () => {
       seen.push(...run(m, 1));
     }
     expect(seen.some((e) => e.type === 'hit' && e.unit === wild.id)).toBe(false);
+  });
+
+  it('o Kraken nasce no mar, perto da praia, e a carcaça se rende em chão firme', () => {
+    for (const seed of [4, 9, 23, 41]) {
+      const { m, boss } = withBoss('kraken', seed);
+      const b = m.boss!;
+      expect(m.map.terrain[Math.floor(b.y) * m.map.w + Math.floor(b.x)]).toBe(WATER);
+      weaken(m, boss);
+      expect(boss.mood).toBe('weak');
+      expect(m.paths.walkable(boss.x, boss.y)).toBe(true);
+    }
+  });
+
+  it('o Kraken marca lugares longe do corpo e derruba o que estiver neles', () => {
+    const { m, boss } = withBoss('kraken');
+    const far = m.sites.filter((s) => s.kind === 'post' && s.owner === NEUTRAL).slice(0, 1);
+    const s = far[0];
+    boss.x = boss.px = s.x;
+    boss.y = boss.py = s.y + 5;
+    foundPost(m, s, 1);
+    const hp = s.hp;
+    m.boss!.nextAt = m.tick;
+    for (let i = 0; i < 200 && !m.boss!.mark; i++) run(m, 1);
+    const { spots } = m.boss!.mark!;
+    expect(spots.length).toBeGreaterThan(1);
+    expect(spots.some((p) => p.x === s.x && p.y === s.y)).toBe(true);
+    run(m, sec(m.cfg.boss.stomp.aimSec) + 2);
+    expect(s.level === 0 || s.hp < hp).toBe(true);
+  });
+
+  it('o Verme sai do chão embaixo do alvo, fica exposto um tempo e volta a mergulhar', () => {
+    const { m, boss } = withBoss('verme');
+    const s = m.sites.find((k) => k.kind === 'post' && k.owner === NEUTRAL)!;
+    boss.x = boss.px = s.x;
+    boss.y = boss.py = s.y + 3;
+    foundPost(m, s, 1);
+    m.boss!.nextAt = m.tick;
+    for (let i = 0; i < 200 && !m.boss!.mark; i++) run(m, 1);
+    expect(m.boss!.mark!.spots[0]).toMatchObject({ x: s.x, y: s.y });
+    run(m, sec(m.cfg.boss.stomp.aimSec) + 1);
+    expect([boss.x, boss.y]).toEqual([s.x, s.y]);
+    expect(wormUp(m)).toBe(true);
+    run(m, sec(m.cfg.boss.dive.upSec) + 2);
+    expect(wormUp(m)).toBe(false);
   });
 });

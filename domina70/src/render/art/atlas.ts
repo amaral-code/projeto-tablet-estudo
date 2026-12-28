@@ -5,6 +5,7 @@ import { ITEM_IDS, RARE_IDS, RARES, type RareId } from '../../config/items';
 import { BOSS_IDS, isBoss, SPECIES_IDS, type SpeciesId } from '../../config/species';
 import { beast } from './beasts';
 import { BOSS_BOX } from './bosses';
+import { buffalo, hoardChest } from './manada';
 import { burrow, KRAKEN_BOX, slammer } from './monstros';
 import { INK, type IconId } from './icons';
 import { RELIC_ICONS, type RelicIconId } from './relicIcons';
@@ -83,7 +84,7 @@ const PULLS = Array.from({ length: ROWS }, (_, k) => k);
 /** Na água o corpo pode subir ou descer, e há a linha de espuma embaixo. */
 const seaBox = (id: SpeciesId): Box => (id === 'kraken' ? [-2.6, -3.1, 2.6, 0.5] : isBoss({ species: id }) ? [-1.95, -3.1, 1.95, 0.36] : [-1.4, -2, 1.45, 0.36]);
 const STEPS = Array.from({ length: STRIDE }, (_, k) => k);
-const BEAST_BOX: Box = [-1.35, -1.75, 1.35, 0.12];
+const BEAST_BOX: Box = [-1.35, -1.86, 1.35, 0.12];
 
 export const GLYPHS = '0123456789+-/x!';
 
@@ -153,7 +154,7 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
   for (const id of Object.keys(POWER_ICONS).filter((k) => k.startsWith('p-')) as PowerIconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
-  for (const id of ['d-tsunami', 'd-meteoros', 'd-tornado', 'd-nevasca', 'gift', 'wheel', 'boss', ...ITEM_IDS.map((i) => `t-${i}` as const)] satisfies IconId[]) {
+  for (const id of ['d-tsunami', 'd-meteoros', 'd-tornado', 'd-nevasca', 'd-manada', 'gift', 'wheel', 'boss', ...ITEM_IDS.map((i) => `t-${i}` as const)] satisfies IconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
   for (const id of Object.keys(RELIC_ICONS) as RelicIconId[]) {
@@ -165,6 +166,9 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
     { name: 'pedestal', box: [-1.05, -0.55, 1.05, 0.7], paint: pedestal },
     ...RARE_IDS.map((id): Piece => ({ name: `rare-${id}`, box: [-0.95, -1.85, 0.95, 0.12], paint: (c) => rare(c, id) })),
     { name: 'gift', box: [-0.72, -1.3, 0.72, 0.12], paint: (c) => P.icon(c, 'gift', 0, -0.55, 1.2) },
+    { name: 'bau', box: [-1.3, -1.65, 1.3, 0.4], paint: (c) => hoardChest(c, false) },
+    { name: 'bau-livre', box: [-1.3, -1.95, 1.3, 0.4], paint: (c) => hoardChest(c, true) },
+    ...[0, 1].map((k): Piece => ({ name: `bufalo~${k}`, box: [-1.42, -1.62, 1.72, 0.2], paint: (c) => buffalo(c, k) })),
     { name: 'meteor', box: [-0.95, -2.8, 0.95, 0.68], paint: S.meteor },
     { name: 'crater', box: [-1.3, -0.85, 1.32, 0.95], paint: S.crater },
     { name: 'gust', box: [-1.06, -0.4, 1.06, 0.4], paint: S.gust },

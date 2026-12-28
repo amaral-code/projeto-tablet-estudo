@@ -5,7 +5,7 @@ import { HEROES, RARITIES, type HeroId } from '../config/heroes';
 import { powerOf, type PowerIcon } from '../config/powers';
 import { isBoss } from '../config/species';
 import { bossUnit } from '../sim/boss';
-import { chilled, timeLeft } from '../sim/disasters';
+import { chilled, timeLeft, herdAt } from '../sim/disasters';
 import { has } from '../sim/relics';
 import { share } from '../sim/territory';
 import type { Match, SimEvent, Unit } from '../sim/types';
@@ -17,17 +17,17 @@ import { beastVoice, heroVoice, SOUNDS, type SoundId } from './synth';
 import { hiss, tone, type Out } from './tones';
 
 /** O mesmo som não repete antes disto, em segundos. */
-const GAP: Partial<Record<SoundId, number>> = { thud: 0.06, hurt: 0.12, chop: 0.05, pick: 0.05, rustle: 0.05, gain: 0.05, bow: 0.06, claim: 0.3, coin: 0.12, recruit: 0.12, crash: 0.15, alarm: 5, swing: 0.1, zap: 0.12, pop: 0.09, fire: 0.3, bell: 3, tick: 0.04, impact: 0.12, gale: 1.8, lift: 0.3, whistle: 0.3, tsunamiWarn: 4, meteorosWarn: 4, tornadoWarn: 4, nevascaWarn: 4 };
+const GAP: Partial<Record<SoundId, number>> = { thud: 0.06, hurt: 0.12, chop: 0.05, pick: 0.05, rustle: 0.05, gain: 0.05, bow: 0.06, claim: 0.3, coin: 0.12, recruit: 0.12, crash: 0.15, alarm: 5, swing: 0.1, zap: 0.12, pop: 0.09, fire: 0.3, bell: 3, tick: 0.04, impact: 0.12, gale: 1.8, lift: 0.3, whistle: 0.3, tsunamiWarn: 4, meteorosWarn: 4, tornadoWarn: 4, nevascaWarn: 4, manadaWarn: 4, stampede: 1.1 };
 /** Sons com nota: ficam na escala da música, então não variam de tom. */
 const TUNED: ReadonlySet<SoundId> = new Set<SoundId>(['go', 'back', 'gain', 'built', 'claim', 'recruit', 'coin', 'upgrade', 'house', 'wallUp', 'offer', 'relic', 'combo', 'revive', 'bell', 'wave', 'nap', 'feast', 'evolve', 'prize', 'lost', 'buy', 'reveal', 'mission', 'crystal', 'treasure', 'potion', 'friend', 'bossWarn', 'cheer', 'hooray']);
 /** Quanto a música abaixa para cada acontecimento aparecer, e por quantos segundos. */
 const DUCK: Partial<Record<SoundId, readonly [number, number]>> = {
   claim: [0.7, 0.35], house: [0.4, 1.1], relic: [0.6, 0.5], combo: [0.4, 1], prize: [0.35, 1.2], mission: [0.35, 0.9], reveal: [0.1, 1.6], friend: [0.35, 1.4], treasure: [0.5, 0.8],
-  bossWarn: [0.25, 2], bossRise: [0.3, 1.3], bossFall: [0.2, 1.3], tsunamiWarn: [0.35, 1.7], meteorosWarn: [0.35, 1.5], tornadoWarn: [0.35, 1.6], nevascaWarn: [0.35, 1.6],
+  bossWarn: [0.25, 2], bossRise: [0.3, 1.3], bossFall: [0.2, 1.3], tsunamiWarn: [0.35, 1.7], meteorosWarn: [0.35, 1.5], tornadoWarn: [0.35, 1.6], nevascaWarn: [0.35, 1.6], manadaWarn: [0.35, 1.6],
   surge: [0.4, 1.4], skyfall: [0.4, 0.9], twist: [0.4, 1], freeze: [0.4, 0.8], heroDown: [0.25, 1.2], alarm: [0.5, 0.5], cheer: [0.35, 1.2], houseDown: [0.3, 1], wave: [0.3, 4],
 };
 /** O começo de cada desastre. */
-const STRUCK = { tsunami: 'surge', meteoros: 'skyfall', tornado: 'twist', nevasca: 'freeze' } as const;
+const STRUCK = { tsunami: 'surge', meteoros: 'skyfall', tornado: 'twist', nevasca: 'freeze', manada: 'stampede' } as const;
 /** Som que acompanha a voz do herói em alguns poderes, e a altura dele. */
 const POWER_SOUND: Partial<Record<PowerIcon, [SoundId, number]>> = {
   bomba: ['crash', 1],
@@ -365,6 +365,18 @@ export class Sound {
     if (d.kind === 'tornado') {
       const k = 1 - Math.sqrt((d.x - h.x) * (d.x - h.x) + (d.y - h.y) * (d.y - h.y)) / (AUDIO.hearing * 1.4);
       if (k > 0.05) this.play('gale', { vol: 0.3 + k * 0.9, pan: (d.x - h.x) / 9, key: true });
+    } else if (d.kind === 'manada') {
+      // Os cascos chegam, passam e vão embora.
+      const [x0, y0, x1, y1] = d.box;
+      const long = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+      const c = m.cfg.disasters.manada;
+      const at = herdAt(m, d);
+      if (at > long + c.tail) return;
+      const t = Math.min(1, Math.max(0, at - c.tail / 2) / long);
+      const x = x0 + (x1 - x0) * t;
+      const y = y0 + (y1 - y0) * t;
+      const k = 1 - Math.sqrt((x - h.x) * (x - h.x) + (y - h.y) * (y - h.y)) / (AUDIO.hearing * 1.4);
+      if (k > 0.05) this.play('stampede', { vol: 0.25 + k * 0.85, pan: (x - h.x) / 9, key: true });
     } else if (d.kind === 'nevasca' && chilled(m, h)) this.play('gale', { vol: 0.45, pitch: 1.3 });
   }
 
@@ -601,6 +613,12 @@ export class Sound {
           break;
         case 'item':
           if (e.empire === me) this.play('potion', { key: true });
+          break;
+        case 'hoard':
+          this.play('bell', { key: true, vol: 0.8 });
+          break;
+        case 'hoardFree':
+          far('crack3', e.x, e.y, 1);
           break;
         case 'rare':
           if (e.empire === me) this.play('treasure', { key: true });

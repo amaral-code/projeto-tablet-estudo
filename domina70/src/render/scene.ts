@@ -180,6 +180,7 @@ export class Stage extends Phaser.Scene {
   /** Apelido de cada império, um desenho por partida. */
   private nicks: Phaser.GameObjects.Image[] = [];
   private bolts: { pts: number[]; age: number; storm: boolean }[] = [];
+  private chest: Phaser.GameObjects.Image | null = null;
   private flames: Phaser.GameObjects.Image[] = [];
   /** Tentáculos do Kraken de pé onde ele marcou. `hit`: a hora em que caiu, ou -1. */
   private arms: { img: Phaser.GameObjects.Image; x: number; y: number; hit: number }[] = [];
@@ -398,6 +399,7 @@ export class Stage extends Phaser.Scene {
     for (const f of this.flames) this.pool.give(f);
     this.flames = [];
     this.arms = [];
+    this.chest = null;
     if (this.seller) for (const img of [this.seller.body, this.seller.shadow, this.seller.sign]) this.pool.give(img);
     this.seller = null;
     for (const id of [...this.choices.keys()]) this.dropChoice(id);
@@ -488,6 +490,7 @@ export class Stage extends Phaser.Scene {
     this.drawSharks(m, alpha, dt);
     this.drawMerchant(m, alpha, dt);
     this.drawOrbs(m);
+    this.drawHoard(m);
     this.drawNodes(m, dt);
     this.drawSites(m, dt);
     this.drawBeds(m);
@@ -781,6 +784,34 @@ export class Stage extends Phaser.Scene {
       this.dropOrb(v);
       this.orbs.delete(id);
     }
+  }
+  /** Tesouro guardado: baú grande, com a área da guarda marcada no chão enquanto ela está de pé. */
+  private drawHoard(m: Match): void {
+    const k = m.hoard;
+    if (!k || !this.onScreen(k.x, k.y, m.cfg.hoard.watch + 1)) {
+      this.chest?.setVisible(false);
+      return;
+    }
+    const x = k.x * CELL;
+    const y = k.y * CELL;
+    const r = m.cfg.hoard.watch * CELL;
+    const g = this.lines;
+    if (!k.free) {
+      // Traços que rodam bem devagar: daqui para dentro a guarda ataca.
+      g.fillStyle(0xffc21a, 0.09).fillCircle(x, y, r);
+      for (const [wide, color] of [[0.15, 0x2a1636], [0.07, 0xffc21a]] as const) {
+        g.lineStyle(CELL * wide, color, 0.8);
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2 + this.clock * 0.05;
+          g.beginPath().arc(x, y, r, a, a + 0.24).strokePath();
+        }
+      }
+    } else if (this.effectsOn && this.frameNo % 16 === 0) this.fx.burst('spark', k.x + (Math.random() - 0.5) * 1.4, k.y - 1.2, 1, { speed: 0.4, up: 1.1, life: 1, from: 1, to: 0.1, tint: 0xffe27a });
+    g.fillStyle(0x2a1636, 0.24).fillEllipse(x, y + 0.1 * CELL, 2.9 * CELL, 1.1 * CELL);
+    const name = k.free ? 'bau-livre' : 'bau';
+    this.chest = this.chest ? this.pool.dress(this.chest, name) : this.pool.take(name);
+    const grow = popScale(Math.min(1, ((m.tick - k.at) / TICK_RATE) * 2.4 + 0.05));
+    this.chest.setVisible(true).setPosition(x, (k.y + 0.12) * CELL).setScale(SCALE * 1.15 * grow, SCALE * 1.15 * grow * (k.free ? 1 + Math.sin(this.clock * 2.4) * 0.02 : 1)).setDepth(depthAt(k.y + 0.12));
   }
   private dropOrb(v: OrbView): void {
     this.pool.give(v.base);
@@ -2348,6 +2379,19 @@ export class Stage extends Phaser.Scene {
           this.fx.burst('spark', e.x, e.y - 0.8, 14, { speed: 3.4, up: 2, life: 0.7, from: 1.2, to: 0.1, tint: parseInt(ITEMS[e.item].color.slice(1), 16) });
           if (e.item === 'pocao') this.fx.burst('heart', e.x, e.y - 0.7, 12, { speed: 2.8, up: 2.4, gravity: 2, life: 0.9, from: 1.2, to: 0.3 });
           break;
+        case 'hoardFree':
+        case 'hoardOpen':
+        case 'hoardGone': {
+          if (!this.onScreen(e.x, e.y, 2)) break;
+          const won = e.type === 'hoardOpen';
+          if (e.type === 'hoardFree') this.fx.burst('chipStone', e.x, e.y - 0.8, 14, { speed: 3.6, up: 3, gravity: 8, life: 0.7, from: 1.4, to: 0.5, tint: 0xb9c1d6 });
+          else this.fx.dust(e.x, e.y, true);
+          if (won) {
+            this.pulses.push({ x: e.x, y: e.y, r: 4, age: 0, color: 0xffc21a });
+            for (const piece of ['i-coin', 'spark']) this.fx.burst(piece, e.x, e.y - 0.9, 16, { speed: 4.4, up: 4, gravity: 8, life: 1, from: piece === 'spark' ? 1.5 : 0.7, to: 0.3 });
+          }
+          break;
+        }
         case 'rare': {
           if (!this.onScreen(e.x, e.y)) break;
           const tint = parseInt(RARES[e.item].color.slice(1), 16);

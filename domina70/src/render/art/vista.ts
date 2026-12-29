@@ -104,7 +104,7 @@ export class Vista {
     // No celular pequeno as pessoas encolhem, mas o nick continua legível: as placas se abrem até a beira.
     const apart = Math.max(spot.u, Math.min((gap.right - gap.left) / (plates.length > 3 ? 4.5 : 3.6), 100));
     // Nick comprido diminui a letra antes de ser cortado.
-    const wide = apart * (plates.length > 3 ? 1.02 : 1.12);
+    const wide = apart * (plates.length > 3 ? 0.98 : 1.12);
     plates.forEach((p, i) => (p.style.cssText = `left:${spot.x + line[i] * apart}px;top:${spot.y + spot.u * 0.2}px;max-width:${wide}px;--fit:${(wide - 17) / ((p.textContent!.trim().length || 1) * 0.58)}px`));
     const key = `${w}x${h}-${Math.round(spot.x)}-${Math.round(spot.y)}-${Math.round(spot.u)}-${crew.map((f) => `${f.hero}${f.outfit}${f.away}`).join()}`;
     if (key === this.done) return;

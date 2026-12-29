@@ -650,7 +650,7 @@ export class App {
     // Quem é a pessoa, em cima: o retrato, o nome e se já tem conta. Tocar mostra o nick ou entra na conta.
     const state = this.wardrobe.free ? t('ownerTag') : this.account.mode === 'off' ? t('nameTitle') : t(this.account.inside ? 'accOk' : 'accOpen');
     const nick = this.save.name || t('you');
-    const who = `<button class="whoami${this.account.inside ? ' in' : ''}">${portraitTag(me.hero, me.outfit)}<span><b>${nick}</b><small>${state}</small></span></button>`;
+    const who = `<button class="whoami${this.account.inside ? ' in' : ''}${this.save.name.length > 8 ? ' long' : ''}">${portraitTag(me.hero, me.outfit)}<span><b>${nick}</b><small>${state}</small></span></button>`;
     const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t(this.notice)}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
     const said = this.said ? `<p class="notice" role="status">${this.said}</p>` : '';
     const call = hall?.calls[0];

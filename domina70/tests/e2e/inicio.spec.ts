@@ -35,6 +35,12 @@ for (const kept of [false, true]) test(`tela de início${kept ? ' com partida gu
     });
     await expect(page.locator('.go-on')).toBeVisible();
   }
+  // Com o nick mais comprido que existe: ele encolhe, e a linha de cima nunca quebra.
+  await page.evaluate(() => {
+    const { app } = (window as any).domina;
+    app.save.name = 'Wanderwolmax';
+    app.showTitle();
+  });
   for (const [w, h] of SIZES) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(120);

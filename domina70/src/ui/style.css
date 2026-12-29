@@ -456,7 +456,7 @@ svg, .ico { display: block; }
 /* Escondido atrás da partida, o cenário para de se mexer. */
 .title:not(.on) *, .title.rest * { animation-play-state: paused !important; }
 /* Sem vão entre o título e os botões (tela dividida, dobrável quase quadrado): fica só a paisagem. */
-.vista.tight .cast > :not(.boat, .gull, .smoke, .glint) { display: none; }
+.vista.tight .cast > :not(.boat, .balloon, .gull, .smoke, .glint) { display: none; }
 .vista > i { left: 50%; top: 22%; width: 190vmax; height: 190vmax; margin: -95vmax 0 0 -95vmax; background: repeating-conic-gradient(rgba(255, 255, 255, .17) 0 8deg, transparent 8deg 18deg); -webkit-mask: radial-gradient(closest-side, #000 12%, transparent 62%); mask: radial-gradient(closest-side, #000 12%, transparent 62%); }
 .land { inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .3s; }
 .done .land { opacity: 1; }
@@ -480,6 +480,7 @@ svg, .ico { display: block; }
 .flag { animation: flag 2.8s ease-in-out infinite; }
 .flag.f1 { animation-delay: -1.2s; animation-duration: 2.3s; }
 .boat { animation: boat 14s ease-in-out infinite; }
+.balloon { animation: balloon 26s ease-in-out infinite; }
 .gull { animation: gull 34s linear infinite; }
 .gull.g1 { animation-duration: 47s; animation-delay: -21s; }
 .smoke { border-radius: 50%; background: #f1e4ee; opacity: 0; animation: smoke 9.6s linear infinite; }
@@ -494,9 +495,9 @@ svg, .ico { display: block; }
 @keyframes arm { 0%, 44%, 100% { transform: rotate(9deg); } 56%, 70%, 84% { transform: rotate(-10deg); } 63%, 77% { transform: rotate(4deg); } }
 @keyframes blink { 0%, 95%, 98.6%, 100% { opacity: 0; } 95.6%, 98% { opacity: 1; } }
 @keyframes troop { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg) scaleY(1.03); } }
-@keyframes breathe { 50% { transform: scale(1.012, 1.04); } }
 @keyframes flag { 0%, 100% { transform: skewY(-7deg) scaleX(.96); } 50% { transform: skewY(8deg) scaleX(1.03); } }
 @keyframes boat { 0%, 50%, 100% { transform: translate(-8%, 0) rotate(-2deg); } 25% { transform: translate(6%, 2%) rotate(2deg); } 75% { transform: translate(16%, 2%) rotate(2deg); } }
+@keyframes balloon { 0%, 100% { transform: translate(-14%, 5%) rotate(-1.5deg); } 50% { transform: translate(14%, -6%) rotate(1.5deg); } }
 @keyframes gull { 0% { transform: translate(-60vw, 14px); } 50% { transform: translate(5vw, -10px); } 100% { transform: translate(75vw, 10px); } }
 @keyframes smoke { 0% { transform: scale(.45); opacity: 0; } 12% { opacity: .9; } 100% { transform: translate(170%, -210%) scale(1.7); opacity: 0; } }
 @keyframes glint { 0%, 100% { transform: scaleX(.3); opacity: 0; } 50% { transform: none; opacity: .85; } }
@@ -942,7 +943,7 @@ svg, .ico { display: block; }
   .account.door .or { display: none; }
   .account.door .guest { grid-column: 1 / -1; }
   .account form { grid-template-columns: 1fr auto; align-items: center; }
-  .account form > .done { grid-column: 1 / -1; }
+  .account form > .done { grid-column: 1 / -1; justify-self: center; }
   .account input.code { min-height: 54px; font-size: 32px; }
   .account .cta { font-size: 23px; padding: 12px 24px 6px; }
   .arm-card { max-width: 720px; grid-template-columns: 210px minmax(0, 1fr); gap: 8px 18px; padding: 14px 16px; align-items: center; }

@@ -1,5 +1,5 @@
 import { FIELD, JUNGLE } from '../../config/biomes';
-import { EMPIRE_LOOKS } from '../../config/empires';
+import { EMPIRE_LOOKS, type EmpireLook } from '../../config/empires';
 import { HERO_IDS, type HeroId } from '../../config/heroes';
 import { ARM_OVER, drawSymbol, heroPart, rower, soldier, type HeroPart } from './people';
 import { CASTLE_FLAG, flag, house, raft, shadow, tower, TOWER_FLAG } from './pieces';
@@ -13,8 +13,8 @@ const SHARP = 2;
 const REST_SEC = 60;
 
 /**
- * O cenário da tela de início: o herói da pessoa na terra dela, com o castelo, um rival de cada lado e as ilhas ao
- * longe. Tudo é pintado uma vez com os mesmos desenhos do jogo. O que tem vida (herói, tropa, lobo, bandeiras, jangada,
+ * O cenário da tela de início: o herói da pessoa na ponta da terra dela, com o castelo atrás, o mar aberto e as
+ * terras dos rivais de ponta a ponta da tela. Tudo é pintado uma vez com os mesmos desenhos do jogo. O que tem vida (herói, tropa, balão, bandeiras, jangada,
  * fumaça) sai em peças soltas, e quem mexe cada uma é a folha de estilo, devagar: nenhuma conta por quadro.
  */
 export class Vista {
@@ -49,7 +49,7 @@ export class Vista {
 
   /**
    * `crew`: a pessoa e, depois dela, o grupo. `over` é o que está escrito por cima: todos ficam no espaço livre entre a marca (`.logo`),
-   * os botões (`.side`) e a faixa de baixo (`.bottom`), e cada placa de `.crew` vai para o pé do seu dono.
+   * os botões (`.modes`) e a faixa de baixo (`.bottom`), e cada placa de `.crew` vai para o pé do seu dono.
    */
   show(crew: readonly Figure[], over: HTMLElement): void {
     this.crew = crew.map(({ hero, outfit, away }) => ({ hero, outfit, away }));
@@ -98,17 +98,17 @@ export class Vista {
     const tall = h > w;
     // Em pé, a largura é toda da cena e a coluna de botões fica por cima dela, no alto; deitado, a cena fica entre a marca e a coluna.
     const gap: Gap = tall ? { tall, left: 0, right: w, top: logo.bottom, ledge: side.bottom, foot: menu.top } : { tall, left: logo.right, right: side.left, top: bar.bottom, ledge: bar.bottom, foot: menu.top };
-    const spot = spotOf(gap, plates.length);
+    const spot = spotOf(gap, plates.length, w);
     // O lugar vazio mostra a sombra de um amigo, e o botão dele cobre a sombra inteira.
     const free = plates.length > crew.length;
     // No celular pequeno as pessoas encolhem, mas o nick continua legível: os lugares se abrem até a beira.
-    const apart = Math.max(spot.u, Math.min((gap.right - gap.left) / (plates.length > 3 ? 4.5 : 3.6), plates.length > 2 ? 100 : 84));
+    const apart = Math.max(spot.u, Math.min((gap.right - gap.left) / (plates.length > 3 ? 4.5 : 3.6), plates.length > 2 ? 100 : tall ? 84 : 98));
     const line = LINES[Math.max(3, plates.length)].map((v) => (v * apart) / spot.u);
     // Nick comprido diminui a letra antes de ser cortado.
     const wide = apart * (plates.length > 3 ? 0.98 : 1.12);
     plates.forEach((p, i) => {
       const up = free && i === crew.length ? spot.u * 1.35 : 0;
-      p.style.cssText = `left:${spot.x + line[i] * spot.u}px;top:${spot.y + spot.u * 0.2 - up}px;max-width:${wide}px;--up:${up}px;--fit:${(wide - (plates.length > 3 ? 18 : 32)) / ((p.textContent!.trim().length || 1) * 0.58)}px`;
+      p.style.cssText = `left:${spot.x + line[i] * spot.u}px;top:${spot.y + spot.u * 0.2 - up}px;max-width:${wide}px;--up:${up}px;--fit:${(wide - (plates.length > 3 ? 18 : 32)) / ((p.textContent!.trim().length || 1) * 0.65)}px`;
     });
     const key = `${w}x${h}-${Math.round(spot.x)}-${Math.round(spot.y)}-${Math.round(spot.u)}-${free}-${crew.map((f) => `${f.hero}${f.outfit}${f.away}`).join()}`;
     if (key === this.done) return;
@@ -196,21 +196,26 @@ interface Spot {
   x: number;
   y: number;
   u: number;
+  /** Largura da tela: as terras vão de ponta a ponta. */
+  w: number;
+  /** Altura do horizonte. */
   sky: number;
   /** Quantas unidades há do pé até a marca (ou as abas): o castelo cabe aí. */
   rise: number;
+  /** Fim da marca (ou das abas). */
+  top: number;
 }
 
-function spotOf({ tall, left, right, top, ledge, foot }: Gap, seats: number): Spot {
+function spotOf({ tall, left, right, top, ledge, foot }: Gap, seats: number, w: number): Spot {
   const wide = right - left;
-  const by = (room: number) => (room - PLATE) / 2.62;
+  const by = (room: number) => (room - PLATE) / (tall ? 2.62 : 2.95);
   // A cabeça de quem está à direita fica embaixo da coluna de botões.
   const under = tall ? (foot - PLATE - ledge) / (seats > 2 ? MATE * 2.3 + 0.2 : 1.42) : Infinity;
-  const u = Math.max(TINY - 4, Math.min(wide / (seats > 3 ? 4.45 : 3.75), by(foot - top), under));
+  const u = Math.max(TINY - 4, Math.min(wide / (seats > 3 ? 4.5 : 4.05), by(foot - top), under));
   // Sozinho e em pé, a pessoa vai um pouco para a esquerda: o lugar do amigo fica embaixo dos botões.
   const x = (left + right) / 2 - (tall && seats < 3 ? u * 0.2 : 0);
   const y = foot - PLATE - u * 0.2;
-  return { tall, x, y, u, sky: y - u * (tall ? 1.75 : 1.7), rise: (y - top) / u };
+  return { tall, x, y, u, w, sky: y - u * (tall ? 2.2 : 1.95), rise: (y - top) / u, top };
 }
 
 type Box = readonly [number, number, number, number];
@@ -256,27 +261,31 @@ function people(to: HTMLElement, spot: Spot, k: number, crew: readonly Figure[],
     to.append(b);
   };
   // Fumaça do vulcão: três bolas que sobem e somem, uma depois da outra.
-  const vx = x + u * (tall ? 1.12 : 2.5);
-  const vy = sky + u * 0.07 - u * 0.8;
+  const way = tall ? 'tall' : 'wide';
+  const [vx, base] = far(spot, FAR.volcano[way]);
+  const vy = base - u * 0.62;
   for (let i = 0; i < 4; i++) span(`smoke s${i}`, vx - u * 0.15, vy - u * 0.2, u * 0.32, u * 0.32);
   // Brilho do sol na água.
-  for (let i = 0; i < 7; i++) span(`glint s${i % 4}`, x + u * (-0.5 + ((i * 0.618) % 1) * 1.7), sky + u * (0.09 + (i % 4) * 0.09), u * (0.1 + (i % 3) * 0.05), 2.5);
+  for (let i = 0; i < 7; i++) span(`glint s${i % 4}`, spot.w * FAR.sun[way] + u * (-0.6 + ((i * 0.618) % 1) * 1.1), sky + u * (0.09 + (i % 4) * 0.09), u * (0.1 + (i % 3) * 0.05), 2.5);
   // Um rival passando de jangada, e gaivotas.
-  const far = HERO_IDS.find((id) => id === 'pirata' && !crew.some((f) => f.hero === id)) ?? 'pescadora';
-  piece(to, k, 'boat', x + u * (tall ? 1.12 : 1.35), sky + u * 0.4, u * 0.2, [-1.3, -2.5, 1.3, 0.75], [0, 0.3], (c) => {
+  const guest = HERO_IDS.find((id) => id === 'pirata' && !crew.some((f) => f.hero === id)) ?? 'pescadora';
+  piece(to, k, 'boat', ...far(spot, FAR.boat[way]), u * 0.17, [-1.3, -2.5, 1.3, 0.75], [0, 0.3], (c) => {
     raft(c);
     c.translate(0, -0.12);
     c.scale(0.92, 0.92);
-    rower(c, EMPIRE_LOOKS[4], far, 0);
+    rower(c, EMPIRE_LOOKS[4], guest, 0);
   });
-  for (const i of [0, 1]) piece(to, k, `gull g${i}`, x + u * (i ? 0.2 : -0.5), sky - u * (i ? 0.62 : 0.4), u * (i ? 0.13 : 0.17), [-1.1, -0.6, 1.1, 0.4], [0, 0], gull);
+  for (const i of [0, 1]) piece(to, k, `gull g${i}`, x + u * (i ? 0.2 : -0.5), sky - u * (i ? 0.72 : 0.5), u * (i ? 0.13 : 0.17), [-1.1, -0.6, 1.1, 0.4], [0, 0], gull);
+  // O balão da pessoa, passeando no céu.
+  const up = Math.max(sky - u * (tall ? 0.7 : 0.3), spot.top + u * 0.78);
+  if (up < sky + u * 0.1) piece(to, k, 'balloon', spot.w * (tall ? 0.6 : 0.735), up, u * 0.3, [-0.8, -2.2, 0.8, 0.12], [0, -2], (c) => balloon(c, mine));
   // Bandeiras do castelo e da torre.
   const pole = (px: number, py: number, s: number, [fx, fy, fh, size]: readonly [number, number, number, number], name: string) =>
     piece(to, k, `flag ${name}`, px, py, s, [fx - 0.12, fy - fh - 0.12, fx + size * 1.25 + 0.12, fy + 0.05], [fx, fy - fh * 0.6], (c) => flag(c, mine, fx, fy, fh, size));
   const home = keep(spot);
   pole(x + u * home.x, y + u * home.y, u * home.s, CASTLE_FLAG, 'f0');
-  pole(x + u * (tall ? POST.tall : POST.wide), y - u * 0.5, u * 0.36, TOWER_FLAG, 'f1');
-  // A tropa e o lobo fazem companhia enquanto o lugar deles não é de um amigo.
+  pole(...far(spot, FAR.tower[way]), u * 0.3, TOWER_FLAG, 'f1');
+  // A tropa faz companhia enquanto o lugar dela não é de um amigo.
   if (crew.length < 2) {
     TROOP.forEach(([dx, dy, s], i) => {
       piece(to, k, `troop t${i}`, x + u * dx, y + u * dy, u * s, [-0.68, -1.55, 0.74, 0.12], [0, 0], (c) => soldier(c, mine));
@@ -334,6 +343,31 @@ function doll(to: HTMLElement, k: number, x: number, y: number, u: number, who: 
   doll.append(chest);
 }
 
+/** Balão listrado com a marca da pessoa. */
+function balloon(c: C, look: EmpireLook): void {
+  c.lineJoin = c.lineCap = 'round';
+  c.strokeStyle = INK;
+  c.lineWidth = 0.05;
+  c.stroke(new Path2D('M-.42 -.78L-.18 -.24M.42 -.78L.18 -.24'));
+  const skin = new Path2D('M0 -2.1C.98 -2.1 .86 -1.08 .3 -.7L-.3 -.7C-.86 -1.08 -.98 -2.1 0 -2.1Z');
+  c.fillStyle = look.color;
+  c.fill(skin);
+  c.save();
+  c.clip(skin);
+  c.fillStyle = '#FFF3DC';
+  c.fill(new Path2D('M-.36 -2.2C-.5 -1.6 -.4 -1 -.14 -.6L.14 -.6C.4 -1 .5 -1.6 .36 -2.2Z'));
+  c.fillStyle = 'rgba(27,16,52,.18)';
+  c.fill(new Path2D('M.5 -2.2C1 -1.6 .7 -1 .1 -.6L1 -.6 1 -2.2Z'));
+  c.restore();
+  c.lineWidth = 0.1;
+  c.stroke(skin);
+  drawSymbol(c, look, 0, -1.5, 0.3, look.color);
+  const basket = new Path2D('M-.22 -.28L.22 -.28 .17 .04 -.17 .04Z');
+  c.fillStyle = '#A9662F';
+  c.fill(basket);
+  c.lineWidth = 0.08;
+  c.stroke(basket);
+}
 /** Gaivota de longe: dois arcos. */
 function gull(c: C): void {
   const p = new Path2D('M-1 -.1C-.8 -.5 -.3 -.5 0 .1 .3 -.5 .8 -.5 1 -.1');
@@ -346,36 +380,79 @@ function gull(c: C): void {
   c.stroke(p);
 }
 
-/** O castelo da pessoa, grande, atrás de todos: lugar e tamanho em unidades de desenho. Em pé, ele sobe pelo céu. */
-const keep = ({ tall, rise }: Spot) => ({ x: tall ? -0.45 : -0.95, y: tall ? -0.66 : -0.56, s: Math.min(tall ? 0.95 : 0.74, (rise - 0.62) / 3.45) });
-/** A torre fica do outro lado da pessoa. */
-const POST = { tall: 0.86, wide: 2.05 };
+/** O castelo da pessoa, atrás e à esquerda dela: lugar e tamanho em unidades de desenho. Ele nunca passa da marca ou das abas. */
+const keep = ({ tall, rise, x, u }: Spot) => {
+  const y = tall ? -1.02 : -0.92;
+  const s = Math.max(0.3, Math.min(tall ? 0.66 : 0.72, (rise + y - 0.12) / 3.45));
+  // Em pé, ele encosta na beira da tela sem ser cortado.
+  return { x: tall ? Math.max(-1.3, 1.36 * s - x / u) : -1.3, y, s };
+};
+/** Um ponto do chão: `f` é a parte da largura da tela, `d` a distância (0 no horizonte, 1 no pé da pessoa). */
+const spotAt = ({ w, y, sky }: Spot, f: number, d: number): readonly [number, number] => [w * f, sky + (y - sky) * d];
+/** Lugares ao longe, [largura, distância], em pé e deitado. */
+const FAR = {
+  sun: { tall: 0.6, wide: 0.665 },
+  volcano: { tall: [0.86, 0.02], wide: [0.8, 0.02] },
+  tower: { tall: [0.94, 0.93], wide: [0.838, 0.9] },
+  boat: { tall: [0.62, 0.24], wide: [0.698, 0.28] },
+} as const;
+const far = (spot: Spot, [f, d]: readonly [number, number]) => spotAt(spot, f, d);
 
-/** O que não se mexe, num desenho só: o palco redondo com o castelo ao fundo e as terras dos rivais ao longe. */
+type Edge = readonly (readonly [number, number])[];
+/** A beira da terra da pessoa, uma ponta que entra no mar: [largura, distância]. */
+const LANDS: Record<'tall' | 'wide', Edge> = {
+  tall: [[-0.05, 0.5], [0.16, 0.36], [0.42, 0.4], [0.62, 0.56], [0.82, 0.76], [1.05, 0.84]],
+  wide: [[-0.02, 0.92], [0.12, 0.76], [0.28, 0.52], [0.44, 0.38], [0.6, 0.48], [0.78, 0.7], [1.02, 0.84]],
+};
+/** A primeira elevação do prado. */
+const NEAR: Record<'tall' | 'wide', Edge> = {
+  tall: [[-0.05, 0.86], [0.25, 0.8], [0.5, 0.84], [0.75, 0.94], [1.05, 0.98]],
+  wide: [[-0.02, 1.16], [0.2, 1.06], [0.4, 0.86], [0.55, 0.84], [0.75, 0.98], [1.02, 1.06]],
+};
+/** Terras dos rivais: largura, distância, meia largura, dono e casa (0: a marca do jogo está na frente dela). */
+const ISLES = {
+  tall: [[0.74, 0.1, 0.09, 4, 2], [0.4, 0.14, 0.1, 5, 1], [0.98, 0.42, 0.25, 3, 4]],
+  wide: [[0.22, 0.12, 0.05, 2, 2], [0.61, 0.1, 0.045, 4, 2], [0.72, 0.17, 0.05, 5, 1], [0.08, 0.6, 0.15, 1, 0], [0.92, 0.42, 0.14, 3, 4]],
+} as const;
+/** Árvores (0 e 1) e moitas (2 e 3) do prado: largura, distância e tamanho. */
+const GROVE = {
+  tall: [[0.03, 0.9, 0.4, 0], [0.06, 1.0, 0.36, 2]],
+  wide: [[0.865, 1.1, 0.5, 1], [0.93, 1.14, 0.5, 0], [0.98, 1.24, 0.62, 1], [0.02, 1.2, 0.55, 1], [0.075, 1.26, 0.42, 2]],
+} as const;
+
+/** O que não se mexe, num desenho só: do sol no horizonte até o palco redondo da frente. */
 function scene(c: C, w: number, h: number, spot: Spot, crew: number, seats: number, line: readonly number[]): void {
   const { tall, x, y, u, sky } = spot;
-  sea(c, w, h, sky);
-  peaks(c, x - u * (tall ? 1.35 : 2.4), sky + u * 0.06, u * 1.1);
-  volcano(c, x + u * (tall ? 1.2 : 2.5), sky + u * 0.07, u * 0.8);
-
-  // As terras dos rivais, cada uma da cor do dono.
-  hill(c, x - u * (tall ? 1.9 : 3.0), y - u * 0.3, u * 1.3, u * 0.96, 1);
-  hill(c, x + u * (tall ? 1.8 : 3.0), y - u * 0.3, u * 1.3, u * 0.9, 3);
-  put(c, x - u * (tall ? 1.66 : 2.9), y - u * 1.12, u * 0.32, (d) => house(d, EMPIRE_LOOKS[1], 4));
-  put(c, x + u * (tall ? 1.36 : 2.7), y - u * 1.04, u * 0.32, (d) => house(d, EMPIRE_LOOKS[3], 4));
-
-  const k = keep(spot);
-  meadow(c, w, h, x, y, u, x + u * k.x);
+  const way = tall ? 'tall' : 'wide';
+  const at = (f: number, d: number) => spotAt(spot, f, d);
   const mine = EMPIRE_LOOKS[0];
+  sun(c, w * FAR.sun[way], sky, u);
+  coast(c, w, sky, u);
+  sea(c, w, h, sky, w * FAR.sun[way], u);
+  peaks(c, ...at(tall ? 0.12 : 0.31, 0.03), u * 0.8);
+  volcano(c, ...far(spot, FAR.volcano[way]), u * 0.62);
+  // As terras dos rivais, cada uma da cor do dono: as de longe entram primeiro.
+  for (const [f, d, wide, id, level] of ISLES[way]) isle(c, ...at(f, d), w * wide, u, id, level, d);
+
+  ground(c, spot, h, LANDS[way], '#C2F072', '#6CC24E', true);
+  const k = keep(spot);
+  const [kx, ky] = [x + u * k.x, y + u * k.y];
+  road(c, kx, ky, x, y, u);
   // A mata abraça o castelo: o que está mais longe entra primeiro.
-  put(c, x + u * (k.x + 1.02), y - u * 0.72, u * 0.62, (d) => tree(d, JUNGLE, 1));
-  put(c, x + u * (k.x - 1.0), y - u * 0.7, u * 0.56, (d) => tree(d, FIELD, 0));
-  shade(c, x + u * k.x, y + u * (k.y + 0.02), u * 1.28 * k.s);
-  put(c, x + u * k.x, y + u * k.y, u * k.s, (d) => house(d, mine, 5, false));
-  put(c, x + u * (tall ? POST.tall : POST.wide), y - u * 0.5, u * 0.36, (d) => tower(d, mine, false));
-  put(c, x - u * 1.7, y - u * 0.34, u * 0.44, (d) => bush(d, FIELD, 0));
-  put(c, x + u * 1.74, y - u * 0.3, u * 0.42, (d) => bush(d, FIELD, 1));
-  for (const [dx, dy, v] of [[-1.05, -0.36, 0], [0.62, -0.42, 1], [-1.9, 0.24, 0], [1.95, 0.3, 0], [-0.62, 0.5, 1], [0.66, 0.56, 0], [-1.4, 0.74, 1], [1.4, 0.8, 1]] as const) put(c, x + u * dx, y + u * dy, u * 0.44, (d) => deco(d, FIELD, v));
+  for (const [dx, dy, size, v] of [[-1.55, -0.1, 0.34, 1], [1.5, -0.06, 0.36, 0], [-1.25, 0.06, 0.42, 0], [1.2, 0.1, 0.44, 1]] as const) put(c, kx + u * k.s * dx, ky + u * dy, u * size, (d) => tree(d, v ? JUNGLE : FIELD, v));
+  shade(c, kx, ky + u * 0.02, u * 1.28 * k.s);
+  put(c, kx, ky, u * k.s, (d) => house(d, mine, 5, false));
+  put(c, ...far(spot, FAR.tower[way]), u * 0.3, (d) => tower(d, mine, false));
+
+  ground(c, spot, h, NEAR[way], '#A3E35C', '#4DB256', false);
+  if (!tall) village(c, at, u);
+  for (const [f, d, size, v] of GROVE[way]) put(c, ...at(f, d), u * size, (e) => (v > 1 ? bush(e, FIELD, v - 2) : tree(e, v ? JUNGLE : FIELD, v)));
+  for (const [dx, dy, v] of [[0.62, -0.3, 1], [-1.9, 0.3, 0], [1.95, 0.36, 0], [-0.62, 0.5, 1], [0.66, 0.56, 0], [-1.4, 0.74, 1], [1.4, 0.8, 1], [-2.7, 0.4, 1], [-3.3, 0.62, 0], [2.7, 0.62, 1]] as const) put(c, x + u * dx, y + u * dy, u * 0.4, (d) => deco(d, FIELD, v));
+  // Folhagem nos cantos, bem perto de quem olha: é ela que dá distância ao resto.
+  for (const [f, flip] of [[-0.01, false], [1.01, true]] as const) {
+    put(c, w * f, h + u * 0.12, u * 0.95, (d) => bush(d, FIELD, 0), flip);
+    put(c, w * f + (flip ? -u : u) * 0.6, h + u * 0.3, u * 0.7, (d) => bush(d, FIELD, 1), flip);
+  }
 
   // Um pedestal para cada um, da cor dele; o vazio é tracejado e espera um amigo.
   for (let i = seats - 1; i >= 0; i--) stand(c, x + u * line[i], y, u * (i ? 0.5 : 0.7), i < crew ? MATE_LOOKS[i] : -1);
@@ -425,7 +502,37 @@ function stand(c: C, x: number, y: number, r: number, id: number): void {
   c.restore();
 }
 
-function sea(c: C, w: number, h: number, sky: number): void {
+/** Sol baixo no mar, com a luz dele no céu. */
+function sun(c: C, x: number, y: number, u: number): void {
+  const g = c.createRadialGradient(x, y, u * 0.2, x, y, u * 1.9);
+  g.addColorStop(0, 'rgba(255,244,190,.95)');
+  g.addColorStop(0.35, 'rgba(255,221,140,.55)');
+  g.addColorStop(1, 'rgba(255,200,140,0)');
+  c.fillStyle = g;
+  c.fillRect(x - u * 2, y - u * 2, u * 4, u * 2);
+  c.fillStyle = '#FFF3B8';
+  c.beginPath();
+  c.arc(x, y, u * 0.36, Math.PI, 0);
+  c.fill();
+}
+/** Terra tão longe que só se vê a sombra azulada dela. */
+function coast(c: C, w: number, y: number, u: number): void {
+  for (const [grow, color, step] of [[0.34, '#C6A6E8', 0.9], [0.2, '#9C93DC', 0.62]] as const) {
+    c.beginPath();
+    c.moveTo(-9, y + 2);
+    let up = 0;
+    for (let px = -u * 0.5; px < w + u; px += u * step) {
+      up = (up + 0.618) % 1;
+      c.quadraticCurveTo(px + u * step * 0.5, y - u * grow * (0.35 + up), px + u * step, y - u * grow * 0.18);
+    }
+    c.lineTo(w + 9, y + 2);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+  }
+}
+
+function sea(c: C, w: number, h: number, sky: number, light: number, u: number): void {
   const g = c.createLinearGradient(0, sky, 0, sky + h * 0.16);
   g.addColorStop(0, '#2B9CCB');
   g.addColorStop(1, '#5FD3DC');
@@ -433,7 +540,15 @@ function sea(c: C, w: number, h: number, sky: number): void {
   c.fillRect(0, sky, w, h - sky);
   c.fillStyle = 'rgba(255,255,255,.55)';
   c.fillRect(0, sky, w, 1.5);
-  // Brilho do sol na água, em riscos parados.
+  // O caminho de luz do sol.
+  c.fillStyle = 'rgba(255,240,180,.6)';
+  for (let i = 0; i < 7; i++) {
+    const half = u * (0.34 - i * 0.03 + (i % 2) * 0.09);
+    c.beginPath();
+    c.roundRect(light - half + (i % 3) * u * 0.05, sky + u * (0.03 + i * 0.085), half * 2, u * 0.032, u * 0.016);
+    c.fill();
+  }
+  // Ondas paradas.
   c.lineCap = 'round';
   c.strokeStyle = 'rgba(255,255,255,.5)';
   for (let i = 0; i < 26; i++) {
@@ -482,25 +597,41 @@ function volcano(c: C, x: number, y: number, u: number): void {
   });
 }
 
-/** Morro na cor de um rival, com a marca dele. */
-function hill(c: C, x: number, y: number, rx: number, ry: number, id: number): void {
+/** Ilha de um rival: praia, chão da cor dele com a marca, mata e a casa. */
+function isle(c: C, x: number, y: number, rx: number, u: number, id: number, level: number, d: number): void {
   const look = EMPIRE_LOOKS[id];
-  c.save();
-  c.beginPath();
-  c.ellipse(x, y, rx, ry, 0, Math.PI, Math.PI * 2);
-  const g = c.createLinearGradient(0, y - ry, 0, y);
-  g.addColorStop(0, tone(look.color, 0.24));
-  g.addColorStop(1, tone(look.color, -0.12));
+  const size = u * (0.1 + d * 0.52);
+  const ry = Math.min(rx * 0.42, u * (0.12 + d * 0.62));
+  const dome = (grow: number, drop: number) => {
+    c.beginPath();
+    c.ellipse(x, y + drop, rx + grow, ry + grow, 0, Math.PI, 0);
+    c.ellipse(x, y + drop, rx + grow, (ry + grow) * 0.3, 0, 0, Math.PI);
+    c.closePath();
+  };
+  c.fillStyle = 'rgba(255,255,255,.55)';
+  dome(size * 0.3, size * 0.16);
+  c.fill();
+  c.fillStyle = '#F6DFA4';
+  dome(size * 0.16, size * 0.08);
+  c.fill();
+  dome(0, 0);
+  const g = c.createLinearGradient(0, y - ry, 0, y + ry * 0.3);
+  g.addColorStop(0, tone(look.color, 0.34));
+  g.addColorStop(1, tone(look.color, -0.05));
   c.fillStyle = g;
   c.fill();
   c.save();
   c.clip();
-  stamps(c, x - rx, y - ry, rx * 2, ry, rx * 0.3, id, 0.2);
+  stamps(c, x - rx, y - ry, rx * 2, ry * 1.4, Math.max(size * 0.9, 12), id, 0.18);
   c.restore();
-  c.lineWidth = 3;
+  c.lineWidth = 1.5 + d * 3;
   c.strokeStyle = INK;
   c.stroke();
-  c.restore();
+  const top = (f: number) => y - ry * Math.sqrt(1 - f * f);
+  // O castelo de um rival na beira da tela fica do lado de dentro.
+  const f = x < u * 0.5 ? 0.42 : x > c.canvas.width / c.getTransform().a - u ? -0.42 : 0;
+  for (const side of [-0.42, 0.4]) put(c, x + rx * (f + side), top(Math.min(0.95, Math.abs(f + side))) + size * 0.3, size * 0.8, (e) => tree(e, side > 0 ? JUNGLE : FIELD, side > 0 ? 1 : 0));
+  if (level) put(c, x + rx * f, top(f) + size * 0.34, size, (e) => house(e, look, level));
 }
 
 /** A marca do império repetida no chão, como no mapa. */
@@ -514,42 +645,61 @@ function stamps(c: C, x: number, y: number, w: number, h: number, gap: number, i
   c.globalAlpha = 1;
 }
 
-/** O prado da frente, com a estrada que desce do castelo até o palco. */
-function meadow(c: C, w: number, h: number, x: number, y: number, u: number, gate: number): void {
-  const edge = (dy: number, bend: number) => {
+/** Uma camada do chão, de ponta a ponta, com a beira passando pelos pontos de `edge`. `shore`: ela acaba no mar. */
+function ground(c: C, spot: Spot, h: number, edge: Edge, top: string, low: string, shore: boolean): void {
+  const { w, u } = spot;
+  const pts = edge.map(([f, d]) => spotAt(spot, f, d));
+  const trace = (drop: number) => {
     c.beginPath();
-    c.moveTo(-8, y + dy + bend * 0.7);
-    c.bezierCurveTo(w * 0.2, y + dy - bend * 0.2, x - u * 0.7, y + dy - bend, x, y + dy - bend * 0.9);
-    c.bezierCurveTo(x + u * 0.8, y + dy - bend * 0.8, w * 0.8, y + dy + bend * 0.1, w + 8, y + dy + bend * 0.5);
-    c.lineTo(w + 8, h + 8);
-    c.lineTo(-8, h + 8);
+    c.moveTo(pts[0][0], pts[0][1] + drop);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [px, py] = pts[i];
+      const [nx, ny] = pts[i + 1];
+      c.quadraticCurveTo(px, py + drop, i === pts.length - 2 ? nx : (px + nx) / 2, (i === pts.length - 2 ? ny : (py + ny) / 2) + drop);
+    }
+    c.lineTo(w + 9, h + 9);
+    c.lineTo(-9, h + 9);
     c.closePath();
   };
-  const layer = (dy: number, bend: number, top: string, low: string, line: number) => {
-    edge(dy, bend);
-    const g = c.createLinearGradient(0, y + dy - bend, 0, y + dy + u);
-    g.addColorStop(0, top);
-    g.addColorStop(1, low);
-    c.fillStyle = g;
-    c.fill();
-    c.lineWidth = line;
-    c.strokeStyle = line > 3 ? INK : 'rgba(255,255,255,.35)';
-    c.stroke();
-  };
-  layer(-u * 0.74, u * 0.22, '#B7EC6B', '#6CC24E', 3.5);
-  // A estrada: larga na frente, estreita no portão.
-  const road = (grow: number, color: string) => {
+  c.lineJoin = 'round';
+  if (shore) {
+    for (const [up, color] of [[0.17, 'rgba(255,255,255,.6)'], [0.12, '#F6DFA4']] as const) {
+      trace(-u * up);
+      c.fillStyle = color;
+      c.fill();
+    }
+  }
+  trace(0);
+  const high = Math.min(...pts.map((p) => p[1]));
+  const g = c.createLinearGradient(0, high, 0, high + u * 1.5);
+  g.addColorStop(0, top);
+  g.addColorStop(1, low);
+  c.fillStyle = g;
+  c.fill();
+  c.lineWidth = shore ? 3 : 2;
+  c.strokeStyle = shore ? INK : 'rgba(255,255,255,.4)';
+  c.stroke();
+}
+/** A estrada de areia, estreita no portão e larga no palco. */
+function road(c: C, gx: number, gy: number, x: number, y: number, u: number): void {
+  for (const [grow, color] of [[0.04, '#C98F55'], [0, '#F6D9A0']] as const) {
     c.beginPath();
-    c.moveTo(gate - u * (0.17 + grow), y - u * 0.66);
-    c.bezierCurveTo(gate - u * (0.3 + grow), y - u * 0.4, x - u * (0.5 + grow), y - u * 0.3, x - u * (0.6 + grow), y);
-    c.lineTo(x + u * (0.6 + grow), y);
-    c.bezierCurveTo(x + u * (0.42 + grow), y - u * 0.3, gate + u * (0.34 + grow), y - u * 0.4, gate + u * (0.17 + grow), y - u * 0.66);
+    c.moveTo(gx - u * (0.13 + grow), gy);
+    c.bezierCurveTo(gx - u * (0.2 + grow), gy + u * 0.4, x - u * (0.7 + grow), y - u * 0.5, x - u * (0.5 + grow), y);
+    c.lineTo(x + u * (0.5 + grow), y);
+    c.bezierCurveTo(x + u * (0.1 + grow), y - u * 0.5, gx + u * (0.3 + grow), gy + u * 0.4, gx + u * (0.13 + grow), gy);
     c.closePath();
     c.fillStyle = color;
     c.fill();
-  };
-  road(0.04, '#C98F55');
-  road(0, '#F6D9A0');
-  layer(-u * 0.12, u * 0.1, '#8FDB58', '#3FA552', 2.5);
-  layer(u * 0.62, u * 0.06, '#4DB45A', '#1F7A55', 2);
+  }
+}
+/** Deitada, a tela tem lugar à esquerda: a vila da pessoa, com a horta. */
+function village(c: C, at: (f: number, d: number) => readonly [number, number], u: number): void {
+  const mine = EMPIRE_LOOKS[0];
+  for (const [f, d, size, level] of [[0.268, 0.88, 0.32, 2], [0.135, 1.1, 0.38, 1], [0.213, 1.17, 0.42, 3]] as const) {
+    const [x, y] = at(f, d);
+    shade(c, x, y + 1, u * size * 0.95);
+    put(c, x, y, u * size, (e) => house(e, mine, level));
+  }
+  for (const [f, d, size, v] of [[0.09, 1.02, 0.4, 1], [0.315, 0.98, 0.38, 0]] as const) put(c, ...at(f, d), u * size, (e) => tree(e, v ? JUNGLE : FIELD, v));
 }

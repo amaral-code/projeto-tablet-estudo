@@ -456,6 +456,15 @@ Pedidos de quem é dono do jogo, em duas mensagens do mesmo dia.
 - **Aparelho lento perde nitidez, não quadros.** Se a média passa de 24 ms por quadro, a imagem desce um degrau (80%, depois 65%) e o jogo mede de novo. Não melhorou: volta e não insiste. Nunca sobe sozinha, para a imagem não ficar mudando.
 - **Som gerado por código.** Zero arquivo para baixar e zero licença para conferir. Música em três camadas no mesmo relógio: calma, tambores na luta, tensão no fim.
 
+## 0.24.0: a capa abre o mundo (29/12/2026)
+
+- **Pedido:** a tela de início ficou melhor; deixar mais expansiva e melhorar mais.
+- **O cenário mostra o jogo:** horizonte mais alto, sol no mar e as terras dos rivais, cada uma da sua cor, de ponta a ponta. Antes só havia dois morros atrás do castelo.
+- **Lugares por largura da tela** (`LANDS`, `ISLES`, `GROVE` em `vista.ts`), não mais em volta da pessoa: no computador o lado esquerdo era grama vazia e agora tem a vila dela.
+- **O castelo nunca é cortado** e fica atrás, à esquerda; a pessoa ficou um pouco menor. Folhagem escura nos cantos dá distância. Um balão passeia devagar; onde não cabe, não aparece.
+- **Conserto:** nick de 8 letras ou mais quebrava a linha de cima no celular de 320 pontos e empurrava as abas. Agora o nick comprido encolhe, e o teste das sete telas usa um de 12 letras.
+- **Peso** (390 x 844, processador 6x mais lento, antes e depois): pintar 141 para 181 ms, uma vez só; memória dos desenhos 9,3 para 8,8 MB; quadro igual, 17,5 ms.
+
 ## 0.23.0: a capa que se entende sem ler (29/12/2026)
 
 - **Pedido:** a tela de início ficou com o mesmo desenho; mudar e deixar clara para criança e adolescente.

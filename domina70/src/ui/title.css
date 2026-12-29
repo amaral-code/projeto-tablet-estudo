@@ -8,26 +8,27 @@
   --head: calc(var(--top) + var(--row) + var(--tile) + 30px);
   position: absolute; inset: 0;
 }
-.face::before { content: ''; position: absolute; inset: 78% 0 0; background: linear-gradient(transparent, rgba(12, 44, 60, .6)); pointer-events: none; }
-.face > nav { position: absolute; top: var(--top); left: var(--pad); right: var(--pad); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 8px; }
+.face::before { content: ''; position: absolute; inset: 80% 0 0; background: linear-gradient(transparent, rgba(12, 60, 50, .45)); pointer-events: none; }
+.face > nav { position: absolute; top: var(--top); left: var(--pad); right: var(--pad); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px 8px; }
 .face > nav > span { display: flex; gap: 8px; }
 
 /* Quem é a pessoa, o ouro dela e as opções. */
 .face :is(.whoami, .purse, .round) { height: var(--row); border: 3.5px solid var(--ink); border-radius: 999px; background: linear-gradient(#fff, #ffeccb); box-shadow: 0 4px 0 var(--ink); pointer-events: auto; }
 .face :is(.whoami, .purse, .round):active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .face .round { width: var(--row); }
-.whoami { flex: 0 1 auto; min-width: 0; max-width: 190px; display: flex; align-items: center; gap: 6px; padding: 0 14px 0 5px; text-align: left; }
+.whoami { flex: 0 1 auto; justify-self: start; min-width: 0; max-width: 190px; display: flex; align-items: center; gap: 6px; padding: 0 14px 0 5px; text-align: left; }
 .whoami .portrait { flex: none; height: calc(var(--row) - 3px); margin: -9px -1px 0; }
 .whoami span { display: grid; min-width: 0; }
 .whoami b { font: 400 19px/1 var(--big); padding-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .whoami small { font: 800 12px/1.1 var(--small); color: #1d4fb8; white-space: nowrap; }
+.whoami.long b { font-size: 12.5px; letter-spacing: -.03em; }
 .whoami.in small { color: #0d6b38; }
 .purse { display: flex; align-items: center; gap: 4px; padding: 0 13px 0 6px; font: 400 20px/1 var(--big); }
 .purse .ico { width: 28px; height: 28px; }
 .purse b { font-weight: 400; padding-top: 5px; }
 
 /* As abas: quatro placas, cada uma de uma cor, com a figura saltando para fora. */
-.dock { order: 1; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.dock { order: 1; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .dock button { --a: #ffb04d; --b: #ef6c1f; position: relative; min-width: 0; height: var(--tile); display: grid; justify-items: center; align-content: end; padding: 0 2px 5px; border: 3.5px solid var(--ink); border-radius: 17px; background: linear-gradient(var(--a), var(--b)); box-shadow: 0 4px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, .45); }
 .dock .to-heroes { --a: #b98bff; --b: #7b3fe0; }
 .dock .to-items { --a: #5fe0a4; --b: #12a26a; }
@@ -62,7 +63,7 @@
 /* As placas com o nick, no pé de cada um. */
 .crew { position: absolute; inset: 0; pointer-events: none; }
 .seat { position: absolute; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; min-width: 64px; height: 44px; padding: 0; pointer-events: auto; }
-.seat b { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 7px 12px 3px; border: 3px solid var(--ink); border-radius: 999px; background: var(--paper); font: 400 17px/1.05 var(--big); font-size: clamp(12px, var(--fit, 99px), var(--tag, 17px)); }
+.seat b { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 7px 12px 3px; border: 3px solid var(--ink); border-radius: 999px; background: var(--paper); font: 400 17px/1.05 var(--big); font-size: clamp(11px, var(--fit, 99px), var(--tag, 17px)); }
 .seat.me b { background: var(--you); color: #fff; --tag: 19px; }
 .seat > .ico { position: absolute; z-index: 1; left: 50%; top: -12px; width: 24px; height: 24px; margin-left: -12px; }
 .seat.on0 b { opacity: .7; }
@@ -133,6 +134,7 @@
   .face > nav > span, .face > nav { column-gap: 5px; }
   .whoami { padding-right: 9px; gap: 3px; }
   .whoami b { font-size: 16.5px; }
+  .whoami.long b { font-size: 11px; }
   .purse { padding: 0 8px 0 4px; font-size: 17px; }
   .purse .ico { width: 23px; height: 23px; }
   .dock { gap: 6px; }
@@ -148,7 +150,7 @@
 @media (orientation: landscape) {
   .face { --pad: max(12px, env(safe-area-inset-left), env(safe-area-inset-right)); --btn: 46px; --gap: 8px; --row: 46px; --tile: 50px; --side-w: 116px; --head: calc(var(--top) + var(--tile) + 18px); }
   .face::before { inset: 74% 0 0; }
-  .face > nav { flex-wrap: nowrap; align-items: end; margin-top: 7px; }
+  .face > nav { display: flex; justify-content: space-between; align-items: end; margin-top: 7px; }
   .dock { order: 0; width: auto; flex: 0 1 400px; }
   .dock button > .ico { width: 39px; height: 39px; margin-top: -18px; }
   .dock b { font-size: 15.5px; }
@@ -176,7 +178,7 @@
   .face > nav > span { gap: 12px; }
   .face .round { font-size: 26px; }
   .whoami { max-width: 320px; padding-right: 22px; }
-  .whoami b { font-size: 27px; }
+  .whoami b, .whoami.long b { font-size: 27px; }
   .whoami small { font-size: 15px; }
   .purse { font-size: 29px; padding: 0 20px 0 9px; }
   .purse .ico { width: 40px; height: 40px; }
@@ -211,7 +213,7 @@
   .face > nav { margin-top: 14px; }
   .face > nav > span { gap: 12px; }
   .whoami { max-width: 280px; padding-right: 20px; }
-  .whoami b { font-size: 24px; }
+  .whoami b, .whoami.long b { font-size: 24px; }
   .whoami small { font-size: 14px; }
   .purse { font-size: 26px; padding: 0 18px 0 8px; }
   .purse .ico { width: 36px; height: 36px; }

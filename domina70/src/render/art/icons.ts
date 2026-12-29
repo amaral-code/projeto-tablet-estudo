@@ -12,6 +12,7 @@ import { STORM_ICONS, type StormIconId } from './stormIcons';
 export type IconId =
   | 'wood' | 'stone' | 'food' | 'coin' | 'soldier' | 'wolf' | 'hammer' | 'heart' | 'crown' | 'tower' | 'skull' | 'clock'
   | 'axe' | 'sword' | 'bow' | 'house' | 'wall' | 'door' | 'goal'
+  | 'bolt' | 'duo' | 'go'
   | 'mail' | 'gear' | 'person' | 'share' | 'globe' | 'stall'
   | 'dash' | 'saddle' | 'bed' | 'road' | 'bridge' | 'ram' | 'feast' | 'evolve' | 'elite'
   | PowerIconId
@@ -35,6 +36,17 @@ export const ICONS: Record<IconId, Part[]> = {
     ['#EF4B41', 'M4 3L20 3 22.4 9.6C22.4 11.6 19.2 12.6 17.6 10.6 16.2 12.6 13.4 12.6 12 10.6 10.6 12.6 7.8 12.6 6.4 10.6 4.8 12.6 1.6 11.6 1.6 9.6Z'],
     ['#FFF3DC', 'M9 3L15 3 16.6 10C15.4 12 13 12 12 10.4 11 12 8.6 12 7.4 10Z', 1],
   ],
+  // Raio: a partida relâmpago.
+  bolt: [['#FFD21A', 'M14.6 1.4 3.6 13.6 10.2 13.6 8.2 22.8 20.4 9.6 13.4 9.6Z']],
+  // Duas cabeças lado a lado: jogar em dupla.
+  duo: [
+    ['#FF8A3D', 'M16.4 13.4C20.2 13.4 23 16 23 20.8L11.4 20.8C11.4 16 13.4 13.4 16.4 13.4Z'],
+    ['#FFD9B0', 'M16.8 4.6a4.2 4.2 0 1 0 .01 0Z'],
+    ['#2F5BEA', 'M7.8 13.8C12.2 13.8 15 16.6 15 21.8L1 21.8C1 16.6 3.8 13.8 7.8 13.8Z'],
+    ['#FFE6C4', 'M7.8 3.6a4.8 4.8 0 1 0 .01 0Z'],
+  ],
+  // O triângulo de "tocar", que toda criança conhece.
+  go: [['#FFFFFF', 'M5.4 3.4C5.4 2 6.8 1.4 8 2.2L20.4 10.4C21.6 11.2 21.6 12.8 20.4 13.6L8 21.8C6.8 22.6 5.4 22 5.4 20.6Z']],
   // Planeta com duas terras.
   globe: [
     ['#3FA9F5', 'M12 2C17.6 2 22 6.4 22 12 22 17.6 17.6 22 12 22 6.4 22 2 17.6 2 12 2 6.4 6.4 2 12 2Z'],

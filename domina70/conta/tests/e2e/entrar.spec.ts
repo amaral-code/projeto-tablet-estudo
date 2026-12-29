@@ -56,7 +56,7 @@ test('e-mail: código errado explica, código certo entra, e outro aparelho rece
   await other.page.locator('input.code').fill(w.s.mails[0].code);
   await expect(other.page.getByRole('heading', { name: 'Sua conta' })).toBeVisible();
   await other.page.getByRole('button', { name: 'Pronto' }).click();
-  await expect(other.page.locator('.open-shop em')).toHaveText('340');
+  await expect(other.page.locator('.purse b')).toHaveText('340');
   expect(await saved(other.page)).toMatchObject({ gold: 340, owned: ['novato-0', 'maga-0'] });
   await w.stop();
 });

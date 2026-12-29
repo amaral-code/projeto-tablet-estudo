@@ -38,7 +38,7 @@ for (const kept of [false, true]) test(`tela de início${kept ? ' com partida gu
   for (const [w, h] of SIZES) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(120);
-    expect(await clash(page, ['.whoami', '.round', '.dock button', '.logo strong', '.modes button', '.bottom .go-on', '.bottom .aim > :not(:empty)', '.seat']), `${w}x${h}`).toEqual([]);
+    expect(await clash(page, ['.whoami', '.purse', '.round', '.dock button', '.logo strong', '.modes button', '.bottom .go-on', '.bottom .aim > :not(:empty)', '.seat']), `${w}x${h}`).toEqual([]);
     // O herói aparece inteiro, com a placa dele embaixo do pé.
     expect(await page.evaluate(() => document.querySelector('.vista')!.classList.contains('tight')), `${w}x${h}`).toBe(false);
     const off = await page.evaluate(() => Math.abs(document.querySelector('.doll')!.getBoundingClientRect().x - (document.querySelector('.seat.me')!.getBoundingClientRect().x + document.querySelector('.seat.me')!.getBoundingClientRect().width / 2)));
@@ -336,6 +336,22 @@ test('sem conta para ligar, o jogo pergunta só o nome: guarda, explica o que n�
   await page.locator('.seat.me').click();
   await expect(card.locator('.my-name')).toHaveCount(0);
   await expect(card.locator('.name-row.fixed b')).toHaveText('Trovão');
+});
+
+test('a tela se explica sem ler: cada botão tem figura, o ouro e a meta levam para o lugar certo', async ({ page }) => {
+  await page.evaluate(() => {
+    const { app } = (window as any).domina;
+    app.save.matches = 9;
+    app.save.gold = 5000;
+    app.showTitle();
+  });
+  expect(await page.locator('.dock button:not(:has(> img)), .modes button:not(:has(img))').count()).toBe(0);
+  await expect(page.locator('.near-card.ready .portrait')).toBeVisible();
+  await page.locator('.near-card').click();
+  await expect(page.locator('.shop.on')).toBeVisible();
+  await page.locator('.shop .back').click();
+  await page.locator('.purse').click();
+  await expect(page.locator('.shop.on')).toBeVisible();
 });
 
 test('o "+" abre os amigos; sem o servidor ele diz isso e oferece o código', async ({ page }) => {

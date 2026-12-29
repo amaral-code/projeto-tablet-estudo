@@ -1,190 +1,238 @@
-/* A tela de início é um saguão: abas em cima, a pessoa e os amigos no meio, e as partidas numa coluna pequena à direita.
-   Quem põe cada placa de nick no pé do seu dono é `render/art/vista.ts`. */
-.face { --pad: 12px; --side-w: 86px; --btn: 52px; --gap: 9px; position: absolute; inset: 0; }
-.face::before { content: ''; position: absolute; inset: 62% 0 0; background: linear-gradient(transparent, rgba(20, 12, 70, .62) 60%); pointer-events: none; }
-.face > nav { position: absolute; top: var(--top); left: var(--pad); right: var(--pad); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 9px; }
-.face > nav > span { display: flex; gap: 9px; }
+/* A tela de início é um palco: cada pessoa no seu pedestal, o castelo atrás, as abas em cima e as partidas saindo da beira direita.
+   Regra de ouro: tudo que se toca tem figura e cor próprias, para quem ainda não lê. Quem põe cada placa de nick no pé do seu
+   dono é `render/art/vista.ts`. */
+.vista { background: linear-gradient(#4a3fd0, #8762ee 20%, #ff9cc2 40%, #ffdf9e 54%); }
+.face {
+  --pad: 12px; --side-w: 118px; --btn: 52px; --gap: 9px; --tile: 62px; --row: 50px;
+  /* Altura do que está em cima: a linha da pessoa e as abas. */
+  --head: calc(var(--top) + var(--row) + var(--tile) + 30px);
+  position: absolute; inset: 0;
+}
+.face::before { content: ''; position: absolute; inset: 78% 0 0; background: linear-gradient(transparent, rgba(12, 44, 60, .6)); pointer-events: none; }
+.face > nav { position: absolute; top: var(--top); left: var(--pad); right: var(--pad); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 8px; }
+.face > nav > span { display: flex; gap: 8px; }
 
-/* Quem é a pessoa: retrato, nome e conta, numa placa só. */
-.whoami { pointer-events: auto; display: flex; align-items: center; gap: 8px; height: 50px; max-width: min(210px, 52vw); padding: 0 14px 0 4px; border: 4px solid var(--ink); border-radius: 16px; background: var(--paper); box-shadow: 0 4px 0 var(--ink); text-align: left; }
-.whoami:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
-.whoami .portrait { flex: none; height: 46px; margin: -8px -2px 0; }
+/* Quem é a pessoa, o ouro dela e as opções. */
+.face :is(.whoami, .purse, .round) { height: var(--row); border: 3.5px solid var(--ink); border-radius: 999px; background: linear-gradient(#fff, #ffeccb); box-shadow: 0 4px 0 var(--ink); pointer-events: auto; }
+.face :is(.whoami, .purse, .round):active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.face .round { width: var(--row); }
+.whoami { flex: 0 1 auto; min-width: 0; max-width: 190px; display: flex; align-items: center; gap: 6px; padding: 0 14px 0 5px; text-align: left; }
+.whoami .portrait { flex: none; height: calc(var(--row) - 3px); margin: -9px -1px 0; }
 .whoami span { display: grid; min-width: 0; }
-.whoami b { font: 400 20px/1 var(--big); padding-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.whoami small { font: 800 12.5px/1.1 var(--small); color: #1d4fb8; white-space: nowrap; }
+.whoami b { font: 400 19px/1 var(--big); padding-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.whoami small { font: 800 12px/1.1 var(--small); color: #1d4fb8; white-space: nowrap; }
 .whoami.in small { color: #0d6b38; }
+.purse { display: flex; align-items: center; gap: 4px; padding: 0 13px 0 6px; font: 400 20px/1 var(--big); }
+.purse .ico { width: 28px; height: 28px; }
+.purse b { font-weight: 400; padding-top: 5px; }
 
-/* As abas: loja, heróis, itens e missões numa barra só. */
-.dock { order: 1; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 4px solid var(--ink); border-radius: 18px; background: linear-gradient(#fff, #ffeccb); box-shadow: 0 4px 0 var(--ink); }
-.dock button { position: relative; min-width: 0; height: 56px; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; padding: 3px 2px 4px; }
-.dock button + button { border-left: 2.5px solid rgba(42, 22, 54, .18); }
-.dock button:active { background: #ffd55a; }
-.dock button:first-child { border-radius: 13px 0 0 13px; }
-.dock button:last-child { border-radius: 0 13px 13px 0; }
-.dock button > .ico { width: 31px; height: 31px; }
-.dock b { font: 800 13.5px/1.1 var(--small); max-width: 100%; }
-/* Quanto ouro e quantos heróis: um selinho ao lado do ícone. */
-.dock em, .dock .owned { position: absolute; top: -9px; right: 4px; display: flex; align-items: center; gap: 2px; padding: 4px 6px 0 4px; border-radius: 9px; background: var(--ink); color: var(--gold); font: 400 14.5px/1 var(--big); white-space: nowrap; }
-.dock .owned { color: var(--paper); }
-.dock em .ico, .dock .owned .ico { width: 14px; height: 14px; margin-top: -4px; }
-.dock .dot { position: absolute; left: 6px; top: 5px; width: 15px; height: 15px; border: 3px solid var(--ink); border-radius: 50%; background: #2ecc71; }
+/* As abas: quatro placas, cada uma de uma cor, com a figura saltando para fora. */
+.dock { order: 1; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.dock button { --a: #ffb04d; --b: #ef6c1f; position: relative; min-width: 0; height: var(--tile); display: grid; justify-items: center; align-content: end; padding: 0 2px 5px; border: 3.5px solid var(--ink); border-radius: 17px; background: linear-gradient(var(--a), var(--b)); box-shadow: 0 4px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, .45); }
+.dock .to-heroes { --a: #b98bff; --b: #7b3fe0; }
+.dock .to-items { --a: #5fe0a4; --b: #12a26a; }
+.dock .to-missions { --a: #ff93ad; --b: #e53d68; }
+.dock button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.dock button > .ico { width: 50px; height: 50px; margin: -24px 0 -4px; filter: drop-shadow(0 2px 0 rgba(42, 22, 54, .35)); }
+.dock b { max-width: 100%; font: 400 17px/1 var(--big); color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+.dock .owned { position: absolute; top: -8px; right: -3px; padding: 4px 6px 1px; border: 2.5px solid var(--ink); border-radius: 9px; background: var(--paper); font: 400 13px/1 var(--big); }
+.dock .dot { position: absolute; left: -5px; top: -8px; width: 23px; height: 23px; border: 3px solid var(--ink); border-radius: 50%; background: #ff3b4e; color: #fff; font: 400 16px/22px var(--big); font-style: normal; text-align: center; }
+.dock .dot::before { content: '!'; }
 
-.logo { position: absolute; left: var(--pad); right: calc(var(--pad) + var(--side-w)); top: calc(var(--top) + 138px); width: fit-content; margin-inline: auto; font-size: 52px; }
+.logo { position: absolute; left: var(--pad); right: calc(var(--side-w) + 8px); top: calc(var(--head) + 2px); width: fit-content; margin-inline: auto; font-size: 50px; }
 
-/* As partidas: uma coluna pequena, do lado do polegar. */
-.modes { position: absolute; right: var(--pad); top: calc(var(--top) + 134px); width: var(--side-w); display: grid; gap: var(--gap); }
-.mode { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: var(--btn); padding: 4px 4px 2px; border-width: 3.5px; border-radius: 15px; font-size: 21px; text-align: center; white-space: nowrap; background: linear-gradient(#fff, #ffeccb); }
-.mode::before { content: ''; position: absolute; inset: 0; border-radius: 11px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, .5), inset 0 -4px 0 rgba(42, 22, 54, .14); }
-.mode > * { position: relative; }
-.mode b { display: block; font-weight: 400; line-height: .95; padding-top: .14em; }
-.mode small { display: block; font: 800 12.5px/1.1 var(--small); letter-spacing: -.01em; }
-.mode .medal { display: none; }
-.mode.net { background: linear-gradient(#4fd67f, #1fa65a); }
-.modes .play, .modes .fresh { background: linear-gradient(#ffe06b, #ffb51a); }
-.mode.quick { background: linear-gradient(#b5ecff, #6fd0fa); }
-.mode.flash { background: linear-gradient(#ffd0e4, #ff9cc4); }
-.mode.duos { background: linear-gradient(#e2ccff, #bf97ff); }
+/* As partidas: fichas pequenas que saem da beira direita, do lado do polegar. Cada uma tem a sua cor e a sua figura. */
+.modes { --edge: env(safe-area-inset-right); position: absolute; right: 0; top: var(--head); width: calc(var(--side-w) + var(--edge)); display: grid; gap: var(--gap); }
+.modes .lead { display: flex; align-items: center; justify-content: center; gap: 5px; height: 24px; margin-right: var(--edge); font: 400 22px/1 var(--big); padding-top: 4px; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.modes .lead .ico { width: 20px; height: 20px; margin-top: -5px; }
+.mode { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; height: var(--btn); padding: 3px calc(4px + var(--edge)) 0 5px; border-width: 3.5px 0 3.5px 3.5px; border-radius: 18px 0 0 18px; font-size: 20px; text-align: left; white-space: nowrap; background: linear-gradient(#fff, #ffeccb); box-shadow: 0 4px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, .5); }
+.mode:active { transform: translate(4px, 2px); box-shadow: 0 2px 0 var(--ink); }
+.mode b { display: block; font-weight: 400; line-height: .92; padding-top: .1em; }
+.mode small { display: block; font: 800 12px/1.1 var(--small); letter-spacing: -.02em; }
+.mode .medal { flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin-top: -3px; }
+.mode .medal .ico { width: 34px; height: 34px; }
+.mode.net { background: linear-gradient(#6be892, #22ad5f); }
+.modes .play, .modes .fresh { background: linear-gradient(#ffe67a, #ffb51a); }
+.mode.quick { background: linear-gradient(#b9efff, #5cc6f8); }
+.mode.flash { background: linear-gradient(#ffd3e6, #ff8dbb); }
+.mode.duos { background: linear-gradient(#e6d3ff, #b88cff); }
 /* O destaque respira devagar: a primeira partida, que ensina, ou o online. */
-.modes.first .play, .modes:not(.first) .net { animation: beat 2.8s ease-in-out infinite; }
+.modes.first .play, .modes:not(.first) .net { transform-origin: 100% 50%; animation: beat 2.8s ease-in-out infinite; }
 
-/* As placas com o nick, no pé de cada um, e o lugar vazio para chamar um amigo. */
+/* As placas com o nick, no pé de cada um. */
 .crew { position: absolute; inset: 0; pointer-events: none; }
-.seat { position: absolute; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 64px; height: 44px; padding: 0; pointer-events: auto; }
-.seat b { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 7px 11px 3px; border: 3px solid var(--ink); border-radius: 11px; background: var(--paper); font: 400 17px/1.05 var(--big); font-size: clamp(12px, var(--fit, 99px), var(--tag, 17px)); }
+.seat { position: absolute; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; min-width: 64px; height: 44px; padding: 0; pointer-events: auto; }
+.seat b { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 7px 12px 3px; border: 3px solid var(--ink); border-radius: 999px; background: var(--paper); font: 400 17px/1.05 var(--big); font-size: clamp(12px, var(--fit, 99px), var(--tag, 17px)); }
 .seat.me b { background: var(--you); color: #fff; --tag: 19px; }
 .seat > .ico { position: absolute; z-index: 1; left: 50%; top: -12px; width: 24px; height: 24px; margin-left: -12px; }
 .seat.on0 b { opacity: .7; }
 .seat.on2 b { background: #ffe2a8; }
-.seat.plus b { background: #8fe3ae; padding-left: 30px; }
-/* O "+" é desenhado: um traço em pé e um deitado. */
-.seat.plus i { position: absolute; z-index: 1; left: 0; top: 50%; width: 0; height: 0; }
-.seat.plus { justify-content: center; }
-.seat.plus b::before, .seat.plus b::after { content: ''; position: absolute; left: 10px; top: 50%; width: 14px; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--ink); }
-.seat.plus b::after { transform: rotate(90deg); }
-.seat em { position: absolute; z-index: 1; right: -4px; top: -4px; min-width: 22px; padding: 4px 5px 0; border-radius: 11px; background: var(--bad); color: #fff; font: 400 15px/1.05 var(--big); text-align: center; }
+/* O lugar vazio: a sombra de um amigo com um "+" grande no peito. O botão cobre a sombra toda. */
+.seat.plus { height: calc(var(--up, 0px) + 44px); align-items: flex-end; padding-bottom: 5px; }
+.seat.plus b { background: linear-gradient(#a6f3bf, #56d089); }
+.seat.plus i { position: absolute; z-index: 1; left: 50%; top: 40%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 3.5px solid var(--ink); border-radius: 50%; background: linear-gradient(#8ff0b0, #2fbd6c); box-shadow: 0 4px 0 var(--ink); }
+.seat.plus i::before, .seat.plus i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 7px; margin: -3.5px 0 0 -11px; border-radius: 3px; background: #fff; }
+.seat.plus i::after { transform: rotate(90deg); }
+.seat.plus:active i { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.seat em { position: absolute; z-index: 2; left: 50%; top: 40%; margin: -32px 0 0 10px; min-width: 24px; padding: 5px 6px 0; border: 2.5px solid var(--ink); border-radius: 12px; background: #ff3b4e; color: #fff; font: 400 15px/1.05 var(--big); text-align: center; }
 .doll.away { opacity: .5; }
 
-/* A faixa de baixo: convite, aviso, partida guardada e a meta. */
-.bottom { position: absolute; left: var(--pad); right: var(--pad); bottom: calc(var(--bottom) + 6px); display: grid; justify-items: center; gap: 10px; pointer-events: none; }
+/* A faixa de baixo: convite, aviso, partida guardada e o que está mais perto de ganhar. */
+.bottom { position: absolute; left: var(--pad); right: var(--pad); bottom: var(--bottom); display: grid; justify-items: center; gap: 9px; pointer-events: none; }
 .bottom > * { pointer-events: auto; }
 .bottom p { text-wrap: balance; text-align: center; font-size: 17px; font-weight: 800; }
 .bottom p.notice { max-width: 420px; padding: 7px 14px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; font-size: 15px; line-height: 1.25; }
 .bottom p.aim { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; color: var(--paper); }
-.bottom p.aim > span { flex: none; max-width: 100%; padding: 6px 20px 4px; margin-bottom: 5px; background: linear-gradient(#ffd55a, var(--gold)); color: var(--ink); border: 3px solid var(--ink); border-radius: 9px; font-size: 16px; line-height: 1.15; box-shadow: 0 4px 0 var(--ink); }
 .bottom p.aim::before { content: ''; order: 1; flex-basis: 100%; }
-.bottom p.aim small { order: 2; }
-.bottom p.aim .near { color: inherit; }
-.bottom p.aim small { font-size: 13.5px; font-weight: 700; text-shadow: 0 1px 0 var(--ink), 0 0 4px var(--ink); }
+.bottom p.aim small { order: 2; font-size: 13.5px; font-weight: 700; text-shadow: 0 1px 0 var(--ink), 0 0 4px var(--ink); }
 .bottom p.aim .level::before { content: '· '; }
-.bottom .go-on { height: 56px; padding: 6px 20px 4px 10px; gap: 10px; background: linear-gradient(#ffe06b, #ffb51a); font-size: 25px; text-align: left; }
-.go-on .medal { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); }
+.aim .goal, .near-card { flex: none; max-width: 100%; display: flex; align-items: center; gap: 9px; min-height: 48px; margin-bottom: 8px; padding: 4px 18px 2px 8px; color: var(--ink); border: 3.5px solid var(--ink); border-radius: 17px; background: linear-gradient(#fff, #ffeccb); box-shadow: 0 4px 0 var(--ink); font: 800 15.5px/1.12 var(--small); text-align: left; }
+.aim .goal .ico { flex: none; width: 32px; height: 32px; }
+.near-card:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.near-card .face-of { flex: none; width: 44px; height: 44px; margin: -12px 0 0; display: grid; place-items: end center; }
+.near-card .face-of .portrait { height: 52px; }
+.near-card .face-of .ico { width: 38px; height: 38px; }
+.near-card span { display: grid; gap: 3px; }
+.near-card b { font-weight: 800; }
+.near-card .bar { display: block; width: 100%; min-width: 150px; height: 11px; border: 2.5px solid var(--ink); border-radius: 6px; background: #d9c9b0; overflow: hidden; }
+.near-card .bar u { display: block; width: 100%; height: 100%; background: linear-gradient(#ffe06b, #ffa31a); transform: scaleX(var(--to)); transform-origin: 0 50%; }
+.near-card.ready { background: linear-gradient(#ffe67a, #ffb51a); }
+.near-card.ready .bar u { background: linear-gradient(#6be892, #22ad5f); }
+.bottom .go-on { height: 56px; padding: 6px 20px 4px 10px; gap: 10px; background: linear-gradient(#ffe67a, #ffb51a); font-size: 25px; text-align: left; border-width: 3.5px; border-radius: 18px; }
+.go-on .medal { width: 38px; height: 38px; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); margin: 0; }
 .go-on .medal .ico { width: 26px; height: 26px; }
 .calling { width: min(100%, 420px); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; border: 4px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); animation: pop .4s cubic-bezier(.2, 1.5, .4, 1); }
 .calling p { grid-column: 1 / -1; }
 .calling .join { background: #8fe3ae; }
 /* A pergunta da contagem entra na faixa de baixo: empurra a cena em vez de tapar a partida guardada. */
-.bottom:has(.ask) .aim { display: none; }
+.bottom:has(.ask, .calling) .aim { display: none; }
+.bottom .ask p { font: 700 14px/1.3 var(--small); text-align: left; text-wrap: wrap; }
+.bottom:has(.go-on) .near-card, .bottom:has(.go-on) .goal { min-height: 44px; }
 
-/* Quatro lugares no celular em pé: o vazio fica só com o "+", para os nicks caberem. */
-@media (max-width: 480px) and (orientation: portrait) { .crew:has(.seat:nth-child(4)) .seat b { padding-inline: 5px; } .crew:has(.seat:nth-child(4)) .plus { min-width: 44px; } .crew:has(.seat:nth-child(4)) .plus b { width: 40px; height: 34px; padding: 0; color: transparent; } .crew:has(.seat:nth-child(4)) .plus b::before, .crew:has(.seat:nth-child(4)) .plus b::after { left: 10px; } }
+@media (max-width: 480px) and (orientation: portrait) { .aim .goal { font-size: 14px; letter-spacing: -.01em; padding-right: 14px; } .crew:has(.seat:nth-child(4)) .seat b { padding-inline: 6px; } }
 
 /* Celular pequeno, em pé. */
 @media (max-height: 700px) and (orientation: portrait) {
-  .face { --btn: 46px; --gap: 7px; }
-  .dock button { height: 50px; }
-  .dock button > .ico { width: 27px; height: 27px; }
-  .face > nav { gap: 8px; }
-  .modes { top: calc(var(--top) + 122px); }
-  .logo { top: calc(var(--top) + 126px); font-size: 46px; }
-  .bottom { gap: 7px; bottom: calc(var(--bottom) - 6px); }
-  .bottom p.aim > span { font-size: 14.5px; padding: 4px 14px 2px; margin-bottom: 4px; }
+  .face { --btn: 45px; --gap: 7px; --tile: 52px; --row: 46px; --side-w: 111px; --head: calc(var(--top) + var(--row) + var(--tile) + 24px); }
+  .face > nav { gap: 13px 7px; }
+  .dock button > .ico { width: 42px; height: 42px; margin-top: -20px; }
+  .dock b { font-size: 15.5px; }
+  .modes .lead { display: none; }
+  .logo { font-size: 42px; }
+  .mode { font-size: 18.5px; }
+  .mode .medal, .mode .medal .ico { width: 30px; height: 30px; }
+  .seat.plus i { width: 38px; height: 38px; margin: -19px 0 0 -19px; }
+  .seat.plus i::before, .seat.plus i::after { width: 18px; height: 6px; margin: -3px 0 0 -9px; }
+  .bottom { gap: 6px; bottom: calc(var(--bottom) - 8px); }
+  .aim .goal, .near-card { min-height: 44px; margin-bottom: 6px; font-size: 14px; }
   .bottom p.aim small { font-size: 12.5px; }
   .bottom .go-on { height: 46px; font-size: 21px; }
 }
 @media (max-width: 345px) and (orientation: portrait) {
-  .face { --side-w: 76px; --btn: 44px; --gap: 6px; --pad: 9px; }
-  .round { width: 46px; height: 46px; }
-  .whoami { height: 46px; }
-  .whoami .portrait { height: 42px; }
-  .whoami b { font-size: 18px; }
-  .dock b { font-size: 12px; }
-  .logo { font-size: 38px; }
-  .mode { font-size: 18.5px; }
-  .mode small { font-size: 12px; letter-spacing: -.03em; }
-  .seat b { --tag: 15.5px; padding-inline: 7px; }
+  .face { --btn: 44px; --gap: 5px; --pad: 9px; --side-w: 109px; }
+  .face > nav > span, .face > nav { column-gap: 5px; }
+  .whoami { padding-right: 9px; gap: 3px; }
+  .whoami b { font-size: 16.5px; }
+  .purse { padding: 0 8px 0 4px; font-size: 17px; }
+  .purse .ico { width: 23px; height: 23px; }
+  .dock { gap: 6px; }
+  .dock b { font-size: 14px; }
+  .logo { font-size: 36px; }
+  .mode { font-size: 17.5px; gap: 4px; }
+  .mode .medal, .mode .medal .ico { width: 27px; height: 27px; }
+  .seat b { --tag: 15.5px; padding-inline: 8px; }
   .seat.me b { --tag: 16.5px; }
-  .seat.plus b { padding-left: 25px; }
-  .seat.plus b::before, .seat.plus b::after { left: 7px; }
   .bottom .level { display: none; }
 }
 /* Deitada, tudo que é de cima cabe numa linha só. */
 @media (orientation: landscape) {
-  .face::before { inset: 76% 0 0; }
-  .face { --pad: max(14px, env(safe-area-inset-left), env(safe-area-inset-right)); --btn: 46px; --gap: 8px; }
-  .face > nav { flex-wrap: nowrap; }
-  .dock { order: 0; width: auto; flex: 0 1 460px; }
-  .dock button { height: 48px; }
-  .dock button > .ico { width: 25px; height: 25px; }
-  .dock b { font-size: 12.5px; }
-  .whoami { max-width: 190px; }
-  .modes { top: calc(var(--top) + 74px); }
-  .logo { right: auto; margin: 0; top: calc(var(--top) + 96px); font-size: min(56px, 7.4vw); }
-  .bottom { left: 22%; right: 22%; bottom: var(--bottom); gap: 6px; }
-  .bottom p.aim > span { font-size: 14.5px; padding: 4px 14px 2px; margin-bottom: 3px; }
+  .face { --pad: max(12px, env(safe-area-inset-left), env(safe-area-inset-right)); --btn: 46px; --gap: 8px; --row: 46px; --tile: 50px; --side-w: 116px; --head: calc(var(--top) + var(--tile) + 18px); }
+  .face::before { inset: 74% 0 0; }
+  .face > nav { flex-wrap: nowrap; align-items: end; margin-top: 7px; }
+  .dock { order: 0; width: auto; flex: 0 1 400px; }
+  .dock button > .ico { width: 39px; height: 39px; margin-top: -18px; }
+  .dock b { font-size: 15.5px; }
+  .whoami { max-width: 150px; }
+  .modes .lead { display: none; }
+  .mode { font-size: 18.5px; }
+  .mode .medal, .mode .medal .ico { width: 30px; height: 30px; }
+  .logo { right: auto; margin: 0; top: calc(var(--head) + 14px); font-size: min(54px, 7vw); }
+  .bottom { left: 20%; right: 20%; gap: 5px; }
+  .aim .goal, .near-card { min-height: 44px; margin-bottom: 5px; font-size: 14px; }
   .bottom p.aim small { font-size: 12.5px; }
   .bottom .go-on { position: fixed; left: var(--pad); bottom: var(--bottom); height: 50px; font-size: 20px; }
   .bottom .ask { position: fixed; left: var(--pad); bottom: var(--bottom); width: min(300px, 36vw); }
   .bottom:has(.ask) .go-on { position: static; }
-  .title:has(.ask) .logo { font-size: 40px; top: calc(var(--top) + 78px); }
+  .title:has(.ask) .logo { font-size: 40px; top: var(--head); }
 }
 /* A partida guardada mora no canto, embaixo da marca: a meta começa depois dela. */
-@media (orientation: landscape) and (max-height: 520px) { .bottom:has(.go-on) { left: calc(var(--pad) + 236px); right: calc(var(--pad) + var(--side-w) + 8px); } }
-@media (orientation: landscape) and (max-width: 700px) { .bottom:has(.go-on) .aim > span { display: none; } .whoami { max-width: 140px; } .whoami small { display: none; } .dock b { font-size: 11.5px; } }
-@media (orientation: landscape) and (max-height: 380px) { .face { --btn: 44px; --gap: 5px; } .modes { top: calc(var(--top) + 66px); } .bottom .level { display: none; } }
+@media (orientation: landscape) and (max-height: 520px) { .bottom:has(.go-on) { left: calc(var(--pad) + 236px); right: calc(var(--side-w) + 8px); } }
+@media (orientation: landscape) and (max-width: 700px) { .bottom:has(.go-on) .aim > :is(.goal, .near-card) { display: none; } .whoami { max-width: 124px; padding-right: 8px; } .dock { flex-basis: 330px; } .whoami small { display: none; } .whoami b { font-size: 16px; } .dock { gap: 5px; } .dock b { font-size: 13.5px; -webkit-text-stroke-width: 3px; } .face > nav, .face > nav > span { gap: 5px; } .purse { padding: 0 8px 0 4px; font-size: 17px; } .purse .ico { width: 22px; height: 22px; } }
+@media (orientation: landscape) and (max-height: 380px) { .face { --btn: 44px; --gap: 5px; } .bottom .level { display: none; } }
 /* Tablet em pé. */
 @media (min-width: 700px) and (min-height: 900px) and (orientation: portrait) {
-  .face { --pad: 24px; --side-w: 132px; --btn: 74px; --gap: 13px; }
-  .round { width: 62px; height: 62px; }
-  .whoami { height: 62px; max-width: 300px; }
-  .whoami .portrait { height: 58px; }
-  .whoami b { font-size: 26px; }
+  .face { --pad: 24px; --side-w: 172px; --btn: 78px; --gap: 14px; --row: 64px; --tile: 92px; --head: calc(var(--top) + var(--row) + var(--tile) + 54px); }
+  .face > nav { gap: 28px 12px; }
+  .face > nav > span { gap: 12px; }
+  .face .round { font-size: 26px; }
+  .whoami { max-width: 320px; padding-right: 22px; }
+  .whoami b { font-size: 27px; }
   .whoami small { font-size: 15px; }
-  .dock button { height: 84px; }
-  .dock button > .ico { width: 48px; height: 48px; }
-  .dock b { font-size: 18px; }
-  .dock em, .dock .owned { font-size: 21px; right: 14px; }
-  .logo { top: calc(var(--top) + 196px); font-size: 100px; }
-  .modes { top: calc(var(--top) + 186px); }
-  .mode { font-size: 31px; }
+  .purse { font-size: 29px; padding: 0 20px 0 9px; }
+  .purse .ico { width: 40px; height: 40px; }
+  .dock { gap: 16px; }
+  .dock button { border-radius: 24px; padding-bottom: 9px; }
+  .dock button > .ico { width: 78px; height: 78px; margin-top: -36px; }
+  .dock b { font-size: 26px; -webkit-text-stroke-width: 5px; }
+  .dock .owned { font-size: 19px; padding: 6px 9px 2px; }
+  .dock .dot { width: 32px; height: 32px; font-size: 23px; line-height: 31px; }
+  .logo { font-size: 100px; }
+  .modes .lead { height: 36px; font-size: 34px; }
+  .modes .lead .ico { width: 30px; height: 30px; }
+  .mode { font-size: 31px; gap: 10px; padding-left: 10px; border-radius: 26px 0 0 26px; }
   .mode small { font-size: 16px; }
-  .seat b { --tag: 25px; padding: 9px 16px 4px; }
+  .mode .medal, .mode .medal .ico { width: 52px; height: 52px; }
+  .go-on .medal, .go-on .medal .ico { width: 38px; height: 38px; }
+  .seat b { --tag: 25px; padding: 9px 18px 4px; }
   .seat.me b { --tag: 28px; }
-  .seat.plus b { padding-left: 38px; }
-  .bottom p.aim > span { font-size: 21px; padding: 8px 30px 5px; }
+  .seat.plus i { width: 74px; height: 74px; margin: -37px 0 0 -37px; }
+  .seat.plus i::before, .seat.plus i::after { width: 36px; height: 11px; margin: -5.5px 0 0 -18px; }
+  .seat em { margin: -48px 0 0 18px; font-size: 21px; }
+  .aim .goal, .near-card { min-height: 70px; font-size: 21px; padding-right: 28px; border-radius: 24px; }
+  .near-card .face-of { width: 64px; height: 64px; }
+  .near-card .face-of .portrait { height: 76px; }
+  .near-card .bar { height: 15px; }
   .bottom p.aim small { font-size: 18px; }
   .bottom p.notice { font-size: 18px; max-width: 560px; }
 }
 /* Computador e tablet deitado. */
 @media (min-width: 1000px) and (min-height: 640px) and (orientation: landscape) {
-  .face { --pad: 24px; --side-w: 124px; --btn: 66px; --gap: 12px; }
-  .round { width: 58px; height: 58px; }
-  .whoami { height: 58px; max-width: 280px; }
-  .whoami .portrait { height: 54px; }
+  .face { --pad: 24px; --side-w: 160px; --btn: 68px; --gap: 12px; --row: 58px; --tile: 74px; --head: calc(var(--top) + var(--tile) + 40px); }
+  .face > nav { margin-top: 14px; }
+  .face > nav > span { gap: 12px; }
+  .whoami { max-width: 280px; padding-right: 20px; }
   .whoami b { font-size: 24px; }
-  .whoami small { font-size: 14.5px; }
-  .dock { flex-basis: 580px; }
-  .dock button { height: 66px; }
-  .dock button > .ico { width: 37px; height: 37px; }
-  .dock b { font-size: 16px; }
-  .dock em, .dock .owned { font-size: 18px; right: 10px; }
-  .logo { top: calc(var(--top) + 130px); font-size: min(108px, 8vw); }
-  .modes { top: calc(var(--top) + 112px); }
-  .mode { font-size: 28px; }
+  .whoami small { font-size: 14px; }
+  .purse { font-size: 26px; padding: 0 18px 0 8px; }
+  .purse .ico { width: 36px; height: 36px; }
+  .dock { flex-basis: 580px; gap: 14px; }
+  .dock button { border-radius: 21px; padding-bottom: 6px; }
+  .dock button > .ico { width: 62px; height: 62px; margin-top: -29px; }
+  .dock b { font-size: 21px; -webkit-text-stroke-width: 5px; }
+  .dock .owned { font-size: 16px; }
+  .logo { top: calc(var(--head) + 14px); font-size: min(104px, 7.6vw); }
+  .modes .lead { display: flex; height: 32px; font-size: 30px; }
+  .modes .lead .ico { width: 26px; height: 26px; }
+  .mode { font-size: 27px; gap: 9px; padding-left: 9px; border-radius: 23px 0 0 23px; }
   .mode small { font-size: 14.5px; }
-  .seat b { --tag: 23px; padding: 8px 14px 4px; }
-  .seat.me b { --tag: 26px; }
-  .seat.plus b { padding-left: 36px; }
-  .bottom p.aim > span { font-size: 18px; }
+  .mode .medal, .mode .medal .ico { width: 46px; height: 46px; }
+  .go-on .medal, .go-on .medal .ico { width: 38px; height: 38px; }
+  .seat b { --tag: 22px; padding: 8px 16px 4px; }
+  .seat.me b { --tag: 25px; }
+  .seat.plus i { width: 66px; height: 66px; margin: -33px 0 0 -33px; }
+  .seat.plus i::before, .seat.plus i::after { width: 32px; height: 10px; margin: -5px 0 0 -16px; }
+  .aim .goal, .near-card { min-height: 56px; font-size: 18px; }
   .bottom p.aim small { font-size: 15px; }
 }
+@media (hover: hover) { .dock button:hover, .mode:hover, .near-card:hover, .face :is(.whoami, .purse, .round):hover { filter: brightness(1.07); } }
 @media (prefers-reduced-motion: reduce) { .modes .mode { animation: none !important; } }

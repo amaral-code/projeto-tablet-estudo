@@ -42,7 +42,7 @@ import { MeetScreen } from './meet';
 import { TripScreen } from './trip';
 import { Talk } from './talk';
 import { missionList } from './missions';
-import { collectionChip, nearLine } from './goals';
+import { collectionChip, nearCard } from './goals';
 import './title.css';
 import { BALANCE } from '../config/balance';
 import { iconSvg, type IconId } from '../render/art/icons';
@@ -638,12 +638,14 @@ export class App {
     const back = this.saved ? peek(this.saved.match, ME) : null;
     const { party, hall } = this.lobby;
     // Quem volta já sabe a meta do mapa: no lugar dela vai o que está mais perto de ganhar, se houver.
-    const line = nearLine(this.save, this.wardrobe) || t('goalLine', { goal: BALANCE.match.winShare * 100 });
+    const line = nearCard(this.save, this.wardrobe) || `<span class="goal">${iconSvg('house')}${t('goalLine', { goal: BALANCE.match.winShare * 100 })}</span>`;
     const mode = (css: string, icon: IconId, name: string, info: string, say = '') => `<button class="cta mode ${css}"${say ? ` aria-label="${say}"` : ''}><i class="medal">${iconSvg(icon)}</i><span><b>${name}</b><small>${info}</small></span></button>`;
     const time = (id: ModeId) => t('minutes', { n: MODES[id].cfg.match.durationSec / 60 });
     const people = this.net.on ? mode('net', 'globe', t('online'), t('onlineInfo'), t('onlineSay')) : '';
     // Do lado direito, pequenos: com quem e por quanto tempo jogar. O destaque é da primeira partida (que ensina) e, depois dela, do online.
-    const side = `<div class="modes${this.save.matches || back ? '' : ' first'}">${people}${mode(back ? 'fresh' : 'play', 'crown', time('normal'), t('sizeBig'), t(back ? 'newMatch' : 'play'))}${mode('quick', 'clock', time('rapida'), t('sizeMid'), t('quickSay'))}${mode('flash', 'clock', time('relampago'), t('sizeSmall'), t('flashSay'))}${mode('duos', 'soldier', t('duos'), time('duplas'), t('duosSay'))}</div>`;
+    // Cada uma tem cor e figura próprias, para se achar sem ler.
+    const fresh = !this.save.matches && !back;
+    const side = `<div class="modes${fresh ? ' first' : ''}"><p class="lead" aria-hidden="true">${iconSvg('go')}${t('play')}</p>${people}${mode(back ? 'fresh' : 'play', 'crown', time('normal'), t(fresh ? 'startHere' : 'sizeBig'), t(back ? 'newMatch' : 'play'))}${mode('quick', 'clock', time('rapida'), t('sizeMid'), t('quickSay'))}${mode('flash', 'bolt', time('relampago'), t('sizeSmall'), t('flashSay'))}${mode('duos', 'duo', t('duos'), time('duplas'), t('duosSay'))}</div>`;
     const goOn = back ? mode('play go-on', 'house', t('goOn'), t('goOnInfo', { time: clock(back.sec), pct: back.pct })) : '';
     // Quem é a pessoa, em cima: o retrato, o nome e se já tem conta. Tocar mostra o nick ou entra na conta.
     const state = this.wardrobe.free ? t('ownerTag') : this.account.mode === 'off' ? t('nameTitle') : t(this.account.inside ? 'accOk' : 'accOpen');
@@ -660,11 +662,16 @@ export class App {
     const waiting = hall?.asks.length ?? 0;
     const crew = `<div class="crew">${seat(nick, hall?.me.id, 'me')}${mates.map((m) => seat(m.nick, m.id, `on${m.on}`)).join('')}${mates.length < CREW.size - 1 ? `<button class="seat plus" aria-label="${t('friends')}"><i></i><b>${t('crewPlus')}</b>${waiting ? `<em>${waiting}</em>` : ''}</button>` : ''}</div>`;
     const foe = party.length ? t('crewWith', { names: party.map((m) => m.nick).join(', ') }) : t('rivals', { n: PHASE1.empires - 1 });
-    this.face.innerHTML = `<nav>${who}${this.dock()}<span><button class="round flip" aria-label="${t('langSwitch')}">${getLang().toUpperCase()}</button><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button></span></nav>${brandHtml()}${side}${crew}<div class="bottom">${calling}${said || notice}${goOn}<p class="aim"><span>${line}</span><small>${foe}</small>${party.length ? '' : `<small class="level">${t('levelLine', { level: levelName(back ? this.saved!.plan.difficulty : this.level).toLowerCase() })}</small>`}</p></div>`;
+    this.face.innerHTML = `<nav>${who}${this.dock()}<span><button class="purse" aria-label="${t('shopOpen')}">${iconSvg('coin')}<b>${this.wardrobe.purse}</b></button><button class="round flip" aria-label="${t('langSwitch')}">${getLang().toUpperCase()}</button><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button></span></nav>${brandHtml()}${side}${crew}<div class="bottom">${calling}${said || notice}${goOn}<p class="aim">${line}<small>${foe}</small>${party.length ? '' : `<small class="level">${t('levelLine', { level: levelName(back ? this.saved!.plan.difficulty : this.level).toLowerCase() })}</small>`}</p></div>`;
     this.gallery.hang(this.face);
     if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.prepend(this.ask());
     this.title.classList.add('on');
     this.vista.show([me, ...mates.map((m) => ({ hero: HERO_IDS.find((h) => h === m.hero) ?? 'novato', outfit: m.outfit, away: m.on === 0 }))], this.face);
+    const shop = (tab: Tab) => () => {
+      this.title.classList.remove('on');
+      this.shop.onClose = () => this.writeTitle();
+      this.shop.open(tab);
+    };
     this.lobby.dress();
     if (!this.fits) void this.prepare(++this.scenes);
     const on = (q: string, run: () => void) => {
@@ -687,12 +694,11 @@ export class App {
     (this.title.querySelector('.to-missions') as HTMLButtonElement).onclick = () => this.showMissions();
     this.title.querySelector<HTMLButtonElement>('.whoami')!.onclick = () => this.accounts.open();
     for (const b of this.title.querySelectorAll<HTMLButtonElement>('.dock [data-tab]')) {
-      b.onclick = () => {
-        this.title.classList.remove('on');
-        this.shop.onClose = () => this.writeTitle();
-        this.shop.open(b.dataset.tab as Tab);
-      };
+      b.onclick = shop(b.dataset.tab as Tab);
     }
+    on('.purse', shop('offers'));
+    on('[data-near=heroes]', shop('heroes'));
+    on('[data-near=missions]', () => this.showMissions());
     (this.title.querySelector('.flip') as HTMLButtonElement).onclick = () => this.showLangs();
   }
 
@@ -773,7 +779,7 @@ export class App {
     const next = w.nextHero;
     const can = next !== null && next !== undefined && HEROES[next].price <= w.gold;
     const door = (css: string, tab: Tab | '', icon: IconId, name: string, more = '') => `<button class="${css}"${tab ? ` data-tab="${tab}"` : ''}>${iconSvg(icon)}<b>${name}</b>${more}</button>`;
-    return `<nav class="dock" aria-label="${t('shop')}">${door('open-shop', 'offers', 'stall', t('shopOpen'), `<em>${iconSvg('coin')}${w.purse}</em>`)}${door('to-heroes', 'heroes', 'crown', t('heroesShort'), `${w.played ? collectionChip(w) : ''}${can ? '<i class="dot"></i>' : ''}`)}${door('to-items', 'items', 'bag', t('tabItems'))}${door('to-missions', '', 'goal', t('missions'))}</nav>`;
+    return `<nav class="dock" aria-label="${t('shop')}">${door('open-shop', 'offers', 'stall', t('shopOpen'))}${door('to-heroes', 'heroes', 'crown', t('heroesShort'), `${w.played ? collectionChip(w) : ''}${can ? '<i class="dot"></i>' : ''}`)}${door('to-items', 'items', 'bag', t('tabItems'))}${door('to-missions', '', 'goal', t('missions'))}</nav>`;
   }
 
   /** Pergunta antes de contar. Não tampa o botão de jogar, e "Não" tem o mesmo tamanho de "Pode". */

@@ -1,5 +1,4 @@
 /* O que está mais perto de ganhar e quantos personagens a pessoa já tem. */
-.bottom .near { color: var(--gold); font-weight: 800; }
 .collection { display: flex; align-items: center; gap: 12px; width: 100%; padding: 2px 4px; }
 .collection b { display: flex; align-items: center; gap: 5px; flex: none; font: 400 20px/1 var(--big); padding-top: 4px; }
 .collection .ico { width: 24px; height: 24px; margin-top: -5px; }

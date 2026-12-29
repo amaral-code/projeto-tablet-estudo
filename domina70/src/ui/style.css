@@ -451,7 +451,7 @@ svg, .ico { display: block; }
 .title, .pausebox, .result, .shop, .relics, .accounts, .armory, .fortune, .bagbox, .bigmap, .meet { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
 .title.on, .pausebox.on, .result.on, .shop.on, .relics.on, .accounts.on, .armory.on, .fortune.on, .bagbox.on, .bigmap.on, .meet.on { opacity: 1; visibility: visible; }
 /* O cenário pintado: céu e raios em CSS, nuvens que passam devagar e a terra num desenho só. */
-.vista { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(#2f97da, #7fd0f0 24%, #ffe9b8 46%); }
+.vista { position: absolute; inset: 0; overflow: hidden; }
 .vista > * { position: absolute; display: block; }
 /* Escondido atrás da partida, o cenário para de se mexer. */
 .title:not(.on) *, .title.rest * { animation-play-state: paused !important; }
@@ -477,7 +477,6 @@ svg, .ico { display: block; }
 .p-lids { opacity: 0; animation: blink 4.7s linear infinite; }
 .troop { animation: troop 2.6s ease-in-out infinite; }
 .troop.t1 { animation-delay: -1.1s; }
-.wolf { animation: breathe 2.2s ease-in-out infinite; }
 .flag { animation: flag 2.8s ease-in-out infinite; }
 .flag.f1 { animation-delay: -1.2s; animation-duration: 2.3s; }
 .boat { animation: boat 14s ease-in-out infinite; }
@@ -943,6 +942,7 @@ svg, .ico { display: block; }
   .account.door .or { display: none; }
   .account.door .guest { grid-column: 1 / -1; }
   .account form { grid-template-columns: 1fr auto; align-items: center; }
+  .account form > .done { grid-column: 1 / -1; }
   .account input.code { min-height: 54px; font-size: 32px; }
   .account .cta { font-size: 23px; padding: 12px 24px 6px; }
   .arm-card { max-width: 720px; grid-template-columns: 210px minmax(0, 1fr); gap: 8px 18px; padding: 14px 16px; align-items: center; }

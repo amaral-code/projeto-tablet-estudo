@@ -54,7 +54,7 @@ test('personagem comprado fica no inventário, desconta uma vez só, e é ele qu
   await expect(page.locator('.shop-top .gold')).toHaveText('130');
   await again(page);
   expect(await saved(page)).toMatchObject({ gold: 130, hero: 'lenhadora', outfit: 3 });
-  await expect(page.locator('.open-shop em')).toHaveText('130');
+  await expect(page.locator('.purse b')).toHaveText('130');
   await page.locator('.play').dispatchEvent('click');
   await expect(page.locator('.meet.on')).toBeVisible();
   const cast = await page.evaluate(() => (window as any).domina.app.current.match.empires.map((e: any) => ({ hero: e.hero, outfit: e.outfit })));

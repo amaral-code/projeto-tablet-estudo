@@ -456,6 +456,15 @@ Pedidos de quem é dono do jogo, em duas mensagens do mesmo dia.
 - **Aparelho lento perde nitidez, não quadros.** Se a média passa de 24 ms por quadro, a imagem desce um degrau (80%, depois 65%) e o jogo mede de novo. Não melhorou: volta e não insiste. Nunca sobe sozinha, para a imagem não ficar mudando.
 - **Som gerado por código.** Zero arquivo para baixar e zero licença para conferir. Música em três camadas no mesmo relógio: calma, tambores na luta, tensão no fim.
 
+## 0.23.0: a capa que se entende sem ler (29/12/2026)
+
+- **Pedido:** a tela de início ficou com o mesmo desenho; mudar e deixar clara para criança e adolescente.
+- **Figura antes da palavra.** Cada aba e cada partida tem cor e figura próprias. A coluna ganhou o título "Jogar" e, na primeira vez, "Comece aqui" na partida que ensina.
+- **O lugar vazio parece uma pessoa que falta:** boneco tracejado com "+" grande. O botão cobre o boneco inteiro. Cada um do grupo fica num pedestal da sua cor.
+- **O que está perto de ganhar virou um cartão** com retrato e barra; tocar leva até lá. O ouro saiu da aba e ficou no alto.
+- **Cena nova:** fim de tarde roxo e rosa, castelo grande atrás e prado verde no lugar do chão azul. O lobo saiu da capa para dar o lugar ao amigo.
+- **Não entrou:** botão gigante de jogar (o pedido é botão pequeno à direita), contagem regressiva, brilho que pisca ou número falso de gente.
+
 ## 0.22.0: a capa virou um saguão (28/12/2026)
 
 - **Pedido:** partidas em botões pequenos à direita, loja, heróis, itens e missões em abas no alto, e um lugar para os amigos aparecerem juntos com o nick.

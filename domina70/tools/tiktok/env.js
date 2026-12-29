@@ -17,14 +17,16 @@ window.preparar = async (nome, secs, trilha) => {
   st.shakeOn = false; Object.defineProperty(st, 'guide', { get: () => null, set() {} }); Object.defineProperty(st, 'teach', { get: () => false, set() {} }); for (const k of ['drawMarkers','moveMarkers','drawArrows']) if (st[k]) st[k] = () => {};
   const css = document.createElement('style');
   css.textContent = `.hint,.toasts,.left,.tool,.spare,.picks,.pause,.to-map,.clock,.my-relics,.combo-banner,.rise,.stick,.joy,.herald,.below,.buffs,.to-bag,.to-wheel,.pins,.fallen,.goal-text,.boss-bar,[class*=herald],[class*=pin]{display:none!important}
-  ${nome.startsWith('k') || nome.startsWith('b-') || nome.startsWith('d-') ? '.hud{display:none!important}' : ''}
+  ${nome.startsWith('k') || nome.startsWith('b-') || nome.startsWith('d-') || nome.startsWith('z-') ? '.hud{display:none!important}' : ''}
   #marca{position:fixed;left:0;right:0;top:575px;z-index:99998;text-align:center;font:34px Lalezar;color:#ffc21a;-webkit-text-stroke:8px #1b1a2e;paint-order:stroke fill}
   #tx{position:fixed;inset:0;z-index:99999;pointer-events:none;font-family:Lalezar,sans-serif;color:#fff;text-align:center}
   #tx div{position:absolute;left:22px;right:22px;font-size:47px;line-height:.98;letter-spacing:.2px;-webkit-text-stroke:10px #1b1a2e;paint-order:stroke fill;text-shadow:0 5px 0 #1b1a2e}
   #tx div b{font-weight:400;color:#ffc21a} #tx .n{font-size:30px;-webkit-text-stroke-width:8px}`;
   css.textContent += `body > *:not(:has(canvas)):not(#tx):not(#marca), .overlay{} body *:not(canvas):not(#tx):not(#tx *):not(#marca):not(:has(canvas)):not(:has(#tx)){visibility:hidden}`; if (/^(m|f)-/.test(nome)) css.textContent += `.race,.race *,.pct,.pct *{visibility:visible!important} .pct{position:fixed!important;left:0;right:0;top:34px;justify-content:center;text-align:center;transform:none!important}`; document.head.append(css);
   const tx = document.createElement('div'); tx.id = 'tx'; document.body.append(tx);
-  const mk = document.createElement('div'); mk.id = 'marca'; mk.textContent = 'TERRABOOM'; tx.after(mk); const env = window.env = { mv: await import('/src/sim/move.ts'), d, a, st, g, boss, dis, T, zoom: 1, dx: 0, dy: 0, mapa: 0 };
+  const mk = document.createElement('div'); mk.id = 'marca'; mk.textContent = 'TERRABOOM'; tx.after(mk); const env = window.env = { mv: await import('/src/sim/move.ts'), d, a, st, g, boss, dis, T, zoom: 1, dx: 0, dy: 0, mapa: 0, nomes: null };
+  env.cobre = () => { const c = cam(); env.fit = Math.min(c.width / (env.m.map.w * 64), c.height * .74 / (env.m.map.h * 64)) * 1.16; };
+  if (/^z-|^m-2/.test(nome)) mk.remove();
   const cam = () => st.cameras.main;
   env.inicio = (hero, seed) => {
     a.save.hero = hero; a.save.owned = [...new Set([...(a.save.owned ?? []), hero + '-0'])];
@@ -33,8 +35,8 @@ window.preparar = async (nome, secs, trilha) => {
     env.pilot = new d.Bot(0, d.BOT_PROFILES.equilibrado, 'normal', 5);
     env.pensa = () => { const c = { ...env.pilot.command(env.m) }; if (env.me.offer) c.pick = 0; return c; };
     a.moved = true;
-    const c = cam(); if (!c._z) { c._z = c.setZoom.bind(c); c.setZoom = (z) => c._z(z * env.zoom); const o = c.centerOn.bind(c);
-      c.centerOn = (x, y) => { if (env.mapa) { const m = env.m, f = Math.min(c.width / (m.map.w * 64), c.height * .8 / (m.map.h * 64)); c._z(env.fit); return o(m.map.w * env.cell / 2, m.map.h * env.cell / 2 + env.dy * env.cell); } return o(x + env.dx * env.cell, y + env.dy * env.cell); }; }
+    const c = cam(); if (!c._z) { c._z = c.setZoom.bind(c); c.setZoom = (z) => { env.perto = z * env.zoom; c._z(env.perto); }; const o = c.centerOn.bind(c);
+      c.centerOn = (x, y) => { if (env.mapa) { const m = env.m, k = env.mapa, n = env.perto, z = Math.pow(n, 1 - k) * Math.pow(env.fit, k), w = k === 1 ? 1 : (1 / z - 1 / n) / (1 / env.fit - 1 / n); c._z(z); return o(x + (m.map.w * 32 - x) * w, y + (m.map.h * 32 + env.dy * env.cell - y) * w); } return o(x + env.dx * env.cell, y + env.dy * env.cell); }; }
   };
   const pinta = (ev) => { for (const e of ev) if (e.cells) st.ground.spread(e.cells, e.type === 'claim' ? e.empire : -1, e.x, e.y, true); };
   env.corre = (ate) => { while (!ate() && !env.m.over) { env.s.input = env.pensa(); env.s.advance(1 / 30 + 1e-9, pinta); } };

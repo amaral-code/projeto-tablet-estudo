@@ -1,6 +1,6 @@
 // cada cena: secs, arma(env) prepara, quadro(env,t) opcional; texto: [de, ate, html, top]
 const perto = (e, x, y, r) => { const { m } = e, w = m.map.w; let n = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) n += e.chao(Math.floor(y + j) * w + Math.floor(x + i)) ? 1 : 0; return n / ((2 * r + 1) ** 2); };
-const desastre = (kind, o = {}) => ({ secs: o.secs ?? 2.8, arma(e) {
+var desastre = (kind, o = {}) => ({ secs: o.secs ?? 2.8, arma(e) {
   e.inicio(o.hero ?? 'cavaleira', o.seed ?? 3); e.corre(() => e.m.tick > (o.at ?? 230) * 30 && !e.m.disaster && !e.m.boss && e.h.alive && !e.h.raft && perto(e, e.h.x, e.h.y, 5) > .8);
   e.m.setup.boss = false; e.m.boss = null; e.m.disaster = null;
   const D = e.dis.start(e.m, kind, { x: e.h.x + (o.x ?? 0), y: e.h.y + (o.y ?? -2), by: -1 });
@@ -16,7 +16,7 @@ const onda = (e, o, hold) => { const { m } = e, { w } = m.map;
     for (let x = -4; x <= 4; x++) L -= f[i + x] < 1 ? Math.abs(f[i + x] - f[i]) * 400 : 60; if (L > best) [best, at] = [L, i]; }
   e.junta(at % w + .5, Math.floor(at / w) - 2.5); const quando = m.disaster.from + (f[at] * m.cfg.disasters.tsunami.riseSec + (o.skip ?? 0)) * 30;
   while (m.tick < quando) e.passos(1, hold); e.age = () => o.age(e); e.zoom = o.zoom ?? 1.1; e.abre(); };
-const chefe = (kind, o = {}) => ({ secs: o.secs ?? 2.6, arma(e) {
+var chefe = (kind, o = {}) => ({ secs: o.secs ?? 2.6, arma(e) {
   e.inicio(o.hero ?? 'gladiador', o.seed ?? 3); e.corre(() => e.m.tick > (o.at ?? 300) * 30 && !e.m.disaster && e.h.alive && !e.h.raft && e.me.alive && e.bando().length > 12 && perto(e, e.h.x, e.h.y, 5) > .9);
   e.m.disaster = null; e.m.boss = null; e.m.setup.boss = true; e.m.setup.disasters = false;
   let at; if (kind !== 'kraken') at = { x: e.h.x, y: e.h.y - 3 };
@@ -36,9 +36,9 @@ window.CENAS = {
   'k-2': (() => { const c = chefe('kraken', { seed: 3, secs: 6.8, zoom: 1.15, skip: 6 }); const arma = c.arma; c.arma = (e) => { arma(e); const u = e.m.byId.get(e.b.unit); u.hp = u.maxHp * (e.m.cfg.boss.weakAt + .02); e.me.food = 400; e.kr = u; e.gasta = 0;
       e.age = () => { const { h, m } = e, ox = m.byId.get(e.b.unit) ?? u; if (h.mount >= 0) { if (m.tick < e.sobe + 50) return { dx: 0.15, dy: 1, tool: 'sword' }; const c = e.pensa(); c.dash = false; return Math.hypot(c.dx, c.dy) > .2 ? c : { ...c, dx: .3, dy: 1 }; } if (ox.owner === 0) { e.calmo ??= m.tick; if (m.tick > e.calmo + 10) { e.mv.climb(m, h, ox); e.sobe = m.tick; } return { dx: 0, dy: 0, tool: 'sword' }; } if (ox.mood === 'weak' && m.boss && !e.gasta) { e.gasta = 1; m.boss.tame[0] = .4; } const fr = ox.mood === 'weak' && ox.owner !== 0; const dx = (fr ? ox.tameX : ox.x) - h.x, dy = (fr ? ox.tameY : ox.y + (ox.owner === 0 ? 0 : 1.4)) - h.y, r = Math.hypot(dx, dy); return { dx: r > .25 ? dx / r : 0, dy: r > .25 ? dy / r : 0, tool: 'sword', dash: ox.owner === 0 && r < 2.4 && m.tick % 6 === 0 }; }; };
       c.quadro = (e, t, i) => { if (i % 15 === 0) console.log('>', t.toFixed(1), e.kr.mood, e.kr.owner, Math.round(e.kr.hp), 'mount', e.h.mount, 'food', e.me.food); }; return c; })(),
-  'f-1': { secs: 6.5, arma(e) { let ok = 0, at = 0; for (const [h, s] of [['gladiador', 3], ['cavaleira', 3], ['cavaleira', 11], ['gladiador', 5]]) { e.inicio(h, s); let n = e.m.empires.filter((x) => x.alive).length;
+  'f-1': { secs: 6.5, arma(e, antes = 2.6) { let ok = 0, at = 0; for (const [h, s] of [['gladiador', 3], ['cavaleira', 3], ['cavaleira', 11], ['gladiador', 5]]) { e.inicio(h, s); let n = e.m.empires.filter((x) => x.alive).length;
       while (!e.m.over && e.m.tick < 30 * 700) { const antes = e.m.empires.map((x) => x.alive); e.passos(1); const caiu = e.m.empires.findIndex((x, i) => i && antes[i] && !x.alive); if (caiu > 0) { const c = e.m.sites[e.m.empires[caiu].throneSite]; if (Math.hypot(c.x - e.h.x, c.y - e.h.y) < 6) { at = e.m.tick; ok = 1; break; } } }
-      if (ok) { e.inicio(h, s); console.log('> casa', h, s, at / 30); e.corre(() => e.m.tick >= at - 30 * 2.6); break; } } e.zoom = 1.1; e.abre(); } },
+      if (ok) { e.inicio(h, s); console.log('> casa', h, s, at / 30); e.corre(() => e.m.tick >= at - 30 * antes); break; } } e.zoom = 1.1; e.abre(); } },
   'm-1': { secs: 13, arma(e) { let fim = 0; for (const [h, s] of [['gladiador', 37], ['cavaleira', 41], ['cavaleira', 30]]) { e.inicio(h, s); e.corre(() => e.m.tick > 30 * 1000); console.log('>', h, s, e.m.tick / 30, e.m.outcome?.winner ?? e.m.winner, e.me.cells / e.m.map.conquerable); if (e.me.alive && e.me.cells / e.m.map.conquerable > .6) { fim = e.m.tick; e.inicio(h, s); break; } }
       e.fimT = fim - 20; e.mapa = 1; const c = e.st.cameras.main, W = e.m.map.w * 64, H = e.m.map.h * 64; e.fit = Math.min(c.width / W, c.height * .74 / H) * 1.16; e.dy = -6; e.abre(); },
       quadro(e, t) { const alvo = Math.floor(e.fimT * Math.min(1, t / 11.6)); const n = alvo - e.m.tick; if (n > 0) e.passos(n); } },

@@ -164,10 +164,10 @@ test('pausar para o relógio e continuar volta', async ({ page }) => {
 });
 
 test('troca de idioma na tela inicial', async ({ page }) => {
-  await expect(page.locator('.play b')).toHaveText('Jogar');
+  await expect(page.locator('.play b')).toHaveText('10 min');
   await page.locator('.flip').click();
   await page.locator('.langs [lang=en]').click();
-  await expect(page.locator('.play b')).toHaveText('Play');
+  await expect(page.locator('.quick small')).toHaveText('quick');
 });
 
 test('a tela não treme: câmera parada com o herói parado, mesmo com tremor pedido', async ({ page }) => {
@@ -273,7 +273,7 @@ test('sair pede confirmação, diz o que se perde e paga o que já foi jogado', 
   await page.locator('.pause').click();
   await page.locator('.quit').click();
   await page.locator('.give-up').click();
-  await expect(page.locator('.play b')).toHaveText('Jogar');
+  await expect(page.locator('.play b')).toHaveText('10 min');
   expect(await saved(page)).toBeNull();
   const gold = await page.evaluate(() => JSON.parse(localStorage.getItem('domina70')!).gold);
   expect(gold).toBeGreaterThan(5);
@@ -343,7 +343,7 @@ test('trocar de idioma e voltar da loja não refaz a partida preparada; a loja a
   expect(await world()).toBe(true);
   await page.locator('.flip').click();
   await page.locator('.langs [lang=en]').click();
-  await expect(page.locator('.title .play b')).toHaveText('Play');
+  await expect(page.locator('.title .quick small')).toHaveText('quick');
   await page.locator('.to-heroes').click();
   await page.locator('.shop .back').click();
   await expect(page.locator('.title.on')).toBeVisible();

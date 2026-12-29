@@ -32,6 +32,9 @@ const RETRIES = 3;
 /** Mesas que espera por um amigo: pouco mais de um minuto. */
 const HUNTS = 6;
 const KIND: Record<NetMode, { name: TextId; info: TextId; icon: IconId }> = {
+  // Estes dois só se jogam entre pessoas em grupo de amigos, a partir da tela de início.
+  normal: { name: 'online', info: 'netFill', icon: 'crown' },
+  rapida: { name: 'online', info: 'netFill', icon: 'clock' },
   relampago: { name: 'netNormal', info: 'netNormalInfo', icon: 'clock' },
   ranqueada: { name: 'netRanked', info: 'netRankedInfo', icon: 'crown' },
   duplas: { name: 'duos', info: 'netDuosInfo', icon: 'soldier' },
@@ -57,6 +60,10 @@ export class OnlineScreen {
   private mode: NetMode = 'relampago';
   private code = '';
   private hunts = 0;
+  /** O grupo de amigos, quando há um: os nomes e como quem manda chama todos. */
+  squad: () => { names: string[]; play(mode: NetMode): void } | null = () => null;
+  /** Entrou com o grupo: a região é a de quem chamou. */
+  private met: RegionId | null = null;
   /** Versão de teste sem servidor: mostra a tela inteira e diz que ele ainda não foi ligado. */
   private readonly preview = !NET_URL && !!import.meta.env.VITE_CONTA_PREVIA;
 
@@ -87,8 +94,27 @@ export class OnlineScreen {
     if (now) this.search();
     else this.pick();
   }
+  /** O grupo começou: vai direto para a mesa combinada. */
+  join(mode: NetMode, region: RegionId, code: string): void {
+    if (this.link) this.back();
+    if (this.save.nick < 0) this.save.nick = Math.floor(Math.random() * NICKS.length);
+    this.mode = mode;
+    this.met = region;
+    this.code = code;
+    this.tries = this.hunts = 0;
+    this.root.classList.add('on');
+    this.search();
+  }
+  /** O código do grupo serve para uma mesa só. */
+  private part(): void {
+    if (!this.met) return;
+    this.met = null;
+    this.code = '';
+    if (!NET_MODES.some((m) => m === this.mode)) this.mode = 'relampago';
+  }
   close(): void {
     clearTimeout(this.clock);
+    this.part();
     this.link = null;
     this.reel.stop();
     this.root.classList.remove('on');
@@ -114,7 +140,8 @@ export class OnlineScreen {
   private readonly home = homeRegion();
 
   /** A região da pessoa. Sem fuso: o que ela escolheu; sem escolha, a resposta mais rápida; sem medida ainda, a primeira. */
-  private get region(): RegionId {
+  get region(): RegionId {
+    if (this.met) return this.met;
     if (this.home) return this.home;
     if (this.save.region) return this.save.region;
     const timed = REGIONS.filter((r) => typeof this.speed.get(r) === 'number').sort((a, b) => this.speed.get(a)! - this.speed.get(b)!);
@@ -135,6 +162,9 @@ export class OnlineScreen {
 
   private pick(): void {
     this.reel.stop();
+    this.part();
+    const squad = this.squad();
+    if (squad && this.mode === 'ranqueada') this.mode = 'relampago';
     const best = [...this.speed].filter(([, v]) => v !== null).sort((a, b) => a[1]! - b[1]!)[0]?.[0];
     const rows = this.offered.map((r) => {
       const ms = this.speed.get(r);
@@ -143,10 +173,11 @@ export class OnlineScreen {
       if (this.home) return `<div class="mine"><span><b>${t(name)}</b><small>${t(lands)}</small></span><em class="${ms ? (ms < 110 ? 'good' : ms < 220 ? 'fair' : 'poor') : ''}">${say}</em></div>`;
       return `<button role="radio" aria-checked="${r === this.region}" data-r="${r}"><span><b>${t(name)}</b><small>${t(lands)}</small></span><em class="${ms ? (ms < 110 ? 'good' : ms < 220 ? 'fair' : 'poor') : ''}">${r === best ? iconSvg('goal') : ''}${say}</em></button>`;
     });
-    const kinds = NET_MODES.map((m) => `<button role="radio" aria-checked="${m === this.mode}" data-m="${m}">${iconSvg(KIND[m].icon)}<b>${t(KIND[m].name)}</b><small>${t('minutes', { n: MODES[m].cfg.match.durationSec / 60 })}</small></button>`).join('');
+    const kinds = NET_MODES.map((m) => `<button role="radio" aria-checked="${m === this.mode}" data-m="${m}"${squad && m === 'ranqueada' ? ' disabled' : ''}>${iconSvg(KIND[m].icon)}<b>${t(KIND[m].name)}</b><small>${t('minutes', { n: MODES[m].cfg.match.durationSec / 60 })}</small></button>`).join('');
     const { step, next } = leagueAt(this.save.rank.points);
-    const more =
-      this.mode === 'ranqueada'
+    const more = squad
+      ? `<p class="note squad">${t('crewWith', { names: squad.names.join(', ') })}. ${t('crewNoRank')}</p>`
+      : this.mode === 'ranqueada'
         ? `<p class="league" style="--c:${step.color}">${iconSvg('crown')}<b>${t(step.id)}</b><span>${t('leaguePoints', { n: this.save.rank.points })}</span><small>${next ? t('leagueNext', { n: next.at - this.save.rank.points, name: t(next.id) }) : ''} ${t('leagueHere')}</small></p>`
         : `<div class="friend"><label><span>${t('friendCode')}</span><input maxlength="${CODE_SIZE}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="····" value="${this.code}"></label><button class="lang make">${t('friendNew')}</button><small>${t('friendInfo')}</small></div>`;
     const note = this.note ? `<p class="note" role="alert">${t(this.note)}</p>` : this.preview ? `<p class="note">${t(this.room ? 'netRoom' : 'netOff')}</p>` : '';
@@ -186,6 +217,7 @@ export class OnlineScreen {
       this.onName();
     };
     card.querySelector<HTMLButtonElement>('.go')!.onclick = () => {
+      if (squad) return squad.play(this.mode);
       this.tries = this.hunts = 0;
       // Código pela metade não acha ninguém.
       if (this.friend && this.code.length < CODE_SIZE) {
@@ -256,13 +288,13 @@ export class OnlineScreen {
   }
   /** `left`: segundos até a mesa começar, ditos pelo servidor. */
   private wait(left: number | null): void {
-    const text = this.friend ? t('friendWait', { code: this.code }) : left === null ? t('netReach') : left > 0 ? t('netLeft', { n: left }) : t('netSoon');
+    const text = this.met ? t('crewWait') : this.friend ? t('friendWait', { code: this.code }) : left === null ? t('netReach') : left > 0 ? t('netLeft', { n: left }) : t('netSoon');
     const line = this.root.querySelector('.left');
     if (line) {
       line.textContent = text;
       return;
     }
-    const card = el('div', 'card wait', `<h2>${t(KIND[this.mode].name)}</h2><span class="radar"><i></i><i></i><i></i></span><p class="where">${t(PLACE[this.region][0])} · <b>${this.called}</b></p><p class="left" role="status">${text}</p><p class="hush">${t(this.friend ? 'friendInfo' : 'netFill')}</p><button class="lang stop">${t('netCancel')}</button>`);
+    const card = el('div', 'card wait', `<h2>${t(KIND[this.mode].name)}</h2><span class="radar"><i></i><i></i><i></i></span><p class="where">${t(PLACE[this.region][0])} · <b>${this.called}</b></p><p class="left" role="status">${text}</p><p class="hush">${t(this.friend && !this.met ? 'friendInfo' : 'netFill')}</p><button class="lang stop">${t('netCancel')}</button>`);
     card.querySelector<HTMLButtonElement>('.stop')!.onclick = () => this.back();
     if (this.reel.running) return this.root.replaceChildren(this.reel.canvas, card);
     this.root.replaceChildren(card);

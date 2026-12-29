@@ -38,14 +38,11 @@ for (const kept of [false, true]) test(`tela de início${kept ? ' com partida gu
   for (const [w, h] of SIZES) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(120);
-    expect(await clash(page, ['.whoami', '.round', '.logo strong', '.bottom p', '.play', '.bottom .fresh', '.bottom .quick', '.bottom .flash', '.bottom .duos', '.dock button']), `${w}x${h}`).toEqual([]);
-    // O herói tem lugar entre a marca e os botões.
-    const room = await page.evaluate(() => {
-      const a = document.querySelector('.logo')!.getBoundingClientRect();
-      const b = document.querySelector('.bottom')!.getBoundingClientRect();
-      return innerHeight > innerWidth ? b.top - a.bottom : b.left - a.right;
-    });
-    expect(room, `${w}x${h}`).toBeGreaterThan(90);
+    expect(await clash(page, ['.whoami', '.round', '.dock button', '.logo strong', '.modes button', '.bottom .go-on', '.bottom .aim > :not(:empty)', '.seat']), `${w}x${h}`).toEqual([]);
+    // O herói aparece inteiro, com a placa dele embaixo do pé.
+    expect(await page.evaluate(() => document.querySelector('.vista')!.classList.contains('tight')), `${w}x${h}`).toBe(false);
+    const off = await page.evaluate(() => Math.abs(document.querySelector('.doll')!.getBoundingClientRect().x - (document.querySelector('.seat.me')!.getBoundingClientRect().x + document.querySelector('.seat.me')!.getBoundingClientRect().width / 2)));
+    expect(off, `${w}x${h}`).toBeLessThan(2);
     const small = await page.evaluate(() => [...document.querySelectorAll('.face button')].map((b) => b.getBoundingClientRect()).filter((r) => Math.min(r.width, r.height) < 44).length);
     expect(small, `${w}x${h}`).toBe(0);
   }
@@ -229,7 +226,7 @@ for (const [what, spoil] of [
   }, spoil);
   await page.reload();
   await expect(page.locator('.title.on .notice')).toBeVisible();
-  await expect(page.locator('.play b')).toHaveText('Jogar');
+  await expect(page.locator('.play b')).toHaveText('10 min');
   (page as any).errors.length = 0;
   await page.locator('.play').dispatchEvent('click');
   await expect.poll(() => tick(page), { timeout: 10_000 }).toBeGreaterThan(5);
@@ -305,7 +302,7 @@ test('janelas estranhas (tela dividida, dobrável, relógio) abrem a tela de in�
     await page.setViewportSize({ width: w, height: h });
     await page.reload();
     await expect(page.locator('.vista.done'), `${w}x${h}`).toBeAttached();
-    await expect(page.locator('.bottom .play'), `${w}x${h}`).toBeInViewport();
+    await expect(page.locator('.modes .play'), `${w}x${h}`).toBeInViewport();
   }
   expect(errors).toEqual([]);
 });
@@ -313,7 +310,7 @@ test('janelas estranhas (tela dividida, dobrável, relógio) abrem a tela de in�
 test('sem conta para ligar, o jogo pergunta só o nome: guarda, explica o que não serve e mostra na tela', async ({ page }) => {
   await page.goto('/?teste&nome');
   const card = page.locator('.accounts .card');
-  await expect(card.getByRole('heading')).toHaveText('Qual é o seu nome no jogo?');
+  await expect(card.getByRole('heading')).toHaveText('Qual vai ser o seu nick?');
   // Já vem com uma sugestão: quem tem pressa só confirma.
   await expect(card.locator('.my-name')).not.toHaveValue('');
   await expect(card.locator('.guest, .by-mail, .google-box')).toHaveCount(0);
@@ -330,6 +327,67 @@ test('sem conta para ligar, o jogo pergunta só o nome: guarda, explica o que n�
   await expect(page.locator('.whoami b')).toHaveText('Capitã Bia');
   await page.locator('.whoami').click();
   await expect(card.locator('.my-name')).toHaveValue('Capitã Bia');
+  // Trocar pede confirmação, porque é uma vez só; depois disso o nick fica preso.
+  await card.locator('.my-name').fill('Trovão');
+  await card.locator('.done').click();
+  await expect(card.locator('.say-so')).toContainText('uma vez');
+  await card.locator('.done').click();
+  await expect(page.locator('.whoami b')).toHaveText('Trovão');
+  await page.locator('.seat.me').click();
+  await expect(card.locator('.my-name')).toHaveCount(0);
+  await expect(card.locator('.name-row.fixed b')).toHaveText('Trovão');
+});
+
+test('o "+" abre os amigos; sem o servidor ele diz isso e oferece o código', async ({ page }) => {
+  await page.locator('.seat.plus').click();
+  await expect(page.locator('.friends.on')).toContainText('não respondeu');
+  await expect(page.locator('.friends .code')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.friends')).not.toHaveClass(/on/);
+});
+
+/** O saguão de mentira só para a tela: quem manda, um amigo no jogo e outro fora. */
+const party = (page: Page, lead = true) =>
+  page.evaluate((lead) => {
+    const { app } = (window as any).domina;
+    const me = { id: 1, nick: 'Leo', hero: 'novato', outfit: 0, on: 1 };
+    const list = [{ id: 2, nick: 'NinaComNomeG', hero: 'maga', outfit: 1, on: 1 }, { id: 3, nick: 'Tom', hero: 'pirata', outfit: 0, on: 0 }];
+    app.save.name = 'Leo';
+    app.lobby.state = 'in';
+    app.lobby.hall = { k: 'hall', me: { id: 1, nick: 'Leo', changed: false }, friends: list, asks: [{ id: 9, nick: 'Bia' }], sent: [], calls: [], party: lead ? [me, ...list] : [list[0], me, list[1]] };
+    app.sent = [];
+    app.lobby.say = (m: unknown) => app.sent.push(m);
+    app.lobby.onChange();
+  }, lead);
+
+test('em grupo, os amigos ficam de pé ao lado da pessoa, cada um com o nick, em todas as telas', async ({ page }) => {
+  await party(page);
+  for (const [w, h] of SIZES) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(120);
+    await expect(page.locator('.vista .doll')).toHaveCount(3);
+    await expect(page.locator('.vista .doll.away')).toHaveCount(1);
+    expect(await clash(page, ['.round', '.dock button', '.modes button', '.bottom .aim > :not(:empty)', '.seat']), `${w}x${h}`).toEqual([]);
+  }
+  await expect(page.locator('.seat.plus em')).toHaveText('1');
+  await expect(page.locator('.aim')).toContainText('Grupo: Leo, NinaComNomeG, Tom');
+});
+
+test('em grupo só vai com todos na tela de início, e quem escolhe é quem manda', async ({ page }) => {
+  await party(page);
+  await page.locator('.modes .duos').click();
+  await expect(page.locator('.notice')).toContainText('Espere todo o grupo');
+  await page.evaluate(() => {
+    const { app } = (window as any).domina;
+    app.lobby.hall.party[2].on = 1;
+    app.lobby.onChange();
+  });
+  await page.locator('.modes .duos').click();
+  expect(await page.evaluate(() => (window as any).domina.app.sent)).toMatchObject([{ k: 'play', mode: 'duplas' }]);
+  await party(page, false);
+  await page.locator('.modes .quick').click();
+  await expect(page.locator('.notice')).toContainText('NinaComNomeG escolhe a partida');
+  expect(await page.evaluate(() => (window as any).domina.app.state)).toBe('title');
 });
 
 test('fechar sem escolher também dá um nome', async ({ page }) => {

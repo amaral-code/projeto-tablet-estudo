@@ -345,13 +345,6 @@ svg, .ico { display: block; }
 .arm-pair .cta .ico { width: 32px; height: 32px; }
 .arm-pair .cta span { padding-top: 5px; }
 .arm-card > p { font-size: 13.5px; font-weight: 700; line-height: 1.25; opacity: .85; }
-@media (max-height: 380px) and (orientation: landscape) {
-  .bottom .level, .mode:not(:first-child) small { display: none; }
-  .bottom { gap: 7px !important; }
-  .mode:not(:first-child) { min-height: 44px; padding-block: 2px 0; }
-  .mode.go-on:first-child { font-size: 23px; padding-block: 3px 1px; }
-  .mode.go-on small { font-size: 13px; }
-}
 @media (max-height: 600px) and (orientation: portrait) {
   .card.arm-card { gap: 8px; padding: 14px 14px 16px; }
   .arm-say h2 { font-size: 27px; }
@@ -509,9 +502,6 @@ svg, .ico { display: block; }
 @keyframes smoke { 0% { transform: scale(.45); opacity: 0; } 12% { opacity: .9; } 100% { transform: translate(170%, -210%) scale(1.7); opacity: 0; } }
 @keyframes glint { 0%, 100% { transform: scaleX(.3); opacity: 0; } 50% { transform: none; opacity: .85; } }
 @keyframes drift { from { transform: translateX(-230px); } to { transform: translateX(calc(100vw + 20px)); } }
-.face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: calc(var(--top) + 74px) 20px calc(var(--bottom) + 2vh); }
-.face > nav { position: absolute; top: var(--top); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
-.face > nav > span { display: flex; gap: 9px; }
 .round { width: 50px; height: 50px; display: grid; place-items: center; padding: 0; font: 400 22px/1 var(--big); background: var(--paper); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); pointer-events: auto; }
 .round.flip { padding-top: 5px; }
 .round .ico { width: 30px; height: 30px; }
@@ -532,30 +522,6 @@ svg, .ico { display: block; }
 .ask summary { min-height: 32px; display: flex; align-items: center; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ask div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .ask button { min-height: 44px; font: 800 17px/1 inherit; font-weight: 800; background: #fff; border: 3px solid var(--ink); border-radius: 12px; }
-.bottom { width: min(100%, 360px); flex: none; display: grid; justify-items: center; gap: 14px; }
-.bottom p small { display: block; font-size: 14px; font-weight: 700; opacity: .85; }
-.bottom p.notice { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); font-size: 15px; max-width: 350px; }
-.bottom p { text-wrap: balance; padding: 6px 16px; border-radius: 14px; background: var(--ink); color: var(--paper); font-size: 17px; font-weight: 800; text-align: center; }
-/* Os modos: o de cima ocupa a largura toda, os outros dividem a linha de baixo. */
-.modes { width: min(100%, 360px); display: flex; flex-wrap: wrap; gap: 11px; }
-.mode { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 8px 6px; font-size: 25px; text-align: left; border-radius: 18px; }
-.mode:first-child { flex-basis: 100%; gap: 13px; padding: 11px 16px 9px; font-size: 40px; animation: beat 2.8s ease-in-out infinite; }
-.mode b { display: block; font-weight: 400; padding-top: .12em; line-height: .95; }
-.mode small { display: block; font: 800 12.5px/1.15 var(--small); }
-.mode:first-child small { font-size: 15px; }
-.mode .ico { flex: none; width: 30px; height: 30px; }
-.mode:first-child .ico { width: 56px; height: 56px; }
-.mode.net { background: linear-gradient(#5b8cff, #2f5fe6); color: #fff; }
-.mode.net b { -webkit-text-stroke: .14em var(--ink); paint-order: stroke fill; }
-.mode.quick { background: #8fe0ff; }
-.mode.fresh { background: var(--paper); }
-.mode.go-on { font-size: 30px; }
-/* Os tamanhos de partida numa linha só, sem ícone: o tempo é o nome. */
-.mode.mini { flex: 1 1 20%; font-size: 20px; text-align: center; padding-inline: 3px; white-space: nowrap; }
-.mode.mini .medal { display: none; }
-.modes.both .mode.net { flex-basis: 100%; }
-.mode.flash { background: linear-gradient(#ffd0e4, #ff9cc4); }
-.mode.duos { background: linear-gradient(#e2ccff, #bf97ff); }
 .langs .lang { width: 100%; min-height: 54px; font-size: 19px; }
 .langs .lang[aria-pressed='true'] { background: #cdeed9; }
 /* O que entra de novo, na apresentação e no resultado das primeiras partidas. */
@@ -844,7 +810,6 @@ svg, .ico { display: block; }
 @keyframes toast { 0% { transform: translateY(14px) scale(.8); opacity: 0; } 8%, 85% { transform: none; opacity: 1; } 100% { opacity: 0; } }
 
 @media (max-height: 700px) {
-  .logo { font-size: 53px; }
   .meet { gap: 2.2vh; }
   .meet .mine .portrait { height: 19vh; }
   .meet .mine b { font-size: 27px; }
@@ -857,41 +822,18 @@ svg, .ico { display: block; }
   .meet:has(.news) .mine .portrait { height: 13vh; margin-top: -4px; }
   .meet:has(.news) .foes .portrait { height: 9vh; }
   .meet:has(.news) footer { gap: 5px; }
-  .title:has(.ask) .logo { font-size: 50px; }
-  .face { padding: calc(var(--top) + 62px) 20px calc(var(--bottom) + 1vh); }
-  .bottom { gap: 9px; }
-  .bottom p { font-size: 15px; padding: 5px 14px; }
-  .bottom p small { font-size: 13px; }
-  .mode:first-child { font-size: 33px; padding-block: 7px 5px; }
-  .mode:first-child .ico { width: 44px; height: 44px; }
-  .mode.go-on:first-child { font-size: 26px; }
-  .modes { gap: 9px; }
   .best strong { font-size: 66px; }
   .replay { max-height: 40vh; width: auto; max-width: 100%; justify-self: center; align-self: center; }
-}
-@media (max-height: 600px) and (orientation: portrait) {
-  /* Tela mínima: o nível fica nas opções e o tempo, só no botão largo, para sobrar paisagem. */
-  .face { padding-block: calc(var(--top) + 54px) calc(var(--bottom) + 2px); }
-  .bottom { gap: 7px; }
-  .bottom .level, .mode:not(:first-child) small { display: none; }
-  .mode:not(:first-child) { min-height: 44px; padding-block: 2px 0; }
-  .mode:first-child, .mode.go-on:first-child { font-size: 25px; padding-block: 3px 1px; }
-  .mode:first-child .ico { width: 34px; height: 34px; }
-  .modes { gap: 8px; }
 }
 @media (max-width: 345px) and (orientation: portrait) {
   .shop-tabs button { font-size: 13px; }
   .shop-tabs .ico { width: 21px; height: 21px; }
-  .logo, .title:has(.ask) .logo { font-size: 42px; }
   .round { width: 46px; height: 46px; }
 }
 @media (min-width: 760px) {
   .minimap { width: 96px; }
 }
 /* Computador: placar nos cantos, para o meio da tela ser só do mapa. */
-@media (min-width: 900px) and (min-height: 521px) and (orientation: landscape) {
-  .logo { font-size: 116px; }
-}
 @media (min-width: 900px) and (min-height: 521px) {
   /* Resultado no computador: mais largo que alto, para o botão caber numa tela de 720. */
   .result .card { max-width: 560px; gap: 8px; padding: 14px 18px 18px; }
@@ -918,7 +860,6 @@ svg, .ico { display: block; }
 }
 /* Tela deitada, de celular ou de computador: a marca de um lado, os botões do outro e o herói no meio. */
 @media (orientation: landscape) {
-  .face { flex-direction: row; padding: 12px 6vw; }
   .meet { display: grid; grid-template: 'me vs foes' auto 'end end end' auto / auto auto auto; place-content: center; gap: 12px 2vw; }
   .meet .mine { grid-area: me; }
   .meet h2 { grid-area: vs; align-self: center; }
@@ -984,20 +925,6 @@ svg, .ico { display: block; }
   .relic-mine { position: absolute; left: var(--side); bottom: calc(var(--bottom) + 6px); width: auto; }
   .relic-mine small { display: none; }
   .relics.hurry { left: var(--stick); right: 200px; bottom: var(--bottom); }
-  .face { flex-direction: row; padding: 12px calc(var(--side) + 10px); }
-  .logo { font-size: min(60px, 8vw); }
-  .bottom { gap: 9px; }
-  .bottom { width: min(360px, 44vw); flex: none; }
-  /* Deitado, os botões do canto ficam todos à esquerda: à direita mora a coluna de jogar e da loja. */
-  .face > nav { justify-content: flex-start; gap: 9px; }
-  .face > nav > span { display: flex; }
-  .bottom p { font-size: 15px; padding: 4px 12px; }
-  .mode:first-child { font-size: 32px; padding-block: 6px 4px; }
-  .mode:first-child .ico { width: 42px; height: 42px; }
-  .mode.go-on:first-child { font-size: 26px; }
-  .modes { gap: 9px; }
-  .ask { position: absolute; left: var(--side); bottom: var(--bottom); max-width: 300px; z-index: 1; }
-  .title:has(.ask) .logo { align-self: flex-start; font-size: 50px; margin-top: 8px; }
   .meet .mine .portrait { height: 36vh; margin-top: -10px; }
   .foes .portrait { height: 26vh; }
   .meet h2 { font-size: 26px; }

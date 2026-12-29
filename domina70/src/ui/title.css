@@ -1,33 +1,9 @@
-/* A cara da tela de início: faixa da meta, botões com brilho e banca com toldo. As medidas por tela moram em style.css. */
-.face::before { content: ''; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, rgba(20, 12, 70, .62) 55%); pointer-events: none; }
-.face > * { position: relative; }
-
-/* A meta numa faixa dourada, e embaixo uma linha só com quem está do outro lado. */
-.bottom p.aim { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; padding: 0; background: none; border-radius: 0; }
-.bottom p.aim > span { position: relative; flex: none; max-width: 100%; padding: 6px 24px 4px; margin-bottom: 5px; background: linear-gradient(#ffd55a, var(--gold)); color: var(--ink); border: 3px solid var(--ink); border-radius: 9px; font-size: 16px; line-height: 1.15; box-shadow: 0 4px 0 var(--ink); }
-.bottom p.aim .near { color: inherit; }
-.bottom p.aim small { font-size: 13.5px; opacity: 1; text-shadow: 0 1px 0 var(--ink), 0 0 4px var(--ink); }
-.bottom p.aim .level::before { content: '· '; }
-
-.mode { position: relative; overflow: hidden; }
-.mode > * { position: relative; }
-/* Luz de cima e uma beira mais escura embaixo: o botão ganha volume. */
-.mode::before { content: ''; position: absolute; inset: 0; border-radius: 14px; box-shadow: inset 0 4px 0 rgba(255, 255, 255, .5), inset 0 -6px 0 rgba(42, 22, 54, .16); }
-.medal { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); }
-.mode .medal .ico { width: 28px; height: 28px; }
-.mode:first-child { background: linear-gradient(#ffe06b, #ffc21a 55%, #ffab0f); }
-.mode:first-child .medal { width: 66px; height: 66px; border-width: 4px; background: radial-gradient(circle at 50% 35%, #fff, #ffe9a8); }
-.mode:first-child .medal .ico { width: 46px; height: 46px; }
-/* Um brilho passa no botão principal de vez em quando. */
-.mode:first-child::after { content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 46px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent); transform: translateX(-90px) rotate(16deg); animation: sheen 5.5s 1.2s ease-in-out infinite; }
-/* Tela esquecida: o brilho para junto com o resto. */
-.title:not(.on) .mode::after, .title.rest .mode::after { animation-play-state: paused !important; }
-@keyframes sheen { 0%, 72% { transform: translateX(-90px) rotate(16deg); } 100% { transform: translateX(440px) rotate(16deg); } }
-.mode.net { background: linear-gradient(#4fd67f, #1fa65a); }
-.mode.net.net small { font-weight: 800; text-shadow: 0 1px 0 #0b5a2d; }
-.mode.quick { background: linear-gradient(#b5ecff, #6fd0fa); }
-.mode.fresh { background: linear-gradient(#fff, #ffeccb); }
-.modes:has(> :nth-child(4)) .mode:not(:first-child) .medal { display: none; }
+/* A tela de início é um saguão: abas em cima, a pessoa e os amigos no meio, e as partidas numa coluna pequena à direita.
+   Quem põe cada placa de nick no pé do seu dono é `render/art/vista.ts`. */
+.face { --pad: 12px; --side-w: 86px; --btn: 52px; --gap: 9px; position: absolute; inset: 0; }
+.face::before { content: ''; position: absolute; inset: 62% 0 0; background: linear-gradient(transparent, rgba(20, 12, 70, .62) 60%); pointer-events: none; }
+.face > nav { position: absolute; top: var(--top); left: var(--pad); right: var(--pad); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 9px; }
+.face > nav > span { display: flex; gap: 9px; }
 
 /* Quem é a pessoa: retrato, nome e conta, numa placa só. */
 .whoami { pointer-events: auto; display: flex; align-items: center; gap: 8px; height: 50px; max-width: min(210px, 52vw); padding: 0 14px 0 4px; border: 4px solid var(--ink); border-radius: 16px; background: var(--paper); box-shadow: 0 4px 0 var(--ink); text-align: left; }
@@ -38,58 +14,177 @@
 .whoami small { font: 800 12.5px/1.1 var(--small); color: #1d4fb8; white-space: nowrap; }
 .whoami.in small { color: #0d6b38; }
 
-/* As portas para o resto do jogo: loja, heróis, itens e missões. */
-.dock { margin-top: 5px; width: min(100%, 360px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
-.dock button { position: relative; min-width: 0; height: 74px; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; padding: 5px 2px 4px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#fff, #ffeccb); box-shadow: 0 4px 0 var(--ink); }
-.dock button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
-.dock button > .ico { width: 40px; height: 40px; }
+/* As abas: loja, heróis, itens e missões numa barra só. */
+.dock { order: 1; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 4px solid var(--ink); border-radius: 18px; background: linear-gradient(#fff, #ffeccb); box-shadow: 0 4px 0 var(--ink); }
+.dock button { position: relative; min-width: 0; height: 56px; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; padding: 3px 2px 4px; }
+.dock button + button { border-left: 2.5px solid rgba(42, 22, 54, .18); }
+.dock button:active { background: #ffd55a; }
+.dock button:first-child { border-radius: 13px 0 0 13px; }
+.dock button:last-child { border-radius: 0 13px 13px 0; }
+.dock button > .ico { width: 31px; height: 31px; }
 .dock b { font: 800 13.5px/1.1 var(--small); max-width: 100%; }
-/* Quanto ouro e quantos heróis: um selinho no canto de cima de cada porta. */
-.dock em, .dock .owned { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px 7px 0 4px; border-radius: 9px; background: var(--ink); color: var(--gold); font: 400 16px/1 var(--big); white-space: nowrap; }
+/* Quanto ouro e quantos heróis: um selinho ao lado do ícone. */
+.dock em, .dock .owned { position: absolute; top: -9px; right: 4px; display: flex; align-items: center; gap: 2px; padding: 4px 6px 0 4px; border-radius: 9px; background: var(--ink); color: var(--gold); font: 400 14.5px/1 var(--big); white-space: nowrap; }
 .dock .owned { color: var(--paper); }
-.dock em .ico, .dock .owned .ico { width: 16px; height: 16px; margin-top: -4px; }
-.dock .dot { position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px; border: 3px solid var(--ink); border-radius: 50%; background: #2ecc71; }
+.dock em .ico, .dock .owned .ico { width: 14px; height: 14px; margin-top: -4px; }
+.dock .dot { position: absolute; left: 6px; top: 5px; width: 15px; height: 15px; border: 3px solid var(--ink); border-radius: 50%; background: #2ecc71; }
 
-@media (max-height: 700px) { .medal { width: 34px; height: 34px; } .mode .medal .ico { width: 23px; height: 23px; } .mode:first-child .medal { width: 50px; height: 50px; } .mode:first-child .medal .ico { width: 36px; height: 36px; } .bottom p.aim > span { font-size: 14.5px; padding: 4px 18px 2px; margin-bottom: 4px; } .bottom p.aim small { font-size: 12.5px; } }
-@media (max-height: 600px) and (orientation: portrait), (max-height: 380px) and (orientation: landscape) { .mode:first-child .medal { width: 38px; height: 38px; border-width: 3px; } .mode:first-child .medal .ico { width: 27px; height: 27px; } .mode:not(:first-child) .medal { width: 29px; height: 29px; border-width: 2px; } .mode:not(:first-child) .medal .ico { width: 20px; height: 20px; } }
-/* Deitada, a linha dos rivais cai em cima do céu claro: ganha um fundo. */
-@media (orientation: landscape) { .face::before { display: none; } .bottom p.aim small { padding: 2px 8px; margin: 0 -6px; background: var(--ink); text-shadow: none; } .bottom p.aim small:nth-of-type(1) { border-radius: 9px 0 0 9px; } .bottom p.aim small:last-child { border-radius: 0 9px 9px 0; } }
-@media (orientation: landscape) and (max-height: 380px) { .bottom p.aim small:nth-of-type(1) { border-radius: 9px; } }
-/* Computador e tablet deitado: a coluna de jogar cresce. */
-@media (min-width: 1100px) and (min-height: 640px) and (orientation: landscape) {
-  .bottom, .modes, .dock { width: 400px; }
-  .bottom p.aim > span { font-size: 18px; }
-  .bottom p.aim small { font-size: 15px; }
-  .mode { font-size: 29px; }
-  .mode small { font-size: 14.5px; }
-  .dock button { height: 88px; }
-  .dock button > .ico { width: 50px; height: 50px; }
-  .dock b { font-size: 15.5px; }
-  .mode:first-child { font-size: 43px; }
-  .mode:first-child small { font-size: 17px; }
+.logo { position: absolute; left: var(--pad); right: calc(var(--pad) + var(--side-w)); top: calc(var(--top) + 138px); width: fit-content; margin-inline: auto; font-size: 52px; }
+
+/* As partidas: uma coluna pequena, do lado do polegar. */
+.modes { position: absolute; right: var(--pad); top: calc(var(--top) + 134px); width: var(--side-w); display: grid; gap: var(--gap); }
+.mode { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: var(--btn); padding: 4px 4px 2px; border-width: 3.5px; border-radius: 15px; font-size: 21px; text-align: center; white-space: nowrap; background: linear-gradient(#fff, #ffeccb); }
+.mode::before { content: ''; position: absolute; inset: 0; border-radius: 11px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, .5), inset 0 -4px 0 rgba(42, 22, 54, .14); }
+.mode > * { position: relative; }
+.mode b { display: block; font-weight: 400; line-height: .95; padding-top: .14em; }
+.mode small { display: block; font: 800 12.5px/1.1 var(--small); letter-spacing: -.01em; }
+.mode .medal { display: none; }
+.mode.net { background: linear-gradient(#4fd67f, #1fa65a); }
+.modes .play, .modes .fresh { background: linear-gradient(#ffe06b, #ffb51a); }
+.mode.quick { background: linear-gradient(#b5ecff, #6fd0fa); }
+.mode.flash { background: linear-gradient(#ffd0e4, #ff9cc4); }
+.mode.duos { background: linear-gradient(#e2ccff, #bf97ff); }
+/* O destaque respira devagar: a primeira partida, que ensina, ou o online. */
+.modes.first .play, .modes:not(.first) .net { animation: beat 2.8s ease-in-out infinite; }
+
+/* As placas com o nick, no pé de cada um, e o lugar vazio para chamar um amigo. */
+.crew { position: absolute; inset: 0; pointer-events: none; }
+.seat { position: absolute; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 64px; height: 44px; padding: 0; pointer-events: auto; }
+.seat b { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 7px 11px 3px; border: 3px solid var(--ink); border-radius: 11px; background: var(--paper); font: 400 17px/1.05 var(--big); font-size: clamp(12px, var(--fit, 99px), var(--tag, 17px)); }
+.seat.me b { background: var(--you); color: #fff; --tag: 19px; }
+.seat > .ico { position: absolute; z-index: 1; left: 50%; top: -12px; width: 24px; height: 24px; margin-left: -12px; }
+.seat.on0 b { opacity: .7; }
+.seat.on2 b { background: #ffe2a8; }
+.seat.plus b { background: #8fe3ae; padding-left: 30px; }
+/* O "+" é desenhado: um traço em pé e um deitado. */
+.seat.plus i { position: absolute; z-index: 1; left: 0; top: 50%; width: 0; height: 0; }
+.seat.plus { justify-content: center; }
+.seat.plus b::before, .seat.plus b::after { content: ''; position: absolute; left: 10px; top: 50%; width: 14px; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--ink); }
+.seat.plus b::after { transform: rotate(90deg); }
+.seat em { position: absolute; z-index: 1; right: -4px; top: -4px; min-width: 22px; padding: 4px 5px 0; border-radius: 11px; background: var(--bad); color: #fff; font: 400 15px/1.05 var(--big); text-align: center; }
+.doll.away { opacity: .5; }
+
+/* A faixa de baixo: convite, aviso, partida guardada e a meta. */
+.bottom { position: absolute; left: var(--pad); right: var(--pad); bottom: calc(var(--bottom) + 6px); display: grid; justify-items: center; gap: 10px; pointer-events: none; }
+.bottom > * { pointer-events: auto; }
+.bottom p { text-wrap: balance; text-align: center; font-size: 17px; font-weight: 800; }
+.bottom p.notice { max-width: 420px; padding: 7px 14px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; font-size: 15px; line-height: 1.25; }
+.bottom p.aim { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; color: var(--paper); }
+.bottom p.aim > span { flex: none; max-width: 100%; padding: 6px 20px 4px; margin-bottom: 5px; background: linear-gradient(#ffd55a, var(--gold)); color: var(--ink); border: 3px solid var(--ink); border-radius: 9px; font-size: 16px; line-height: 1.15; box-shadow: 0 4px 0 var(--ink); }
+.bottom p.aim::before { content: ''; order: 1; flex-basis: 100%; }
+.bottom p.aim small { order: 2; }
+.bottom p.aim .near { color: inherit; }
+.bottom p.aim small { font-size: 13.5px; font-weight: 700; text-shadow: 0 1px 0 var(--ink), 0 0 4px var(--ink); }
+.bottom p.aim .level::before { content: '· '; }
+.bottom .go-on { height: 56px; padding: 6px 20px 4px 10px; gap: 10px; background: linear-gradient(#ffe06b, #ffb51a); font-size: 25px; text-align: left; }
+.go-on .medal { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); }
+.go-on .medal .ico { width: 26px; height: 26px; }
+.calling { width: min(100%, 420px); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; border: 4px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); animation: pop .4s cubic-bezier(.2, 1.5, .4, 1); }
+.calling p { grid-column: 1 / -1; }
+.calling .join { background: #8fe3ae; }
+/* A pergunta da contagem entra na faixa de baixo: empurra a cena em vez de tapar a partida guardada. */
+.bottom:has(.ask) .aim { display: none; }
+
+/* Quatro lugares no celular em pé: o vazio fica só com o "+", para os nicks caberem. */
+@media (max-width: 480px) and (orientation: portrait) { .crew:has(.seat:nth-child(4)) .seat b { padding-inline: 5px; } .crew:has(.seat:nth-child(4)) .plus { min-width: 44px; } .crew:has(.seat:nth-child(4)) .plus b { width: 40px; height: 34px; padding: 0; color: transparent; } .crew:has(.seat:nth-child(4)) .plus b::before, .crew:has(.seat:nth-child(4)) .plus b::after { left: 10px; } }
+
+/* Celular pequeno, em pé. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .face { --btn: 46px; --gap: 7px; }
+  .dock button { height: 50px; }
+  .dock button > .ico { width: 27px; height: 27px; }
+  .face > nav { gap: 8px; }
+  .modes { top: calc(var(--top) + 122px); }
+  .logo { top: calc(var(--top) + 126px); font-size: 46px; }
+  .bottom { gap: 7px; bottom: calc(var(--bottom) - 6px); }
+  .bottom p.aim > span { font-size: 14.5px; padding: 4px 14px 2px; margin-bottom: 4px; }
+  .bottom p.aim small { font-size: 12.5px; }
+  .bottom .go-on { height: 46px; font-size: 21px; }
 }
-@media (prefers-reduced-motion: reduce) { .mode:first-child::after { animation: none; display: none; } }
-/* Tablet em pé: a mesma tela, maior. */
+@media (max-width: 345px) and (orientation: portrait) {
+  .face { --side-w: 76px; --btn: 44px; --gap: 6px; --pad: 9px; }
+  .round { width: 46px; height: 46px; }
+  .whoami { height: 46px; }
+  .whoami .portrait { height: 42px; }
+  .whoami b { font-size: 18px; }
+  .dock b { font-size: 12px; }
+  .logo { font-size: 38px; }
+  .mode { font-size: 18.5px; }
+  .mode small { font-size: 12px; letter-spacing: -.03em; }
+  .seat b { --tag: 15.5px; padding-inline: 7px; }
+  .seat.me b { --tag: 16.5px; }
+  .seat.plus b { padding-left: 25px; }
+  .seat.plus b::before, .seat.plus b::after { left: 7px; }
+  .bottom .level { display: none; }
+}
+/* Deitada, tudo que é de cima cabe numa linha só. */
+@media (orientation: landscape) {
+  .face::before { inset: 76% 0 0; }
+  .face { --pad: max(14px, env(safe-area-inset-left), env(safe-area-inset-right)); --btn: 46px; --gap: 8px; }
+  .face > nav { flex-wrap: nowrap; }
+  .dock { order: 0; width: auto; flex: 0 1 460px; }
+  .dock button { height: 48px; }
+  .dock button > .ico { width: 25px; height: 25px; }
+  .dock b { font-size: 12.5px; }
+  .whoami { max-width: 190px; }
+  .modes { top: calc(var(--top) + 74px); }
+  .logo { right: auto; margin: 0; top: calc(var(--top) + 96px); font-size: min(56px, 7.4vw); }
+  .bottom { left: 22%; right: 22%; bottom: var(--bottom); gap: 6px; }
+  .bottom p.aim > span { font-size: 14.5px; padding: 4px 14px 2px; margin-bottom: 3px; }
+  .bottom p.aim small { font-size: 12.5px; }
+  .bottom .go-on { position: fixed; left: var(--pad); bottom: var(--bottom); height: 50px; font-size: 20px; }
+  .bottom .ask { position: fixed; left: var(--pad); bottom: var(--bottom); width: min(300px, 36vw); }
+  .bottom:has(.ask) .go-on { position: static; }
+  .title:has(.ask) .logo { font-size: 40px; top: calc(var(--top) + 78px); }
+}
+/* A partida guardada mora no canto, embaixo da marca: a meta começa depois dela. */
+@media (orientation: landscape) and (max-height: 520px) { .bottom:has(.go-on) { left: calc(var(--pad) + 236px); right: calc(var(--pad) + var(--side-w) + 8px); } }
+@media (orientation: landscape) and (max-width: 700px) { .bottom:has(.go-on) .aim > span { display: none; } .whoami { max-width: 140px; } .whoami small { display: none; } .dock b { font-size: 11.5px; } }
+@media (orientation: landscape) and (max-height: 380px) { .face { --btn: 44px; --gap: 5px; } .modes { top: calc(var(--top) + 66px); } .bottom .level { display: none; } }
+/* Tablet em pé. */
 @media (min-width: 700px) and (min-height: 900px) and (orientation: portrait) {
-  .logo { font-size: 104px; }
-  .bottom, .modes, .dock { width: 520px; max-width: 100%; }
-  .bottom p.aim > span { font-size: 21px; padding: 8px 30px 5px; }
-  .bottom p.aim small { font-size: 18px; }
-  .mode { font-size: 32px; padding-block: 13px 11px; }
-  .mode small { font-size: 16px; }
-  .mode:first-child { font-size: 52px; }
-  .mode:first-child small { font-size: 20px; }
+  .face { --pad: 24px; --side-w: 132px; --btn: 74px; --gap: 13px; }
   .round { width: 62px; height: 62px; }
   .whoami { height: 62px; max-width: 300px; }
   .whoami .portrait { height: 58px; }
   .whoami b { font-size: 26px; }
   .whoami small { font-size: 15px; }
-  .dock button { height: 104px; }
-  .dock button > .ico { width: 58px; height: 58px; }
+  .dock button { height: 84px; }
+  .dock button > .ico { width: 48px; height: 48px; }
   .dock b { font-size: 18px; }
-  .dock em, .dock .owned { font-size: 21px; }
+  .dock em, .dock .owned { font-size: 21px; right: 14px; }
+  .logo { top: calc(var(--top) + 196px); font-size: 100px; }
+  .modes { top: calc(var(--top) + 186px); }
+  .mode { font-size: 31px; }
+  .mode small { font-size: 16px; }
+  .seat b { --tag: 25px; padding: 9px 16px 4px; }
+  .seat.me b { --tag: 28px; }
+  .seat.plus b { padding-left: 38px; }
+  .bottom p.aim > span { font-size: 21px; padding: 8px 30px 5px; }
+  .bottom p.aim small { font-size: 18px; }
+  .bottom p.notice { font-size: 18px; max-width: 560px; }
 }
-/* Celular pequeno ou deitado: as portas ficam mais baixas. */
-@media (max-height: 700px) { .dock button { height: 62px; } .dock button > .ico { width: 32px; height: 32px; } .dock b { font-size: 12.5px; } .dock em, .dock .owned { font-size: 14.5px; } }
-@media (max-height: 600px) and (orientation: portrait), (max-height: 400px) and (orientation: landscape) { .dock { gap: 7px; } .dock button { height: 54px; padding-top: 3px; } .dock button > .ico { width: 27px; height: 27px; } }
-@media (max-width: 345px) { .whoami { height: 46px; } .whoami .portrait { height: 42px; } .whoami b { font-size: 18px; } .dock b { font-size: 11.5px; letter-spacing: -.02em; } }
+/* Computador e tablet deitado. */
+@media (min-width: 1000px) and (min-height: 640px) and (orientation: landscape) {
+  .face { --pad: 24px; --side-w: 124px; --btn: 66px; --gap: 12px; }
+  .round { width: 58px; height: 58px; }
+  .whoami { height: 58px; max-width: 280px; }
+  .whoami .portrait { height: 54px; }
+  .whoami b { font-size: 24px; }
+  .whoami small { font-size: 14.5px; }
+  .dock { flex-basis: 580px; }
+  .dock button { height: 66px; }
+  .dock button > .ico { width: 37px; height: 37px; }
+  .dock b { font-size: 16px; }
+  .dock em, .dock .owned { font-size: 18px; right: 10px; }
+  .logo { top: calc(var(--top) + 130px); font-size: min(108px, 8vw); }
+  .modes { top: calc(var(--top) + 112px); }
+  .mode { font-size: 28px; }
+  .mode small { font-size: 14.5px; }
+  .seat b { --tag: 23px; padding: 8px 14px 4px; }
+  .seat.me b { --tag: 26px; }
+  .seat.plus b { padding-left: 36px; }
+  .bottom p.aim > span { font-size: 18px; }
+  .bottom p.aim small { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .modes .mode { animation: none !important; } }

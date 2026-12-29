@@ -29,7 +29,7 @@ export class AccountScreen {
 
   constructor(
     private readonly account: Account,
-    private readonly name: { get(): string; set(name: string): void },
+    private readonly name: { get(): string; /** Já não pode trocar. */ fixed(): boolean; /** O nick atual não vale no servidor: escolher outro não gasta a troca. */ clash(): boolean; /** Nulo: ficou com ele. */ set(name: string): Promise<TextId | null> },
   ) {
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-modal', 'true');
@@ -45,15 +45,17 @@ export class AccountScreen {
     return this.root.classList.contains('on');
   }
   /** `people`: a pessoa quis jogar online e falta a conta. */
-  open(people = false): void {
+  open(people = false, note: TextId | null = null): void {
     this.people = people;
     this.note = null;
     this.busy = false;
     this.go(this.account.inside ? 'mine' : 'door');
     this.root.classList.add('on');
+    if (note) this.say(t(note));
   }
   close(): void {
-    if (!this.name.get()) this.name.set(this.typed && cleanName(this.typed) ? cleanName(this.typed)! : this.spare);
+    // Fechou sem escolher: fica o que estava escrito, se servir, ou a sugestão. Se o servidor recusar, ele pergunta de novo.
+    if (!this.name.get()) void this.name.set(cleanName(this.typed) ?? this.spare);
     clearInterval(this.clock);
     this.account.answered();
     this.root.classList.remove('on');
@@ -129,11 +131,15 @@ export class AccountScreen {
   // ------------------------------------------------------------ o nome
 
   /** Sugestão para quem não quer pensar em um. */
-  private spare: string = NICKS[Math.floor(Math.random() * NICKS.length)];
+  private spare: string = suggest();
+  /** Já avisou que a troca é uma só. */
+  private warned = '';
   private typed = '';
   private nameField(): string {
     this.typed = this.name.get() || this.spare;
-    return `<label class="name-row"><span>${t('nameTitle')}</span><input class="my-name" type="text" name="nome-no-jogo" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" maxlength="${NAME.max}" value="${this.typed}"><button type="button" class="other-name" aria-label="${t('nameOther')}">${iconSvg('swap')}</button></label>`;
+    this.warned = '';
+    if (this.name.fixed()) return `<p class="name-row fixed"><span>${t('nameTitle')}</span><b>${this.typed}</b></p><small>${t('nickFixed')}</small>`;
+    return `<label class="name-row"><span>${t('nameTitle')}</span><input class="my-name" type="text" name="nome-no-jogo" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" maxlength="${NAME.max}" value="${this.typed}"><button type="button" class="other-name" aria-label="${t('nameOther')}">${iconSvg('swap')}</button></label><small>${t('nickLeft')}</small>`;
   }
   private wireName(card: HTMLElement): void {
     const input = card.querySelector<HTMLInputElement>('.my-name');
@@ -143,30 +149,42 @@ export class AccountScreen {
       this.typed = input.value;
       if (this.note?.bad) this.say('');
     };
-    input.onchange = () => void this.keepName();
     input.onkeydown = (e) => {
       if (e.key === 'Enter') input.blur();
     };
     card.querySelector<HTMLButtonElement>('.other-name')!.onclick = (e) => {
       e.preventDefault();
-      const rest = NICKS.filter((n) => n !== this.typed);
-      input.value = this.typed = this.spare = rest[Math.floor(Math.random() * rest.length)];
+      input.value = this.typed = this.spare = suggest();
       this.say('');
-      this.name.set(this.spare);
     };
   }
   /** Guarda o que está escrito. Nome que não serve explica e não deixa seguir. */
-  private keepName(): boolean {
+  private async keepName(): Promise<boolean> {
     const name = cleanName(this.typed);
-    if (name) this.name.set(name);
-    else this.say(t('nameBad', { min: NAME.min, max: NAME.max }));
-    return name !== null;
+    if (!name) {
+      this.say(t('nameBad', { min: NAME.min, max: NAME.max }));
+      return false;
+    }
+    const old = this.name.get();
+    if (name === old && !this.name.clash()) return true;
+    if (old && !this.name.clash() && this.warned !== name) {
+      this.warned = name;
+      this.say(t('nickSure'));
+      return false;
+    }
+    const no = await this.during(() => this.name.set(name));
+    if (no) this.say(t(no));
+    return no === null;
+  }
+  /** Guarda o nick e segue. */
+  private then(next: () => void): void {
+    void this.keepName().then((ok) => ok && next());
   }
 
   private door(card: HTMLElement): void {
     if (this.account.mode === 'off') {
       card.innerHTML = this.html(`<h2>${t('nameAsk')}</h2>`, `${this.nameField()}<small>${t('nameInfo')}</small><button class="cta done">${t('done')}</button>`);
-      this.on(card, '.done', () => this.keepName() && this.close());
+      this.on(card, '.done', () => this.then(() => this.close()));
       return;
     }
     const preview = this.account.mode === 'preview';
@@ -177,16 +195,16 @@ export class AccountScreen {
       `<h2>${t(this.account.lapsed ? 'accAgain' : this.people ? 'accPeople' : 'accTitle')}</h2>${this.nameField()}<p class="why">${t(preview ? 'accPreview' : this.account.lapsed ? 'accLapsed' : this.people ? 'accPeopleWhy' : 'accWhy')}</p>`,
       `${google}<button class="lang wide by-mail"${off}>${iconSvg('mail')}${t('accMail')}${tag}</button><i class="or">${t('accOr')}</i><button class="lang wide guest">${t(this.people ? 'accNotNow' : 'accGuest')}</button><small>${t(preview ? 'accGuestSoon' : 'accGuestInfo')}</small>`,
     );
-    this.on(card, '.by-mail', () => this.keepName() && this.go('mail'));
-    this.on(card, '.guest', () => this.keepName() && this.close());
+    this.on(card, '.by-mail', () => this.then(() => this.go('mail')));
+    this.on(card, '.guest', () => this.then(() => this.close()));
   }
   private async google(card: HTMLElement): Promise<void> {
     const box = card.querySelector<HTMLElement>('.google-box');
     if (!box || !this.account.googleId) return;
     try {
       await googleButton(box, this.account.googleId, getLang(), (credential) => {
-        if (this.busy || !this.isOpen || !this.keepName()) return;
-        void this.during(() => this.account.enterGoogle(credential)).then((r) => (r.ok ? this.welcome() : this.explain(r)));
+        if (this.busy || !this.isOpen) return;
+        this.then(() => void this.during(() => this.account.enterGoogle(credential)).then((r) => (r.ok ? this.welcome() : this.explain(r))));
       });
     } catch {
       // Sem internet ou bloqueado: sobra o e-mail e jogar sem conta.
@@ -280,7 +298,7 @@ export class AccountScreen {
       `${this.nameField()}<p class="state ${this.account.safe ? 'ok' : ''}">${t(this.account.safe ? 'accSafe' : 'accWaiting')}</p><button class="cta done">${t('done')}</button><div class="pair"><button class="link sign-out">${t('accLeave')}</button><button class="link wipe">${t('accErase')}</button></div>`,
     );
     card.querySelector('.why b')!.textContent = who?.mail ?? '';
-    this.on(card, '.done', () => this.keepName() && this.close());
+    this.on(card, '.done', () => this.then(() => this.close()));
     this.on(card, '.sign-out', () => this.go('leave'));
     this.on(card, '.wipe', () => this.go('erase'));
   }
@@ -297,6 +315,12 @@ export class AccountScreen {
   private erase(card: HTMLElement): void {
     this.confirm(card, 'accEraseTitle', 'accEraseInfo', 'accErase', () => this.account.erase(), 'accNet');
   }
+}
+
+/** Um apelido da lista com dois números: quase sempre está livre. */
+function suggest(): string {
+  const nick = NICKS[Math.floor(Math.random() * NICKS.length)].replace(/[^\p{L}]+$/u, '').replace(/\d+$/, '');
+  return `${[...nick].slice(0, NAME.max - 2).join('')}${10 + Math.floor(Math.random() * 90)}`;
 }
 
 /** 45 vira "45 s"; 3.000 vira "50 min". */

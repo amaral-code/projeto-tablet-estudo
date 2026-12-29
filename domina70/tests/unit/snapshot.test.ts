@@ -77,7 +77,7 @@ describe('guardar e continuar a partida', () => {
 describe('salvamento', () => {
   it('o progresso da versão 2 passa inteiro para a 3, e o que é novo nasce ligado', () => {
     const old = { v: 2, matches: 9, wins: 4, best: 0.62, lang: 'en' as const, shake: true, gold: 312, owned: ['novato-0', 'novato-1', 'maga-0'], hero: 'maga', outfit: 0, ads: 3 };
-    expect(migrate(old)).toEqual({ ...old, v: 3, items: {}, music: true, sound: true, vibrate: true, auto: true, steer: null, jolt: true, trip: true, quality: 'auto', seen: [], missions: { next: 0, open: [] }, rivals: 'auto', form: { at: 'normal', run: 0 }, region: null, nick: -1, name: '', rank: { points: 0, owed: 0, played: 0 } });
+    expect(migrate(old)).toEqual({ ...old, v: 3, items: {}, music: true, sound: true, vibrate: true, auto: true, steer: null, jolt: true, trip: true, quality: 'auto', seen: [], missions: { next: 0, open: [] }, rivals: 'auto', form: { at: 'normal', run: 0 }, region: null, nick: -1, name: '', renamed: false, rank: { points: 0, owed: 0, played: 0 } });
   });
   it('a versão 1, vazia ou estragada nunca derruba o jogo', () => {
     expect(migrate({})).toMatchObject({ v: 3, matches: 0, gold: 0, owned: ['novato-0'], hero: 'novato' });
@@ -86,6 +86,8 @@ describe('salvamento', () => {
     // O balanço das construções é novo: nasce ligado e respeita quem desligar.
     expect(migrate({ v: 3 }).jolt).toBe(true);
     expect(migrate({ v: 3, jolt: false }).jolt).toBe(false);
+    // Quem já gastou a troca do nick não ganha outra ao reabrir.
+    expect(migrate({ v: 3, renamed: true } as never).renamed).toBe(true);
     expect(migrate({ v: 3, quality: 'low' }).quality).toBe('low');
     expect(migrate({ v: 3, quality: 'ultra' as never }).quality).toBe('auto');
     expect(migrate({ v: 2, gold: -5, matches: 'x', owned: 'maga', lang: 'fr' } as never)).toMatchObject({ gold: 0, matches: 0, owned: ['novato-0'], lang: null });

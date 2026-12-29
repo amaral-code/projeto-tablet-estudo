@@ -14,7 +14,7 @@ import { buzz, Sound } from '../audio/sound';
 import { SHOP } from '../config/shop';
 import { detectLang, getLang, langName, LANGS, setLang, t, type Lang } from '../i18n';
 import { disasterName, heroName, itemName, levelName, petName, powerName, powerText, rareName, rareText, relicName, relicText, speciesName, weaponName } from '../i18n/names';
-import { FEAT_WINS, HEROES, type Feat, type HeroId } from '../config/heroes';
+import { FEAT_WINS, HERO_IDS, HEROES, type Feat, type HeroId } from '../config/heroes';
 import { victoryScene } from '../render/art/victory';
 import { Gallery, portraitTag } from '../render/art/atlas';
 import { powerOf } from '../config/powers';
@@ -25,6 +25,10 @@ import { howFell } from '../game/fall';
 import { nextPrize } from '../game/goals';
 import { missionRows, settleMissions } from '../game/missions';
 import { Wardrobe } from '../game/wardrobe';
+import type { RegionId } from '../config/net';
+import { Lobby } from '../net/lobby';
+import { CREW } from '../net/crew';
+import { FriendsScreen, REFUSAL } from './friends';
 import { Vista } from '../render/art/vista';
 import { DemoAds } from './demo-ad';
 import { ShopScreen, type Tab } from './shop';
@@ -108,6 +112,8 @@ export class App {
   /** O que está escrito na tela de início; o cenário pintado fica atrás e não é refeito a cada troca. */
   private readonly face = el('div', 'face');
   private readonly vista = new Vista();
+  private readonly lobby: Lobby;
+  private readonly friends: FriendsScreen;
   /** Retratos da banca da loja na tela de início. */
   private readonly gallery = new Gallery();
   private readonly tripBox = new TripScreen((id, o) => this.sound.play(id, o));
@@ -271,10 +277,9 @@ export class App {
     this.controls = new Controls(root, () => stage.heroOnScreen());
     this.accounts = new AccountScreen(account, {
       get: () => this.save.name,
-      set: (name) => {
-        this.save.name = name;
-        storage.save(this.save);
-      },
+      fixed: () => this.save.renamed && !this.clash,
+      clash: () => this.clash,
+      set: (name) => this.setNick(name),
     });
     this.accounts.onClose = () => {
       this.rewrite();
@@ -285,6 +290,26 @@ export class App {
     this.net.film = () => (this.trips && this.save.trip ? this.nextTrip() : null);
     this.net.sound = (id, o) => this.sound.play(id, o);
     this.net.onName = () => this.accounts.open();
+    this.net.squad = () => (this.lobby.party.length ? { names: this.lobby.party.map((m) => m.nick), play: (mode) => this.lead(mode) } : null);
+    this.lobby = new Lobby(() => this.wardrobe.loadout);
+    this.friends = new FriendsScreen(this.lobby);
+    this.friends.onClose = () => this.rewrite();
+    this.friends.onCode = () => this.net.open();
+    this.friends.onErased = () => {
+      this.save.name = '';
+      this.save.renamed = false;
+      storage.save(this.save);
+      this.lobby.retry();
+      this.accounts.open();
+    };
+    this.lobby.onChange = () => this.crewChanged();
+    this.lobby.onAsked = (nick) => this.friends.asked(nick);
+    this.lobby.onNo = (why) => {
+      const text = why === 'lead' ? t('crewLead', { nick: this.lobby.party[0]?.nick ?? '' }) : t(REFUSAL[why]);
+      if (this.friends.isOpen) this.friends.say(text);
+      else this.word(text);
+    };
+    this.lobby.onGo = (mode, region, code) => this.gather(mode, region, code);
     this.net.onReady = (go, link, mode) => this.behind(() => this.sit(go, link, mode));
     void this.net.look().then(() => this.rewrite());
     account.progress = {
@@ -304,7 +329,7 @@ export class App {
     this.title.append(this.vista.root, this.face);
     this.vista.onRest = (on) => this.sound.doze(on);
     this.hud.root.prepend(this.talk.root);
-    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.tripBox.root, this.count, this.pauseBox, this.result.root, this.shop.root, this.net.root, this.accounts.root);
+    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.tripBox.root, this.count, this.pauseBox, this.result.root, this.shop.root, this.net.root, this.friends.root, this.accounts.root);
     this.count.onpointerdown = () => this.resume();
     this.hud.pauseButton.onclick = () => this.pause();
     this.hud.mapButton.onclick = this.controls.onMap = () => this.openMap();
@@ -373,7 +398,7 @@ export class App {
     this.result.onShop = () => toShop();
     this.result.onPrize = toShop;
     this.result.onShared = (way) => this.metrics.send('result_share', { way, won: this.outcome!.won });
-    for (const box of [this.hud.pauseButton, this.hud.mapButton, this.hud.wheelButton, this.hud.bagButton, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root, this.net.root]) {
+    for (const box of [this.hud.pauseButton, this.hud.mapButton, this.hud.wheelButton, this.hud.bagButton, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root, this.net.root, this.friends.root]) {
       // Toque em botão não vira joystick.
       box.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
@@ -396,6 +421,7 @@ export class App {
     // O cenário pintado aparece na mesma leva: só então a tela de carregar sai.
     requestAnimationFrame(() => requestAnimationFrame(() => loading.hide()));
     account.start();
+    this.lobby.start();
     if (account.mode !== 'off' && !account.asked) this.accounts.open();
   }
 
@@ -427,6 +453,7 @@ export class App {
   private back(): boolean {
     if (this.tripBox.isOpen) this.tripBox.end();
     else if (this.accounts.isOpen) this.accounts.back();
+    else if (this.friends.isOpen) this.friends.close();
     else if (this.net.isOpen) this.net.back();
     else if (this.shop.isOpen) this.shop.back();
     else if (this.armory.isOpen) this.armory.back();
@@ -529,6 +556,7 @@ export class App {
   /** Um cenário pintado, parado e leve. A partida que vem é montada atrás dele, sem ser desenhada. */
   private showTitle(): void {
     this.playing = false;
+    this.lobby.busy(false);
     ME = 0;
     this.sound.home();
     keepAwake(false);
@@ -607,39 +635,54 @@ export class App {
   /** Só o que está escrito por cima. Trocar de idioma ou fechar a loja não refaz o mapa do fundo. */
   private writeTitle(): void {
     const me = this.wardrobe.loadout;
-    const logo = brandHtml();
     const back = this.saved ? peek(this.saved.match, ME) : null;
+    const { party, hall } = this.lobby;
     // Quem volta já sabe a meta do mapa: no lugar dela vai o que está mais perto de ganhar, se houver.
     const line = nearLine(this.save, this.wardrobe) || t('goalLine', { goal: BALANCE.match.winShare * 100 });
-    // O botão largo é o melhor passo de agora: continuar, a primeira partida (que ensina) ou, depois dela, jogar com gente.
     const mode = (css: string, icon: IconId, name: string, info: string, say = '') => `<button class="cta mode ${css}"${say ? ` aria-label="${say}"` : ''}><i class="medal">${iconSvg(icon)}</i><span><b>${name}</b><small>${info}</small></span></button>`;
-    const online = this.net.on ? mode('net', 'globe', t('online'), t('onlineInfo'), t('onlineSay')) : '';
     const time = (id: ModeId) => t('minutes', { n: MODES[id].cfg.match.durationSec / 60 });
-    const big = back !== null || (online !== '' && this.save.matches > 0);
-    const quick = mode('mini quick', 'clock', time('rapida'), t('sizeMid'), t('quickSay'));
-    const flash = mode('mini flash', 'clock', time('relampago'), t('sizeSmall'), t('flashSay'));
-    const duos = mode('mini duos', 'soldier', t('duos'), time('duplas'), t('duosSay'));
-    const full = back ? mode('mini fresh', 'crown', time('normal'), t('sizeBig'), t('newMatch')) : big ? mode('mini play', 'crown', time('normal'), t('sizeBig'), t('play')) : mode('play', 'crown', t('play'), time('normal'));
-    const first = back ? mode('play go-on', 'house', t('goOn'), t('goOnInfo', { time: clock(back.sec), pct: back.pct })) : online && this.save.matches > 0 ? online : full;
-    const cta = `<div class="modes${back && online ? ' both' : ''}">${first}${[online, full, quick, flash, duos].filter((b) => b && b !== first).join('')}</div>`;
-    // Quem é a pessoa, em cima: o retrato, o nome e se já tem conta. Tocar troca o nome ou entra.
+    const people = this.net.on ? mode('net', 'globe', t('online'), t('onlineInfo'), t('onlineSay')) : '';
+    // Do lado direito, pequenos: com quem e por quanto tempo jogar. O destaque é da primeira partida (que ensina) e, depois dela, do online.
+    const side = `<div class="modes${this.save.matches || back ? '' : ' first'}">${people}${mode(back ? 'fresh' : 'play', 'crown', time('normal'), t('sizeBig'), t(back ? 'newMatch' : 'play'))}${mode('quick', 'clock', time('rapida'), t('sizeMid'), t('quickSay'))}${mode('flash', 'clock', time('relampago'), t('sizeSmall'), t('flashSay'))}${mode('duos', 'soldier', t('duos'), time('duplas'), t('duosSay'))}</div>`;
+    const goOn = back ? mode('play go-on', 'house', t('goOn'), t('goOnInfo', { time: clock(back.sec), pct: back.pct })) : '';
+    // Quem é a pessoa, em cima: o retrato, o nome e se já tem conta. Tocar mostra o nick ou entra na conta.
     const state = this.wardrobe.free ? t('ownerTag') : this.account.mode === 'off' ? t('nameTitle') : t(this.account.inside ? 'accOk' : 'accOpen');
-    const who = `<button class="whoami${this.account.inside ? ' in' : ''}">${portraitTag(me.hero, me.outfit)}<span><b>${this.save.name || t('you')}</b><small>${state}</small></span></button>`;
+    const nick = this.save.name || t('you');
+    const who = `<button class="whoami${this.account.inside ? ' in' : ''}">${portraitTag(me.hero, me.outfit)}<span><b>${nick}</b><small>${state}</small></span></button>`;
     const notice = this.oldGold === null ? '' : `<p class="notice" role="status">${t(this.notice)}${this.oldGold > 0 ? ` ${t('savedOldGold', { gold: this.oldGold })}` : ''}</p>`;
-    this.face.innerHTML = `<nav>${who}<span><button class="round flip" aria-label="${t('langSwitch')}">${getLang().toUpperCase()}</button><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button></span></nav>${logo}<div class="bottom">${notice}<p class="aim"><span>${line}</span><small>${t('rivals', { n: PHASE1.empires - 1 })}</small><small class="level">${t('levelLine', { level: levelName(back ? this.saved!.plan.difficulty : this.level).toLowerCase() })}</small></p>${cta}${this.dock()}</div>`;
+    const said = this.said ? `<p class="notice" role="status">${this.said}</p>` : '';
+    const call = hall?.calls[0];
+    const calling = call ? `<div class="calling" role="alert"><p>${t('crewInvite', { nick: call.nick })}</p><button class="lang join">${t('crewJoin')}</button><button class="lang skip">${t('crewNotNow')}</button></div>` : '';
+    // A fila da cena: a pessoa, o grupo e um lugar vazio com o "+", até quatro.
+    const mates = party.filter((m) => m.id !== hall?.me.id);
+    const boss = party[0]?.id;
+    const seat = (name: string, id: number | undefined, css = '') => `<button class="seat ${css}">${id !== undefined && id === boss ? iconSvg('crown') : ''}<b>${name}</b></button>`;
+    const waiting = hall?.asks.length ?? 0;
+    const crew = `<div class="crew">${seat(nick, hall?.me.id, 'me')}${mates.map((m) => seat(m.nick, m.id, `on${m.on}`)).join('')}${mates.length < CREW.size - 1 ? `<button class="seat plus" aria-label="${t('friends')}"><i></i><b>${t('crewPlus')}</b>${waiting ? `<em>${waiting}</em>` : ''}</button>` : ''}</div>`;
+    const foe = party.length ? t('crewWith', { names: party.map((m) => m.nick).join(', ') }) : t('rivals', { n: PHASE1.empires - 1 });
+    this.face.innerHTML = `<nav>${who}${this.dock()}<span><button class="round flip" aria-label="${t('langSwitch')}">${getLang().toUpperCase()}</button><button class="round options" aria-label="${t('options')}">${iconSvg('gear')}</button></span></nav>${brandHtml()}${side}${crew}<div class="bottom">${calling}${said || notice}${goOn}<p class="aim"><span>${line}</span><small>${foe}</small>${party.length ? '' : `<small class="level">${t('levelLine', { level: levelName(back ? this.saved!.plan.difficulty : this.level).toLowerCase() })}</small>`}</p></div>`;
     this.gallery.hang(this.face);
-    if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.before(this.ask());
+    if (this.metrics.available && this.metrics.allowed === null) this.title.querySelector('.bottom')!.prepend(this.ask());
     this.title.classList.add('on');
-    this.vista.show(me, this.face);
+    this.vista.show([me, ...mates.map((m) => ({ hero: HERO_IDS.find((h) => h === m.hero) ?? 'novato', outfit: m.outfit, away: m.on === 0 }))], this.face);
+    this.lobby.dress();
     if (!this.fits) void this.prepare(++this.scenes);
-    (this.title.querySelector('.play') as HTMLButtonElement).onclick = () => this.askSteer(() => (this.saved ? this.goOn(this.saved) : this.launch()));
-    const fresh = this.title.querySelector<HTMLButtonElement>('.fresh');
-    if (fresh) fresh.onclick = () => this.askSteer(() => this.launch());
-    this.title.querySelector<HTMLButtonElement>('.quick')!.onclick = () => this.askSteer(() => this.launch('rapida'));
-    this.title.querySelector<HTMLButtonElement>('.flash')!.onclick = () => this.askSteer(() => this.launch('relampago'));
-    this.title.querySelector<HTMLButtonElement>('.duos')!.onclick = () => this.askSteer(() => this.launch('duplas'));
-    const people = this.title.querySelector<HTMLButtonElement>('.net');
-    if (people) people.onclick = () => this.askSteer(() => this.meetPeople());
+    const on = (q: string, run: () => void) => {
+      const b = this.title.querySelector<HTMLButtonElement>(q);
+      if (b) b.onclick = run;
+    };
+    // Em grupo, qualquer tamanho é jogado junto, entre pessoas; sozinho, é contra o computador.
+    const size = (id: ModeId) => () => this.askSteer(() => (party.length ? this.lead(id) : this.launch(id)));
+    on('.play', back ? () => this.askSteer(() => this.goOn(this.saved!)) : size('normal'));
+    on('.fresh', size('normal'));
+    on('.quick', size('rapida'));
+    on('.flash', size('relampago'));
+    on('.duos', size('duplas'));
+    on('.net', () => this.askSteer(() => (party.length && !this.lobby.leads ? this.lead('relampago') : this.meetPeople())));
+    on('.seat.me', () => this.accounts.open());
+    for (const b of this.title.querySelectorAll<HTMLButtonElement>('.seat:not(.me)')) b.onclick = () => this.friends.open();
+    on('.join', () => this.lobby.say({ k: 'join', id: call!.id }));
+    on('.skip', () => this.lobby.say({ k: 'skip', id: call!.id }));
     (this.title.querySelector('.options') as HTMLButtonElement).onclick = () => this.showOptions();
     (this.title.querySelector('.to-missions') as HTMLButtonElement).onclick = () => this.showMissions();
     this.title.querySelector<HTMLButtonElement>('.whoami')!.onclick = () => this.accounts.open();
@@ -653,13 +696,84 @@ export class App {
     (this.title.querySelector('.flip') as HTMLButtonElement).onclick = () => this.showLangs();
   }
 
+  // ------------------------------------------------------------ nick, amigos e grupo
+
+  /** Aviso curto na tela de início. */
+  private said = '';
+  private saidOut: ReturnType<typeof setTimeout> | undefined;
+  private word(text: string): void {
+    clearTimeout(this.saidOut);
+    this.said = text;
+    this.rewrite();
+    this.saidOut = setTimeout(() => {
+      this.said = '';
+      this.rewrite();
+    }, 6000);
+  }
+  /** O nick guardado aqui já é de outra pessoa no servidor: esta escolhe outro, sem gastar a troca. */
+  private clash = false;
+  private async setNick(name: string): Promise<TextId | null> {
+    const { save } = this;
+    const no = this.lobby.state === 'out' ? null : await this.lobby.claim(name);
+    // Sem resposta, vale no aparelho; quando o servidor voltar, ele confere.
+    if (no && no !== 'net') return no === 'bad' ? 'nickTaken' : REFUSAL[no];
+    if (this.lobby.state === 'out' || no) {
+      if (save.name && save.name !== name && !this.clash) save.renamed = true;
+      save.name = name;
+    }
+    this.clash = false;
+    this.storage.save(save);
+    this.rewrite();
+    return null;
+  }
+  private crewChanged(): void {
+    const { save, lobby } = this;
+    const me = lobby.hall?.me;
+    if (lobby.state === 'new' && save.name && !this.clash) void this.register(save.name);
+    else if (me && me.nick !== save.name && save.name && !me.changed && save.renamed && !this.synced) void this.register(save.name);
+    else if (me && (me.nick !== save.name || me.changed !== save.renamed)) {
+      save.name = me.nick;
+      save.renamed = me.changed;
+      this.storage.save(save);
+    }
+    if (me) this.synced = true;
+    this.friends.refresh();
+    this.rewrite();
+  }
+  /** Já conferiu o nick deste aparelho com o do servidor desde que abriu. */
+  private synced = false;
+  private async register(name: string): Promise<void> {
+    const no = await this.lobby.claim(name);
+    if (no === null || no === 'net') return;
+    // Com nick no servidor, a troca feita sem internet não valeu: volta o de antes.
+    if (this.lobby.hall) return this.crewChanged();
+    this.clash = true;
+    if (!this.playing && !this.accounts.isOpen) this.accounts.open(false, 'nickTaken');
+  }
+  /** Quem manda no grupo escolheu a partida. Só vai com todos na tela de início. */
+  private lead(mode: ModeId): void {
+    const { lobby } = this;
+    if (!lobby.leads) return this.word(t('crewLead', { nick: lobby.party[0].nick }));
+    if (lobby.party.some((m) => m.on !== 1)) return this.word(t('crewBusy'));
+    lobby.say({ k: 'play', mode, region: this.net.region });
+  }
+  /** O grupo foi chamado: fecha o que estiver aberto e senta na mesa combinada. */
+  private gather(mode: ModeId, region: RegionId, code: string): void {
+    if (this.playing) return;
+    if (this.shop.isOpen) this.shop.close();
+    if (this.friends.isOpen) this.friends.close();
+    if (this.accounts.isOpen) this.accounts.close();
+    this.pauseBox.classList.remove('on');
+    this.net.join(mode, region, code);
+  }
+
   /** O resto do jogo, uma porta para cada coisa. A bolinha diz que o ouro já dá para levar alguém novo. */
   private dock(): string {
     const w = this.wardrobe;
     const next = w.nextHero;
     const can = next !== null && next !== undefined && HEROES[next].price <= w.gold;
     const door = (css: string, tab: Tab | '', icon: IconId, name: string, more = '') => `<button class="${css}"${tab ? ` data-tab="${tab}"` : ''}>${iconSvg(icon)}<b>${name}</b>${more}</button>`;
-    return `<nav class="dock">${door('open-shop', 'offers', 'stall', t('shopOpen'), `<em>${iconSvg('coin')}${w.purse}</em>`)}${door('to-heroes', 'heroes', 'crown', t('heroesShort'), `${w.played ? collectionChip(w) : ''}${can ? '<i class="dot"></i>' : ''}`)}${door('to-items', 'items', 'bag', t('tabItems'))}${door('to-missions', '', 'goal', t('missions'))}</nav>`;
+    return `<nav class="dock" aria-label="${t('shop')}">${door('open-shop', 'offers', 'stall', t('shopOpen'), `<em>${iconSvg('coin')}${w.purse}</em>`)}${door('to-heroes', 'heroes', 'crown', t('heroesShort'), `${w.played ? collectionChip(w) : ''}${can ? '<i class="dot"></i>' : ''}`)}${door('to-items', 'items', 'bag', t('tabItems'))}${door('to-missions', '', 'goal', t('missions'))}</nav>`;
   }
 
   /** Pergunta antes de contar. Não tampa o botão de jogar, e "Não" tem o mesmo tamanho de "Pode". */
@@ -791,6 +905,7 @@ export class App {
   }
 
   private enter(session: Session, going: boolean): void {
+    this.lobby.busy(true);
     ME = session instanceof OnlineSession ? session.seat : 0;
     this.saved = null;
     this.oldGold = null;
@@ -899,6 +1014,9 @@ export class App {
   private another(): void {
     this.result.hide();
     this.showTitle();
+    // Em grupo, quem manda chama todos de novo; os outros esperam na tela de início, juntos.
+    const { mode } = this.session as OnlineSession;
+    if (this.lobby.party.length) return this.lobby.leads ? this.lead(mode) : undefined;
     this.meetPeople(true);
   }
   /** O menu durante a partida entre pessoas: ela continua andando por trás. */

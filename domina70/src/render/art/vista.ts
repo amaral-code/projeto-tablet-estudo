@@ -23,7 +23,7 @@ export class Vista {
   private readonly land = document.createElement('canvas');
   private readonly cast = document.createElement('div');
   private readonly clouds: HTMLCanvasElement[];
-  private me: { hero: HeroId; outfit: number } | null = null;
+  private crew: readonly Figure[] | null = null;
   private over: HTMLElement | null = null;
   private done = '';
   private nap = 0;
@@ -48,9 +48,12 @@ export class Vista {
     void document.fonts.ready.then(() => this.paint());
   }
 
-  /** `over` é o que está escrito por cima: o herói fica no espaço livre entre a marca (`.logo`) e os botões (`.bottom`). */
-  show(me: { hero: HeroId; outfit: number }, over: HTMLElement): void {
-    this.me = { hero: me.hero, outfit: me.outfit };
+  /**
+   * `crew`: a pessoa e, depois dela, o grupo. `over` é o que está escrito por cima: todos ficam no espaço livre entre a marca (`.logo`),
+   * os botões (`.side`) e a faixa de baixo (`.bottom`), e cada placa de `.crew` vai para o pé do seu dono.
+   */
+  show(crew: readonly Figure[], over: HTMLElement): void {
+    this.crew = crew.map(({ hero, outfit, away }) => ({ hero, outfit, away }));
     this.over = over;
     this.wake();
     // Os botões aparecem e respondem primeiro; o cenário vem no quadro seguinte.
@@ -65,7 +68,7 @@ export class Vista {
       parentElement.classList.remove('rest');
       this.onRest(false);
     }
-    if (!this.me) return;
+    if (!this.crew) return;
     this.nap = window.setTimeout(() => {
       parentElement?.classList.add('rest');
       this.onRest(true);
@@ -73,7 +76,7 @@ export class Vista {
   }
   /** Fora da tela de início a memória do desenho volta na hora. */
   hide(): void {
-    this.me = null;
+    this.crew = null;
     this.wake();
     this.done = '';
     this.root.classList.remove('done');
@@ -86,16 +89,24 @@ export class Vista {
   }
 
   private paint(): void {
-    const { me, land } = this;
+    const { crew, land } = this;
     const w = this.root.clientWidth;
     const h = this.root.clientHeight;
-    if (!me || !w || !h) return;
-    const logo = this.over!.querySelector('.logo')!.getBoundingClientRect();
-    const menu = this.over!.querySelector('.bottom')!.getBoundingClientRect();
+    if (!crew || !w || !h) return;
+    const at = (q: string) => this.over!.querySelector(q)!.getBoundingClientRect();
+    const [logo, side, menu, bar] = [at('.logo'), at('.modes'), at('.bottom'), at('nav')];
+    const plates = [...this.over!.querySelectorAll<HTMLElement>('.seat')];
     const tall = h > w;
-    // Em pé o vão é de cima a baixo; deitado, de lado a lado.
-    const gap: Gap = tall ? { tall, from: logo.bottom, to: menu.top } : { tall, from: logo.right, to: menu.left };
-    const key = `${w}x${h}-${Math.round(gap.from / 6)}-${Math.round(gap.to / 6)}-${me.hero}-${me.outfit}`;
+    // Em pé, a largura é toda da cena e a coluna de botões fica por cima dela, no alto; deitado, a cena fica entre a marca e a coluna.
+    const gap: Gap = tall ? { tall, left: 0, right: w, top: logo.bottom, ledge: side.bottom, foot: menu.top } : { tall, left: logo.right, right: side.left, top: bar.bottom, ledge: bar.bottom, foot: menu.top };
+    const spot = spotOf(gap, plates.length);
+    const line = LINES[Math.max(3, plates.length)];
+    // No celular pequeno as pessoas encolhem, mas o nick continua legível: as placas se abrem até a beira.
+    const apart = Math.max(spot.u, Math.min((gap.right - gap.left) / (plates.length > 3 ? 4.5 : 3.6), 100));
+    // Nick comprido diminui a letra antes de ser cortado.
+    const wide = apart * (plates.length > 3 ? 1.02 : 1.12);
+    plates.forEach((p, i) => (p.style.cssText = `left:${spot.x + line[i] * apart}px;top:${spot.y + spot.u * 0.2}px;max-width:${wide}px;--fit:${(wide - 17) / ((p.textContent!.trim().length || 1) * 0.58)}px`));
+    const key = `${w}x${h}-${Math.round(spot.x)}-${Math.round(spot.y)}-${Math.round(spot.u)}-${crew.map((f) => `${f.hero}${f.outfit}${f.away}`).join()}`;
     if (key === this.done) return;
     this.done = key;
     const k = Math.min(SHARP, window.devicePixelRatio || 1);
@@ -103,12 +114,11 @@ export class Vista {
     land.height = Math.round(h * k);
     const c = land.getContext('2d')!;
     c.scale(k, k);
-    const spot = spotOf(w, h, gap);
-    scene(c, w, h, spot);
+    scene(c, w, h, spot, crew.length);
     this.clear();
-    people(this.cast, spot, k, me);
+    people(this.cast, spot, k, crew, line);
     for (const cloud of this.clouds) puffs(cloud, k);
-    this.root.classList.toggle('tight', gap.to - gap.from < TIGHT);
+    this.root.classList.toggle('tight', spot.u < TINY);
     this.root.classList.add('done');
   }
 }
@@ -152,16 +162,31 @@ function shade(c: C, x: number, y: number, rx: number): void {
   c.fill();
 }
 
+/** Alguém na fila da frente. `away`: está no grupo, mas saiu do jogo. */
+export interface Figure {
+  hero: HeroId;
+  outfit: number;
+  away?: boolean;
+}
 interface Gap {
   tall: boolean;
-  from: number;
-  to: number;
+  left: number;
+  right: number;
+  top: number;
+  /** Até onde a coluna de botões desce por cima da cena. */
+  ledge: number;
+  foot: number;
 }
+/** Abaixo deste tamanho de desenho as pessoas não cabem: fica só a paisagem. */
+const TINY = 26;
+/** Lugar de cada um na fila, em unidades de desenho a partir do meio, na ordem em que chegam. */
+const LINES: Record<number, readonly number[]> = { 3: [0, 1.22, -1.22], 4: [-0.5, 0.68, -1.62, 1.68] };
+/** Tamanho dos amigos ao lado da pessoa. */
+const MATE = 0.66;
+/** Altura guardada para as placas com o nick. */
+const PLATE = 46;
 
-/** Vão, em pontos, abaixo do qual o herói não cabe entre o título e os botões. */
-const TIGHT = 90;
-
-/** Onde o herói pisa, o tamanho de uma unidade de desenho e a linha do mar. */
+/** Onde a cena pisa, o tamanho de uma unidade de desenho e a linha do mar. */
 interface Spot {
   tall: boolean;
   x: number;
@@ -170,13 +195,15 @@ interface Spot {
   sky: number;
 }
 
-function spotOf(w: number, h: number, { tall, from, to }: Gap): Spot {
-  // Janela pequena quase quadrada (tela dividida, celular dobrável): sem vão, o desenho fica do tamanho mínimo em vez de quebrar.
-  const room = Math.max(TIGHT, to - from);
-  const u = tall ? Math.min(w * 0.31, room / 2.12) : Math.min(h * 0.27, w * 0.125, room / 2.3);
-  const x = tall ? w * 0.5 : from + room * 0.47;
-  const y = tall ? to - u * 0.14 : h * 0.9;
-  return { tall, x, y, u, sky: tall ? y - u * 1.75 : y - u * 1.7 };
+function spotOf({ tall, left, right, top, ledge, foot }: Gap, seats: number): Spot {
+  const wide = right - left;
+  const by = (room: number) => (room - PLATE) / 2.62;
+  // A cabeça de quem está à direita fica embaixo da coluna de botões.
+  const under = tall ? (foot - PLATE - ledge) / (MATE * 2.3 + 0.2) : Infinity;
+  const u = Math.max(TINY - 4, Math.min(wide / (seats > 3 ? 4.45 : 3.75), by(foot - top), under));
+  const x = (left + right) / 2;
+  const y = foot - PLATE - u * 0.2;
+  return { tall, x, y, u, sky: y - u * (tall ? 1.75 : 1.7) };
 }
 
 type Box = readonly [number, number, number, number];
@@ -198,7 +225,7 @@ function piece(to: HTMLElement, k: number, name: string, x: number, y: number, u
 }
 
 /** Os dois soldados: lado, frente e tamanho. */
-const TROOP = [[-1.16, 0.0, 0.42], [-0.74, 0.1, 0.45]] as const;
+const TROOP = [[-1.42, 0.0, 0.42], [-1.02, 0.08, 0.45]] as const;
 /** Os pedaços do herói, de trás para a frente. */
 const BODY: readonly (readonly [HeroPart, Box, readonly [number, number]])[] = [
   ['back', [-1.08, -1.75, 1.08, 0.1], [0, -0.8]],
@@ -212,7 +239,7 @@ const BODY: readonly (readonly [HeroPart, Box, readonly [number, number]])[] = [
 ];
 
 /** Tudo que se mexe, do fundo para a frente. */
-function people(to: HTMLElement, { tall, x, y, u, sky }: Spot, k: number, me: { hero: HeroId; outfit: number }): void {
+function people(to: HTMLElement, { tall, x, y, u, sky }: Spot, k: number, crew: readonly Figure[], line: readonly number[]): void {
   const mine = EMPIRE_LOOKS[0];
   const span = (name: string, left: number, top: number, w: number, h: number) => {
     const b = document.createElement('b');
@@ -227,7 +254,7 @@ function people(to: HTMLElement, { tall, x, y, u, sky }: Spot, k: number, me: { 
   // Brilho do sol na água.
   for (let i = 0; i < 7; i++) span(`glint s${i % 4}`, x + u * (-0.5 + ((i * 0.618) % 1) * 1.7), sky + u * (0.09 + (i % 4) * 0.09), u * (0.1 + (i % 3) * 0.05), 2.5);
   // Um rival passando de jangada, e gaivotas.
-  const far = HERO_IDS.find((id) => id !== me.hero && id === 'pirata') ?? 'pescadora';
+  const far = HERO_IDS.find((id) => id === 'pirata' && !crew.some((f) => f.hero === id)) ?? 'pescadora';
   piece(to, k, 'boat', x + u * (tall ? 0.6 : 1.3), sky + u * 0.4, u * 0.2, [-1.3, -2.5, 1.3, 0.75], [0, 0.3], (c) => {
     raft(c);
     c.translate(0, -0.12);
@@ -240,12 +267,23 @@ function people(to: HTMLElement, { tall, x, y, u, sky }: Spot, k: number, me: { 
     piece(to, k, `flag ${name}`, px, py, s, [fx - 0.12, fy - fh - 0.12, fx + size * 1.25 + 0.12, fy + 0.05], [fx, fy - fh * 0.6], (c) => flag(c, mine, fx, fy, fh, size));
   pole(x - u * 0.86, y - u * 0.26, u * 0.56, CASTLE_FLAG, 'f0');
   pole(x + u * 1.02, y - u * 0.36, u * 0.42, TOWER_FLAG, 'f1');
-  TROOP.forEach(([dx, dy, s], i) => {
-    piece(to, k, `troop t${i}`, x + u * dx, y + u * dy, u * s, [-0.68, -1.55, 0.74, 0.12], [0, 0], (c) => soldier(c, mine));
-  });
-  piece(to, k, 'wolf', x + u * 0.98, y + u * 0.13, u * 0.6, [-1.35, -1.6, 1.35, 0.2], [0, 0.05], (c) => beast(c, 'lobo', mine));
+  // A tropa e o lobo fazem companhia enquanto o lugar deles não é de um amigo.
+  if (crew.length < 3) {
+    TROOP.forEach(([dx, dy, s], i) => {
+      piece(to, k, `troop t${i}`, x + u * dx, y + u * dy, u * s, [-0.68, -1.55, 0.74, 0.12], [0, 0], (c) => soldier(c, mine));
+    });
+  }
+  if (crew.length < 2) piece(to, k, 'wolf', x + u * 1.08, y + u * 0.08, u * 0.6, [-1.35, -1.6, 1.35, 0.2], [0, 0.05], (c) => beast(c, 'lobo', mine));
+  for (let i = crew.length - 1; i >= 0; i--) doll(to, k, x + line[i] * u, y, i ? u * MATE : u, crew[i], MATE_LOOKS[i]);
+}
+/** A cor de cada um do grupo: a pessoa é sempre a azul. */
+const MATE_LOOKS = [0, 3, 2, 4];
+
+/** Uma pessoa montada em peças, que respira, pisca e acena. */
+function doll(to: HTMLElement, k: number, x: number, y: number, u: number, who: Figure, color: number): void {
+  const look = EMPIRE_LOOKS[color];
   const doll = document.createElement('div');
-  doll.className = 'doll';
+  doll.className = who.away ? 'doll away' : 'doll';
   doll.style.cssText = `left:${x}px;top:${y}px`;
   to.append(doll);
   // O tronco e tudo que vai preso nele respiram juntos; as pernas ficam no chão.
@@ -266,8 +304,8 @@ function people(to: HTMLElement, { tall, x, y, u, sky }: Spot, k: number, me: { 
       cape.append(chest.firstChild!);
       doll.append(cape);
     }
-    piece(home, k, `p-${part}`, 0, 0, u, box, pivot, (c) => heroPart(c, mine, me.hero, me.outfit, part));
-    const over = ARM_OVER.includes(me.hero);
+    piece(home, k, `p-${part}`, 0, 0, u, box, pivot, (c) => heroPart(c, look, who.hero, who.outfit, part));
+    const over = ARM_OVER.includes(who.hero);
     if (part === 'left' && !over) chest.append(arm);
     if (part === 'pads') chest.append(face);
     if (part === 'pads' && over) chest.append(arm);
@@ -288,7 +326,7 @@ function gull(c: C): void {
 }
 
 /** O que não se mexe, num desenho só. */
-function scene(c: C, w: number, h: number, { tall, x, y, u, sky }: Spot): void {
+function scene(c: C, w: number, h: number, { tall, x, y, u, sky }: Spot, crew: number): void {
   sea(c, w, h, sky);
   peaks(c, x - u * (tall ? 1.05 : 2.1), sky + u * 0.06, u * 0.95);
   volcano(c, x + u * (tall ? 1.12 : 2.5), sky + u * 0.07, u * 0.8);
@@ -317,12 +355,13 @@ function scene(c: C, w: number, h: number, { tall, x, y, u, sky }: Spot): void {
   put(c, x + u * 1.02, y - u * 0.36, u * 0.42, (d) => tower(d, mine, false));
   put(c, x - u * 1.52, y + u * 0.06, u * 0.44, (d) => bush(d, FIELD, 0));
   put(c, x + u * 1.62, y + u * 0.02, u * 0.44, (d) => bush(d, FIELD, 1));
-  for (const [dx, dy, s] of TROOP) {
+  if (crew < 3) for (const [dx, dy, s] of TROOP) {
     put(c, x + u * dx, y + u * dy, u * s, shadow);
   }
   for (const [dx, dy, v] of [[-0.98, 0.18, 0], [1.44, 0.2, 0], [0.3, 0.2, 1], [-1.3, 0.3, 1]] as const) put(c, x + u * dx, y + u * dy, u * 0.44, (d) => deco(d, FIELD, v));
-  shade(c, x + u * 0.98, y + u * 0.12, u * 0.5);
-  shade(c, x, y + u * 0.02, u * 0.52);
+  if (crew < 2) shade(c, x + u * 1.08, y + u * 0.07, u * 0.5);
+  const line = LINES[crew > 2 ? 4 : 3];
+  for (let i = 0; i < crew; i++) shade(c, x + u * line[i], y + u * 0.02, u * 0.52 * (i ? MATE : 1));
 }
 
 function sea(c: C, w: number, h: number, sky: number): void {

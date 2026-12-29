@@ -32,9 +32,15 @@ O resto desta página vale para a versão web de teste, quando os servidores for
 - **Quem processa:** Cloudflare (servidor), Resend (envio do código; ela costuma manter por um tempo o registro do que enviou, com o endereço: conferir o prazo ao contratar) e Google (só para quem escolhe entrar por ele).
 - **Separação:** a contagem anônima não sabe se a pessoa tem conta, e a conta não guarda a contagem.
 
+## Nick e amigos (só quando o servidor online está ligado)
+
+- **O que o servidor guarda:** o nick, o herói e a roupa escolhidos, quem é amigo ou bloqueado, os pedidos, o grupo do momento, a hora da última visita e uma marca embaralhada da chave do aparelho, que é sorteada e não diz nada dele.
+- **Quem vê:** os amigos aceitos veem o nick, o herói e se a pessoa está no jogo. Quem tem o nick de alguém consegue mandar um pedido. Não há conversa.
+- **Apagar:** em Amigos, "Apagar meu nick e amigos", na hora. Nick sem visita por 400 dias também é apagado.
+
 ## Nome no jogo e partida entre pessoas
 
-- **O nome é escolhido pela pessoa** e fica no aparelho. O jogo sugere um apelido e pede que não se use o nome completo.
+- **O nome é escolhido pela pessoa** e fica no aparelho; com o servidor online ligado, também nele. O jogo sugere um apelido e pede que não se use o nome completo.
 - **Só sai do aparelho na partida entre pessoas:** o servidor repassa para quem está na mesma mesa e não guarda.
 - **Filtro** no aparelho, no servidor e em quem recebe: só letra latina e número, até 12, sem palavrão em português, inglês e espanhol, sem telefone, sem fingir ser da equipe. Nenhum filtro pega tudo.
 - **Antes da loja:** nome escrito por pessoas é conteúdo de usuário nas regras da Google Play e da App Store. Falta um jeito de denunciar e esconder um nome, e a política precisa citar isto.

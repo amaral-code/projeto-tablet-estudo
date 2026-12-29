@@ -16,7 +16,7 @@ Fica fora: arma do herói, roda da sorte, mochila, bônus de raridade e de anún
 
 ## Servidor (`online/`)
 
-Cloudflare Worker com dois objetos: `Queue` (uma fila por região e por versão das regras) e `Room` (uma mesa). Não tem banco: não guarda nome, comando, IP nem partida. Só aceita os endereços de `ORIGINS`, freia por endereço, recusa recado grande ou enxurrada e fecha a mesa vazia.
+Cloudflare Worker com dois objetos: `Queue` (uma fila por região e por versão das regras) e `Room` (uma mesa). A mesa e a fila não guardam nome, comando, IP nem partida. O saguão, descrito abaixo, guarda o nick e as amizades. Só aceita os endereços de `ORIGINS`, freia por endereço, recusa recado grande ou enxurrada e fecha a mesa vazia.
 
 ```bash
 cd online
@@ -33,6 +33,16 @@ node tools/jogo.mjs http://127.0.0.1:5330 http://127.0.0.1:5331      # duas pess
 - O teto gratuito é por dia e muda: confira a página de preços antes de abrir ao público.
 - Trapaça: o comando é limitado pelo servidor e a regra roda em todos, então ninguém cria recurso. Quem altera o próprio jogo consegue ver o mapa todo ou jogar com um robô.
 - Em 28/12/2026 passou com o servidor de teste no ar: duas pessoas em navegadores, queda e volta (`node tools/jogo.mjs http://localhost:5173 -`). Falta celular real, rede móvel e muita gente ao mesmo tempo.
+
+## Saguão: nick, amigos e grupo (`online/server/crew.ts`, `src/net/lobby.ts`, `src/ui/friends.ts`)
+
+- **Nick sem repetição.** Maiúscula, acento, espaço, ponto e número no lugar de letra não contam: "Bia" e "b.í4" são o mesmo. Troca uma vez só. Quem diz de quem é o nick é uma chave sorteada no aparelho; o servidor guarda só a marca embaralhada dela. **Apagar o jogo ou trocar de celular perde o nick**, até a conta ser ligada.
+- **Amigos.** Pedir pelo nick, aceitar, tirar, bloquear. Até 50. Quem foi bloqueado recebe a mesma resposta de nick que não existe. Não há conversa.
+- **Grupo de até quatro**, só com amigos. O primeiro manda. Ele escolhe o tamanho, o servidor sorteia um código e todos sentam na mesma mesa, pela fila de sempre. Ranqueada não aceita grupo.
+- **Onde mora.** Num objeto a mais da classe `Queue`, com o nome `amigos` e o banco que a classe já tem: nenhum Worker, classe ou banco novo. É um só no mundo, porque nick único pede um lugar só.
+- **Custo.** Um pedido por abertura do jogo e poucos recados por toque em botão. O objeto dorme entre recados: quem fica parado na tela de início não conta tempo ligado. **Não muda o tempo nem os recados por partida.** O grupo pode jogar 5 e 10 minutos entre pessoas, e essas mesas ficam abertas por mais tempo que as de 2.
+- **Servidor antigo.** Sem `/amigos`, o jogo tenta de novo aos poucos, a tela diz que a lista não respondeu e sobra o código de amigo.
+- **Falta antes de abrir ao público:** um teto de nicks novos por endereço (hoje só o freio geral da porta) e um jeito de denunciar nick. Na mesa, o nome ainda é o que o aparelho diz: um jogo alterado pode se sentar com o nick de outra pessoa.
 
 ## Para ligar (depende da pessoa dona do jogo)
 

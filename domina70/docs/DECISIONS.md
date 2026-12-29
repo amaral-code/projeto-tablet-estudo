@@ -456,6 +456,15 @@ Pedidos de quem é dono do jogo, em duas mensagens do mesmo dia.
 - **Aparelho lento perde nitidez, não quadros.** Se a média passa de 24 ms por quadro, a imagem desce um degrau (80%, depois 65%) e o jogo mede de novo. Não melhorou: volta e não insiste. Nunca sobe sozinha, para a imagem não ficar mudando.
 - **Som gerado por código.** Zero arquivo para baixar e zero licença para conferir. Música em três camadas no mesmo relógio: calma, tambores na luta, tensão no fim.
 
+## 0.22.0: a capa virou um saguão (28/12/2026)
+
+- **Pedido:** partidas em botões pequenos à direita, loja, heróis, itens e missões em abas no alto, e um lugar para os amigos aparecerem juntos com o nick.
+- **O botão largo saiu**, a pedido. O destaque discreto é do online; na primeira partida da vida é da de 10 minutos, que ensina. A partida guardada continua com botão próprio embaixo.
+- **"Não vai dar para mudar, só uma vez"** foi lido como: escolhe um nick e tem direito a uma troca.
+- **Amigo aceita antes** de aparecer e pode ser bloqueado: sem isso, qualquer um que soubesse o nick chamaria uma criança para jogar. Não há conversa.
+- **Quem escolhe é o primeiro do grupo**, e só com todos na tela de início: ninguém é puxado para fora de uma partida ou do resultado.
+- **Mora no servidor de partidas**, não no de contas: o de contas pede e-mail e domínio pago, e apelido tem de funcionar sem conta. Nenhum objeto, banco ou serviço novo.
+
 ## Tamanhos de partida, terrenos, duplas e liga (0.21.0)
 
 - **10, 5 e 2 minutos contra o computador; 2 minutos no online normal, 3 na ranqueada e 10 nas duplas.** Partida curta faz jogar mais vezes. Acabou o tempo, vence quem tem mais terra. Antes a normal ia a 16 minutos e a rápida a 7.

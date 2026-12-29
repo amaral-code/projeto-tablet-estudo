@@ -48,7 +48,7 @@ npm run check && npm run game && npm run test:e2e
 | `src/services/` | salvamento, contagem anônima e o contrato dos eventos; anúncios e compras entram na fase 3 | nada |
 | `admin/` | painel privado, coletor e avisos; pacote separado, fora do jogo | só `src/services/events.ts` |
 | `conta/` | servidor da conta do jogador; pacote e banco separados do painel | só `src/services/progress.ts` |
-| `online/` | servidor das partidas entre pessoas; pacote separado, sem banco | só `src/net/table.ts` e `src/config/` |
+| `online/` | servidor das partidas entre pessoas e do saguão (nick, amigos, grupo); pacote separado | só `src/net/table.ts`, `crew.ts`, `tag.ts` e `src/config/` |
 | `android/` | casca do APK de teste (Capacitor); o jogo entra pronto, de `dist/` | nada |
 | `tools/` | simulador, medidor e scripts | `sim`, `ai`, `config` |
 
@@ -86,7 +86,9 @@ npm run check && npm run game && npm run test:e2e
 - Tamanhos de partida em `src/config/modes.ts`: `normal` 10 min, `rapida` 5, `relampago` 2, `ranqueada` 3 (só entre pessoas) e `duplas` 10. `BALANCE` é a base; cada um muda só os seus números. Regra lê sempre `m.cfg`, nunca `BALANCE`. Mudou economia, casa ou cerco? Meça todos (`npm run simulate -- --mode relampago --matches 160`): a curta vai ao relógio em 2 de cada 3, a de 10 acaba perto dos 8.
 - Terrenos em `src/config/lands.ts`, um por semente. Mexeu em tamanho de mapa, base ou terreno? Refaça as listas com `tools/mapas.ts` e a primeira partida com `tools/comeco.ts`: as listas só valem para os números com que foram feitas, e `tests/unit/duplas.test.ts` acusa.
 - Quem é inimigo se pergunta a `allied` (`src/sim/team.ts`), nunca comparando donos: nas duplas o parceiro não apanha. Vitória, meta e lugar são do time (`teamShare`).
-- O online separa tamanho e código de amigo pelo número da fila (`src/net/tag.ts`); o servidor não sabe o que há dentro e tem sempre quatro cadeiras.
+- O online separa tamanho e código de amigo pelo número da fila (`src/net/tag.ts`); o servidor não sabe o que há dentro e tem sempre quatro cadeiras. Grupo de amigos usa o mesmo caminho, com um código sorteado pelo servidor.
+- Tela de início (`src/ui/title.css`): abas em cima, partidas numa coluna pequena à direita, a pessoa e o grupo no meio. Quem mede o vão e põe cada placa de nick no pé do dono é `render/art/vista.ts`. Mexeu? `tests/e2e/inicio.spec.ts` confere sete tamanhos de tela.
+- Nick não repete e troca uma vez só; quem decide é o servidor (`online/server/crew.ts`). Sem servidor vale no aparelho e é conferido depois. Escolher outro porque o seu já tinha dono não gasta a troca.
 - Novidade grande entra em `NEWS`: não aparece na primeira partida. Teste de navegador que precisa dela põe `app.save.matches = 9` antes de `app.start`.
 - Missão é dado em `src/config/missions.ts`, sem prazo, com vários pares de número e ouro (`steps`): cada volta usa o seguinte. Conta em `src/game/missions.ts`, com texto em PT e EN; no texto, `|` separa um de mais de um.
 - O nome do jogo é Terraboom: `GAME_NAME` em `src/config/game.ts` e a marca em `src/render/art/brand.ts`. As chaves de salvamento (`domina70`, `domina80-...`) e a pasta não mudam de nome.

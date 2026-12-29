@@ -11,6 +11,12 @@ Uma linha de contexto, uma de escolha. A mais nova em cima dentro de cada seçã
 - **Painel em `admin/`, com pacotes próprios.** React e servidor nunca entram no jogo. As duas partes só dividem o contrato `src/services/events.ts`. O porquê de cada escolha está em `ADMIN_PLAN.md`.
 - **O jogo pergunta antes de contar** e não usa identificador nenhum. Sem `VITE_COLETOR_URL`, nem pergunta nem envia.
 
+## Vídeos do TikTok (29/12/2026)
+
+- **Gravados do jogo de verdade**, quadro a quadro, com som e música do próprio jogo (`tools/tiktok/`). A cena é arrumada para o assunto aparecer logo; o resto são as regras.
+- **Textos em inglês**, um assunto por vídeo, de 6 a 16 segundos. Não prometem data nem loja enquanto o jogo não estiver lá.
+- **Zernio para agendar**, no plano grátis: no máximo uma conta do TikTok e uma do Instagram, sem cartão. Post só sai com o sim da pessoa dona do jogo.
+
 ## Chefes redesenhados, com golpe próprio e fúria (28/12/2026, versão 0.19.0)
 
 Pedido da pessoa dona do jogo: melhorar ainda mais o Kraken e os outros chefes.

@@ -1,8 +1,8 @@
 import type { ModeId } from '../config/modes';
 
-/** Os tamanhos de partida que se jogam entre pessoas, na ordem da tela. */
+/** Os tamanhos que se procuram na tela do online, nesta ordem. Um grupo de amigos pode jogar qualquer um, menos a ranqueada. */
 export const NET_MODES = ['relampago', 'ranqueada', 'duplas'] as const satisfies readonly ModeId[];
-export type NetMode = (typeof NET_MODES)[number];
+export type NetMode = ModeId;
 
 /** Letras do código de amigo: sem as que se confundem ao ditar ou ao ler. */
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXYZ';

@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { NET, REGIONS, type RegionId } from '../../src/config/net';
 import { seatFrom, Table } from '../../src/net/table';
+import { Crew } from './crew';
 
 export interface Env {
   QUEUE: DurableObjectNamespace<Queue>;
@@ -52,6 +53,8 @@ export default {
       const id = await queueOf(env, region, rules).room();
       return env.ROOM.get(env.ROOM.idFromString(id), { locationHint: region }).fetch(request);
     }
+    // Apelido, amigos e grupo: um objeto só, porque apelido sem repetição pede um lugar só.
+    if (url.pathname === '/amigos') return env.QUEUE.get(env.QUEUE.idFromName(HALL), { locationHint: 'sam' }).fetch(request);
     if (url.pathname === '/voltar') {
       const [id] = (url.searchParams.get('k') ?? '').split('.');
       try {
@@ -64,6 +67,9 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+/** Nome do saguão. Fila tem sempre dois pontos no nome: os dois nunca se confundem. */
+const HALL = 'amigos';
+
 /** Uma fila por região e por versão das regras: quem tem regra diferente não pode sentar junto. */
 function queueOf(env: Env, region: RegionId, rules: string) {
   return env.QUEUE.get(env.QUEUE.idFromName(`${region}:${rules}`), { locationHint: region });
@@ -73,6 +79,25 @@ export class Queue extends DurableObject<Env> {
   private open: { id: string; until: number; seats: number } | null = null;
 
   hello(): void {}
+
+  // O saguão usa o mesmo tipo de objeto, com outro nome, para não criar uma classe nova.
+  private hall: Crew | null = null;
+  private get crew(): Crew {
+    return (this.hall ??= new Crew(this.ctx));
+  }
+  override async fetch(): Promise<Response> {
+    return this.crew.accept();
+  }
+  override webSocketMessage(ws: WebSocket, text: string | ArrayBuffer): Promise<void> {
+    return this.crew.hear(ws, text);
+  }
+  override webSocketClose(ws: WebSocket): void {
+    this.crew.gone(ws);
+  }
+  override webSocketError(ws: WebSocket): void {
+    this.crew.gone(ws);
+  }
+
   /** A mesa que está enchendo, ou uma nova. */
   room(): string {
     const now = Date.now();

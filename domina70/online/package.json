@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Servidor das partidas entre pessoas: junta gente por região e repassa os comandos. Não guarda nada.",
+  "description": "Servidor das partidas entre pessoas: junta gente por região e repassa os comandos. Guarda só nick e amizades.",
   "scripts": {
     "local": "node tools/local.mjs",
     "typecheck": "tsc --noEmit",

@@ -42,6 +42,9 @@ export function cleanName(raw: unknown): string | null {
   return words.some((w) => w && (WHOLE.includes(w) || WHOLE.includes(once(w)))) ? null : name;
 }
 
+/** Dois apelidos são o mesmo quando só mudam acento, maiúscula, espaço, pontuação ou número no lugar de letra: "Bia" e "b.í4" não convivem. */
+export const nameKey = (name: string): string => plain(name).replace(/[^\p{L}\d]/gu, '');
+
 /** Dois com o mesmo nome na mesa: quem chegou depois ganha um número. */
 export function apart(name: string, taken: readonly string[]): string {
   const used = new Set(taken.map(plain));

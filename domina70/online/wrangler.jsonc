@@ -1,4 +1,4 @@
-// Servidor das partidas entre pessoas. Não tem banco: não guarda nome, comando, IP nem partida. Leia docs/ONLINE.md antes.
+// Servidor das partidas entre pessoas. Guarda só nick e amizades (server/crew.ts); nunca comando, IP nem partida. Leia docs/ONLINE.md antes.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "terraboom-online",

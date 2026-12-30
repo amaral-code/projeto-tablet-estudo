@@ -4,6 +4,8 @@ import { REGIONS, type RegionId } from '../config/net';
 import { NICKS } from '../config/nicks';
 import { cleanName } from '../config/names';
 import { QUALITY_IDS, type QualityId } from '../config/quality';
+import { SPANS, type Span } from '../config/pass';
+import { PLAIN, WEAR, type Slot, type Worn } from '../config/wear';
 import { cleanItems, MAX_COUNT, MAX_PIECES, PIECE } from './progress';
 
 /** Salvamento no aparelho. Se o navegador bloquear, o jogo segue sem lembrar. */
@@ -60,6 +62,16 @@ export interface SaveData {
   pal: PalId | null;
   /** Mapa do Dia: qual foi o último, a melhor porcentagem nele e quantas vezes foi jogado. */
   day: { n: number; best: number; plays: number };
+  /** Peças que a pessoa está usando por cima de qualquer personagem. */
+  worn: Worn;
+  /** Passe de Estilo: estrelas somadas na vida e as missões abertas do dia, da semana e do mês. Fica no aparelho; as peças entram em `owned`. */
+  pass: { stars: number; opened: number; seed: number; open: Partial<Record<Span, SpanState>> };
+}
+
+/** As missões de um dia, uma semana ou um mês (`n`, contado desde 1970). */
+export interface SpanState {
+  n: number;
+  list: { id: string; n: number }[];
 }
 
 export interface MissionState {
@@ -94,6 +106,7 @@ const EMPTY: SaveData = {
   music: true, sound: true, vibrate: true, auto: true, steer: null, seen: [], missions: { next: 0, open: [] },
   rivals: 'auto', form: { at: 'normal', run: 0 },
   region: null, nick: -1, name: '', renamed: false, rank: { points: 0, owed: 0, played: 0 }, album: [], pal: null, day: { n: 0, best: 0, plays: 0 },
+  worn: PLAIN, pass: { stars: 0, opened: 0, seed: 0, open: {} },
 };
 const PALS = PAGE_IDS.map((p) => PAGES[p].pal);
 
@@ -107,6 +120,23 @@ function cleanMissions(raw: unknown, count: (v: unknown) => number): SaveData['m
       o && typeof o.id === 'string' && o.id.length <= 24 && !ids.has(o.id) && ids.add(o.id) ? [{ id: o.id, n: count(o.n), ...(count(o.turn) ? { turn: count(o.turn) } : {}) }] : [],
     ),
   };
+}
+
+function cleanPass(raw: unknown, count: (v: unknown) => number): SaveData['pass'] {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { stars?: unknown; opened?: unknown; seed?: unknown; open?: Record<string, { n?: unknown; list?: unknown } | undefined> };
+  const open: SaveData['pass']['open'] = {};
+  for (const span of SPANS) {
+    const was = r.open && typeof r.open === 'object' ? r.open[span] : undefined;
+    if (!was || !Array.isArray(was.list)) continue;
+    const list = was.list.slice(0, 6).flatMap((o: { id?: unknown; n?: unknown } | null) => (o && typeof o.id === 'string' && o.id.length <= 24 ? [{ id: o.id, n: count(o.n) }] : []));
+    if (list.length) open[span] = { n: count(was.n), list };
+  }
+  return { stars: count(r.stars), opened: count(r.opened), seed: Math.max(0, Math.floor(Number(r.seed)) || 0), open };
+}
+function cleanWorn(raw: unknown): Worn {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const one = <S extends Slot>(slot: S) => (WEAR[slot] as unknown as readonly Worn[S][]).find((id) => id === r[slot]) ?? null;
+  return { hat: one('hat'), pants: one('pants'), shoes: one('shoes') };
 }
 
 /** Aceita qualquer versão antiga: o que falta nasce com o valor de fábrica e nada do que a pessoa ganhou se perde. */
@@ -149,6 +179,8 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     album,
     pal: PALS.find((p) => p === raw.pal && pals({ album }).includes(p)) ?? null,
     day: { n: count(raw.day?.n), best: Math.min(100, count(raw.day?.best)), plays: count(raw.day?.plays) },
+    worn: cleanWorn(raw.worn),
+    pass: cleanPass(raw.pass, count),
   };
 }
 

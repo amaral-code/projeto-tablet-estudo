@@ -2,13 +2,16 @@
 export type MissionCount =
   | 'postsBuilt' | 'tamed' | 'powers' | 'thronesTaken' | 'rafts' | 'towersTaken' | 'rares' | 'rides' | 'gifts' | 'recruited' | 'hunted' | 'evolved' | 'bosses'
   | 'postsTaken' | 'towersBuilt' | 'looted' | 'feasts' | 'drills' | 'dashes'
+  | 'flights' | 'ships' | 'portals' | 'tatus'
   | 'house' | 'relics' | 'known'
   | 'matches' | 'wins' | 'podium' | 'standing' | 'share';
 
 export type MissionId =
   | 'joga' | 'postos' | 'doma' | 'poder' | 'casa' | 'mapa20' | 'jangada' | 'torre' | 'raro' | 'monta'
   | 'vence' | 'presente' | 'bando' | 'mapa40' | 'cacada' | 'chefe' | 'casas3' | 'evolui'
-  | 'rival' | 'corre' | 'matilha' | 'cartas' | 'ergue' | 'podio' | 'saque' | 'exercito' | 'cristais' | 'elite' | 'castelo' | 'obra' | 'banquete' | 'firme';
+  | 'rival' | 'corre' | 'matilha' | 'cartas' | 'ergue' | 'podio' | 'saque' | 'exercito' | 'cristais' | 'elite' | 'castelo' | 'obra' | 'banquete' | 'firme'
+  // Só nas do dia, da semana e do mês (`config/pass.ts`).
+  | 'voa' | 'navio' | 'portal' | 'tatu';
 
 export interface Mission {
   count: MissionCount;
@@ -59,6 +62,10 @@ export const MISSIONS: Record<MissionId, Mission> = {
   obra: { count: 'postsBuilt', steps: [[30, 45], [25, 40], [40, 60]], best: true },
   banquete: { count: 'feasts', steps: [[2, 50], [1, 35], [3, 65]], full: true },
   firme: { count: 'standing', steps: [[1, 40], [3, 85], [2, 60]], hard: true },
+  voa: { count: 'flights', steps: [[3, 45]] },
+  navio: { count: 'ships', steps: [[1, 60]] },
+  portal: { count: 'portals', steps: [[2, 40]] },
+  tatu: { count: 'tatus', steps: [[1, 60]] },
 };
 export const MISSION_SLOTS = 3;
 

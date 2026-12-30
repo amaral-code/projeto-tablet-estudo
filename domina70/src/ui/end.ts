@@ -23,6 +23,8 @@ export interface EndExtra {
   prize: Prize | null;
   /** Ouro que entrou agora, com o das missões: é o pedaço da barra que anda. */
   gained: number;
+  /** O que esta partida andou no Passe de Estilo. */
+  pass?: HTMLElement;
   /** Foi entre pessoas: não há a mesma mesa para uma revanche. */
   online?: boolean;
   /** Mapa do Dia: a melhor marca de hoje e o ouro da primeira do dia. */

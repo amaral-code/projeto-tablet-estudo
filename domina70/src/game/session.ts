@@ -4,6 +4,7 @@ import { BOT_PROFILES, STYLE_IDS, type Difficulty, type StyleId } from '../confi
 import { HERO_IDS, HEROES, isSecret, OUTFITS, type HeroId } from '../config/heroes';
 import { twist, type TwistId } from '../config/day';
 import { MODES, NEWS, type ModeId } from '../config/modes';
+import { HATS, lookOf, PANTS, SHOES } from '../config/wear';
 import { NICKS } from '../config/nicks';
 import { apart, cleanName } from '../config/names';
 import type { Seat } from '../net/table';
@@ -19,6 +20,8 @@ const STILL: Command = { dx: 0, dy: 0 };
 export interface Loadout {
   hero: HeroId;
   outfit: number;
+  /** A roupa com as peças do Passe de Estilo (`config/wear.ts`). Sem isto, só a roupa. */
+  look?: number;
   fast: boolean;
   /** Tem o Passe da Tempestade: começa com um desastre guardado. */
   storms?: number;
@@ -135,17 +138,26 @@ export class Session {
 function cast(seed: number, me: Loadout | null, empires: number, difficulty: Difficulty): EmpireSetup[] {
   const rng = new Rng(seed * 17 + 3);
   const pool = rng.shuffle(HERO_IDS.filter((h) => h !== 'novato' && h !== me?.hero && !isSecret(h) && (difficulty !== 'facil' || HEROES[h].rarity !== 'lendario')));
+  const gear = new Rng(seed * 41 + 7);
   return Array.from({ length: empires }, (_, i) => {
-    if (me && i === 0) return { civ: 'egito' as const, bot: false, ...me };
-    return { civ: 'egito' as const, bot: true, hero: pool[i % pool.length], outfit: rng.int(OUTFITS) };
+    if (me && i === 0) return { civ: 'egito' as const, bot: false, ...me, outfit: me.look ?? me.outfit };
+    return { civ: 'egito' as const, bot: true, hero: pool[i % pool.length], outfit: rng.int(OUTFITS) + (difficulty === 'facil' ? 0 : spare(gear)) };
   });
+}
+
+/** Peças do Passe de Estilo num rival do computador: um de cada três usa alguma. Só enfeite, e num sorteio à parte para não mexer nos outros. */
+function spare(rng: Rng): number {
+  const one = <T>(list: readonly T[]): T | null => (rng.next() < 0.5 ? list[rng.int(list.length)] : null);
+  const w = { hat: one(HATS), pants: one(PANTS), shoes: one(SHOES) };
+  return rng.next() < 0.34 ? lookOf(0, w) : 0;
 }
 
 /** Entre pessoas ninguém é marcado como computador nas regras: todos são tratados igual, inclusive pelos rivais. */
 function table(seed: number, seats: readonly (Seat | null)[]): EmpireSetup[] {
   const rng = new Rng(seed * 17 + 3);
+  const gear = new Rng(seed * 41 + 7);
   const pool = rng.shuffle(HERO_IDS.filter((h) => !isSecret(h) && !seats.some((s) => s?.hero === h)));
-  return seats.map((s, i) => ({ civ: 'egito' as const, bot: false, hero: s?.hero ?? pool[i], outfit: s?.outfit ?? rng.int(OUTFITS) }));
+  return seats.map((s, i) => ({ civ: 'egito' as const, bot: false, hero: s?.hero ?? pool[i], outfit: s?.outfit ?? rng.int(OUTFITS) + spare(gear) }));
 }
 /** O nome de cada pessoa, conferido de novo por quem recebe; sem ele, o apelido da lista. Os lugares vazios ficam com os sorteados que sobraram. */
 function called(drawn: readonly string[], seats: readonly (Seat | null)[]): string[] {

@@ -11,7 +11,7 @@ const fresh = (extra: Partial<SaveData> = {}): SaveData => ({ ...migrate({}), ..
 
 describe('loja', () => {
   it('todo mundo começa de novato', () => {
-    expect(new Wardrobe(fresh()).loadout).toEqual({ hero: 'novato', outfit: 0, fast: false, storms: 0 });
+    expect(new Wardrobe(fresh()).loadout).toEqual({ hero: 'novato', outfit: 0, look: 0, fast: false, storms: 0 });
   });
   it('só compra com ouro, e roupa extra só depois do herói', () => {
     const s = fresh({ gold: 340 });
@@ -28,7 +28,7 @@ describe('loja', () => {
     const s = fresh();
     const w = new Wardrobe(s);
     expect(w.adWatched()).toBe('skin');
-    expect(w.loadout).toEqual({ hero: 'novato', outfit: 1, fast: false, storms: 0 });
+    expect(w.loadout).toEqual({ hero: 'novato', outfit: 1, look: 1, fast: false, storms: 0 });
     for (let i = 0; i < 4; i++) expect(w.adWatched()).toBe('progress');
     expect(w.fast).toBe(false);
     expect(w.adWatched()).toBe('speed');
@@ -46,7 +46,7 @@ describe('loja', () => {
     expect(w.loadout.hero).toBe('novato');
   });
   it('salvamento estragado volta para o novato', () => {
-    expect(new Wardrobe(fresh({ owned: [], hero: 'xyz', outfit: 9 })).loadout).toEqual({ hero: 'novato', outfit: 0, fast: false, storms: 0 });
+    expect(new Wardrobe(fresh({ owned: [], hero: 'xyz', outfit: 9 })).loadout).toEqual({ hero: 'novato', outfit: 0, look: 0, fast: false, storms: 0 });
   });
 
   it('cada personagem e cada roupa: cobra o preço uma vez, fica guardado e entra vestido na partida', () => {

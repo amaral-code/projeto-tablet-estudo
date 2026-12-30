@@ -2,7 +2,7 @@ import type { DisasterId } from '../../config/disasters';
 import type { Part } from './icons';
 
 /** Desastres, roda da sorte e prêmios que ainda não tinham desenho. Caixa de 24 x 24, como os outros ícones. */
-export type StormIconId = `d-${DisasterId}` | 'gift' | 'wheel' | 'shield' | 'rex' | 'crate' | 'flee' | 'hoard' | 'ghost' | 'flame' | 'ship' | 'portal' | 'tatu' | 'fly' | 'land' | 'moon' | 'day' | 'album' | 'call';
+export type StormIconId = `d-${DisasterId}` | 'gift' | 'wheel' | 'shield' | 'rex' | 'crate' | 'flee' | 'hoard' | 'ghost' | 'flame' | 'ship' | 'portal' | 'tatu' | 'fly' | 'land' | 'moon' | 'day' | 'album' | 'pass' | 'star' | 'chest' | 'call';
 
 const ball = (x: number, y: number, r: number, ry = r): string => `M${x - r} ${y}a${r} ${ry} 0 1 0 ${r * 2} 0a${r} ${ry} 0 1 0 ${-r * 2} 0Z`;
 /** Traço colorido com contorno: primeiro o escuro largo, depois a cor. */
@@ -127,6 +127,21 @@ export const STORM_ICONS: Record<StormIconId, Part[]> = {
     ['#FFF6E0', 'M7.4 5.6 17.4 4.6 18.6 15.2 8.6 16.4Z', 1.2],
     ['#FF9F3E', 'M13.2 14.4C9.8 14.4 9.8 11.6 13 10.8 16.2 10.8 16.8 13.6 13.2 14.4Z', 0],
     ['#FF9F3E', `${ball(10.4, 10.2, 1.1)}${ball(12.2, 8.2, 1.1)}${ball(14.6, 8, 1.1)}`, 0],
+  ],
+  // A estrela do nome do jogo.
+  star: [
+    ['#FFC21A', 'M12 1.6 15.3 8.3 22.6 9.3 17.3 14.5 18.6 21.8 12 18.4 5.4 21.8 6.7 14.5 1.4 9.3 8.7 8.3Z'],
+    ['#FFE88A', 'M12 4.8 14 9.4 12 12 8.2 11.2 9.8 9.2Z', 0],
+  ],
+  chest: [
+    ['#B8713C', 'M2.4 11.4 21.6 11.4 20.8 21.6 3.2 21.6Z'],
+    ['#8A4E28', 'M2 11.4C2 5 5.4 2.8 12 2.8 18.6 2.8 22 5 22 11.4Z'],
+    ['#FFC21A', 'M12 7.4 13.7 10.9 17.4 11.4 14.7 14 15.4 17.8 12 16 8.6 17.8 9.3 14 6.6 11.4 10.3 10.9Z', 1.4],
+  ],
+  // Bilhete com a estrela do Passe de Estilo.
+  pass: [
+    ['#8A4DF0', 'M1.6 5.6 22.4 5.6 22.4 9.4C20 9.6 20 14.4 22.4 14.6L22.4 18.4 1.6 18.4 1.6 14.6C4 14.4 4 9.6 1.6 9.4Z'],
+    ['#FFD21A', 'M12 3.4 14.4 8.6 20 9.2 15.8 13 17 18.6 12 15.8 7 18.6 8.2 13 4 9.2 9.6 8.6Z', 1.4],
   ],
   call: [
     ['#FFF6E0', 'M2 3 22 3 22 16.4 13 16.4 7.4 22.4 7.4 16.4 2 16.4Z'],

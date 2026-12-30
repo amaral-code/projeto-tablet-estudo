@@ -1,5 +1,6 @@
 import { HERO_IDS, OUTFITS, type HeroId } from '../config/heroes';
 import { NET } from '../config/net';
+import { cleanLook } from '../config/wear';
 import { NICKS } from '../config/nicks';
 import { apart, cleanName } from '../config/names';
 
@@ -55,9 +56,10 @@ const STILL: Cut = [0, 0, 0, 0, -1, -1];
 const LOG_MAX = 60;
 const whole = (v: unknown, from: number, to: number, or: number): number => (Number.isInteger(v) && (v as number) >= from && (v as number) <= to ? (v as number) : or);
 
-export function seatFrom(hero: unknown, outfit: unknown, nick: unknown, name?: unknown): Seat {
+/** `look`: a roupa com as peças do Passe de Estilo. Vai separada da roupa para um servidor de antes delas continuar entendendo o pedido. */
+export function seatFrom(hero: unknown, outfit: unknown, nick: unknown, name?: unknown, look?: unknown): Seat {
   const said = cleanName(name);
-  return { ...(said ? { name: said } : {}), hero: HERO_IDS.includes(hero as HeroId) ? (hero as HeroId) : 'novato', outfit: whole(Number(outfit), 0, OUTFITS - 1, 0), nick: whole(Number(nick), 0, NICKS.length - 1, 0) };
+  return { ...(said ? { name: said } : {}), hero: HERO_IDS.includes(hero as HeroId) ? (hero as HeroId) : 'novato', outfit: cleanLook(look ?? outfit, OUTFITS), nick: whole(Number(nick), 0, NICKS.length - 1, 0) };
 }
 
 /**

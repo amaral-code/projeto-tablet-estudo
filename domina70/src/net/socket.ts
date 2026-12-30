@@ -1,4 +1,5 @@
 import { NET, type RegionId } from '../config/net';
+import { outfitIn } from '../config/wear';
 import type { Wire } from './link';
 import type { Down, Seat, Up } from './table';
 
@@ -36,7 +37,7 @@ export class Socket implements Wire {
 
   constructor(region: RegionId, who: Seat, tag: string, base = NET_URL) {
     this.root = base.replace(/^http/, 'ws');
-    this.open(`/jogar?r=${region}&v=${tag}&h=${who.hero}&o=${who.outfit}&n=${who.nick}${who.name ? `&a=${encodeURIComponent(who.name)}` : ''}`);
+    this.open(`/jogar?r=${region}&v=${tag}&h=${who.hero}&o=${outfitIn(who.outfit)}&w=${who.outfit}&n=${who.nick}${who.name ? `&a=${encodeURIComponent(who.name)}` : ''}`);
   }
 
   private open(path: string): void {

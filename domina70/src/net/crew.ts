@@ -49,9 +49,9 @@ export type CrewDown =
   /** Quem manda no grupo começou: todos vão para a mesma mesa. */
   | { k: 'go'; mode: ModeId; region: RegionId; code: string };
 export type CrewUp =
-  | { k: 'hi'; key: string; v: string; hero: string; outfit: number; busy: boolean }
+  | { k: 'hi'; key: string; v: string; hero: string; outfit: number; look?: number; busy: boolean }
   | { k: 'nick'; nick: string }
-  | { k: 'look'; hero: string; outfit: number }
+  | { k: 'look'; hero: string; outfit: number; look?: number }
   | { k: 'busy'; on: boolean }
   | { k: 'ask'; nick: string }
   | { k: 'yes' | 'drop' | 'block' | 'call' | 'join' | 'skip'; id: number }

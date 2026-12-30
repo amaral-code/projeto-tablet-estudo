@@ -31,7 +31,7 @@ export class Lobby {
   private wanted = '';
 
   constructor(
-    private readonly look: () => { hero: string; outfit: number },
+    private readonly look: () => { hero: string; outfit: number; look: number },
     private readonly base = NET_URL,
   ) {}
 
@@ -152,7 +152,7 @@ export class Lobby {
   /** O herói mudou: os amigos veem o novo. */
   dress(): void {
     const mine = this.look();
-    const now = `${mine.hero}-${mine.outfit}`;
+    const now = `${mine.hero}-${mine.look}`;
     if (this.state !== 'in' || now === this.worn) return;
     if (this.worn) this.put({ k: 'look', ...mine });
     this.worn = now;

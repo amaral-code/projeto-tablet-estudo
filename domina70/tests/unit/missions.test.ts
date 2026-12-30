@@ -94,7 +94,8 @@ describe('missões', () => {
     }
     expect(save.gold).toBe(gold);
     expect(seen.length).toBeGreaterThan(300);
-    expect(new Set(seen).size).toBe(Object.keys(MISSIONS).length);
+    // Voo, navio, portal e tatu só caem nas missões do passe.
+    expect(new Set(seen).size).toBe(Object.keys(MISSIONS).length - 4);
     // Os temas novos vêm logo depois da primeira volta.
     expect(seen.slice(0, 3)).toEqual(FIRST_ROUND.slice(0, 3));
     expect(ROUND[0]).toContain(missionAt(FIRST_ROUND.length).id);

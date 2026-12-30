@@ -265,9 +265,13 @@ test('a loja cabe em todas as telas, sem botão pequeno nem coisa cortada', asyn
 
 test('missão soma na partida, paga uma vez só, aparece no resultado e continua depois de fechar o jogo', async ({ page }) => {
   await rich(page, { gold: 5 });
-  await page.locator('.to-missions').click();
-  await expect(page.locator('.pausebox .missions li')).toHaveCount(3);
-  await expect(page.locator('.pausebox .missions li').first()).toContainText('Termine 1 partida');
+  await page.locator('.to-pass').click();
+  await page.locator('[data-pass=quests]').click();
+  const always = page.locator('.pausebox .missions:not(.stars) li');
+  // Hoje, semana, mês e as três sem prazo.
+  await expect(page.locator('.pausebox .missions.stars li')).toHaveCount(8);
+  await expect(always).toHaveCount(3);
+  await expect(always.first()).toContainText('Termine 1 partida');
   await page.locator('.pausebox .cta').click();
   await page.evaluate(() => {
     const { app } = (window as any).domina;
@@ -284,6 +288,45 @@ test('missão soma na partida, paga uma vez só, aparece no resultado e continua
   const save = await saved(page);
   expect(save.gold).toBe(5 + earned + 30);
   expect(save.missions.open).toEqual([{ id: 'postos', n: 41 }, { id: 'doma', n: 3 }, { id: 'poder', n: 0 }]);
-  await page.locator('.to-missions').click();
-  await expect(page.locator('.pausebox .missions li').first()).toContainText('41/60');
+  await page.locator('.to-pass').click();
+  await page.locator('[data-pass=quests]').click();
+  await expect(always.first()).toContainText('41/60');
+});
+
+test('passe: a partida enche o baú, ele acende as estrelas, estoura e a peça já dá para vestir', async ({ page }) => {
+  await rich(page, { gold: 5, matches: 5, pass: { stars: 85, seed: 5, open: {} } });
+  await page.evaluate(() => {
+    const { app } = (window as any).domina;
+    app.start(3);
+    app.close({ won: false, cause: 'time', by: 0 });
+    app.finish();
+  });
+  await page.locator('.result .pass-row .unbox').click();
+  // O prêmio já está guardado antes de a animação acabar.
+  expect((await saved(page)).pass.opened).toBe(1);
+  await page.locator('.chest-panel .cta').click({ timeout: 8000 });
+  await expect(page.locator('.chest-card h2')).not.toBeEmpty({ timeout: 5000 });
+  await page.locator('.chest-row .put').click();
+  await expect(page.locator('.chest-row .put')).toHaveText('Vestido!');
+  while (await page.locator('.chestbox.on').count()) {
+    const next = page.locator('.chest-row .cta');
+    if (await next.count()) await next.click();
+    else await page.locator('.chest-panel .cta').click({ timeout: 8000 });
+    await page.waitForTimeout(100);
+  }
+  await expect(page.locator('.result .pass-row .unbox')).toHaveCount(0);
+  await again(page);
+  const save = await saved(page);
+  const mine = save.owned.filter((k: string) => /^(hat|pants|shoes)-/.test(k));
+  expect(mine.length).toBeGreaterThan(0);
+  const worn = Object.values(save.worn).filter(Boolean);
+  expect(worn).toHaveLength(1);
+  await page.locator('.to-pass').click();
+  await expect(page.locator('.gift.got')).toHaveCount(mine.length);
+  // Peça que falta só se prova: nada muda no que fica guardado.
+  await page.locator('.gift[data-piece=dragao]').click();
+  await expect(page.locator('.trying')).toContainText('5 estrelas');
+  expect(Object.values((await saved(page)).worn).filter(Boolean)).toEqual(worn);
+  await page.locator('.gift.on').click();
+  expect(Object.values((await saved(page)).worn).filter(Boolean)).toHaveLength(0);
 });

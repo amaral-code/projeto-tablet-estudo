@@ -1,9 +1,11 @@
 import type { EmpireLook } from '../../config/empires';
 import type { HeroId } from '../../config/heroes';
+import { outfitIn, wornIn, type HatId } from '../../config/wear';
 import { curve, gleam, inside, line, oval, poly, rod, tone, type C } from './brush';
 import { INK, SYMBOLS } from './icons';
-import { finery, NEW_OUTFITS, newBack, newChest, newHead, wardrobe, type Mood, type Outfit } from './cast';
+import { finery, NEW_OUTFITS, newBack, newChest, newHead, sideHair, trait, wardrobe, type Mood, type Outfit } from './cast';
 import { scream, squint } from './pain';
+import { hat, hips, legColor, legMark, mop, shoe, shoeColor, soleColor } from './gear';
 import { oar, toolSword } from './pieces';
 import { dots, fur, stitches, strands, within } from './textures';
 
@@ -59,6 +61,14 @@ const FIRST: Record<Exclude<HeroId, keyof typeof NEW_OUTFITS>, readonly [Outfit,
 };
 
 export const OUTFIT_COLORS = { ...NEW_OUTFITS, ...Object.fromEntries(Object.entries(FIRST).map(([id, [a, b, d]]) => [id, wardrobe(a, b, d)])) } as unknown as Record<HeroId, readonly Outfit[]>;
+
+/** `code` é a aparência inteira: a roupa do personagem e as peças que servem em qualquer um (`config/wear.ts`). */
+function outfitOf(id: HeroId, code: number): Outfit {
+  const o = OUTFIT_COLORS[id][outfitIn(code)] ?? OUTFIT_COLORS[id][0];
+  return code < 8 ? o : { ...o, ...wornIn(code) };
+}
+/** Cor da perna: a da calça vestida ou a de sempre. */
+const legOf = (id: HeroId, o: Outfit): string => (o.pants ? legColor(o.pants) : id === 'maga' ? o.cloth : o.second);
 
 export function drawSymbol(c: C, look: EmpireLook, x: number, y: number, size: number, fill: string): void {
   c.save();
@@ -142,7 +152,8 @@ function droop(c: C, skin: string): void {
   }
 }
 /** Bota de cano dobrado, sola clara e bico com brilho. */
-function boot(c: C, x0: number, x1: number, toe: number): void {
+function boot(c: C, o: Outfit, x0: number, x1: number, toe: number): void {
+  if (o.shoes) return shoe(c, o.shoes, x0, x1, toe);
   poly(c, [[x0, -0.12], [x1, -0.12], [x1 + toe, 0.01], [x0 - 0.01, 0.01]], LEATHER, 0.055);
   line(c, [[x0 + 0.02, -0.005], [x1 + toe - 0.02, -0.005]], '#4A2816', 0.03);
   line(c, [[x0 + 0.03, -0.11], [x1 - 0.03, -0.11]], '#D99A5E', 0.036);
@@ -248,7 +259,7 @@ export function tucked(c: C, hair: string, low = -1.1): void {
 }
 
 export function hero(c: C, look: EmpireLook, id: HeroId, outfit: number, pose: Pose = 'rest', mood?: Mood): void {
-  const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
+  const o = outfitOf(id, outfit);
   back(c, look, id, outfit, o);
   legs(c, o);
   trunk(c, look, id, outfit, o);
@@ -265,19 +276,22 @@ const REACH = 0.25;
 const LIFT = 0.15;
 
 /** Uma perna no ponto `at` do passo: no chão ela vai para trás; no ar ela volta para a frente, dobrada. */
-function step(c: C, cloth: string, hip: number, at: number, far: boolean): void {
+function step(c: C, o: Outfit, hip: number, at: number, far: boolean): void {
+  const cloth = o.pants ? legColor(o.pants) : o.second;
   const x = Math.cos(at) * REACH;
   const up = Math.max(0, -Math.sin(at)) * LIFT;
   const top = -0.27 - RISE;
   const foot = hip + x;
   const color = far ? tone(cloth, -0.22) : cloth;
   // O joelho vai para a frente quando a perna está no ar.
-  rod(c, [[hip, top], [hip + x * 0.5 + 0.03 + up * 0.55, (top - 0.09) / 2 - up * 0.45], [foot, -0.1 - up]], color, 0.165, 0.055);
+  const leg = [[hip, top], [hip + x * 0.5 + 0.03 + up * 0.55, (top - 0.09) / 2 - up * 0.45], [foot, -0.1 - up]] as const;
+  rod(c, leg, color, 0.165, 0.055);
+  if (!far) legMark(c, o.pants ?? null, leg);
   c.save();
   c.translate(foot, -0.06 - up);
   c.rotate(x > 0 ? (-0.3 * x) / REACH : (-0.6 * x) / REACH);
   c.translate(0, 0.06);
-  boot(c, -0.12, 0.1, 0.05);
+  boot(c, o, -0.12, 0.1, 0.05);
   c.restore();
   if (!far) return;
   c.fillStyle = 'rgba(42,22,54,.16)';
@@ -288,7 +302,7 @@ function step(c: C, cloth: string, hip: number, at: number, far: boolean): void 
 
 /** O herói andando: pernas que se revezam, braço livre que acompanha e capa que balança. A mão da ferramenta fica firme. */
 export function strider(c: C, look: EmpireLook, id: HeroId, outfit: number, frame: number): void {
-  const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
+  const o = outfitOf(id, outfit);
   const at = (frame / STRIDE) * Math.PI * 2;
   c.save();
   // Entorta só embaixo: o ombro fica no lugar.
@@ -296,8 +310,8 @@ export function strider(c: C, look: EmpireLook, id: HeroId, outfit: number, fram
   c.transform(1, 0, -sway, 1, -sway * 0.8, -RISE);
   back(c, look, id, outfit, o);
   c.restore();
-  step(c, o.second, 0.06, at + Math.PI, true);
-  step(c, o.second, -0.01, at, false);
+  step(c, o, 0.06, at + Math.PI, true);
+  step(c, o, -0.01, at, false);
   c.save();
   c.translate(0, -RISE);
   trunk(c, look, id, outfit, o);
@@ -321,7 +335,6 @@ function grip(c: C, o: Outfit, x: number, y: number, tilt: number): void {
   hand(c, x, y, o.skin, false, true);
   hand(c, x, y, o.skin, false, false);
 }
-const outfitOf = (id: HeroId, outfit: number): Outfit => OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
 /** Braço que ergue a espada: sobe por fora do chapéu. */
 const HIGH: Joint = [0.28, -0.7, 0.64, -0.62, 0.72, -0.94];
 
@@ -363,12 +376,13 @@ export function rider(c: C, look: EmpireLook, id: HeroId, outfit: number, how: R
   back(c, look, id, outfit, o);
   trunk(c, look, id, outfit, o);
   // A perna de cá abraça o bicho, com o pé para trás.
-  const cloth = id === 'maga' ? o.cloth : o.second;
+  const cloth = legOf(id, o);
   rod(c, [[0.03, -0.17], [0.34, -0.06], [0.2, 0.22]], cloth, 0.17, 0.055);
+  legMark(c, o.pants ?? null, [[0.1, -0.13], [0.34, -0.06], [0.2, 0.22]]);
   c.save();
   c.translate(0.18, 0.36);
   c.rotate(0.18);
-  boot(c, -0.12, 0.1, 0.06);
+  boot(c, o, -0.12, 0.1, 0.06);
   c.restore();
   if (how === 'hold') arm(c, id, o, [-0.27, -0.7, -0.2, -0.38, 0.24, -0.34]);
   else if (how === 'up') arm(c, id, o, ARMS.rest[0]);
@@ -391,7 +405,7 @@ export const CRAWL = 12;
 /** Onde a mão de cá bate na água, no quadro em que ela entra. */
 export const CATCH = 1.0;
 /** Uma perna deitada na água: bate para cima e para baixo a partir do quadril, com o pé esticado. */
-function flutter(c: C, cloth: string, up: number, far: boolean): void {
+function flutter(c: C, o: Outfit, cloth: string, up: number, far: boolean): void {
   const color = far ? tone(cloth, -0.22) : cloth;
   const foot: [number, number] = [-0.98, 0.16 - up * 0.17];
   rod(c, [[-0.42, 0.13], [-0.7, 0.17 - up * 0.02], foot], color, 0.165, 0.055);
@@ -399,7 +413,7 @@ function flutter(c: C, cloth: string, up: number, far: boolean): void {
   c.translate(foot[0], foot[1]);
   c.rotate(1.75 + up * 0.3);
   c.translate(0, 0.02);
-  boot(c, -0.12, 0.1, 0.05);
+  boot(c, o, -0.12, 0.1, 0.05);
   c.restore();
 }
 /**
@@ -411,7 +425,7 @@ export function swimmer(c: C, look: EmpireLook, id: HeroId, outfit: number, k: n
   const dive = k === 'dive';
   const at = dive ? 0 : -(k / CRAWL) * Math.PI * 2;
   const roll = dive ? 0 : Math.sin(at) * 0.05;
-  const cloth = id === 'maga' ? o.cloth : o.second;
+  const cloth = legOf(id, o);
   // Mão no ângulo `a`: zero lá na frente. O ângulo diminui: ela entra na frente, puxa por baixo e volta por cima.
   const reach = (a: number, sx: number, sy: number): Joint => {
     const up = Math.sin(a);
@@ -424,8 +438,8 @@ export function swimmer(c: C, look: EmpireLook, id: HeroId, outfit: number, k: n
   c.translate(0, dive ? 0 : -0.13 + Math.sin(at * 2) * 0.018);
   c.rotate(dive ? 0 : 0.03);
   arm(c, id, o, dive ? ahead(0.08) : reach(at + Math.PI, 0.16, -0.06));
-  flutter(c, cloth, dive ? 0.2 : Math.sin(at * 3 + Math.PI), true);
-  flutter(c, cloth, dive ? -0.1 : Math.sin(at * 3), false);
+  flutter(c, o, cloth, dive ? 0.2 : Math.sin(at * 3 + Math.PI), true);
+  flutter(c, o, cloth, dive ? -0.1 : Math.sin(at * 3), false);
   // O tronco de pé, deitado com o pescoço na frente.
   c.save();
   c.translate(0.2, 0.02);
@@ -451,16 +465,16 @@ export function swimmer(c: C, look: EmpireLook, id: HeroId, outfit: number, k: n
 const NIGHTWEAR = '#8FC4F2';
 /** De pijama: parado, se espreguiçando (`yawn`) ou andando no quadro `frame`. */
 export function sleeper(c: C, look: EmpireLook, id: HeroId, outfit: number, frame: number | 'rest' | 'yawn'): void {
-  const mine = outfitOf(id, outfit);
-  const o: Outfit = { ...mine, cloth: NIGHTWEAR, second: NIGHTWEAR, trim: '#FFFFFF', cape: false };
+  const mine = outfitOf(id, outfitIn(outfit));
+  const o: Outfit = { ...mine, hat: null, pants: null, shoes: null, cloth: NIGHTWEAR, second: NIGHTWEAR, trim: '#FFFFFF', cape: false };
   // A maga tem o cabelo comprido, que aparece por trás do corpo.
   if (id === 'maga') back(c, look, id, outfit, o);
   const walking = typeof frame === 'number';
   const at = walking ? (frame / STRIDE) * Math.PI * 2 : 0;
   c.save();
   if (walking) {
-    step(c, o.second, 0.06, at + Math.PI, true);
-    step(c, o.second, -0.01, at, false);
+    step(c, o, 0.06, at + Math.PI, true);
+    step(c, o, -0.01, at, false);
     c.translate(0, -RISE);
   } else legs(c, o);
   const top = 'M-.29 -.84 .3 -.84 .37 -.2C.2 -.13 -.2 -.13 -.36 -.2Z';
@@ -488,7 +502,7 @@ const WAVE: Joint = [0.27, -0.7, 0.58, -0.7, 0.72, -1.02];
 /** De quem o chapéu é tão largo que esconderia a mão: o braço que acena passa pela frente dele. */
 export const ARM_OVER: readonly HeroId[] = ['pirata', 'cogumelo', 'carteiro', 'maga', 'pescadora'];
 export function heroPart(c: C, look: EmpireLook, id: HeroId, outfit: number, part: HeroPart, mood?: Mood): void {
-  const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
+  const o = outfitOf(id, outfit);
   if (part === 'back') back(c, look, id, outfit, o);
   else if (part === 'legs') legs(c, o);
   else if (part === 'body') trunk(c, look, id, outfit, o);
@@ -506,10 +520,13 @@ export function heroPart(c: C, look: EmpireLook, id: HeroId, outfit: number, par
 }
 
 function legs(c: C, o: Outfit): void {
-  poly(c, [[-0.2, -0.28], [-0.03, -0.28], [-0.04, -0.06], [-0.22, -0.06]], o.second, 0.06);
-  poly(c, [[0.05, -0.28], [0.22, -0.28], [0.24, -0.06], [0.06, -0.06]], o.second, 0.06);
-  boot(c, -0.26, -0.03, 0.01);
-  boot(c, 0.05, 0.27, 0.05);
+  const cloth = o.pants ? legColor(o.pants) : o.second;
+  poly(c, [[-0.2, -0.28], [-0.03, -0.28], [-0.04, -0.06], [-0.22, -0.06]], cloth, 0.06);
+  poly(c, [[0.05, -0.28], [0.22, -0.28], [0.24, -0.06], [0.06, -0.06]], cloth, 0.06);
+  legMark(c, o.pants ?? null, [[-0.12, -0.24], [-0.13, -0.09]]);
+  legMark(c, o.pants ?? null, [[0.13, -0.24], [0.15, -0.09]]);
+  boot(c, o, -0.26, -0.03, 0.01);
+  boot(c, o, 0.05, 0.27, 0.05);
 }
 
 /** Tronco e cinto: igual em pé e sentado. */
@@ -520,6 +537,7 @@ function trunk(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): v
   if (id === 'maga') line(c, [[-0.38, -0.12], [0.4, -0.12]], o.trim, 0.045);
   else if (id !== 'gladiador') line(c, [[-0.3, -0.225], [0.31, -0.225]], tone(o.cloth, -0.28), 0.045);
   chest(c, look, id, outfit, o);
+  if (o.pants) hips(c, o.pants);
   // Cinto na cor do império
   poly(c, [[-0.34, -0.46], [0.35, -0.46], [0.37, -0.32], [-0.36, -0.32]], look.color, 0.05);
   poly(c, [[-0.085, -0.47], [0.105, -0.47], [0.11, -0.31], [-0.09, -0.31]], GOLD, 0.04, 0.025);
@@ -528,6 +546,7 @@ function trunk(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): v
 
 /** O que vai por cima dos ombros, depois dos braços. */
 function shoulders(c: C, id: HeroId, outfit: number, o: Outfit): void {
+  outfit = outfitIn(outfit);
   if (id === 'gladiador' || (id === 'demolidor' && outfit === 2)) {
     for (const x of [-0.34, 0.36]) {
       oval(c, x, -0.74, 0.16, 0.125, o.cloth === '#C9D2E6' ? STEEL : o.trim, 0.055);
@@ -587,7 +606,7 @@ function held(c: C, k: number, size = OAR_SIZE): void {
 
 /** Sentado na jangada, remando com as duas mãos: o tronco vai para a frente quando a pá entra e volta puxando. */
 export function rower(c: C, look: EmpireLook, id: HeroId, outfit: number, k = ROWS, scared = false): void {
-  const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
+  const o = outfitOf(id, outfit);
   const { lean } = paddle(k);
   c.save();
   c.translate(0, OAR_SINK);
@@ -595,13 +614,13 @@ export function rower(c: C, look: EmpireLook, id: HeroId, outfit: number, k = RO
   back(c, look, id, outfit, o);
   trunk(c, look, id, outfit, o);
   c.restore();
-  const cloth = id === 'maga' ? o.cloth : o.second;
+  const cloth = legOf(id, o);
   for (const s of [-1, 1]) {
     rod(c, [[s * 0.13, -0.13], [s * 0.4, -0.2], [s * 0.29, -0.02]], cloth, 0.15, 0.055);
     // Joelho com luz e bota vista de frente, com a sola clara
     gleam(c, s * 0.39 - 0.03, -0.235, 0.04, 0.02, 0, 0.45);
-    oval(c, s * 0.27, 0.0, 0.125, 0.09, LEATHER, 0.05);
-    strands(c, [[s * 0.27 - 0.08, 0.035, s * 0.27, 0.075, s * 0.27 + 0.08, 0.035]], '#4A2816', 0.028);
+    oval(c, s * 0.27, 0.0, 0.125, 0.09, o.shoes ? shoeColor(o.shoes) : LEATHER, 0.05);
+    strands(c, [[s * 0.27 - 0.08, 0.035, s * 0.27, 0.075, s * 0.27 + 0.08, 0.035]], o.shoes ? soleColor(o.shoes) : '#4A2816', o.shoes ? 0.04 : 0.028);
     gleam(c, s * 0.27 - 0.035, -0.035, 0.035, 0.016, 0, 0.5);
   }
   // O remo passa por cima dos joelhos, e as mãos por cima dele.
@@ -651,7 +670,8 @@ function blanket(c: C, look: EmpireLook, full: boolean): void {
 
 /** Quem dorme: a cabeça no travesseiro, de olho fechado, e a coberta por cima. Vai em cima da peça `bed`. */
 export function napper(c: C, look: EmpireLook, id: HeroId, outfit: number, mood: Mood = 'sono'): void {
-  const o = OUTFIT_COLORS[id][outfit] ?? OUTFIT_COLORS[id][0];
+  // Ninguém dorme de chapéu.
+  const o = outfitOf(id, outfitIn(outfit));
   c.save();
   c.translate(0, 0.44);
   c.scale(0.8, 0.8);
@@ -731,6 +751,7 @@ function back(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): vo
 
 /** Detalhes da roupa. */
 function chest(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): void {
+  outfit = outfitIn(outfit);
   const clip = () => {
     c.moveTo(-0.29, -0.82);
     c.lineTo(0.3, -0.82);
@@ -801,8 +822,49 @@ function chest(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit): v
   }
 }
 
+/** Barba cheia do demolidor. */
+function beard(c: C, hair: string): void {
+  curve(c, 'M-.38 -1.1C-.4 -.74 -.16 -.56 .04 -.58 .26 -.56 .46 -.74 .42 -1.1 .32 -.98 .2 -1.02 .06 -.98 -.1 -1.02 -.28 -.98 -.38 -1.1Z', hair);
+  strands(c, [[-0.28, -0.94, -0.27, -0.84, -0.21, -0.74], [-0.15, -0.93, -0.14, -0.82, -0.09, -0.68], [0.05, -0.8, 0.05, -0.74, 0.05, -0.65], [0.24, -0.93, 0.23, -0.82, 0.18, -0.69], [0.34, -0.95, 0.33, -0.86, 0.28, -0.76]], tone(hair, -0.32), 0.03);
+  strands(c, [[-0.21, -0.94, -0.2, -0.86, -0.16, -0.77], [0.17, -0.94, 0.17, -0.86, 0.13, -0.77]], tone(hair, 0.4), 0.03);
+  line(c, [[0, -0.86], [0.12, -0.86]], INK, 0.035);
+}
+/** Lenço no rosto da ventania. */
+function mask(c: C, cloth: string): void {
+  curve(c, 'M-.38 -1.04C-.34 -.74 .38 -.74 .42 -1.04 .2 -.98 -.16 -.98 -.38 -1.04Z', cloth, 0.055);
+  strands(c, [[-0.26, -0.96, -0.12, -0.88, 0.02, -0.87], [0.3, -0.96, 0.2, -0.89, 0.1, -0.87]], tone(cloth, -0.34), 0.03);
+}
+/** Tranças da lenhadora. */
+function braids(c: C, look: EmpireLook, hair: string): void {
+  curve(c, 'M-.4 -1.3C-.56 -1.1 -.56 -.8 -.44 -.62 -.32 -.7 -.34 -1 -.3 -1.2Z', hair, 0.06);
+  curve(c, 'M.42 -1.3C.58 -1.1 .58 -.8 .46 -.62 .34 -.7 .36 -1 .32 -1.2Z', hair, 0.06);
+  // Trança: gominhos cruzados e laço na cor do império
+  for (const s of [-1, 1]) {
+    const x = 0.01 + s * 0.43;
+    for (const y of [-1.06, -0.95, -0.84]) strands(c, [[x - 0.055, y - 0.03, x, y + 0.035, x + 0.055, y - 0.03]], tone(hair, -0.4), 0.03);
+    for (const y of [-1.0, -0.89]) strands(c, [[x - 0.05, y - 0.015, x - 0.025, y + 0.02, x - 0.005, y + 0.02]], tone(hair, 0.45), 0.026);
+    poly(c, [[x - 0.06, -0.77], [x + 0.06, -0.77], [x + 0.05, -0.71], [x - 0.05, -0.71]], look.color, 0.03, 0.015);
+  }
+}
+/** A cabeça de quem usa um chapéu do Passe: sai o chapéu, o capuz ou o elmo de sempre e fica o que diz quem é a pessoa. */
+function hatted(c: C, look: EmpireLook, id: HeroId, o: Outfit, on: HatId, mood: Mood, as?: Mood): void {
+  if (id === 'robo') newHead(c, look, id, o, face, as);
+  else {
+    if (id === 'lenhadora') braids(c, look, o.hair);
+    else if (id === 'pescadora') sideHair(c, o.hair);
+    ears(c, o.skin);
+    face(c, id, o.skin, mood);
+    if (id === 'demolidor') beard(c, o.hair);
+    else if (id === 'ventania') mask(c, o.cloth);
+    else trait(c, id, o, as);
+    mop(c, o.hair);
+  }
+  hat(c, look, on);
+}
 function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?: Mood): void {
   const mood: Mood = as ?? (id === 'gladiador' || id === 'demolidor' ? 'bravo' : id === 'maga' || id === 'ventania' ? 'calmo' : 'alegre');
+  if (o.hat) return hatted(c, look, id, o, o.hat, mood, as);
+  outfit = outfitIn(outfit);
   switch (id) {
     case 'novato':
       ears(c, o.skin);
@@ -839,15 +901,7 @@ function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?
       }
       break;
     case 'lenhadora':
-      curve(c, 'M-.4 -1.3C-.56 -1.1 -.56 -.8 -.44 -.62 -.32 -.7 -.34 -1 -.3 -1.2Z', o.hair, 0.06);
-      curve(c, 'M.42 -1.3C.58 -1.1 .58 -.8 .46 -.62 .34 -.7 .36 -1 .32 -1.2Z', o.hair, 0.06);
-      // Trança: gominhos cruzados e laço na cor do império
-      for (const s of [-1, 1]) {
-        const x = 0.01 + s * 0.43;
-        for (const y of [-1.06, -0.95, -0.84]) strands(c, [[x - 0.055, y - 0.03, x, y + 0.035, x + 0.055, y - 0.03]], tone(o.hair, -0.4), 0.03);
-        for (const y of [-1.0, -0.89]) strands(c, [[x - 0.05, y - 0.015, x - 0.025, y + 0.02, x - 0.005, y + 0.02]], tone(o.hair, 0.45), 0.026);
-        poly(c, [[x - 0.06, -0.77], [x + 0.06, -0.77], [x + 0.05, -0.71], [x - 0.05, -0.71]], look.color, 0.03, 0.015);
-      }
+      braids(c, look, o.hair);
       face(c, id, o.skin, mood);
       tucked(c, o.hair);
       const wool = outfit === 2 ? '#8E83A6' : o.cloth;
@@ -920,11 +974,7 @@ function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?
     case 'demolidor':
       ears(c, o.skin);
       face(c, id, o.skin, mood);
-      // Barba
-      curve(c, 'M-.38 -1.1C-.4 -.74 -.16 -.56 .04 -.58 .26 -.56 .46 -.74 .42 -1.1 .32 -.98 .2 -1.02 .06 -.98 -.1 -1.02 -.28 -.98 -.38 -1.1Z', o.hair);
-      strands(c, [[-0.28, -0.94, -0.27, -0.84, -0.21, -0.74], [-0.15, -0.93, -0.14, -0.82, -0.09, -0.68], [0.05, -0.8, 0.05, -0.74, 0.05, -0.65], [0.24, -0.93, 0.23, -0.82, 0.18, -0.69], [0.34, -0.95, 0.33, -0.86, 0.28, -0.76]], tone(o.hair, -0.32), 0.03);
-      strands(c, [[-0.21, -0.94, -0.2, -0.86, -0.16, -0.77], [0.17, -0.94, 0.17, -0.86, 0.13, -0.77]], tone(o.hair, 0.4), 0.03);
-      line(c, [[0, -0.86], [0.12, -0.86]], INK, 0.035);
+      beard(c, o.hair);
       curve(c, 'M-.46 -1.36C-.46 -1.84 .5 -1.84 .5 -1.36Z', o.trim);
       strands(c, [[-0.2, -1.65, -0.26, -1.55, -0.27, -1.44], [0.27, -1.66, 0.33, -1.56, 0.34, -1.44]], tone(o.trim, -0.34), 0.034);
       gleam(c, -0.31, -1.58, 0.03, 0.075, 0.5, 0.75);
@@ -936,9 +986,7 @@ function head(c: C, look: EmpireLook, id: HeroId, outfit: number, o: Outfit, as?
       break;
     case 'ventania':
       face(c, id, o.skin, mood);
-      // Lenço no rosto e testeira
-      curve(c, 'M-.38 -1.04C-.34 -.74 .38 -.74 .42 -1.04 .2 -.98 -.16 -.98 -.38 -1.04Z', o.cloth, 0.055);
-      strands(c, [[-0.26, -0.96, -0.12, -0.88, 0.02, -0.87], [0.3, -0.96, 0.2, -0.89, 0.1, -0.87]], tone(o.cloth, -0.34), 0.03);
+      mask(c, o.cloth);
       curve(c, 'M-.44 -1.24C-.56 -1.6 -.4 -1.76 -.26 -1.76 -.24 -1.94 0 -1.98 .06 -1.84 .2 -2.02 .4 -1.9 .38 -1.74 .56 -1.7 .56 -1.4 .47 -1.24Z', o.hair);
       strands(c, [[-0.24, -1.72, -0.34, -1.62, -0.34, -1.5], [0.04, -1.8, -0.04, -1.66, 0.0, -1.5], [0.35, -1.72, 0.4, -1.62, 0.36, -1.5]], tone(o.hair, o.hair === '#F4F0E6' ? -0.2 : 0.3), 0.034);
       poly(c, [[-0.42, -1.44], [0.46, -1.44], [0.45, -1.28], [-0.41, -1.28]], look.color, 0.05);
@@ -1092,9 +1140,10 @@ export function champion(c: C, look: EmpireLook, id: HeroId, outfit: number, air
       c.save();
       c.translate(s * 0.12, -0.26);
       c.rotate(-s * 0.55);
-      poly(c, [[-0.085, -0.04], [0.085, -0.04], [0.095, 0.2], [-0.095, 0.2]], o.second, 0.06);
+      poly(c, [[-0.085, -0.04], [0.085, -0.04], [0.095, 0.2], [-0.095, 0.2]], legOf(id, o), 0.06);
+      legMark(c, o.pants ?? null, [[0, 0], [0, 0.17]]);
       c.translate(0, 0.26);
-      boot(c, -0.12, 0.12, s * 0.04);
+      boot(c, o, -0.12, 0.12, s * 0.04);
       c.restore();
     }
   } else legs(c, o);
@@ -1173,7 +1222,7 @@ export function merchant(c: C, step = 0): void {
     c.translate((x0 + x1) / 2 + ahead * 0.12, ahead < 0 ? -0.05 : 0);
     c.rotate(ahead < 0 ? 0.4 : ahead * -0.18);
     c.translate(-(x0 + x1) / 2, 0);
-    boot(c, x0, x1, toe);
+    boot(c, OUTFIT_COLORS.novato[0], x0, x1, toe);
     c.restore();
   }
   curve(c, 'M-.24 -.66 .28 -.66 .36 -.12C.2 -.06 -.18 -.06 -.32 -.12Z', '#8A5CC8', 0.065);

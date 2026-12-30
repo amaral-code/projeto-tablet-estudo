@@ -1,0 +1,34 @@
+/* Abertura do baú do Passe de Estilo. */
+.chestbox { --glow: #b8713c; position: absolute; inset: 0; z-index: 60; display: none; background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--glow) 72%, #fff), color-mix(in srgb, var(--glow) 45%, #2a1636) 78%); }
+.chestbox.on { display: block; }
+.chestbox canvas:not(.portrait) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chest-panel { position: absolute; left: 0; right: 0; bottom: calc(var(--bottom) + 2vh); display: grid; justify-items: center; gap: 12px; padding: 0 16px; pointer-events: none; color: #fff; text-align: center; }
+.chest-panel button { pointer-events: auto; }
+.chest-panel h2 { font: 400 34px/1 var(--big); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; animation: pop .4s cubic-bezier(.2, 1.5, .4, 1) both; }
+.chest-panel .cta { animation: pop .4s .1s cubic-bezier(.2, 1.5, .4, 1) both; }
+.chest-panel.out { top: calc(var(--top) + 8px); align-content: center; padding-top: 6vh; }
+.chest-prize { display: grid; justify-items: center; gap: 10px; animation: chest-up .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.on-hero { position: relative; display: grid; place-items: center; }
+.on-hero > .portrait { height: min(38vh, 300px); }
+.on-hero > .ico { width: 150px; height: 150px; }
+.alone { position: absolute; right: -34px; top: 8%; display: grid; place-items: center; width: 92px; height: 82px; border: 4px solid var(--ink); border-radius: 20px; background: linear-gradient(#fff, #ffe9b8); transform: rotate(6deg); }
+.alone .portrait { width: 80px; height: 71px; }
+.chest-card { display: grid; justify-items: center; gap: 4px; min-width: 250px; padding: 10px 22px 8px; border: 5px solid var(--ink); border-radius: 22px; background: var(--paper); color: var(--ink); }
+.chest-card h2 { font-size: 28px; -webkit-text-stroke: 0; animation: none; padding-top: 4px; }
+.rate { display: inline-flex; }
+.rate .ico { width: 26px; height: 26px; }
+.chest-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.chest-row .put { min-height: 54px; padding: 4px 22px 0; background: #7fe08a; font-size: 22px; }
+.chest-panel .cta { color: var(--ink); }
+.chest-row .cta { padding-inline: 30px; }
+.chest-row .plain { min-height: 48px; padding: 4px 16px 0; font: 400 20px/1 var(--big); color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+@keyframes chest-up { from { transform: translateY(24vh) scale(.2); opacity: 0; } }
+@media (orientation: landscape) and (max-height: 600px) {
+  .chest-panel.out { grid-template-columns: auto auto; align-content: center; justify-content: center; align-items: center; gap: 24px; }
+  .chest-prize { grid-template-columns: auto auto; align-items: center; gap: 44px; }
+  .on-hero > .portrait { height: 56vh; }
+  .chest-row { flex-direction: column; }
+  .chest-panel:not(.out) { grid-auto-flow: column; justify-content: center; align-items: center; gap: 22px; bottom: 10px; }
+  .chest-panel h2 { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { .chest-prize, .chest-panel h2, .chest-panel .cta { animation: none; } }

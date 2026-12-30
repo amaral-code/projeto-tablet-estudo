@@ -20,6 +20,8 @@ import { floating, SWIM } from './afloat';
 import { POWER_ICONS, type PowerIconId } from './powerIcons';
 import { holder, HOLD_IDS, prop, PROP_IDS } from './props';
 import { HERO_IDS } from '../../config/heroes';
+import type { HatId, PantsId, Piece as WearPiece, ShoesId } from '../../config/wear';
+import { hat, shoe, trousers } from './gear';
 import type { StickerId, WonderId } from '../../config/album';
 import * as S from './storms';
 import { flame, lamp, mark, portal, ship, SHIP_BOX, tatu, TATU_BOX, wings, WINGS_BOX } from './surpresas';
@@ -468,6 +470,26 @@ export function portraitTag(id: HeroId, outfit: number, empire = 0): string {
   return `<canvas class="portrait" data-empire="${empire}" data-face="${id}" data-outfit="${outfit}" width="${PORTRAIT.w}" height="${PORTRAIT.h}"></canvas>`;
 }
 
+/** Uma peça do Passe de Estilo sozinha. */
+export function pieceTag({ slot, id }: WearPiece): string {
+  return `<canvas class="portrait piece" data-piece="${slot}-${id}" width="${CRITTER.w}" height="${CRITTER.h}"></canvas>`;
+}
+function paintPiece(c: CanvasRenderingContext2D, name: string): void {
+  const [slot, id] = name.split('-');
+  const [k, x, y] = id === 'astro' ? [84, 0.04, -1.24] : slot === 'hat' ? [76, 0.03, id === 'festa' ? -1.86 : -1.7] : slot === 'pants' ? [150, 0, -0.19] : [185, 0, -0.07];
+  c.translate(CRITTER.w / 2, CRITTER.h / 2);
+  c.scale(k, k);
+  c.translate(-x, -y);
+  if (slot === 'hat') hat(c, EMPIRE_LOOKS[0], id as HatId);
+  else if (slot === 'pants') trousers(c, id as PantsId);
+  else for (const s of [-0.2, 0.15]) {
+    c.save();
+    c.translate(s, 0);
+    shoe(c, id as ShoesId, -0.12, 0.1, 0.05);
+    c.restore();
+  }
+}
+
 /** Um bicho ou uma maravilha do mapa numa moldura, para o álbum. O `Gallery` pinta. */
 export function critterTag(id: StickerId): string {
   return `<canvas class="portrait critter" data-critter="${id}" width="${CRITTER.w}" height="${CRITTER.h}"></canvas>`;
@@ -519,6 +541,7 @@ export class Gallery {
       art.height = frame.height;
       const c = art.getContext('2d')!;
       if (critter) paintCritter(c, critter);
+      else if (frame.dataset.piece) paintPiece(c, frame.dataset.piece);
       else {
       c.scale(PORTRAIT.k, PORTRAIT.k);
       c.translate(-HERO_BOX[0], -HERO_BOX[1]);
@@ -529,7 +552,7 @@ export class Gallery {
     frame.getContext('2d')!.drawImage(art, 0, 0);
   }
 }
-const key = (c: HTMLCanvasElement): string => c.dataset.critter ?? `${c.dataset.empire}-${c.dataset.face}-${c.dataset.outfit}`;
+const key = (c: HTMLCanvasElement): string => c.dataset.critter ?? c.dataset.piece ?? `${c.dataset.empire}-${c.dataset.face}-${c.dataset.outfit}`;
 
 function glyph(c: CanvasRenderingContext2D, ch: string): void {
   c.save();

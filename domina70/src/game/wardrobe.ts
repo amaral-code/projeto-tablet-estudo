@@ -2,6 +2,7 @@ import { TICK_RATE } from '../config/balance';
 import { FEAT_WINS, HERO_IDS, HEROES, isSecret, OUTFITS, PACK, type Feat, type HeroId } from '../config/heroes';
 import { ITEM_IDS, ITEM_MAX, ITEMS, type ItemId } from '../config/items';
 import { SHOP } from '../config/shop';
+import { lookOf, pieceKey, SLOTS, type Piece, type Slot, type Worn } from '../config/wear';
 import type { SaveData } from '../services/storage';
 import type { Match } from '../sim/types';
 import type { Loadout } from './session';
@@ -28,6 +29,27 @@ export class Wardrobe {
       save.hero = 'novato';
       save.outfit = 0;
     }
+    for (const slot of SLOTS) if (save.worn[slot] && !this.hasPiece({ slot, id: save.worn[slot] })) this.dress(slot, null);
+  }
+
+  // ---------------------------------------------------------- peças do Passe de Estilo
+
+  hasPiece(p: Piece): boolean {
+    return this.free || this.save.owned.includes(pieceKey(p));
+  }
+  /** Veste a peça, ou tira a que está (`null`). */
+  dress<S extends Slot>(slot: S, id: Worn[S]): boolean {
+    if (id && !this.hasPiece({ slot, id })) return false;
+    this.save.worn = { ...this.save.worn, [slot]: id };
+    return true;
+  }
+  /** Como a pessoa fica com esta peça, sem vestir de verdade. */
+  wearing({ slot, id }: Piece): number {
+    return lookOf(this.save.outfit, { ...this.save.worn, [slot]: id });
+  }
+  /** A aparência de um personagem com as peças que a pessoa está usando. */
+  look(outfit: number): number {
+    return lookOf(outfit, this.save.worn);
   }
 
   /** Já terminou uma partida: antes disso não se fala de coleção. */
@@ -56,7 +78,7 @@ export class Wardrobe {
     return this.free || this.save.ads >= SHOP.adsForSkin + SHOP.adsForSpeed;
   }
   get loadout(): Loadout {
-    return { hero: this.save.hero as HeroId, outfit: this.save.outfit, fast: this.fast, storms: this.pass ? 1 : 0 };
+    return { hero: this.save.hero as HeroId, outfit: this.save.outfit, look: this.look(this.save.outfit), fast: this.fast, storms: this.pass ? 1 : 0 };
   }
 
   has(hero: HeroId, outfit = 0): boolean {

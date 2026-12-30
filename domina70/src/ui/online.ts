@@ -1,3 +1,4 @@
+import { lookOf } from '../config/wear';
 import { REGIONS, type RegionId } from '../config/net';
 import { NICKS } from '../config/nicks';
 import { t, type TextId } from '../i18n';
@@ -248,7 +249,7 @@ export class OnlineScreen {
   }
 
   private search(): void {
-    const who: Seat = { hero: HERO_IDS.find((h) => h === this.save.hero) ?? ('novato' as HeroId), outfit: this.save.outfit, nick: this.save.nick, ...(this.save.name ? { name: this.save.name } : {}) };
+    const who: Seat = { hero: HERO_IDS.find((h) => h === this.save.hero) ?? ('novato' as HeroId), outfit: lookOf(this.save.outfit, this.save.worn), nick: this.save.nick, ...(this.save.name ? { name: this.save.name } : {}) };
     if (!NET_URL && !this.room) return this.pick();
     this.note = null;
     const tag = tagOf(this.mode, this.friend ? this.code : '');
@@ -305,7 +306,7 @@ export class OnlineScreen {
     this.reel.raise = 0.08;
     this.root.prepend(this.reel.canvas);
     // Uma atrás da outra até a mesa fechar: a partida nunca espera a cena.
-    const roll = (n: number) => this.reel.start(n, 0, HERO_IDS.find((h) => h === this.save.hero) ?? 'novato', this.save.outfit, () => roll(n + 1));
+    const roll = (n: number) => this.reel.start(n, 0, HERO_IDS.find((h) => h === this.save.hero) ?? 'novato', lookOf(this.save.outfit, this.save.worn), () => roll(n + 1));
     roll(first);
   }
 }

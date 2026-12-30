@@ -1,4 +1,5 @@
-import { HERO_IDS } from '../../src/config/heroes';
+import { HERO_IDS, OUTFITS } from '../../src/config/heroes';
+import { cleanLook } from '../../src/config/wear';
 import { MODES, type ModeId } from '../../src/config/modes';
 import { cleanName, nameKey } from '../../src/config/names';
 import { REGIONS } from '../../src/config/net';
@@ -80,7 +81,7 @@ export class Crew {
   private async hi(ws: WebSocket, m: Extract<CrewUp, { k: 'hi' }>, now: number): Promise<void> {
     if (typeof m.key !== 'string' || !/^[0-9a-f]{64}$/.test(m.key) || typeof m.v !== 'string' || !/^[0-9a-f]{10}$/.test(m.v) || this.pin(ws)?.id) return ws.close(1008);
     const key = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m.key)))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    const look = lookOf(m.hero, m.outfit);
+    const look = lookOf(m.hero, m.look ?? m.outfit);
     const row = this.sql.exec<Row>('SELECT * FROM people WHERE key = ?', key).toArray()[0];
     ws.serializeAttachment({ id: row?.id ?? 0, v: m.v, busy: m.busy === true, key, ...look });
     if (!row) return this.send(ws, { k: 'new' });
@@ -130,7 +131,7 @@ export class Crew {
     if ('id' in m && !other) return this.no(ws, 'noone');
     switch (m.k) {
       case 'look': {
-        const { hero, outfit } = lookOf(m.hero, m.outfit);
+        const { hero, outfit } = lookOf(m.hero, m.look ?? m.outfit);
         if (hero === row.hero && outfit === row.outfit) return;
         this.sql.exec('UPDATE people SET hero = ?, outfit = ? WHERE id = ?', hero, outfit, id);
         return this.tell(this.around(id));
@@ -307,5 +308,5 @@ export class Crew {
 }
 
 function lookOf(hero: unknown, outfit: unknown): { hero: string; outfit: number } {
-  return { hero: HERO_IDS.find((h) => h === hero) ?? 'novato', outfit: Number.isInteger(outfit) && (outfit as number) >= 0 && (outfit as number) < 5 ? (outfit as number) : 0 };
+  return { hero: HERO_IDS.find((h) => h === hero) ?? 'novato', outfit: cleanLook(outfit, OUTFITS) };
 }

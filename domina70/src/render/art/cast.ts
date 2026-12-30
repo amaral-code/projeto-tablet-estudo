@@ -1,5 +1,6 @@
 import type { EmpireLook } from '../../config/empires';
 import type { HeroId } from '../../config/heroes';
+import type { HatId, PantsId, ShoesId } from '../../config/wear';
 import { curve, gleam, line, oval, poly, rod, tone, type C } from './brush';
 import { INK } from './icons';
 import { squint } from './pain';
@@ -18,6 +19,10 @@ export interface Outfit {
   second: string;
   trim: string;
   cape: boolean;
+  /** Peças do Passe de Estilo, por cima da roupa. */
+  hat?: HatId | null;
+  pants?: PantsId | null;
+  shoes?: ShoesId | null;
 }
 export type Mood = 'bravo' | 'alegre' | 'calmo' | 'sono' | 'dor' | 'triste';
 export type FacePainter = (c: C, id: HeroId, skin: string, mood: Mood) => void;
@@ -179,6 +184,49 @@ export function newChest(c: C, look: EmpireLook, id: HeroId, o: Outfit): void {
   }
 }
 
+/** O que há no rosto de cada um além dos olhos e da boca: bigode, sarda, fuligem, tapa-olho, óculos. */
+export function trait(c: C, id: HeroId, o: Outfit, as?: Mood): void {
+  if (id === 'padeiro') {
+    strands(c, [[0.05, -0.955, -0.08, -0.99, -0.16, -0.94], [0.06, -0.955, 0.18, -0.99, 0.27, -0.94]], INK, 0.085);
+    strands(c, [[0.05, -0.955, -0.08, -0.99, -0.16, -0.94], [0.06, -0.955, 0.18, -0.99, 0.27, -0.94]], o.hair, 0.05);
+  } else if (id === 'carteiro') {
+    dots(c, [[-0.24, -1.03, 0.014], [-0.18, -0.99, 0.014], [0.27, -1.03, 0.014], [0.33, -0.99, 0.014]], tone(o.skin, -0.35));
+  } else if (id === 'ferreira') {
+    // Fuligem na bochecha
+    oval(c, -0.24, -0.93, 0.06, 0.028, 'rgba(42,22,54,.35)', 0, 0.3);
+  } else if (id === 'pirata') {
+    // Bigode fino e cavanhaque
+    strands(c, [[0.05, -0.965, -0.03, -0.985, -0.1, -0.94], [0.08, -0.965, 0.16, -0.985, 0.23, -0.94]], o.hair, 0.045);
+    curve(c, 'M-.03 -.85C.02 -.83 .11 -.83 .16 -.85 .16 -.74 .12 -.67 .065 -.62 .01 -.67 -.03 -.74 -.03 -.85Z', o.hair, 0.035, 0.02);
+    // Tapa-olho e brinco
+    if (as !== 'sono') {
+      line(c, [[-0.38, -1.3], [0.42, -1.1]], INK, 0.04);
+      oval(c, 0.2, -1.13, 0.12, 0.13, INK, 0);
+      gleam(c, 0.17, -1.18, 0.03, 0.02, -0.5, 0.35);
+    }
+    oval(c, -0.44, -0.93, 0.045, 0.055, GOLD, 0.026);
+  } else if (id === 'alquimista') {
+    if (as !== 'sono') {
+      for (const x of [-0.12, 0.2]) {
+        c.globalAlpha = 0.35;
+        oval(c, x, -1.12, 0.14, 0.14, '#DFF7FF', 0);
+        c.globalAlpha = 1;
+        c.strokeStyle = GOLD;
+        c.lineWidth = 0.04;
+        c.beginPath();
+        c.arc(x, -1.12, 0.145, 0, Math.PI * 2);
+        c.stroke();
+        gleam(c, x - 0.05, -1.17, 0.03, 0.05, 0.6, 0.85);
+      }
+      line(c, [[0.02, -1.13], [0.06, -1.13]], GOLD, 0.04);
+    }
+  }
+}
+/** Cabelo preso dos lados, da pescadora. */
+export function sideHair(c: C, hair: string): void {
+  for (const s of [-1, 1]) curve(c, `M${s * 0.38 + 0.02} -1.24C${s * 0.62 + 0.02} -1.16 ${s * 0.6 + 0.02} -.8 ${s * 0.46 + 0.02} -.7 ${s * 0.34 + 0.02} -.8 ${s * 0.34 + 0.02} -1 ${s * 0.32 + 0.02} -1.16Z`, hair, 0.055);
+}
+
 /** Dono desta cabeça? Devolve se desenhou. */
 export function newHead(c: C, look: EmpireLook, id: HeroId, o: Outfit, face: FacePainter, as?: Mood): void {
   switch (id) {
@@ -187,8 +235,7 @@ export function newHead(c: C, look: EmpireLook, id: HeroId, o: Outfit, face: Fac
       face(c, id, o.skin, as ?? 'alegre');
       tucked(c, o.hair);
       // Bigode enrolado e chapéu fofo
-      strands(c, [[0.05, -0.955, -0.08, -0.99, -0.16, -0.94], [0.06, -0.955, 0.18, -0.99, 0.27, -0.94]], INK, 0.085);
-      strands(c, [[0.05, -0.955, -0.08, -0.99, -0.16, -0.94], [0.06, -0.955, 0.18, -0.99, 0.27, -0.94]], o.hair, 0.05);
+      trait(c, id, o, as);
       const puff = 'M-.4 -1.5C-.72 -1.6 -.64 -2.02 -.3 -1.96 -.2 -2.2 .26 -2.2 .34 -1.96 .7 -2.02 .74 -1.6 .44 -1.5Z';
       curve(c, puff, '#FFFFFF');
       strands(c, [[-0.22, -1.84, -0.18, -1.7, -0.22, -1.56], [0.06, -1.9, 0.08, -1.74, 0.05, -1.58], [0.32, -1.84, 0.3, -1.7, 0.33, -1.56]], '#C9D2E6', 0.036);
@@ -198,7 +245,7 @@ export function newHead(c: C, look: EmpireLook, id: HeroId, o: Outfit, face: Fac
     }
     case 'pescadora': {
       // Cabelo preso dos lados e chapéu de chuva amarelo
-      for (const s of [-1, 1]) curve(c, `M${s * 0.38 + 0.02} -1.24C${s * 0.62 + 0.02} -1.16 ${s * 0.6 + 0.02} -.8 ${s * 0.46 + 0.02} -.7 ${s * 0.34 + 0.02} -.8 ${s * 0.34 + 0.02} -1 ${s * 0.32 + 0.02} -1.16Z`, o.hair, 0.055);
+      sideHair(c, o.hair);
       face(c, id, o.skin, as ?? 'alegre');
       tucked(c, o.hair);
       curve(c, 'M-.38 -1.44C-.36 -1.92 .42 -1.92 .44 -1.44Z', o.trim);
@@ -212,7 +259,7 @@ export function newHead(c: C, look: EmpireLook, id: HeroId, o: Outfit, face: Fac
       ears(c, o.skin);
       face(c, id, o.skin, as ?? 'alegre');
       tucked(c, o.hair);
-      dots(c, [[-0.24, -1.03, 0.014], [-0.18, -0.99, 0.014], [0.27, -1.03, 0.014], [0.33, -0.99, 0.014]], tone(o.skin, -0.35));
+      trait(c, id, o, as);
       curve(c, 'M-.44 -1.42C-.5 -1.84 .54 -1.88 .5 -1.42Z', o.cloth);
       strands(c, [[-0.26, -1.7, -0.32, -1.6, -0.32, -1.5]], tone(o.cloth, 0.45), 0.034);
       poly(c, [[-0.46, -1.52], [0.51, -1.52], [0.51, -1.38], [-0.46, -1.38]], look.color, 0.045);
@@ -236,23 +283,13 @@ export function newHead(c: C, look: EmpireLook, id: HeroId, o: Outfit, face: Fac
         oval(c, x, -1.44, 0.1, 0.085, '#8FE3FF', 0.03);
         gleam(c, x - 0.03, -1.47, 0.03, 0.022, -0.5, 0.9);
       }
-      // Fuligem na bochecha
-      oval(c, -0.24, -0.93, 0.06, 0.028, 'rgba(42,22,54,.35)', 0, 0.3);
+      trait(c, id, o, as);
       break;
     case 'pirata':
       ears(c, o.skin);
       face(c, id, o.skin, as ?? 'bravo');
       tucked(c, o.hair);
-      // Bigode fino e cavanhaque
-      strands(c, [[0.05, -0.965, -0.03, -0.985, -0.1, -0.94], [0.08, -0.965, 0.16, -0.985, 0.23, -0.94]], o.hair, 0.045);
-      curve(c, 'M-.03 -.85C.02 -.83 .11 -.83 .16 -.85 .16 -.74 .12 -.67 .065 -.62 .01 -.67 -.03 -.74 -.03 -.85Z', o.hair, 0.035, 0.02);
-      // Tapa-olho e brinco
-      if (as !== 'sono') {
-        line(c, [[-0.38, -1.3], [0.42, -1.1]], INK, 0.04);
-        oval(c, 0.2, -1.13, 0.12, 0.13, INK, 0);
-        gleam(c, 0.17, -1.18, 0.03, 0.02, -0.5, 0.35);
-      }
-      oval(c, -0.44, -0.93, 0.045, 0.055, GOLD, 0.026);
+      trait(c, id, o, as);
       // Chapéu de duas pontas com o símbolo do império na faixa
       curve(c, 'M-.74 -1.5C-.5 -1.42 -.3 -2.02 .02 -2.02 .36 -2.02 .56 -1.42 .8 -1.5 .7 -1.26 .4 -1.28 .02 -1.28 -.36 -1.28 -.64 -1.26 -.74 -1.5Z', '#2F3448');
       strands(c, [[-0.7, -1.47, -0.4, -1.3, 0.02, -1.33], [0.76, -1.47, 0.44, -1.3, 0.02, -1.33]], GOLD, 0.04);
@@ -268,20 +305,7 @@ export function newHead(c: C, look: EmpireLook, id: HeroId, o: Outfit, face: Fac
       curve(c, 'M-.46 -1.3C-.54 -1.5 -.46 -1.74 -.2 -1.8 .1 -1.86 .4 -1.8 .5 -1.62 .56 -1.5 .54 -1.4 .5 -1.3Z', o.hair, 0, 0);
       strands(c, [[-0.3, -1.74, -0.36, -1.6, -0.34, -1.46], [0.02, -1.8, 0.0, -1.64, 0.03, -1.46], [0.34, -1.74, 0.4, -1.6, 0.37, -1.46]], tone(o.hair, -0.3), 0.034);
       strands(c, [[-0.18, -1.78, -0.22, -1.64, -0.18, -1.5], [0.18, -1.8, 0.2, -1.64, 0.19, -1.5]], tone(o.hair, 0.45), 0.034);
-      if (as !== 'sono') {
-        for (const x of [-0.12, 0.2]) {
-          c.globalAlpha = 0.35;
-          oval(c, x, -1.12, 0.14, 0.14, '#DFF7FF', 0);
-          c.globalAlpha = 1;
-          c.strokeStyle = GOLD;
-          c.lineWidth = 0.04;
-          c.beginPath();
-          c.arc(x, -1.12, 0.145, 0, Math.PI * 2);
-          c.stroke();
-          gleam(c, x - 0.05, -1.17, 0.03, 0.05, 0.6, 0.85);
-        }
-        line(c, [[0.02, -1.13], [0.06, -1.13]], GOLD, 0.04);
-      }
+      trait(c, id, o, as);
       curve(c, 'M-.44 -1.46C-.24 -1.38 .28 -1.38 .48 -1.46L.46 -1.33C.26 -1.26 -.22 -1.26 -.42 -1.33Z', look.color, 0.045);
       break;
     }
@@ -319,9 +343,11 @@ export function newHead(c: C, look: EmpireLook, id: HeroId, o: Outfit, face: Fac
     }
     case 'robo': {
       // Antena, cabeça de lata e tela com olhos
-      rod(c, [[0.02, -1.7], [0.02, -2.04]], '#7C86A3', 0.05);
-      oval(c, 0.02, -2.1, 0.1, 0.1, o.trim, 0.05);
-      gleam(c, -0.01, -2.13, 0.03, 0.022, -0.5, 0.9);
+      if (!o.hat) {
+        rod(c, [[0.02, -1.7], [0.02, -2.04]], '#7C86A3', 0.05);
+        oval(c, 0.02, -2.1, 0.1, 0.1, o.trim, 0.05);
+        gleam(c, -0.01, -2.13, 0.03, 0.022, -0.5, 0.9);
+      }
       for (const x of [-0.48, 0.52]) oval(c, x, -1.2, 0.1, 0.16, look.color, 0.055);
       const box = 'M-.46 -1.6C-.46 -1.74 .5 -1.74 .5 -1.6L.48 -.88C.46 -.76 -.42 -.76 -.44 -.88Z';
       curve(c, box, o.skin);

@@ -426,6 +426,6 @@ test('cada porta da tela de início abre a sua tela', async ({ page }) => {
     await page.locator('.shop .back').click();
     await expect(page.locator('.title.on')).toBeVisible();
   }
-  await page.locator('.dock .to-missions').click();
-  await expect(page.locator('.pausebox.on h2')).toHaveText('Missões');
+  await page.locator('.dock .to-pass').click();
+  await expect(page.locator('.pausebox.on h2')).toHaveText('Passe de Estilo');
 });

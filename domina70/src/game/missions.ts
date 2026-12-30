@@ -58,7 +58,7 @@ export function missionRows(save: SaveData): MissionRow[] {
 }
 
 /** Quanto esta partida vale para a missão. */
-function earned(id: MissionId, m: Match, me: number, end: { finished: boolean; won: boolean }): number {
+export function earned(id: MissionId, m: Match, me: number, end: { finished: boolean; won: boolean }): number {
   const e = m.empires[me];
   const { count } = MISSIONS[id];
   switch (count) {

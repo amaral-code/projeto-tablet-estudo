@@ -1,7 +1,7 @@
 {
   "name": "terraboom",
   "private": true,
-  "version": "0.25.0",
+  "version": "0.26.0",
   "type": "module",
   "description": "Terraboom: tome 80% do mapa em partidas de 2, 5 ou 10 minutos.",
   "scripts": {

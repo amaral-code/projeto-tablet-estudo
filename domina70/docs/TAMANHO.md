@@ -2,6 +2,10 @@
 
 Pergunta de quem é dono do jogo (26/12/2026): deixar o menor possível e dizer qual é o máximo que devemos aceitar.
 
+## O teto de quem é dono do jogo (30/12/2026)
+
+**Até 800 MB.** Tamanho não é mais motivo para recusar uma ideia boa. O que continua valendo é o que a pessoa sente: abrir rápido, não travar e não encher a memória do celular simples. A tabela abaixo passa a ser o alvo de conforto, e o alarme continua apertado para ninguém engordar o jogo sem perceber: ele pode subir quando o motivo for bom, escrito aqui. Acima de 200 MB o Google pede que o resto seja baixado à parte.
+
 ## O máximo que sugiro
 
 | O quê | Ideal | Nunca passar de | Por quê |

@@ -283,7 +283,7 @@ test('missão soma na partida, paga uma vez só, aparece no resultado e continua
   });
   await expect(page.locator('.result .missions .full')).toHaveCount(1);
   await expect(page.locator('.result .missions .full')).toContainText('+30');
-  const earned = Number((await page.locator('.earned').textContent())!.replace(/\D/g, ''));
+  const earned = Number((await page.locator('.earned').evaluate((p) => [...p.childNodes].find((n) => n.nodeType === 3)!.textContent))!.replace(/\D/g, ''));
   await again(page);
   const save = await saved(page);
   expect(save.gold).toBe(5 + earned + 30);
@@ -294,14 +294,14 @@ test('missão soma na partida, paga uma vez só, aparece no resultado e continua
 });
 
 test('passe: a partida enche o baú, ele acende as estrelas, estoura e a peça já dá para vestir', async ({ page }) => {
-  await rich(page, { gold: 5, matches: 5, pass: { stars: 85, seed: 5, open: {} } });
+  await rich(page, { gold: 5, matches: 5, pass: { stars: 85, opened: 0, seed: 5, open: {} } });
   await page.evaluate(() => {
     const { app } = (window as any).domina;
     app.start(3);
     app.close({ won: false, cause: 'time', by: 0 });
     app.finish();
   });
-  await page.locator('.result .pass-row .unbox').click();
+  await page.locator('.result .unbox').click();
   // O prêmio já está guardado antes de a animação acabar.
   expect((await saved(page)).pass.opened).toBe(1);
   await page.locator('.chest-panel .cta').click({ timeout: 8000 });
@@ -314,7 +314,7 @@ test('passe: a partida enche o baú, ele acende as estrelas, estoura e a peça j
     else await page.locator('.chest-panel .cta').click({ timeout: 8000 });
     await page.waitForTimeout(100);
   }
-  await expect(page.locator('.result .pass-row .unbox')).toHaveCount(0);
+  await expect(page.locator('.result .unbox')).toHaveCount(0);
   await again(page);
   const save = await saved(page);
   const mine = save.owned.filter((k: string) => /^(hat|pants|shoes)-/.test(k));
@@ -325,7 +325,7 @@ test('passe: a partida enche o baú, ele acende as estrelas, estoura e a peça j
   await expect(page.locator('.gift.got')).toHaveCount(mine.length);
   // Peça que falta só se prova: nada muda no que fica guardado.
   await page.locator('.gift[data-piece=dragao]').click();
-  await expect(page.locator('.trying')).toContainText('5 estrelas');
+  await expect(page.locator('p.trying')).toContainText('5 estrelas');
   expect(Object.values((await saved(page)).worn).filter(Boolean)).toEqual(worn);
   await page.locator('.gift.on').click();
   expect(Object.values((await saved(page)).worn).filter(Boolean)).toHaveLength(0);

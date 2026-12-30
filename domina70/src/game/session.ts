@@ -39,6 +39,8 @@ export interface Plan {
   /** Nulo na vitrine: só bots. */
   me: Loadout | null;
   empires: number;
+  /** Onde cada um escolheu cair. Vai com a partida guardada e com a revanche. */
+  homes?: readonly number[];
   /** Escolha de relíquia sem pausa, em segundos. Guardado para partidas entre pessoas; contra bots a partida para. */
   choiceSec?: number;
   /** Sem isto, a partida normal: é o caso das guardadas por versões antigas. */
@@ -80,6 +82,7 @@ export class Session {
         seed: plan.seed,
         empires: (plan.seats ? table(plan.castSeed, plan.seats) : cast(plan.castSeed, plan.me, plan.empires, plan.castLevel ?? plan.difficulty)).map((e, i) => (MODES[plan.mode ?? 'normal'].duos ? { ...e, team: DUOS[i] } : e)),
         choiceSec: plan.choiceSec,
+        homes: plan.homes,
         weapons: plan.me !== null && on('weapons'),
         wheel: plan.me !== null && on('wheel'),
         merchant: on('merchant'),

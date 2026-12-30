@@ -682,6 +682,8 @@ export interface MatchSetup {
   ranks?: boolean;
   /** Liga a roda da sorte. Só faz sentido com uma pessoa contra o computador. */
   wheel?: boolean;
+  /** Onde cada um pousou: o lugar de casa de cada império. Sem isto, ou com lugar que não serve, vale o sorteio. */
+  homes?: readonly number[];
   /** Primeira partida da vida: todos começam com madeira e comida, e gigante não mora perto de casa. Vale para todos. */
   gentle?: boolean;
 }

@@ -1,0 +1,39 @@
+/* Voo de chegada: escolher onde cair. */
+.arrival { position: absolute; inset: 0; display: none; }
+.arrival.on { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: var(--top) 12px var(--bottom); background: radial-gradient(circle at 50% 45%, #3fb0d8, #14506b); color: var(--paper); }
+.arrival header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }
+.arrival h2 { font: 400 clamp(24px, 7.4vw, 38px)/1 var(--big); padding-top: 6px; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+.arrival .skip { min-height: 46px; padding: 4px 16px 0; border: 3px solid var(--ink); border-radius: 14px; background: var(--paper); color: var(--ink); font: 400 19px/1 var(--big); }
+.arrival .time { grid-column: 1 / -1; height: 16px; border: 3px solid var(--ink); border-radius: 8px; overflow: hidden; background: rgba(42, 22, 54, .5); }
+.arrival .time i { display: block; height: 100%; background: var(--gold); transform-origin: left; animation: arrival-time linear both; }
+.arrival.chosen .time i { animation-play-state: paused; }
+@keyframes arrival-time { to { transform: scaleX(0); } }
+.arrival .sheet { overflow: visible; }
+.arrival .sheet .air { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.spot { position: absolute; width: 52px; height: 52px; margin: -26px; display: grid; place-items: center; }
+.spot i { width: 34px; height: 34px; border: 4px solid var(--ink); border-radius: 50%; background: radial-gradient(circle, #fff 0 24%, var(--gold) 27% 62%, #fff 65%); box-shadow: 0 0 0 4px rgba(255, 255, 255, .55); animation: spot 1.5s ease-in-out infinite; }
+.spot.on i { width: 44px; height: 44px; background: radial-gradient(circle, #fff 0 24%, #35c25f 27% 62%, #fff 65%); }
+@keyframes spot { 50% { box-shadow: 0 0 0 9px rgba(255, 255, 255, .2); } }
+.spot:disabled { cursor: default; }
+.spot:disabled:not(.taken) i { opacity: .45; animation: none; }
+.spot.taken { z-index: 2; }
+.spot.taken i { display: none; }
+.spot.taken .tag { white-space: nowrap; font-size: 13px; animation: pop .35s cubic-bezier(.2, 1.5, .4, 1) both; }
+.spot.taken.me .tag { font-size: 16px; }
+.arrival aside { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 94px; padding: 8px 12px 10px 16px; border: 4px solid var(--ink); border-radius: 20px; background: var(--paper); color: var(--ink); }
+.arrival aside p { flex: 1; font: 700 15px/1.2 var(--small); }
+.arrival aside b { display: block; font: 400 24px/1 var(--big); padding: 5px 0 2px; }
+.arrival aside .cta { width: auto; padding: 8px 20px; font-size: 23px; white-space: nowrap; }
+/* Em pé sobra altura: o mapa cresce e só o mar das pontas sai da tela. */
+@media (orientation: portrait) {
+  .arrival .map-frame { margin: 0 -12px; overflow: hidden; place-content: center; }
+  .arrival .sheet { width: min(124cqw, 100cqh * var(--w) / var(--h)); flex: none; }
+}
+@media (orientation: landscape) {
+  .arrival.on { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 300px; gap: 10px 18px; padding: 10px 16px; }
+  .arrival .map-frame { grid-column: 1; grid-row: 1 / span 2; }
+  .arrival header { grid-column: 2; }
+  .arrival h2 { font-size: 27px; }
+  .arrival aside { grid-column: 2; flex-direction: column; align-items: stretch; justify-content: center; align-self: end; }
+}
+@media (prefers-reduced-motion: reduce) { .spot i { animation: none; } }

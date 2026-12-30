@@ -178,14 +178,14 @@ export const HERO: Box = [-1.05, -2.6, 1.35, 0.14];
 export const prop = (id: string, box: Box, paint: Prop['paint'], fine = 1): Prop => ({ id, box, paint, fine });
 export const strip = (n: number, make: (i: number) => Prop): Prop[] => Array.from({ length: n }, (_, i) => make(i));
 
-const RUN = strip(STRIDE, (k) => prop(`run${k}`, HERO, (c, p) => runner(c, p.look, p.hero, p.outfit, k)));
-const WIN = prop('win', HERO, (c, p) => victor(c, p.look, p.hero, p.outfit));
+export const RUN = strip(STRIDE, (k) => prop(`run${k}`, HERO, (c, p) => runner(c, p.look, p.hero, p.outfit, k)));
+export const WIN = prop('win', HERO, (c, p) => victor(c, p.look, p.hero, p.outfit));
 const SWIM = strip(CRAWL, (k) => prop(`swim${k}`, [-1.5, -1.9, 1.45, 0.8], (c, p) => swimmer(c, p.look, p.hero, p.outfit, k)));
 const DIVER = prop('dive', [-1.5, -1.9, 1.45, 0.8], (c, p) => swimmer(c, p.look, p.hero, p.outfit, 'dive'));
 const RIDE = { hold: 0, sword: 1, up: 2 } as const;
-const RIDER = (['hold', 'sword', 'up'] as const).map((how) => prop(`ride-${how}`, [-1.55, -2.5, 1.35, 0.72], (c, p) => rider(c, p.look, p.hero, p.outfit, how)));
+export const RIDER = (['hold', 'sword', 'up'] as const).map((how) => prop(`ride-${how}`, [-1.55, -2.5, 1.35, 0.72], (c, p) => rider(c, p.look, p.hero, p.outfit, how)));
 const WINGS = [1.12, 0.62, 0.05, -0.45, -0.6, -0.2, 0.36, 0.86];
-const DRAGON = WINGS.map((w, k) => prop(`drag${k}`, [-1.35, -2.0, 1.2, 0.5], (c, p) => flying(c, 'dragao', p.look, w), 1.5));
+export const DRAGON = WINGS.map((w, k) => prop(`drag${k}`, [-1.35, -2.0, 1.2, 0.5], (c, p) => flying(c, 'dragao', p.look, w), 1.5));
 const DRAGON_SITS = prop('drag', [-1.35, -1.75, 1.2, 0.14], (c, p) => beast(c, 'dragao', p.look), 1.5);
 const WOLF = strip(GALLOP, (k) => prop(`wolf${k}`, [-1.15, -1.6, 1.2, 0.16], (c, p) => runningWolf(c, p.look, k), 1.25));
 const WOLF_STANDS = prop('wolf', [-1.15, -1.6, 1.2, 0.14], (c, p) => beast(c, 'lobo', p.look), 1.25);
@@ -200,7 +200,7 @@ const NAP = strip(2, (k) =>
     napper(c, p.look, p.hero, p.outfit, k ? 'alegre' : 'sono');
   }, 1.3),
 );
-const BED = prop('bed', [-0.95, -1.75, 0.95, 0.95], (c, p) => bed(c, p.look), 1.3);
+export const BED = prop('bed', [-0.95, -1.75, 0.95, 0.95], (c, p) => bed(c, p.look), 1.3);
 const YAWN = prop('yawn', HERO, (c, p) => sleeper(c, p.look, p.hero, p.outfit, 'yawn'));
 const UP = prop('up', HERO, (c, p) => sleeper(c, p.look, p.hero, p.outfit, 'rest'));
 const SLEEPY = strip(STRIDE, (k) => prop(`pj${k}`, HERO, (c, p) => sleeper(c, p.look, p.hero, p.outfit, k)));
@@ -317,14 +317,14 @@ const TABLE = prop('criado', [-0.55, -0.85, 0.55, 0.12], (c) => {
   poly(c, [[-0.48, -0.76], [0.48, -0.76], [0.46, -0.64], [-0.46, -0.64]], '#E3A465', 0.06);
 });
 const SWORD = prop('espada', [-0.4, -1.3, 0.4, 0.45], toolSword);
-const SUN = prop('sol', [-1.6, -1.6, 1.6, 1.6], (c) => {
+export const SUN = prop('sol', [-1.6, -1.6, 1.6, 1.6], (c) => {
   for (const [r, f] of [[1.5, 'rgba(255,244,190,.22)'], [1.12, 'rgba(255,240,170,.34)'], [0.76, '#FFE98F'], [0.62, '#FFF6CF']] as const) oval(c, 0, 0, r, r, f, 0);
 }, 0.6);
 
 // ---------------------------------------------------------------- pedaços de mundo
 
 /** Chão com barranco: grama em cima, terra embaixo. Vai de `from` a `to` e desce até o fim da tela. */
-function ground(s: Stage, from: number, to: number, grass = '#6CC457', earth = '#B8773F', low = s.foot + 0.3): void {
+export function ground(s: Stage, from: number, to: number, grass = '#6CC457', earth = '#B8773F', low = s.foot + 0.3): void {
   const { c } = s;
   const a = Math.max(from, s.left - 0.5);
   const b = Math.min(to, s.right + 0.5);
@@ -480,7 +480,7 @@ function dragonY(t: number): number {
   const out = ease(t, LIFT, LIFT + 0.75);
   return mix(WATER + 1.75, WATER - 1.1, out) + (LEDGE.y - WATER + 1.1) * flyAt(t) - Math.sin(clamp((t - LIFT - 0.35) / (LAND - LIFT - 0.35)) * Math.PI) * 0.75;
 }
-const SEAT_DRAGON = 1.22;
+export const SEAT_DRAGON = 1.22;
 const DRAGON_SIZE = 1.5;
 
 /** A câmera acompanha o herói e, no voo, sobe com ele. */

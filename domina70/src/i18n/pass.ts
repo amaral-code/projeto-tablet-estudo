@@ -7,23 +7,23 @@ const TEXT = {
   pt: {
     title: 'Passe de Estilo', short: 'Passe', free: 'Baú se ganha jogando: de graça e sem prazo. As peças são só enfeite.',
     gifts: 'Baús', worn: 'usando', opens: 'Provando. Sai em baú de {n} estrelas.', tap: 'Toque numa peça para provar ou vestir.', gold: '{n} de ouro', odds: '{n}% dos baús',
-    up: 'Você ganhou um baú!', put: 'Vestir', on: 'Vestido!', always: 'Sem prazo', count: '{n} de {all} peças',
+    put: 'Vestir', on: 'Vestido!', always: 'Sem prazo', count: '{n} de {all} peças',
     next: 'Próximo baú', open: 'Abrir baú', more: 'Abrir outro', sure: 'O {n}º baú vem com {s} estrelas ou mais!', sureTop: 'O {n}º baú vem com 5 estrelas!',
-    tapOpen: 'Toque para abrir!', chest1: 'Baú Comum', chest2: 'Baú Bom', chest3: 'Baú Raro', chest4: 'Baú Épico', chest5: 'Baú Lendário', yours: 'É seu!',
+    tapOpen: 'Toque para abrir!', chest1: 'Baú Comum', chest2: 'Baú Bom', chest3: 'Baú Raro', chest4: 'Baú Épico', chest5: 'Baú Lendário',
   },
   en: {
     title: 'Style Pass', short: 'Pass', free: 'Chests come from playing: free, and they never expire. Pieces are just for looks.',
     gifts: 'Chests', worn: 'wearing', opens: 'Trying it on. Found in {n}-star chests.', tap: 'Tap a piece to try it or wear it.', gold: '{n} gold', odds: '{n}% of chests',
-    up: 'You won a chest!', put: 'Put on', on: 'It is on!', always: 'No deadline', count: '{n} of {all} pieces',
+    put: 'Put on', on: 'It is on!', always: 'No deadline', count: '{n} of {all} pieces',
     next: 'Next chest', open: 'Open chest', more: 'Open another', sure: 'Chest number {n} has {s} stars or more!', sureTop: 'Chest number {n} has 5 stars!',
-    tapOpen: 'Tap to open!', chest1: 'Common Chest', chest2: 'Good Chest', chest3: 'Rare Chest', chest4: 'Epic Chest', chest5: 'Legendary Chest', yours: 'It is yours!',
+    tapOpen: 'Tap to open!', chest1: 'Common Chest', chest2: 'Good Chest', chest3: 'Rare Chest', chest4: 'Epic Chest', chest5: 'Legendary Chest',
   },
   es: {
     title: 'Pase de Estilo', short: 'Pase', free: 'Los cofres se ganan jugando: gratis y sin plazo. Las piezas son solo adorno.',
     gifts: 'Cofres', worn: 'en uso', opens: 'Probando. Sale en cofres de {n} estrellas.', tap: 'Toca una pieza para probarla o vestirla.', gold: '{n} de oro', odds: '{n}% de los cofres',
-    up: '¡Ganaste un cofre!', put: 'Vestir', on: '¡Puesto!', always: 'Sin plazo', count: '{n} de {all} piezas',
+    put: 'Vestir', on: '¡Puesto!', always: 'Sin plazo', count: '{n} de {all} piezas',
     next: 'Próximo cofre', open: 'Abrir cofre', more: 'Abrir otro', sure: '¡El cofre {n} trae {s} estrellas o más!', sureTop: '¡El cofre {n} trae 5 estrellas!',
-    tapOpen: '¡Toca para abrir!', chest1: 'Cofre Común', chest2: 'Cofre Bueno', chest3: 'Cofre Raro', chest4: 'Cofre Épico', chest5: 'Cofre Legendario', yours: '¡Es tuyo!',
+    tapOpen: '¡Toca para abrir!', chest1: 'Cofre Común', chest2: 'Cofre Bueno', chest3: 'Cofre Raro', chest4: 'Cofre Épico', chest5: 'Cofre Legendario',
   },
 } satisfies Record<Lang, Record<string, string>>;
 export type PassText = keyof (typeof TEXT)['pt'];

@@ -152,7 +152,9 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
   const start = setup.gentle ? { ...cfg.start, ...cfg.gentle.start } : cfg.start;
   const teams = setup.empires.map((e, id) => e.team ?? id);
   const home = (t: number) => m.sites[t];
-  const order = new Set(teams).size < n ? pairSeats(teams, seats, (a, b) => (home(a).x - home(b).x) * (home(a).x - home(b).x) + (home(a).y - home(b).y) * (home(a).y - home(b).y)) : seats;
+  const drawn = new Set(teams).size < n ? pairSeats(teams, seats, (a, b) => (home(a).x - home(b).x) * (home(a).x - home(b).x) + (home(a).y - home(b).y) * (home(a).y - home(b).y)) : seats;
+  const { homes } = setup;
+  const order = homes && homes.length === n && new Set(homes).size === n && homes.every((t) => map.thrones.includes(t)) ? homes : drawn;
   setup.empires.forEach((e, id) => m.empires.push(newEmpire(id, e, order[id], start)));
   for (const e of m.empires) {
     const s = m.sites[e.throneSite];

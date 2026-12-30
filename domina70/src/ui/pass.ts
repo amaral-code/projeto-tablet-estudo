@@ -2,7 +2,7 @@ import './pass.css';
 import { CHESTS, ODDS, PASS, SPANS, STARS, SURE } from '../config/pass';
 import { PIECES, type Piece } from '../config/wear';
 import { missionRows } from '../game/missions';
-import { chestsOf, levelAt, partAt, spanRows, sureStars, whenOf, type PassGain, type SpanRow } from '../game/pass';
+import { chestsOf, partAt, spanRows, sureStars, whenOf, type PassGain, type SpanRow } from '../game/pass';
 import type { Wardrobe } from '../game/wardrobe';
 import { t } from '../i18n';
 import { pieceName, pt, spanName, spanUntil } from '../i18n/pass';
@@ -33,7 +33,7 @@ function sureText(opened: number): string {
   const s = sureStars(n);
   return pt(s === 5 ? 'sureTop' : 'sure', { n, s });
 }
-const bar = (stars: number, from = 0): string => `<i class="star-bar" style="--from:${from.toFixed(2)};--to:${(partAt(stars) / PASS.level).toFixed(2)}"><u></u><small>${iconSvg('star')}${partAt(stars)}/${PASS.level}</small></i>`;
+const bar = (stars: number): string => `<i class="star-bar" style="--to:${(partAt(stars) / PASS.level).toFixed(2)}"><u></u><small>${iconSvg('star')}${partAt(stars)}/${PASS.level}</small></i>`;
 
 /** O passe: em cima quem a pessoa é, quanto falta para o próximo baú e os que esperam; embaixo as peças por estrelas, ou as missões. */
 export function passCard(save: SaveData, w: Wardrobe, tab: PassTab, change: () => void, close: () => void, unbox: () => void): HTMLElement {
@@ -96,21 +96,19 @@ export function passCard(save: SaveData, w: Wardrobe, tab: PassTab, change: () =
   return card;
 }
 
-/** No resultado: as estrelas desta partida e, se há baú fechado, o botão que abre ali mesmo. */
-export function passRow(gain: PassGain, save: SaveData, unbox: () => void): HTMLElement {
-  const box = el('section', 'pass-row');
-  const paint = (first: boolean) => {
+/** No resultado, ao lado do ouro: as estrelas desta partida. */
+export const starsWon = (gain: PassGain): string => `<span class="stars-won">${iconSvg('star')}+${gain.to - gain.from}</span>`;
+
+/** Há baú fechado: um botão no lugar da próxima compra, que abre ali mesmo. Some quando acabam. */
+export function chestRow(save: SaveData, unbox: (after: () => void) => void): HTMLElement | null {
+  if (!chestsOf(save)) return null;
+  const b = el('button', 'unbox won', '');
+  const paint = () => {
     const wait = chestsOf(save);
-    const fresh = levelAt(gain.to) > levelAt(gain.from);
-    box.classList.toggle('up', wait > 0);
-    box.innerHTML = `<header>${iconSvg('star')}<b>${wait ? pt('up') : pt('next')}</b><em>+${gain.to - gain.from}</em></header>${bar(gain.to, first && !fresh ? partAt(gain.from) / PASS.level : 0)}
-      ${gain.done.map((d) => `<p>${iconSvg('goal')}${missionText(d.row)}<b>+${d.row.stars}</b></p>`).join('')}`;
-    if (!wait) return;
-    const open = el('button', 'unbox', `${iconSvg('chest')}<b>${pt('open')}</b><em>${wait}</em>`);
-    open.onclick = unbox;
-    box.append(open);
+    if (!wait) return b.remove();
+    b.innerHTML = `${iconSvg('chest')}<b>${pt('open')}</b><em>${wait}</em>`;
   };
-  paint(true);
-  box.addEventListener('repaint', () => paint(false));
-  return box;
+  b.onclick = () => unbox(paint);
+  paint();
+  return b;
 }

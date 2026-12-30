@@ -16,7 +16,7 @@ import { heroOf } from '../sim/units';
 import { el, empireTag } from './hud';
 
 /** Pontos por célula do mapa grande: o que a tela mostra, sem passar do que um celular fraco pinta num instante. */
-const sharp = (w: number) => Math.min(12, Math.max(5, Math.round((Math.min(innerWidth, innerHeight * 0.8) * devicePixelRatio) / w)));
+export const sharp = (w: number) => Math.min(12, Math.max(5, Math.round((Math.min(innerWidth, innerHeight * 0.8) * devicePixelRatio) / w)));
 
 /** O mapa inteiro, com a partida parada: de quem é cada terra, quem cresceu e onde estão os pontos. */
 export class MapScreen {

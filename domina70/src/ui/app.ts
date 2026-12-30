@@ -52,8 +52,10 @@ import { pageName, palName, stickerName, twistName, twistText } from '../i18n/sp
 import { PAGES } from '../config/album';
 import { aloft } from '../sim/fly';
 import { CALL, fallenOf } from '../sim/ghost';
+import { ArrivalScreen } from './arrival';
+import { landingScene } from '../render/art/landing';
 import { ChestShow } from './chest';
-import { passCard, passRow, questsLeft, type PassTab } from './pass';
+import { chestRow, passCard, questsLeft, starsWon, type PassTab } from './pass';
 import { pt } from '../i18n/pass';
 import { albumCard, albumCount, dayWaits, specialCard } from './special';
 import { BALANCE } from '../config/balance';
@@ -190,6 +192,7 @@ export class App {
   private readonly accounts: AccountScreen;
   private readonly net: OnlineScreen;
   private readonly chests: ChestShow;
+  private readonly arrival = new ArrivalScreen((id, vol) => this.sound.play(id, { key: true, vol }));
   private readonly stage: Stage;
   /** Conta as trocas de cena: o fundo que ainda se montava quando a pessoa tocou em jogar é jogado fora. */
   private scenes = 0;
@@ -353,7 +356,7 @@ export class App {
     this.title.append(this.vista.root, this.face);
     this.vista.onRest = (on) => this.sound.doze(on);
     this.hud.root.prepend(this.talk.root);
-    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.tripBox.root, this.count, this.pauseBox, this.result.root, this.shop.root, this.net.root, this.friends.root, this.accounts.root);
+    root.append(this.hud.root, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.meet.root, this.arrival.root, this.tripBox.root, this.count, this.pauseBox, this.result.root, this.shop.root, this.net.root, this.friends.root, this.accounts.root);
     this.count.onpointerdown = () => this.resume();
     this.hud.pauseButton.onclick = () => this.pause();
     this.hud.mapButton.onclick = this.controls.onMap = () => this.openMap();
@@ -419,6 +422,10 @@ export class App {
     this.result.onAgain = () => (this.session instanceof OnlineSession ? this.another() : this.outcome?.cause === 'throne' && !this.outcome.won ? this.rematch() : this.replay());
     this.result.onFresh = () => (this.session instanceof OnlineSession ? this.another() : this.replay());
     this.meet.onDone = () => {
+      if (this.lands) {
+        this.lands = false;
+        return this.arrive();
+      }
       this.resume();
       this.thank();
     };
@@ -430,7 +437,7 @@ export class App {
     this.result.onShop = () => toShop();
     this.result.onPrize = toShop;
     this.result.onShared = (way) => this.metrics.send('result_share', { way, won: this.outcome!.won });
-    for (const box of [this.hud.pauseButton, this.hud.mapButton, this.hud.wheelButton, this.hud.bagButton, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.bag.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root, this.net.root, this.friends.root]) {
+    for (const box of [this.hud.pauseButton, this.hud.mapButton, this.hud.wheelButton, this.hud.bagButton, this.title, this.relics.root, this.armory.root, this.wheel.root, this.bigMap.root, this.arrival.root, this.chests.root, this.bag.root, this.pauseBox, this.result.root, this.shop.root, this.accounts.root, this.net.root, this.friends.root]) {
       // Toque em botão não vira joystick.
       box.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
@@ -483,7 +490,8 @@ export class App {
 
   /** Fecha o que estiver aberto por cima, ou pausa. Diz se havia o que fazer. */
   private back(): boolean {
-    if (this.tripBox.isOpen) this.tripBox.end();
+    if (this.arrival.isOpen) this.arrival.skip();
+    else if (this.tripBox.isOpen) this.tripBox.end();
     else if (this.chests.isOpen) this.chests.back();
     else if (this.accounts.isOpen) this.accounts.back();
     else if (this.friends.isOpen) this.friends.close();
@@ -605,6 +613,7 @@ export class App {
     this.stage.running = false;
     this.reveal(false);
     this.meet.drop();
+    this.arrival.drop();
     this.tripBox.drop();
     this.next = null;
     this.saved = this.recall();
@@ -927,7 +936,8 @@ export class App {
         this.reveal(true);
         this.meet.open(session, ME, session.plan.twist ? `<b class="twist">${twistName(session.plan.twist)}</b> ${twistText(session.plan.twist)}` : session.plan.mode === 'noite' ? t('nightStart') : newsText(session.plan.nth ?? -1), shift, this.save.name);
       };
-      if (this.trips && this.save.trip) {
+      this.lands = this.canLand(session.plan);
+      if (this.trips && this.save.trip && !this.lands) {
         // Com a cena na frente o mapa nem é desenhado: o aparelho fica só com ela.
         this.reveal(false);
         const { hero, outfit } = session.match.empires[ME];
@@ -935,6 +945,32 @@ export class App {
       } else present();
     } else this.thank();
     this.metrics.send('match_start', { nth: this.save.matches + 1, mode: session.plan.mode ?? 'normal', level: session.plan.difficulty, hero: this.wardrobe.loadout.hero });
+  }
+  /**
+   * Depois da apresentação vem o voo de dragão, para escolher onde cair. Na primeira partida da vida, na de dois minutos, no Mapa do
+   * Dia (igual para todos) e na revanche (mesmo lugar) a pessoa entra direto.
+   */
+  private lands = false;
+  private canLand(p: Plan): boolean {
+    return this.trips && this.save.trip && p.nth !== 0 && p.mode !== 'relampago' && p.day === undefined && !p.homes && p.me !== null;
+  }
+  private arrive(): void {
+    const { session } = this;
+    this.reveal(false);
+    this.arrival.onDone = (homes, biome) => {
+      // Nada andou ainda: a partida nasce de novo, igual, só que com cada um onde pousou.
+      const s = new Session({ ...session.plan, homes });
+      this.enter(s, false);
+      this.freeze();
+      this.reveal(false);
+      const { hero, outfit } = s.match.empires[ME];
+      this.tripBox.open(landingScene(biome), ME, hero, outfit, () => {
+        this.reveal(true);
+        this.resume();
+        this.thank();
+      });
+    };
+    this.arrival.open(session, ME, this.save.name);
   }
   /** As cenas se revezam; a contagem de partidas continua a fila de onde ela parou na última vez. */
   private nextTrip(): number {
@@ -967,6 +1003,7 @@ export class App {
     this.result.hide();
     this.pauseBox.classList.remove('on');
     this.meet.drop();
+    this.arrival.drop();
     this.tripBox.drop();
     this.vista.hide();
     this.gallery.clear();
@@ -1281,12 +1318,13 @@ export class App {
 
   private pause(): void {
     // Partida decidida: a tela final já está a caminho.
-    if (!this.playing || this.tripBox.isOpen || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
+    if (!this.playing || this.tripBox.isOpen || this.arrival.isOpen || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
     this.halt();
   }
   private halt(): void {
     this.stopCount();
     this.meet.drop();
+    this.arrival.drop();
     this.tripBox.drop();
     if (this.online) {
       this.freeze();
@@ -1995,7 +2033,7 @@ export class App {
     const ranked = net?.mode === 'ranqueada' ? settleRanked(this.save.rank, net.alone ? null : m.empires[ME].place, net.go.seats.filter(Boolean).length) : null;
     this.storage.save(this.save);
     const show = () => {
-      this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, net ? '' : newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold), online: net !== null, pass: passRow(pass, this.save, () => this.unbox(() => document.querySelector('.result .pass-row')?.dispatchEvent(new Event('repaint')))), ...(todays ? { day: todays } : {}), ...(ranked === null ? {} : { league: { gain: ranked, points: this.save.rank.points } }) });
+      this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, net ? '' : newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold), online: net !== null, stars: starsWon(pass), chest: chestRow(this.save, (after) => this.unbox(after)), ...(todays ? { day: todays } : {}), ...(ranked === null ? {} : { league: { gain: ranked, points: this.save.rank.points } }) });
       if (missions.some((r) => r.done) || pass.done.length || chestsOf(this.save) > 0) this.sound.play('mission', { key: true, delay: this.sound.rest });
     };
     if (this.outcome!.won && this.trips && this.save.trip) this.party(show);

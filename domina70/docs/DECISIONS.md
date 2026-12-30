@@ -462,6 +462,21 @@ Pedidos de quem é dono do jogo, em duas mensagens do mesmo dia.
 - **Aparelho lento perde nitidez, não quadros.** Se a média passa de 24 ms por quadro, a imagem desce um degrau (80%, depois 65%) e o jogo mede de novo. Não melhorou: volta e não insiste. Nunca sobe sozinha, para a imagem não ficar mudando.
 - **Som gerado por código.** Zero arquivo para baixar e zero licença para conferir. Música em três camadas no mesmo relógio: calma, tambores na luta, tensão no fim.
 
+## 0.26.0: passe de roupas, baús de estrelas e chegada de dragão (30/12/2026)
+
+- **23 peças em três lugares do corpo** (9 chapéus, 7 calças, 7 tênis), que se misturam com qualquer personagem e roupa. São só enfeite. A aparência inteira cabe num número (`src/config/wear.ts`), que vai no lugar da roupa em toda a partida e na rede.
+- **O passe é de graça, não vence e não castiga quem falta.** Não há contagem regressiva nem sequência de dias. Missão que muda leva embora só o que estava pela metade.
+- **Missões do dia (3), da semana (3) e do mês (2)**, iguais para todos e tiradas do calendário do aparelho, sem servidor. Dois períodos seguidos nunca trazem a mesma. Pagam estrela; as sem prazo continuam pagando ouro.
+- **Cada 100 estrelas dão um baú, de 1 a 5 estrelas** (pedido de quem é dono do jogo). As estrelas acendem uma a uma, o baú muda de cor e estoura ao toque.
+- **O baú tem sorteio, mas nunca se vende nem vem de anúncio.** As chances aparecem na tela (35, 30, 20, 10 e 5 em cada 100), peça nunca vem repetida, a cada 5 baús há um de três ou mais e a cada 10 um de cinco. Medido em 200 pessoas de mentira: com 60 baús a coleção está sempre completa.
+- **O prêmio é guardado antes da animação**, e o sorteio sai da semente da pessoa: fechar o jogo não perde nem dá outra chance.
+- **Um de cada três rivais do computador usa alguma peça**, para a pessoa ver o que existe.
+- **Chegada de dragão:** depois da apresentação, todos voam sobre o mapa e a pessoa escolhe onde cair entre os lugares de casa. Escolher é trocar com quem ia para lá, se ele ainda está no ar; assim ninguém fica sem casa nem com casa pior que o mapa permite. Nas duplas troca o par inteiro, para continuarem vizinhos.
+- **A escolha é feita antes de a partida nascer** (`homes` no plano). As regras não ganharam fase nova, a partida guardada e a revanche repetem o lugar, e quem não escolhe em 14 segundos cai onde o sorteio mandou.
+- **Não há voo na primeira partida da vida, na de 2 minutos, no Mapa do Dia** (igual para todos) **nem na revanche.** Também não há **entre pessoas**, por enquanto: escolher junto pede uma combinação entre os aparelhos que o servidor de hoje não faz.
+- **A cena da casa e da cama** substitui as cenas antigas nas partidas com voo. Nas outras elas continuam.
+- **Tamanho:** quem é dono do jogo liberou até 800 MB. Ver `docs/TAMANHO.md`.
+
 ## 0.25.0: dez novidades de uma vez (30/12/2026)
 
 - **Pedido:** voar no dragão, modo dupla, navio pirata, voltar de fantasma, Noite dos Chefes e pelo menos mais cinco ideias novas.

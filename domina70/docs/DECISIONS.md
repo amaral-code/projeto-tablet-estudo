@@ -462,6 +462,23 @@ Pedidos de quem é dono do jogo, em duas mensagens do mesmo dia.
 - **Aparelho lento perde nitidez, não quadros.** Se a média passa de 24 ms por quadro, a imagem desce um degrau (80%, depois 65%) e o jogo mede de novo. Não melhorou: volta e não insiste. Nunca sobe sozinha, para a imagem não ficar mudando.
 - **Som gerado por código.** Zero arquivo para baixar e zero licença para conferir. Música em três camadas no mesmo relógio: calma, tambores na luta, tensão no fim.
 
+## 0.25.0: dez novidades de uma vez (30/12/2026)
+
+- **Pedido:** voar no dragão, modo dupla, navio pirata, voltar de fantasma, Noite dos Chefes e pelo menos mais cinco ideias novas.
+- **Voar.** Montado no dragão, correr em linha reta levanta voo sozinho; o botão da arrancada pousa. Voando passa por cima de água, pedra e muro, solta fogo no que está embaixo e gasta fôlego, que volta no chão. Não ergue posto lá de cima: conquista continua sendo no chão.
+- **Fantasma.** Quem cai passeia pelo mapa com o mesmo comando, sem mexer em nada. A Chama da Vida nasce perto e devolve a vida ali mesmo; sem ela, a volta é em casa, como sempre. A roda da sorte de graça **parou de abrir sozinha** na queda: tampava justamente o passeio. Agora só o botão acende.
+- **Dupla.** O modo existia desde a 0.21. Ganhou levantar o parceiro caído, força a mais quando os dois lutam juntos, "Vem cá!" num toque e uma chance por partida de devolver a casa dele com uma chama grande.
+- **Navio pirata.** Dá a volta no mapa, para em praias e atira onde marcou no chão com aviso. Quem fica perto sobe a bordo, da praia, da jangada ou voando: leva o tesouro e os canhões passam a mirar nos rivais dele por um tempo. Casa principal nunca é alvo.
+- **Noite dos Chefes.** Seis minutos, quatro impérios, os cinco chefes em fila, base mais forte no começo. Só contra o computador.
+- **As outras cinco:** Mapa do Dia (sete regras que se revezam), álbum de 20 figuras, filhote que segue o herói, portais e Tatu de Ouro.
+- **Nada de castigo por faltar.** Perder um dia do Mapa do Dia não tira nada, não há sequência a manter nem relógio na tela. O álbum e o filhote não se compram: vêm de jogar.
+- **O filhote é só enfeite** e só a própria pessoa vê: não muda força nem conta como animal.
+- **Noite por multiplicação de cor**, não por véu opaco: tudo continua legível, e a luz fica em volta do herói, das casas e do chefe.
+- **Consertos:** a manada ainda derrubava posto durante a onda final da vitória; agora a natureza sossega quando alguém vence. Dragão que perdia o dono no ar quebrava um quadro do desenho.
+- **O servidor não muda.** "Vem cá!" viaja no lugar de um poder, com um número que nenhum usa. Quem tem versão antiga não cai na mesma mesa de quem tem a nova.
+- **Tamanho:** a pessoa dona do jogo liberou até 800 MB (30/12/2026). O jogo segue pequeno por escolha: abre mais rápido. O limite do teste é aviso e pode subir quando uma arte ou um som pedir.
+- **Medido só com bots** (24 partidas da normal e da Noite, 30 da rápida, 16 das duplas): normal perto dos 8 minutos; Noite 4:42, com 3 dos 5 chefes vencidos; rápida 3:58; duplas 8:01. Por partida normal: 33 voos, 9 chamas, 1 navio tomado, 1 tatu. Portal quase não é usado pelos rivais (0,3).
+
 ## 0.24.0: a capa abre o mundo (29/12/2026)
 
 - **Pedido:** a tela de início ficou melhor; deixar mais expansiva e melhorar mais.

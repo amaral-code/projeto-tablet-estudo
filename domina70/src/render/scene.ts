@@ -39,6 +39,10 @@ import { canvasTexture, CELL, Ground, patchTexture } from './ground';
 import { Scenery, type Prop } from './scenery';
 import { colorOf, holdOf, Spells } from './spells';
 import { Storm } from './storm';
+import { FLY_UP, flying, Wonders } from './wonders';
+import type { PalId } from '../config/album';
+import { isGhost } from '../sim/ghost';
+import { MODES } from '../config/modes';
 import { SAFE, Trail } from './trail';
 import { Wake } from './wake';
 import { ICE, MAGMA, SEA, waterKinds } from '../sim/water';
@@ -76,6 +80,8 @@ interface UnitView {
   lunge: number;
   lungeX: number;
   hop: number;
+  /** Dragão no ar, com quem está em cima: de 0, no chão, a 1. */
+  air: number;
   /** Rodando no ar depois do tornado. */
   whirl: number;
   /** Só o chefe: quando deu a última pancada, pelo relógio da tela. */
@@ -177,6 +183,7 @@ export class Stage extends Phaser.Scene {
   private fx!: Effects;
   private blows!: Blows;
   /** Menos movimento, pedido no aparelho: nada amassa, recua nem voa. */
+  private wonders!: Wonders;
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private storm!: Storm;
   private lines!: Phaser.GameObjects.Graphics;
@@ -267,6 +274,10 @@ export class Stage extends Phaser.Scene {
   readonly whenReady = new Promise<void>((ok) => (this.ready = ok));
   onEvents: (events: readonly StageEvent[]) => void = () => {};
   onFrame: (dt: number) => void = () => {};
+  /** Filhote do álbum que anda junto. Só desenho: as regras não sabem dele. */
+  set pal(id: PalId | null) {
+    this.wonders.pal = id;
+  }
   /** Alvo da seta de ajuda, em células. */
   guide: { x: number; y: number; flee?: boolean } | null = null;
   /** Primeiras partidas: além da seta, um rastro no chão que contorna os obstáculos até ela. */
@@ -312,6 +323,7 @@ export class Stage extends Phaser.Scene {
     this.front = this.add.graphics().setDepth(TOP - 7);
     this.spells = new Spells(this.pool, this.fx, this.lines, this.sky, this.still);
     this.storm = new Storm(this.pool, this.fx, this.lines, this.sky, this.add.graphics().setDepth(TOP - 4), (x, y, pad) => this.onScreen(x, y, pad), this.wake);
+    this.wonders = new Wonders(this, this.pool, this.fx, this.lines, this.wake, { onScreen: (x, y, pad) => this.onScreen(x, y, pad), depthAt, view: (id) => this.units.get(id), pulse: (x, y, r, color) => this.pulses.push({ x, y, r, age: 0, color }) });
     this.cameras.main.setBackgroundColor('#1C8AB2');
     this.ready();
   }
@@ -382,6 +394,7 @@ export class Stage extends Phaser.Scene {
     for (const b of this.beds) if (b) this.pool.give(b);
     this.beds = [];
     this.storm?.clear();
+    this.wonders?.clear();
     for (const v of this.units.values()) this.dropUnit(v);
     this.units.clear();
     for (const w of this.walls.values()) if (w.img) this.pool.give(w.img);
@@ -506,6 +519,7 @@ export class Stage extends Phaser.Scene {
     this.drawMerchant(m, alpha, dt);
     this.drawOrbs(m);
     this.drawHoard(m);
+    this.wonders.draw(m, alpha, dt, this.clock, this.human);
     this.drawNodes(m, dt);
     this.drawSites(m, dt);
     this.drawBeds(m);
@@ -531,6 +545,8 @@ export class Stage extends Phaser.Scene {
     this.blows.update(dt);
     this.fx.update(dt);
     this.moveCamera(m, alpha, dt);
+    this.wonders.dusk(m, this.cameras.main.worldView, MODES[s.plan.mode ?? 'normal'].night === true && this.finale < 0.5, this.human, this.clock);
+    this.wonders.sweep();
     this.ground.flood = this.finale;
     this.ground.update(dt, alpha);
   }
@@ -971,7 +987,7 @@ export class Stage extends Phaser.Scene {
       const h = heroOf(m, this.human);
       // Caiu: a câmera fica um instante com ele e só então vai para casa, onde ele volta.
       this.linger = h.alive ? FEEL.hero.lingerSec : Math.max(0, this.linger - dt);
-      const at = h.alive || this.linger > 0 || !m.empires[this.human].alive ? h : m.sites[m.empires[this.human].throneSite];
+      const at = h.alive || this.linger > 0 || !m.empires[this.human].alive || isGhost(m, this.human) ? h : m.sites[m.empires[this.human].throneSite];
       tx = at === h ? h.px + (h.x - h.px) * alpha + this.lead.x + this.lead.vx * 0.16 : at.x;
       ty = at === h ? h.py + (h.y - h.py) * alpha + this.lead.y + this.lead.vy * 0.16 : at.y;
       // Chefe é alto e o placar ocupa o topo: perto dele a câmera sobe um pouco, para o rosto não ficar tapado.
@@ -1077,9 +1093,12 @@ export class Stage extends Phaser.Scene {
       const speed = Math.sqrt(vx * vx + vy * vy);
       const moving = speed > 0.35;
       // A pé e andando: as pernas se revezam. Montado, na jangada ou dormindo, não.
-      const strides = moving && u.kind !== 'beast' && u.raft === 0 && u.mount < 0 && !nap;
+      const strides = moving && v.air === 0 && u.kind !== 'beast' && u.raft === 0 && u.mount < 0 && !nap;
       if (strides) v.stride += dt * (3.4 + speed * 1.9);
-      const frame = nap ? NAP[u.owner] : rows ? this.pullOf(m, u, moving) : strides ? this.strideOf(u, v) : u.raft > 0 ? this.seaOf(m, u, v, moving) : boss && u.owner === NEUTRAL ? this.bossFrame(m, u, v, moving) : v.frame;
+      const up = flying(m, u.rider >= 0 ? u.rider : u.id);
+      v.air += ((up ? 1 : 0) - v.air) * (1 - Math.exp(-(up ? 5 : 8) * dt));
+      if (!up && v.air < 0.01) v.air = 0;
+      const frame = v.air > 0.12 && beast && u.owner !== NEUTRAL ? AT_SEA[u.owner][u.species][Math.floor(this.clock * 8) % SWIM] : nap ? NAP[u.owner] : rows ? this.pullOf(m, u, moving) : strides ? this.strideOf(u, v) : u.raft > 0 ? this.seaOf(m, u, v, moving) : boss && u.owner === NEUTRAL ? this.bossFrame(m, u, v, moving) : v.frame;
       const rise = strides && frame !== v.frame && u.kind === 'hero' ? RISE : 0;
       alive++;
       v.seen = this.frameNo;
@@ -1130,7 +1149,7 @@ export class Stage extends Phaser.Scene {
       const bob = u.raft > 0 ? Math.sin(this.clock * 1.9 + u.id) * 0.022 : moving ? (1 - Math.cos((strides ? v.stride : v.walk) * 2)) * 0.024 : 0;
       const sea = u.raft > 0 && u.kind === 'beast' && u.owner !== NEUTRAL ? AFLOAT[u.species] : null;
       // Quem voa plana por cima da água, subindo e descendo com a batida das asas.
-      const hop = sea?.way === 'fly' ? 0.72 + Math.sin(this.clock * 2.4 + u.id) * 0.07 : v.hop > 0 ? Math.abs(Math.sin(v.hop * 9)) * 0.7 : 0;
+      const hop = v.air > 0 ? v.air * (FLY_UP + Math.sin(this.clock * 2.4) * 0.07) : sea?.way === 'fly' ? 0.72 + Math.sin(this.clock * 2.4 + u.id) * 0.07 : v.hop > 0 ? Math.abs(Math.sin(v.hop * 9)) * 0.7 : 0;
       const breathe = moving ? 0 : Math.sin(v.walk) * 0.018;
       const pop = v.born < 0.32 ? popScale(v.born / 0.32) : 1;
       const weak = u.owner === NEUTRAL && u.mood === 'weak';
@@ -1161,7 +1180,7 @@ export class Stage extends Phaser.Scene {
       v.alpha += ((shuts ? FEEL.clear.alpha : covers ? (boss ? 0.88 : 0.55) : 1) - v.alpha) * (1 - Math.exp(-9 * dt));
       body
         .setPosition((x + v.lungeX * push + kx) * CELL, (y + 0.12 - bob - hop - seat + ky) * CELL)
-        .setDepth(depthAt(y + 0.12 + (u === me ? ABOVE : 0)) + (seat ? 0.2 : 0))
+        .setDepth(depthAt(y + 0.12 + (u === me ? ABOVE : 0) + v.air * 2.5) + (seat ? 0.2 : 0))
         .setAlpha(v.alpha)
         .setFlipX(face < 0 && !nap)
         .setScale(size * (1 - breathe * 0.6) * long * (1 + dent + drop * 0.09 - coil * 0.03), ((size * (1 + breathe) * (weak ? 0.84 : 1)) / long) * (1 - dent - drop * 0.13 + coil * 0.06))
@@ -1190,7 +1209,7 @@ export class Stage extends Phaser.Scene {
         v.hold = null;
         this.holds.delete(u.id);
       }
-      if (u.kind === 'hero') this.heroSigns(m, u, body, x, y, seat, rows ? (moving ? HALO_ROW[this.pullAt(m, u)] : 'haloRow') : rise ? HALO_WALK[stepOf(v.stride)] : 'halo', nap, u === me);
+      if (u.kind === 'hero') this.heroSigns(m, u, body, x, y, v.air > 0 ? seat + hop : seat, rows ? (moving ? HALO_ROW[this.pullAt(m, u)] : 'haloRow') : rise ? HALO_WALK[stepOf(v.stride)] : 'halo', nap, u === me);
       if (u.evolved > 0 || frozen || weak || u.kind !== 'beast' || u.owner === NEUTRAL || m.tick < u.wardUntil || m.tick < m.empires[u.owner].heartUntil) this.unitSigns(m, u, v, x, y, big, boss, frozen, weak, moving && !afloat);
     }
     if (this.units.size === alive) return;
@@ -1259,7 +1278,7 @@ export class Stage extends Phaser.Scene {
       calm: 0,
       lunge: 0,
       lungeX: 0,
-      hop: 0,
+      hop: 0, air: 0,
       whirl: 0,
       rush: 0,
       alpha: 1,
@@ -2519,6 +2538,18 @@ export class Stage extends Phaser.Scene {
           this.fx.burst('spark', e.x, e.y - 0.8, 26, { speed: 4.8, up: 2.6, gravity: 3, life: 0.9, from: 1.5, to: 0.2, tint });
           break;
         }
+        case 'fly':
+        case 'breath':
+        case 'rise':
+        case 'call':
+        case 'shipAim':
+        case 'shipHit':
+        case 'shipTaken':
+        case 'gate':
+        case 'tatu':
+        case 'tatuGone':
+          this.wonders.hear(m, e, this.human);
+          break;
         case 'flew':
         case 'swept':
         case 'gift':

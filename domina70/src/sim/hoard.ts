@@ -5,6 +5,7 @@ import { inYard } from './base';
 import { drawRare, takeRare } from './items';
 import { freeSpot } from './orbs';
 import { Rng } from './rng';
+import { aloft } from './fly';
 import { inTurn } from './turn';
 import { NEUTRAL, RESOURCES, type Match, type Unit } from './types';
 import { heroOf, spawnUnit, ticks } from './units';
@@ -44,7 +45,7 @@ export function stepHoard(m: Match): void {
   for (let i = 0; i < m.empires.length; i++) {
     const e = inTurn(m, i);
     const h = heroOf(m, e.id);
-    if (!e.alive || !h.alive || h.raft || (h.x - k.x) * (h.x - k.x) + (h.y - k.y) * (h.y - k.y) > c.reach * c.reach) continue;
+    if (!e.alive || !h.alive || h.raft || aloft(h) || (h.x - k.x) * (h.x - k.x) + (h.y - k.y) * (h.y - k.y) > c.reach * c.reach) continue;
     e.coin += c.coin;
     e.stats.coins += c.coin;
     for (const g of RESOURCES) e[g] += c.goods;

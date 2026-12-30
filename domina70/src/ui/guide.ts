@@ -10,6 +10,7 @@ import { basePads, leftOf } from '../sim/base';
 import { asleep, bedOf } from '../sim/bed';
 import { bossUnit } from '../sim/boss';
 import { refuge, timeLeft } from '../sim/disasters';
+import { aloft, flies } from '../sim/fly';
 import { rideable } from '../sim/move';
 import { canArm } from '../sim/orbs';
 import { soldierCost } from '../sim/mods';
@@ -121,6 +122,16 @@ export function nextHint(m: Match, empire: number, moved: boolean, touch: boolea
   if (k && (k.x - hero.x) ** 2 + (k.y - hero.y) ** 2 < HOARD_NEAR * HOARD_NEAR && !known.includes('hintHoardOpen')) {
     if (k.free) return { text: 'hintHoardOpen', icon: 'hoard', at: k };
     if (!known.includes('hintHoard')) return { text: 'hintHoard', icon: 'hoard', at: null };
+  }
+
+  // Maravilhas do mapa: só depois dos primeiros postos, para a primeira partida não se perder nelas.
+  if (e.stats.postsBuilt > 4) {
+    // Montado num dragão no chão: correr faz voar. Uma vez na vida.
+    const beast = hero.mount >= 0 && !aloft(hero) && !known.includes('voo') ? m.byId.get(hero.mount) : undefined;
+    if (beast && flies(beast)) return { text: 'hintFly', icon: 'fly', at: null };
+    const { ship, tatu } = m;
+    if (ship && ship.owner === NEUTRAL && m.tick < ship.restUntil && (ship.x - hero.x) ** 2 + (ship.y - hero.y) ** 2 < 100) return { text: 'hintShip', icon: 'ship', at: ship };
+    if (tatu && !known.includes('tatu') && (tatu.x - hero.x) ** 2 + (tatu.y - hero.y) ** 2 < 64) return { text: 'hintTatu', icon: 'tatu', at: tatu };
   }
 
   const home = m.sites[e.throneSite];

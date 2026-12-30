@@ -75,6 +75,7 @@ export class Lead {
     g.radius = u.radius;
     g.raft = u.raft;
     g.sail = u.sail;
+    g.air = u.air;
     g.px = px;
     g.py = py;
     g.x = px + this.x;

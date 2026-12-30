@@ -3,6 +3,7 @@ import { BOSS_IDS, isBoss, SPECIES, type BossId } from '../config/species';
 import { hitWall, inYard } from './base';
 import { fallTower, hurt, surrender } from './combat';
 import { anywhere, sweepAway } from './disasters';
+import { aloft } from './fly';
 import { Rng } from './rng';
 import { NEUTRAL, WATER, type Boss, type BossMark, type BossSpot, type Empire, type Match, type Site, type Unit } from './types';
 import { spawnUnit, ticks } from './units';
@@ -26,6 +27,17 @@ export function bossTime(cfg: Match['cfg'], seed: number): { at: number; kind: B
   return { at: comes ? at : -1, kind: BOSS_IDS[rng.int(BOSS_IDS.length)] };
 }
 
+/** Noite dos Chefes: a ordem dos cinco nesta partida. */
+export function parade(m: Match): BossId[] {
+  return new Rng(m.setup.seed * 13 + 7).shuffle([...BOSS_IDS]);
+}
+/** Acabou a vez deste. Na Noite dos Chefes, marca a do próximo. */
+function close(m: Match): void {
+  m.boss = null;
+  const { paradeSec } = m.cfg.boss;
+  if (paradeSec > 0 && m.bossNth < BOSS_IDS.length) m.bossAt = m.tick + ticks(paradeSec);
+}
+
 /** O chefe de pé e lutando, se houver. */
 export function bossUnit(m: Match): Unit | null {
   const u = m.boss ? m.byId.get(m.boss.unit) : undefined;
@@ -47,7 +59,7 @@ export function stepBoss(m: Match): void {
   if (!b) {
     // Um susto de cada vez: espera o desastre passar.
     if (m.bossAt < 0 || m.tick < m.bossAt || m.wave || m.disaster) return;
-    summon(m, bossTime(m.cfg, m.setup.seed).kind);
+    summon(m, c.paradeSec > 0 ? parade(m)[m.bossNth] : bossTime(m.cfg, m.setup.seed).kind);
     return;
   }
   if (m.wave) return leave(m, b);
@@ -78,6 +90,7 @@ export function summon(m: Match, kind: BossId, at?: { x: number; y: number }): B
   };
   m.boss = b;
   m.bossAt = -1;
+  m.bossNth++;
   m.events.push({ type: 'bossWarn', boss: kind, x, y, sec: c.warnSec });
   return b;
 }
@@ -102,7 +115,7 @@ function shallows(m: Match): number {
 function leave(m: Match, b: Boss): void {
   const u = m.byId.get(b.unit);
   if (u) u.alive = false;
-  m.boss = null;
+  close(m);
   m.events.push({ type: 'bossOver', boss: b.kind, how: 'gone', empire: NEUTRAL, x: u?.x ?? b.x, y: u?.y ?? b.y });
 }
 
@@ -367,7 +380,7 @@ function crash(m: Match, u: Unit, b: Boss, mark: BossMark): void {
     const at = (o: { x: number; y: number }, k: number) => (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y) <= k * k;
     m.events.push({ type: 'crash', boss: b.kind, x: p.x, y: p.y, radius: p.r, special: mark.special });
     for (const o of m.units.slice()) {
-      if (!o.alive || o.owner === NEUTRAL || o.rider >= 0 || !at(o, p.r)) continue;
+      if (!o.alive || o.owner === NEUTRAL || o.rider >= 0 || (aloft(o) && b.kind !== 'brasa') || !at(o, p.r)) continue;
       const landed = hurt(m, o, NEUTRAL, damage, u.id, p.x, p.y);
       if (landed && o.alive && b.kind === 'geleira') o.frozenUntil = Math.max(o.frozenUntil, m.tick + ticks(cold));
     }
@@ -470,5 +483,5 @@ export function bossDone(m: Match, u: Unit, e: Empire, how: 'tame' | 'hunt'): vo
   }
   e.stats.bosses++;
   m.events.push({ type: 'bossOver', boss: m.boss.kind, how, empire: e.id, x: u.x, y: u.y });
-  m.boss = null;
+  close(m);
 }

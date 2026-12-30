@@ -38,6 +38,7 @@ const KIND: Record<NetMode, { name: TextId; info: TextId; icon: IconId }> = {
   relampago: { name: 'netNormal', info: 'netNormalInfo', icon: 'clock' },
   ranqueada: { name: 'netRanked', info: 'netRankedInfo', icon: 'crown' },
   duplas: { name: 'duos', info: 'netDuosInfo', icon: 'soldier' },
+  noite: { name: 'online', info: 'netFill', icon: 'boss' },
 };
 
 /** Escolher o servidor e o apelido, e esperar a mesa encher. */

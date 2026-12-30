@@ -1,5 +1,6 @@
 import { growthOf, isBoss, SPECIES } from '../config/species';
 import { NEUTRAL, type Match, type Unit } from './types';
+import { touchDown } from './fly';
 import { heroOf, ticks } from './units';
 
 /** Arrancada, embalo, montaria, jangada e empurrão. Pessoa e bot passam pelas mesmas contas. */
@@ -46,6 +47,7 @@ export function climb(m: Match, hero: Unit, beast: Unit): void {
 export function dismount(m: Match, hero: Unit, thrown = false): void {
   if (hero.mount < 0) return;
   const beast = m.byId.get(hero.mount);
+  if (beast) touchDown(m, hero, beast);
   hero.mount = -1;
   hero.dashAt = Math.max(hero.dashAt, m.tick + ticks(m.cfg.move.mount.againSec));
   if (beast) beast.rider = -1;

@@ -13,6 +13,7 @@ import { heroOf, onRoad } from '../sim/units';
 import { siteMaterial, wallMaterial, wear, type Material } from '../sim/wear';
 import { Mix } from './mix';
 import { LAYERS, quiet, Score, type Layer } from './music';
+import { allied } from '../sim/team';
 import { beastVoice, heroVoice, SOUNDS, type SoundId } from './synth';
 import { hiss, tone, type Out } from './tones';
 
@@ -618,6 +619,35 @@ export class Sound {
           break;
         case 'item':
           if (e.empire === me) this.play('potion', { key: true });
+          break;
+        case 'fly':
+          if (e.empire === me) this.play(e.on ? 'lift' : 'mount', { key: true, vol: 0.8 });
+          break;
+        case 'breath':
+          far('fire', e.x, e.y, e.empire === me ? 0.9 : 0.5);
+          break;
+        case 'rise':
+          if (me >= 0 && allied(m, e.empire, me)) this.play('friend', { key: true, vol: e.empire === me ? 1 : 0.7 });
+          break;
+        case 'call':
+          if (me >= 0 && allied(m, e.empire, me)) this.play('bell', { key: true, vol: 0.9, pitch: 1.3 });
+          break;
+        case 'ship':
+          this.play('bell', { key: true, vol: 0.8, pitch: 0.75 });
+          break;
+        case 'shipAim':
+        case 'shipHit':
+          far('crash', e.x, e.y, 0.8, e.type === 'shipAim' ? 1.3 : 1);
+          break;
+        case 'shipTaken':
+        case 'tatuGone':
+          if (e.empire === me) this.play('treasure', { key: true });
+          break;
+        case 'portals':
+          if (e.open) this.play('offer', { key: true, vol: 0.5 });
+          break;
+        case 'gate':
+          if (e.empire === me) this.play('lift', { key: true });
           break;
         case 'hoard':
           this.play('bell', { key: true, vol: 0.8 });

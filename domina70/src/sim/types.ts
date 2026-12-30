@@ -198,6 +198,10 @@ export interface Unit {
   mount: number;
   rider: number;
   mountHits: number;
+  /** Herói: passo em que o fôlego do voo acaba, e 0 no chão. Dragão: passo em que ele volta a poder voar. */
+  air: number;
+  /** Dragão: o fôlego que sobrava, em passos, quando pousou. */
+  wind: number;
   /** Vezes que este animal evoluiu. */
   evolved: number;
   target: number;
@@ -299,6 +303,12 @@ export interface Empire {
   bought: Record<Ware, number>;
   /** Colocação final, preenchida quando é eliminado ou no fim. */
   place: number;
+  /** Nas duplas: o parceiro está perto, chamando até este passo, e a segunda casa que a chama já devolveu. */
+  close: boolean;
+  callUntil: number;
+  again: boolean;
+  /** Passos parado num portal; -1 depois de sair, até pisar fora. */
+  gate: number;
   stats: EmpireStats;
 }
 
@@ -498,6 +508,12 @@ export interface EmpireStats {
   bosses: number;
   rares: number;
   storms: number;
+  /** Voos no dragão, voltas pela chama, navios tomados, portais usados e tatus pegos. */
+  flights: number;
+  flames: number;
+  ships: number;
+  portals: number;
+  tatus: number;
 }
 
 export type EndCause = 'share' | 'time' | 'last' | 'throne';
@@ -530,6 +546,24 @@ export type SimEvent =
   | { type: 'raft'; empire: number; on: boolean; x: number; y: number }
   /** Tubarão da beirada: apareceu perto, pulou no barco, comeu. */
   | { type: 'shark'; stage: 'near' | 'leap' | 'eat'; empire: number; x: number; y: number }
+  /** Dragão: levantou voo ou pousou, e baforada. */
+  | { type: 'fly'; empire: number; on: boolean; x: number; y: number }
+  | { type: 'breath'; empire: number; x: number; y: number; fromX: number; fromY: number }
+  /** Fantasma: a chama nasceu; alguém voltou por ela ou pela mão do parceiro (`by`). */
+  | { type: 'flame'; empire: number; x: number; y: number; lost: boolean }
+  | { type: 'rise'; empire: number; by: number; how: 'flame' | 'mate' | 'house'; x: number; y: number }
+  /** Nas duplas: "Vem cá!". */
+  | { type: 'call'; empire: number; x: number; y: number }
+  /** Navio pirata: apareceu, parou, mirou, acertou, foi tomado e foi embora. */
+  | { type: 'ship'; x: number; y: number }
+  | { type: 'shipAim'; x: number; y: number; owner: number; spots: { x: number; y: number }[]; sec: number }
+  | { type: 'shipHit'; x: number; y: number; radius: number }
+  | { type: 'shipTaken'; empire: number; x: number; y: number; coin: number; goods: number }
+  | { type: 'shipGone'; x: number; y: number }
+  | { type: 'portals'; open: boolean; ax: number; ay: number; bx: number; by: number }
+  | { type: 'gate'; empire: number; x: number; y: number; toX: number; toY: number }
+  | { type: 'tatu'; x: number; y: number }
+  | { type: 'tatuGone'; empire: number; x: number; y: number; coin: number }
   | { type: 'nap'; empire: number; on: boolean; x: number; y: number }
   | { type: 'road'; empire: number; site: number; cells: number[] }
   | { type: 'bridge'; empire: number; bridge: number }
@@ -636,6 +670,12 @@ export interface MatchSetup {
   rares?: boolean;
   /** Falso tira o tesouro guardado. */
   hoard?: boolean;
+  /** Falso tira o navio pirata, os portais e o tatu. */
+  ship?: boolean;
+  portals?: boolean;
+  tatu?: boolean;
+  /** Todos começam com um dragão domado. */
+  dragons?: boolean;
   /** Falso tira o mercador. */
   merchant?: boolean;
   /** Falso tira o bônus de raridade dos personagens: é assim entre pessoas. */
@@ -666,6 +706,64 @@ export interface Shark {
   leapAt: number;
   fed: boolean;
   restUntil: number;
+}
+
+/** Quem caiu e pode voltar pela chama. `lost`: a casa dele também caiu, e a chama devolve a casa. */
+export interface Fallen {
+  empire: number;
+  /** A Chama da Vida. */
+  x: number;
+  y: number;
+  /** Passo em que ela aparece. */
+  at: number;
+  /** Onde o corpo ficou, ou -1 se foi na água. */
+  bodyX: number;
+  bodyY: number;
+  /** O quanto o parceiro já levantou, de 0 a 1. */
+  lift: number;
+  lost: boolean;
+}
+
+/** Navio pirata. Não é unidade: ninguém bate nele, só se sobe nele. */
+export interface Ship {
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  face: 1 | -1;
+  /** Células da volta, onde está nela e em quais ele para. */
+  path: number[];
+  at: number;
+  stops: number[];
+  restUntil: number;
+  /** Tiros já marcados no chão. */
+  mark: { from: number; at: number; spots: { x: number; y: number }[] } | null;
+  nextAt: number;
+  /** Quanto cada um já subiu, de 0 a 1, e de quem ele é. */
+  board: number[];
+  owner: number;
+  ownUntil: number;
+}
+
+export interface Portals {
+  at: number;
+  until: number;
+  ends: [{ x: number; y: number }, { x: number; y: number }];
+}
+
+/** Tatu de Ouro. Também não é unidade. */
+export interface Tatu {
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  vx: number;
+  vy: number;
+  face: 1 | -1;
+  until: number;
+  /** Correndo ou cansado até este passo. */
+  runUntil: number;
+  tiredUntil: number;
 }
 
 export interface Match {
@@ -715,6 +813,16 @@ export interface Match {
   tide: Uint8Array;
   wave: Wave | null;
   sharks: Shark[];
+  fallen: Fallen[];
+  /** Navio, portais e tatu: o que está no mapa e quando vem o próximo. */
+  ship: Ship | null;
+  shipAt: number;
+  portals: Portals | null;
+  portalAt: number;
+  tatu: Tatu | null;
+  tatuAt: number;
+  /** Quantos chefes já vieram: na Noite dos Chefes são cinco. */
+  bossNth: number;
   /** Mar aberto da beirada, onde os tubarões caçam. Sai do mapa e não muda. */
   deep: Uint8Array;
   events: SimEvent[];

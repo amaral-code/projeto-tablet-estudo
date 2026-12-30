@@ -85,7 +85,10 @@ test('roda: o herói cai, a volta de graça se apresenta, mostra as chances e en
     // Um golpe qualquer termina de derrubar.
     m.fires.push({ empire: 1, x: h.x, y: h.y, until: m.tick + 90 });
   });
-  await expect(page.locator('.fortune.on .spin-card')).toBeVisible({ timeout: 8000 });
+  // Quem cai vira fantasma e vê o mapa: a roda só abre quando a pessoa toca nela.
+  await expect(page.locator('.fallen.ghost.on')).toBeVisible({ timeout: 8000 });
+  await page.locator('.to-wheel').click();
+  await expect(page.locator('.fortune.on .spin-card')).toBeVisible();
   await expect(page.locator('.spin-card')).toContainText('Você caiu!');
   // Parou tudo: escolher com calma não custa nada.
   const a = await tick(page);

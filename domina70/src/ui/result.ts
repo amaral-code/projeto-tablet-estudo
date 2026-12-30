@@ -94,7 +94,7 @@ export class ResultScreen {
     }
     links.append(shop);
     const { prize } = extra;
-    card.append(mid, ...(extra.league ? [leagueRow(extra.league)] : []), el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}`), ...(prize ? [prizeRow(prize, extra.gained, () => this.onPrize(prize.hero, prize.outfit))] : []), ...secrets.map((id) => el('p', 'secret-won', `<span>${portraitTag(id, 0)}</span><b>${heroName(id)}</b>${t('secretWon')}`)), ...(shown.length ? [missionList(shown)] : []), ...(news ? [el('p', 'news', `<b>${t('newsNext')}</b>${news}`)] : []), again, links);
+    card.append(mid, ...(extra.league ? [leagueRow(extra.league)] : []), el('p', 'earned', `${iconSvg('coin')}${t('earned', { gold })}${extra.day ? `<small>${iconSvg('day')}${t('dayDone', { pct: extra.day.best })}${extra.day.record ? ` · ${t('record')}` : ''}${extra.day.gold ? ` · +${extra.day.gold}` : ''}</small>` : ''}`), ...(prize ? [prizeRow(prize, extra.gained, () => this.onPrize(prize.hero, prize.outfit))] : []), ...secrets.map((id) => el('p', 'secret-won', `<span>${portraitTag(id, 0)}</span><b>${heroName(id)}</b>${t('secretWon')}`)), ...(shown.length ? [missionList(shown)] : []), ...(news ? [el('p', 'news', `<b>${t('newsNext')}</b>${news}`)] : []), again, links);
     this.root.replaceChildren(card);
     this.root.classList.add('on');
     this.gallery.hang(this.root);

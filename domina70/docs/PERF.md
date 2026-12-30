@@ -158,3 +158,7 @@ Contra a 0.18.0 na mesma máquina e na mesma hora, qualidade alta. Minuto 4: 12,
 Mesma máquina, qualidade alta. Na mesma partida da 0.19.0 (mapa e números antigos no código novo): 9,5 ms por quadro no minuto 4 e 8,6 no minuto 8, contra 9,3 e 9,6 da 0.19.0. O código não ficou mais lento.
 
 A partida normal nova, porém, põe mais coisa na tela no mesmo minuto, porque chefe e desastre vêm mais cedo: 13,6 a 15,0 ms no minuto 4 e 14,6 a 16,0 no minuto 8 (o pior de cada 20, até 39,5), com 24,7 MB de imagens. Uma passada de regra custa menos que antes, porque o mapa é menor. Baixa 0,49 MB. Falta medir num celular de verdade.
+
+## Versão 0.25.0
+
+Contra a 0.24.0 na mesma máquina e na mesma hora, qualidade alta, uma partida de cada. Minuto 4: 20,7 ms por quadro (a anterior, 17,8), com mais coisa perto da tela (247 imagens contra 145). Perto dos 7 minutos: 12,2 ms (a anterior, 18,5 aos 8 minutos). Imagens 20,7 MB. Baixa 0,52 MB (antes 0,50). As partidas são diferentes, então a diferença não separa o código do que estava na tela.

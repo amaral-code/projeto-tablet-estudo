@@ -7,6 +7,7 @@ import { HERO_IDS } from '../../src/config/heroes';
 import { ITEM_IDS } from '../../src/config/items';
 import { DISASTER_IDS } from '../../src/config/disasters';
 import { isBoss } from '../../src/config/species';
+import { aloft } from '../../src/sim/fly';
 import { createMatch, step } from '../../src/sim/match';
 import { Rng } from '../../src/sim/rng';
 import { NEUTRAL, type Command, type Match } from '../../src/sim/types';
@@ -47,7 +48,9 @@ function broken(m: Match): string[] {
     // O chefe secreto anda por cima de tudo; rendido ou domado, tem de estar onde dá para chegar.
     const roams = isBoss(u) && u.owner === NEUTRAL && u.mood !== 'weak';
     // Quem é recrutado com a enchente em cima da porta só sobe na jangada no passo seguinte.
-    no(roams || m.paths.blocked[c] === 0 || (m.paths.float[c] === 1 && (u.raft > 0 || m.tide[c] === 1)), `unidade ${u.id} (${u.kind}, dono ${u.owner}) dentro de água, pedra ou muro`);
+    // Quem voa, e o dragão embaixo dele, passa por cima de tudo. No chão a regra volta a valer.
+    const flies = aloft(u) || (u.rider >= 0 && aloft(m.byId.get(u.rider)!));
+    no(roams || flies || m.paths.blocked[c] === 0 || (m.paths.float[c] === 1 && (u.raft > 0 || m.tide[c] === 1)), `unidade ${u.id} (${u.kind}, dono ${u.owner}) dentro de água, pedra ou muro`);
     if (u.rider >= 0) no(m.byId.get(u.rider)?.mount === u.id, `animal ${u.id} com cavaleiro que não monta nele`);
   }
   for (const s of m.sites) no(s.hp <= s.maxHp && (s.owner === NEUTRAL) === (s.level === 0), `lugar ${s.id}: dono ${s.owner}, nível ${s.level}`);
@@ -73,7 +76,7 @@ describe('partidas ao acaso não quebram as regras', () => {
         c.dash = rng.chance(0.08);
         c.power = rng.chance(0.05);
         c.tool = (['axe', 'sword', 'bow'] as const)[rng.int(3)];
-        c.use = rng.chance(0.02) ? rng.int(6) : undefined;
+        c.use = rng.chance(0.02) ? rng.int(8) : undefined;
         c.pick = rng.chance(0.03) ? rng.int(4) : undefined;
         c.swap = rng.chance(0.004);
         c.arm = rng.chance(0.2);

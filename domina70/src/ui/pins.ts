@@ -4,7 +4,9 @@ import { iconSvg, type IconId } from '../render/art/icons';
 import { bossIcon } from '../render/art/itemIcons';
 import { bossUnit } from '../sim/boss';
 import { inside } from '../sim/disasters';
-import type { Match, Unit } from '../sim/types';
+import { mateOf } from '../sim/team';
+import { NEUTRAL, type Match, type Unit } from '../sim/types';
+import { heroOf } from '../sim/units';
 import { el } from './hud';
 
 /** Até que distância o item forte ganha placa, em passos. Longe demais seria só mais uma coisa na tela. */
@@ -21,8 +23,10 @@ const HOME_FAR = 6;
 
 /** Tesouro guardado: mais longe que isto ele fica só no mapinha. */
 const HOARD_NEAR = 34;
+const SHIP_NEAR = 44;
+const TATU_NEAR = 26;
 
-type PinId = 'storm' | 'boss' | 'rare' | 'home' | 'hoard';
+type PinId = 'storm' | 'boss' | 'rare' | 'home' | 'hoard' | 'flame' | 'mate' | 'ship' | 'tatu';
 interface Pin {
   box: HTMLElement;
   icon: HTMLElement;
@@ -56,7 +60,7 @@ export class Pins {
       this.root.append(box);
       return { box, icon, arrow, text, last: '', drawn: '', half: 0 };
     };
-    this.pins = { rare: make('rare'), storm: make('storm'), boss: make('boss'), hoard: make('hoard'), home: make('home') };
+    this.pins = { rare: make('rare'), storm: make('storm'), boss: make('boss'), hoard: make('hoard'), ship: make('ship'), tatu: make('tatu'), mate: make('mate'), flame: make('flame'), home: make('home') };
   }
 
   update(m: Match, hero: Unit, to: ToScreen, wide: number, high: number, low: number): void {
@@ -92,6 +96,22 @@ export class Pins {
     const g = m.hoard;
     if (g && steps(g.x, g.y, hero) <= HOARD_NEAR) this.place('hoard', 'hoard', g.x, g.y - 1.2, null, hero, to, wide, high);
     else this.hide('hoard');
+
+    // Fantasma: para que lado fica a chama. Senão, o parceiro caído ou chamando.
+    const mine = m.fallen.find((f) => f.empire === hero.owner);
+    if (mine && !hero.alive && m.tick >= mine.at) this.place('flame', 'flame', mine.x, mine.y - 1, null, hero, to, wide, high);
+    else this.hide('flame');
+    const mate = mateOf(m, hero.owner);
+    const down = mate >= 0 ? m.fallen.find((f) => f.empire === mate && !f.lost && f.bodyX >= 0) : undefined;
+    const pal = mate >= 0 ? heroOf(m, mate) : null;
+    if (down && hero.alive) this.place('mate', 'heart', down.bodyX, down.bodyY - 1.2, null, hero, to, wide, high);
+    else if (pal?.alive && m.tick < m.empires[mate].callUntil) this.place('mate', 'call', pal.x, pal.y - 2, null, hero, to, wide, high);
+    else this.hide('mate');
+    const s = m.ship;
+    if (s && s.owner === NEUTRAL && steps(s.x, s.y, hero) <= SHIP_NEAR) this.place('ship', 'ship', s.x, s.y - 2, null, hero, to, wide, high);
+    else this.hide('ship');
+    if (m.tatu && steps(m.tatu.x, m.tatu.y, hero) <= TATU_NEAR) this.place('tatu', 'tatu', m.tatu.x, m.tatu.y - 0.8, null, hero, to, wide, high);
+    else this.hide('tatu');
 
     const o = m.orbs.find((k) => k.kind === 'rare');
     if (o && steps(o.x, o.y, hero) <= RARE_NEAR) this.place('rare', `r-${o.item!}`, o.x, o.y - 1, null, hero, to, wide, high);
@@ -131,6 +151,7 @@ export class Pins {
     const off = out > 1;
     // O chefe é grande: com um pedaço dele à vista, a placa só repetiria.
     if (id === 'boss' && wait === null && at.x > 0 && at.x < wide && at.y > -30 && at.y < high) return this.hide(id);
+    if (id === 'ship' && at.x > -20 && at.x < wide + 20 && at.y > 0 && at.y < high) return this.hide(id);
     // Já dá para ver o chefe ou o item: a placa só taparia. Lugar que ainda vai acontecer continua marcado.
     if (!off && wait === null && id !== 'storm') return this.hide(id);
     const px = off ? cx + dx / out : at.x;

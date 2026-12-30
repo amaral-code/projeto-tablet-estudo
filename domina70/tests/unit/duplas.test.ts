@@ -22,8 +22,8 @@ const play = (seed: number, mode: (typeof MODE_IDS)[number]) => {
 };
 
 describe('tamanhos de partida', () => {
-  it('duram o combinado: 10, 5, 2, 3 e 10 minutos', () => {
-    expect(MODE_IDS.map((id) => MODES[id].cfg.match.durationSec / 60)).toEqual([10, 5, 2, 3, 10]);
+  it('duram o combinado: 10, 5, 2, 3, 10 e 6 minutos', () => {
+    expect(MODE_IDS.map((id) => MODES[id].cfg.match.durationSec / 60)).toEqual([10, 5, 2, 3, 10, 6]);
   });
 
   it.each([...MODE_IDS])('%s: todo mapa da lista sai de primeira, inteiro e com árvore perto de casa, e há de todos os terrenos', (id) => {

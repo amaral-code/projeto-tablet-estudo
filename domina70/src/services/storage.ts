@@ -1,3 +1,4 @@
+import { PAGE_IDS, PAGES, pals, STICKERS, type PalId } from '../config/album';
 import { LEVELS, type Difficulty } from '../config/bots';
 import { REGIONS, type RegionId } from '../config/net';
 import { NICKS } from '../config/nicks';
@@ -53,6 +54,12 @@ export interface SaveData {
   renamed: boolean;
   /** Liga da ranqueada: pontos, o desconto da partida aberta e quantas já jogou. */
   rank: { points: number; owed: number; played: number };
+  /** Álbum: as figuras coladas. Fica no aparelho, como as missões; o ouro que ele paga entra no progresso. */
+  album: string[];
+  /** Filhote que acompanha o herói, só para quem o vê. */
+  pal: PalId | null;
+  /** Mapa do Dia: qual foi o último, a melhor porcentagem nele e quantas vezes foi jogado. */
+  day: { n: number; best: number; plays: number };
 }
 
 export interface MissionState {
@@ -86,8 +93,9 @@ const EMPTY: SaveData = {
   v: 3, matches: 0, wins: 0, best: 0, lang: null, shake: false, jolt: true, trip: true, quality: 'auto', gold: 0, owned: ['novato-0'], hero: 'novato', outfit: 0, ads: 0, items: {},
   music: true, sound: true, vibrate: true, auto: true, steer: null, seen: [], missions: { next: 0, open: [] },
   rivals: 'auto', form: { at: 'normal', run: 0 },
-  region: null, nick: -1, name: '', renamed: false, rank: { points: 0, owed: 0, played: 0 },
+  region: null, nick: -1, name: '', renamed: false, rank: { points: 0, owed: 0, played: 0 }, album: [], pal: null, day: { n: 0, best: 0, plays: 0 },
 };
+const PALS = PAGE_IDS.map((p) => PAGES[p].pal);
 
 function cleanMissions(raw: unknown, count: (v: unknown) => number): SaveData['missions'] {
   const r = (raw && typeof raw === 'object' ? raw : {}) as { next?: unknown; open?: unknown };
@@ -106,6 +114,7 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
   // Dentro do que a conta aceita: um número absurdo guardado aqui faria a conta recusar todo envio dali em diante.
   const count = (v: unknown) => Math.min(MAX_COUNT, Math.max(0, Math.floor(Number(v) || 0)));
   const words = (v: unknown, none: string[]) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [...none]);
+  const album = [...new Set(words(raw.album, []))].filter((a) => STICKERS.some((s) => s === a));
   return {
     v: 3,
     matches: count(raw.matches),
@@ -137,6 +146,9 @@ export function migrate(raw: Partial<Omit<SaveData, 'v'>> & { v?: number }): Sav
     renamed: raw.renamed === true,
     // Desconto em aberto é de partida que não chegou ao fim: ele fica.
     rank: { points: count(raw.rank?.points), owed: 0, played: count(raw.rank?.played) },
+    album,
+    pal: PALS.find((p) => p === raw.pal && pals({ album }).includes(p)) ?? null,
+    day: { n: count(raw.day?.n), best: Math.min(100, count(raw.day?.best)), plays: count(raw.day?.plays) },
   };
 }
 

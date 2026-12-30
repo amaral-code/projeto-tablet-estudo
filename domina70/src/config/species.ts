@@ -27,6 +27,8 @@ export interface Species {
   weight: number;
   /** Dá para montar mesmo sem ser gigante. */
   ride: boolean;
+  /** Voa com o herói em cima. */
+  flies?: true;
   /** Só nasce gigante. */
   onlyGiant?: true;
   /** Fera: mora em um lugar só da região dela, e é desenhada maior. */
@@ -40,7 +42,7 @@ export const SPECIES: Record<SpeciesId, Species> = {
   escorpiao: { biome: 'deserto', hp: 85, damage: 11, attackEverySec: 0.8, speed: 6, wildSpeed: 3, wildDamage: 6, radius: 0.4, reach: 1.05, tameCost: 9, huntFood: 6, huntCoin: 11, weight: 1.6, ride: false },
   urso: { biome: 'neve', hp: 140, damage: 15, attackEverySec: 0.95, speed: 5.9, wildSpeed: 3.1, wildDamage: 8, radius: 0.46, reach: 1.05, tameCost: 13, huntFood: 16, huntCoin: 10, weight: 2.8, ride: true },
   aranha: { biome: 'selva', hp: 60, damage: 8, attackEverySec: 0.55, speed: 6.8, wildSpeed: 3.7, wildDamage: 4, radius: 0.38, reach: 1, tameCost: 8, huntFood: 6, huntCoin: 9, weight: 1.1, ride: false },
-  dragao: { biome: 'vulcao', hp: 110, damage: 14, attackEverySec: 0.8, speed: 6.5, wildSpeed: 3.3, wildDamage: 7, radius: 0.42, reach: 1.15, tameCost: 14, huntFood: 9, huntCoin: 16, weight: 1.8, ride: false },
+  dragao: { biome: 'vulcao', hp: 110, damage: 14, attackEverySec: 0.8, speed: 6.5, wildSpeed: 3.3, wildDamage: 7, radius: 0.42, reach: 1.15, tameCost: 14, huntFood: 9, huntCoin: 16, weight: 1.8, ride: true, flies: true },
   tricera: { biome: 'prehistoria', hp: 150, damage: 14, attackEverySec: 0.95, speed: 5.9, wildSpeed: 3.1, wildDamage: 8, radius: 0.48, reach: 1.1, tameCost: 14, huntFood: 18, huntCoin: 12, weight: 3, ride: true },
   rex: { biome: 'prehistoria', hp: 135, damage: 16, attackEverySec: 0.85, speed: 6.2, wildSpeed: 3.5, wildDamage: 9, radius: 0.48, reach: 1.15, tameCost: 14, huntFood: 14, huntCoin: 14, weight: 2.8, ride: true, onlyGiant: true },
   mamute: { biome: 'neve', hp: 330, damage: 24, attackEverySec: 1.1, speed: 5.7, wildSpeed: 2.9, wildDamage: 14, radius: 0.6, reach: 1.3, tameCost: 28, huntFood: 34, huntCoin: 26, weight: 5, ride: true, fera: true },
@@ -48,7 +50,7 @@ export const SPECIES: Record<SpeciesId, Species> = {
   naja: { biome: 'deserto', hp: 210, damage: 26, attackEverySec: 0.95, speed: 6.2, wildSpeed: 3.2, wildDamage: 14, radius: 0.5, reach: 1.6, tameCost: 25, huntFood: 18, huntCoin: 34, weight: 3, ride: false, fera: true },
   colosso: { biome: 'campo', hp: 950, damage: 44, attackEverySec: 1.25, speed: 5.2, wildSpeed: 1.7, wildDamage: 26, radius: 0.95, reach: 1.9, tameCost: 90, huntFood: 40, huntCoin: 60, weight: 16, ride: true, boss: true },
   geleira: { biome: 'neve', hp: 850, damage: 38, attackEverySec: 1.15, speed: 5.4, wildSpeed: 1.8, wildDamage: 22, radius: 0.95, reach: 1.9, tameCost: 90, huntFood: 40, huntCoin: 60, weight: 16, ride: true, boss: true },
-  brasa: { biome: 'vulcao', hp: 780, damage: 40, attackEverySec: 1, speed: 6, wildSpeed: 2.1, wildDamage: 24, radius: 0.85, reach: 1.9, tameCost: 90, huntFood: 40, huntCoin: 60, weight: 12, ride: true, boss: true },
+  brasa: { biome: 'vulcao', hp: 780, damage: 40, attackEverySec: 1, speed: 6, wildSpeed: 2.1, wildDamage: 24, radius: 0.85, reach: 1.9, tameCost: 90, huntFood: 40, huntCoin: 60, weight: 12, ride: true, flies: true, boss: true },
   kraken: { biome: 'selva', hp: 1000, damage: 42, attackEverySec: 1.1, speed: 5.2, wildSpeed: 1.8, wildDamage: 24, radius: 1.05, reach: 2.2, tameCost: 95, huntFood: 60, huntCoin: 70, weight: 16, ride: true, boss: true },
   verme: { biome: 'deserto', hp: 820, damage: 46, attackEverySec: 1.2, speed: 5.8, wildSpeed: 2.4, wildDamage: 27, radius: 0.9, reach: 2, tameCost: 90, huntFood: 40, huntCoin: 65, weight: 14, ride: true, boss: true },
 };

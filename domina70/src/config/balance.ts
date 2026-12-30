@@ -363,6 +363,8 @@ export const BALANCE = {
     on: true,
     /** Chance de aparecer numa partida e entre que segundos. */
     chance: 0.85,
+    /** Noite dos Chefes: os cinco, um depois do outro, com este descanso em segundos. 0 é a partida comum, com um chefe só. */
+    paradeSec: 0,
     fromSec: [260, 440],
     warnSec: 10,
     staySec: 190,
@@ -468,6 +470,43 @@ export const BALANCE = {
     posts: 3,
     giant: 'rex' as SpeciesId,
   },
+  /**
+   * Fantasma: quem cai passeia pelo mapa até voltar. A Chama da Vida nasce longe de onde ele caiu; encostou nela, levanta ali
+   * mesmo. Nas duplas o parceiro também pode encostar, ou levantar o caído ficando ao lado. Vale igual para pessoa e rival.
+   */
+  ghost: {
+    speed: 7.5,
+    flame: { far: [12, 17], afterSec: 0.8, reach: 1.1, hp: 0.6 },
+    safeSec: 1.5,
+    /** Parceiro ao lado do caído, em segundos. */
+    lift: { reach: 1.7, sec: 2.5, hp: 0.5 },
+    /** Casa da dupla que caiu: uma vez por partida nasce uma chama grande perto da casa do parceiro. */
+    lost: { afterSec: 14, near: 24, house: 0.6, wood: 12, food: 10 },
+  },
+  /** Dupla: perto do parceiro os dois batem mais forte, e o chamado dura isto. */
+  duo: { near: 8, bonus: 0.12, callSec: 7, callEverySec: 5 },
+  /** Voo no dragão: quanto dura o fôlego, quanto ele descansa, e a baforada que solta sozinho no que estiver embaixo. */
+  fly: { breathSec: { small: 8, giant: 14, boss: 18 }, restSec: 9, speed: 1.18, hits: 7, fire: { everySec: 0.9, reach: 2.7, radius: 1.5, damage: 11, site: 24 } },
+  /** Navio pirata: dá a volta no continente, para perto da praia e atira onde marcou. Quem sobe nele fica com o tesouro e com os canhões. */
+  ship: {
+    on: true,
+    firstSec: [150, 230],
+    againSec: [150, 210],
+    speed: 2.3,
+    stops: 3,
+    stopSec: 13,
+    boardReach: 4.7,
+    boardSec: 2.6,
+    coin: 60,
+    goods: 10,
+    /** Tempo em que os canhões ficam de quem subiu. */
+    ownSec: 45,
+    cannon: { everySec: 3.4, aimSec: 1.2, shots: 3, reach: 11, radius: 1.45, damage: 20, site: 150 },
+  },
+  /** Par de portais: parou em cima de um, sai no outro com quem estava junto. */
+  portal: { on: true, firstSec: [75, 110], againSec: [45, 75], staySec: 60, far: 0.42, reach: 0.95, sec: 0.7, band: 5 },
+  /** Tatu de Ouro: foge de quem chega perto, cansa, e quem encostar leva as moedas. */
+  tatu: { on: true, firstSec: [55, 95], againSec: [80, 130], staySec: 45, sight: 6.5, speed: 6.3, calm: 1.1, runSec: 2.6, tiredSec: 1.7, tired: 2.4, reach: 0.95, coin: 35, food: 8 },
   /** Onda de cor do fim. A fatia final fica entre `floor` e 100%, conforme o que já era do vencedor. */
   wave: { sec: 4, floor: 0.8 },
   pad: {

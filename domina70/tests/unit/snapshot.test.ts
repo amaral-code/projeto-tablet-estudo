@@ -77,7 +77,7 @@ describe('guardar e continuar a partida', () => {
 describe('salvamento', () => {
   it('o progresso da versão 2 passa inteiro para a 3, e o que é novo nasce ligado', () => {
     const old = { v: 2, matches: 9, wins: 4, best: 0.62, lang: 'en' as const, shake: true, gold: 312, owned: ['novato-0', 'novato-1', 'maga-0'], hero: 'maga', outfit: 0, ads: 3 };
-    expect(migrate(old)).toEqual({ ...old, v: 3, items: {}, music: true, sound: true, vibrate: true, auto: true, steer: null, jolt: true, trip: true, quality: 'auto', seen: [], missions: { next: 0, open: [] }, rivals: 'auto', form: { at: 'normal', run: 0 }, region: null, nick: -1, name: '', renamed: false, rank: { points: 0, owed: 0, played: 0 } });
+    expect(migrate(old)).toEqual({ ...old, v: 3, items: {}, music: true, sound: true, vibrate: true, auto: true, steer: null, jolt: true, trip: true, quality: 'auto', seen: [], missions: { next: 0, open: [] }, rivals: 'auto', form: { at: 'normal', run: 0 }, region: null, nick: -1, name: '', renamed: false, rank: { points: 0, owed: 0, played: 0 }, album: [], pal: null, day: { n: 0, best: 0, plays: 0 } });
   });
   it('a versão 1, vazia ou estragada nunca derruba o jogo', () => {
     expect(migrate({})).toMatchObject({ v: 3, matches: 0, gold: 0, owned: ['novato-0'], hero: 'novato' });

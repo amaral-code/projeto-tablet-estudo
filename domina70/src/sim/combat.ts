@@ -7,6 +7,8 @@ import { bossUnit, truce, woundBoss } from './boss';
 import type { SpatialGrid } from './grid';
 import { eliminate } from './match';
 import { clearSite, recountPosts } from './territory';
+import { aloft } from './fly';
+import { fell } from './ghost';
 import { dismount, land, pushBack } from './move';
 import { heroOf, ticks } from './units';
 import { afterHit, afterSiteHit, blast, extraPick, secondChance } from './relics';
@@ -126,7 +128,7 @@ export function hurt(m: Match, target: Unit, byEmpire: number, damage: number, b
   target.lastHurt = m.tick;
   target.straight = 0;
   m.events.push({ type: 'hit', unit: target.id, by: byUnit, x, y, damage, relic });
-  if (target.mount >= 0 && ++target.mountHits >= m.cfg.move.mount.hits) dismount(m, target, true);
+  if (target.mount >= 0 && ++target.mountHits >= (aloft(target) ? m.cfg.fly.hits : m.cfg.move.mount.hits)) dismount(m, target, true);
   if (target.hp <= 0 && !secondChance(m, target)) {
     knockOut(m, target, byEmpire, byUnit);
     // Só golpe comum acende a explosão: uma não puxa a outra sem fim.
@@ -153,6 +155,7 @@ export function knockOut(m: Match, u: Unit, by: number, foe = -1, help = true): 
     u.reviveAt = m.tick + ticks(m.cfg.hero.respawnSec);
     e.stats.heroDeaths++;
     returns = true;
+    fell(m, u);
     if (help) needHelp(m, e, 'fallen');
   } else if (u.kind === 'beast' && isBoss(u)) {
     // Chefe domado que cai não volta.

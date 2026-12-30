@@ -22,6 +22,9 @@ import { claimAround, paint, splitLand, recountPosts } from './territory';
 import { stepRams, placeSides } from './works';
 import { hitWall } from './base';
 import { stepGuard } from './guard';
+import { lastChance, standUp, stepGhosts } from './ghost';
+import { stepShip } from './ship';
+import { firstTime, stepPortals, stepTatu } from './wonders';
 import { firePowers } from './powers';
 import { formUp, heal, heroOf, padOf, separate, spawnUnit, stepAlly, stepHero, stepWild, ticks } from './units';
 import {
@@ -122,6 +125,14 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
     tide: new Uint8Array(size),
     wave: null,
     sharks: [],
+    fallen: [],
+    ship: null,
+    shipAt: firstTime(cfg.ship.firstSec, setup.seed * 29 + 3),
+    portals: null,
+    portalAt: firstTime(cfg.portal.firstSec, setup.seed * 37 + 5),
+    tatu: null,
+    tatuAt: firstTime(cfg.tatu.firstSec, setup.seed * 43 + 9),
+    bossNth: 0,
     deep: deepSea(map, cfg.shark.shore, cfg.shark.edge),
     events: [],
     over: null,
@@ -169,6 +180,13 @@ export function createMatch(setup: MatchSetup, cfg: Balance = BALANCE): Match {
       return (h.x - d.x) * (h.x - d.x) + (h.y - d.y) * (h.y - d.y) < far;
     });
   for (const d of [...small, ...map.dens.filter((k) => k.isle || ((k.giant || k.fera) && !tame(k)))]) spawnUnit(m, 'beast', NEUTRAL, d.x, d.y, d.species, d.giant);
+  if (setup.dragons) {
+    for (const e of m.empires) {
+      const h = heroOf(m, e.id);
+      spawnUnit(m, 'beast', e.id, h.x + 1.2, h.y + 0.3, 'dragao', true);
+      e.pets++;
+    }
+  }
   grids.set(m, new SpatialGrid(map.w, map.h));
   return m;
 }
@@ -252,6 +270,10 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number, start: Ba
     charge: { hits: 0, picks: 0, chanceAt: 0 },
     bought: { relic: 0, heal: 0, trade: 0 },
     place: 0,
+    close: false,
+    callUntil: -1,
+    again: false,
+    gate: 0,
     stats: {
       powers: 0,
       gathered: { wood: 0, stone: 0, food: 0 },
@@ -280,6 +302,11 @@ function newEmpire(id: number, setup: EmpireSetup, throneSite: number, start: Ba
       bosses: 0,
       rares: 0,
       storms: 0,
+      flights: 0,
+      flames: 0,
+      ships: 0,
+      portals: 0,
+      tatus: 0,
     },
   };
 }
@@ -295,6 +322,7 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
     u.py = u.y;
   }
   revive(m);
+  stepGhosts(m, commands);
   stepRelics(m, commands);
   stepMerchant(m);
   stepOrbs(m, commands);
@@ -304,6 +332,9 @@ export function step(m: Match, commands: readonly (Command | undefined)[]): void
   stepBoss(m);
   stepHoard(m);
   stepSharks(m);
+  stepShip(m);
+  stepPortals(m);
+  stepTatu(m);
   if (m.tick % 10 === 0) formUp(m);
   for (const e of m.empires) stepGuard(m, e);
   grid.rebuild(m.units);
@@ -344,20 +375,7 @@ function revive(m: Match): void {
     if (u.alive || u.reviveAt === 0 || m.tick < u.reviveAt) continue;
     const e = m.empires[u.owner];
     const p = padOf(m, m.sites[e.throneSite]);
-    u.alive = true;
-    u.reviveAt = 0;
-    u.hp = u.maxHp;
-    u.x = p.x;
-    u.y = p.y + (u.kind === 'hero' ? 0.9 : 0.4);
-    u.px = u.x;
-    u.py = u.y;
-    u.lastHurt = -10000;
-    u.raft = 0;
-    u.nap = 0;
-    u.sail = false;
-    u.kx = u.ky = 0;
-    u.dashUntil = 0;
-    u.straight = 0;
+    standUp(u, p.x, p.y + (u.kind === 'hero' ? 0.9 : 0.4), 1);
     m.events.push({ type: 'back', unit: u.id, empire: u.owner });
   }
 }
@@ -423,7 +441,10 @@ export function eliminate(m: Match, loser: number, by: number, throne: Site): vo
   e.owed = 0;
   m.events.push({ type: 'eliminated', empire: loser, by, x: throne.x, y: throne.y });
   grant(m, by);
-  if (teamsAlive(m) !== 1) return;
+  if (teamsAlive(m) !== 1) {
+    lastChance(m, loser);
+    return;
+  }
   // Da dupla que sobrou, a onda sai da cor de quem tem mais terra.
   startWave(m, m.empires.filter((o) => o.alive).reduce((a, b) => (b.cells > a.cells ? b : a)).id, throne);
 }

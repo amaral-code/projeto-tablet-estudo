@@ -1,4 +1,6 @@
-import { allied } from '../sim/team';
+import { allied, mateOf } from '../sim/team';
+import { aloft, breathOf, flies, lungs } from '../sim/fly';
+import { fallenOf } from '../sim/ghost';
 import { TICK_RATE } from '../config/balance';
 import { powerOf, type PowerId, type PowerKind } from '../config/powers';
 import { DISASTER_IDS } from '../config/disasters';
@@ -27,7 +29,7 @@ import { distracted, foeSiteNear, leaderOf, marked, openLand, weakest } from './
 import { evolvable, ramSpots, roadTarget, worksNear } from '../sim/works';
 import { NEUTRAL, RESOURCES, WARES, type Command, type Match, type ResourceKind, type Site, type Tool, type Unit } from '../sim/types';
 
-const GOALS = ['idle', 'gather', 'build', 'tower', 'recruit', 'wolf', 'attack', 'defend', 'home', 'base', 'corner', 'shop', 'orb', 'hoard', 'boss', 'flee', 'road', 'bridge', 'ram', 'feast', 'evolve', 'elite'] as const;
+const GOALS = ['idle', 'gather', 'build', 'tower', 'recruit', 'wolf', 'attack', 'defend', 'home', 'base', 'corner', 'shop', 'orb', 'hoard', 'boss', 'flee', 'road', 'bridge', 'ram', 'feast', 'evolve', 'elite', 'mate', 'ship', 'tatu'] as const;
 type GoalKind = (typeof GOALS)[number];
 
 interface Goal {
@@ -82,6 +84,12 @@ const BOSS_BAND = 6;
 const BOSS_NEAR = 5;
 /** Força do bando para mexer com a guarda do tesouro. */
 const HOARD_BAND = 4;
+/** Fantasma: passos que leva para achar a chama. Portal: a parte da viagem que ele precisa cortar para valer. */
+const FLAME_AFTER = 24;
+const SHORTCUT = 0.76;
+/** Navio: até onde vale ir, em células. Tatu: idem. */
+const SHIP_NEAR = 26;
+const TATU_NEAR = 18;
 /** De quanto em quanto tempo olha se é hora de jogar o desastre guardado, em passos. */
 const STORM_EVERY = 90;
 const IDLE: Goal = { kind: 'idle', id: -1, value: 0 };
@@ -176,7 +184,7 @@ export class Bot {
 
   command(m: Match): Command {
     const e = m.empires[this.empire];
-    if (!e.alive) return { dx: 0, dy: 0 };
+    if (!e.alive) return this.haunt(m);
     const cmd = this.act(m, e);
     if (e.storms > 0 && (m.tick + this.empire * 13) % STORM_EVERY === 0) this.throwStorm(m, e, cmd);
     if (e.offer && m.tick >= e.offer.at + PICK_AFTER + this.empire * 7) this.pickRelic(e, cmd);
@@ -230,7 +238,7 @@ export class Bot {
     if (!hero.alive) {
       this.goal = IDLE;
       this.path = null;
-      return { dx: 0, dy: 0 };
+      return this.haunt(m);
     }
     const d = DIFFICULTY[this.difficulty];
     if ((m.tick + this.empire) % 15 === 0) this.checkProgress(m, e, hero);
@@ -267,6 +275,17 @@ export class Bot {
       }
     }
     return cmd;
+  }
+
+  /** Fantasma: vai reto para a chama, como a pessoa iria. */
+  private haunt(m: Match): Command {
+    const f = fallenOf(m, this.empire);
+    if (!f || m.tick < f.at + FLAME_AFTER + this.empire * 3) return { dx: 0, dy: 0 };
+    const u = heroOf(m, this.empire);
+    const dx = f.x - u.x;
+    const dy = f.y - u.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    return d < 0.05 ? { dx: 0, dy: 0 } : { dx: dx / d, dy: dy / d };
   }
 
   /** Troca de objetivo e zera a conta de avanço. */
@@ -410,7 +429,7 @@ export class Bot {
 
   /** Arrancada para fugir, alcançar e encurtar viagem; montaria nas viagens longas. */
   private hurry(m: Match, hero: Unit, cmd: Command): void {
-    if (m.tick < hero.dashAt || hero.raft || m.tick % 6 !== this.empire % 6) return;
+    if (aloft(hero) || m.tick < hero.dashAt || hero.raft || m.tick % 6 !== this.empire % 6) return;
     const g = this.goal;
     const to = this.aim(m, hero);
     if (!to || g.kind === 'idle') return;
@@ -422,6 +441,12 @@ export class Bot {
       return;
     }
     const chased = m.tick - hero.lastHurt < TICK_RATE;
+    // Dragão descansado leva também às brigas de perto.
+    const beast = d > 7 && !hands && !chased ? mountNear(m, hero) : null;
+    if (beast && flies(beast) && breathOf(m, beast) > lungs(m, beast) * 0.9) {
+      Object.assign(cmd, { dx: 0, dy: 0, dash: true });
+      return;
+    }
     if (d > 16 && !chased && mountNear(m, hero)) {
       Object.assign(cmd, { dx: 0, dy: 0, dash: true });
       return;
@@ -462,6 +487,9 @@ export class Bot {
     if (g.kind === 'flee') return timeLeft(m, heroOf(m, this.empire).x, heroOf(m, this.empire).y) !== Infinity;
     if (g.kind === 'boss') return bossUnit(m) !== null && bossUnit(m)!.mood !== 'weak';
     if (g.kind === 'hoard') return m.hoard?.free === true;
+    if (g.kind === 'mate') return this.mateSpot(m) !== null;
+    if (g.kind === 'ship') return m.ship !== null && (m.ship.owner === NEUTRAL || !allied(m, m.ship.owner, this.empire));
+    if (g.kind === 'tatu') return m.tatu !== null;
     if (g.kind === 'orb') return m.orbs.some((o) => o.id === g.id);
     if (g.kind === 'wolf') {
       const w = m.byId.get(g.id);
@@ -585,6 +613,7 @@ export class Bot {
       const d = far(m.hoard.x, m.hoard.y);
       if (d < 32) consider('hoard', 0, 11.5 - d * 0.2);
     }
+    this.considerWonders(m, hero, wounded, far, consider);
     // Presente que o desastre deixou: quem chega primeiro leva.
     for (const o of m.orbs) if (o.kind === 'gift' && far(o.x, o.y) < 22) consider('orb', o.id, 6.6 - far(o.x, o.y) * 0.24);
 
@@ -746,6 +775,38 @@ export class Bot {
     // Já apanhou bastante: vale ainda mais chegar para o fim.
     const worn = 1 - u.hp / u.maxHp;
     consider('boss', u.id, (home ? 15 : 7.6) + worn * 5 + Math.min(2, ready / 10) - d * 0.16);
+  }
+
+  /** Nas duplas: a chama que devolve a casa do parceiro, o parceiro caído, ou o chamado dele. Nesta ordem. */
+  private mateSpot(m: Match): { x: number; y: number; worth: number; stop: number } | null {
+    const mate = mateOf(m, this.empire);
+    if (mate < 0) return null;
+    const f = fallenOf(m, mate);
+    if (f?.lost) return m.tick >= f.at ? { x: f.x, y: f.y, worth: 15, stop: 0.4 } : null;
+    if (f && f.bodyX >= 0) return { x: f.bodyX, y: f.bodyY, worth: 11, stop: 0.5 };
+    const e = m.empires[mate];
+    const h = heroOf(m, mate);
+    return e.alive && h.alive && m.tick < e.callUntil ? { x: h.x, y: h.y, worth: 13, stop: 2 } : null;
+  }
+
+  /** Parceiro, navio pirata e Tatu de Ouro. */
+  private considerWonders(m: Match, hero: Unit, wounded: number, far: (x: number, y: number) => number, consider: (kind: GoalKind, id: number, value: number) => void): void {
+    const pal = this.mateSpot(m);
+    if (pal) {
+      const d = far(pal.x, pal.y);
+      if (d < (pal.stop === 2 ? 34 : pal.worth > 12 ? 60 : 14)) consider('mate', 0, pal.worth - d * 0.14);
+    }
+    const s = m.ship;
+    if (s && wounded > 0.6 && (s.owner === NEUTRAL || !allied(m, s.owner, this.empire))) {
+      const d = far(s.x, s.y);
+      // Ancorado, faz a conta do tempo; navegando, só vai se já estiver passando perto.
+      const time = m.tick < s.restUntil ? (s.restUntil - m.tick) / TICK_RATE : 0;
+      if (d < SHIP_NEAR && (time > 0 || d < 9) && (time === 0 || d / (m.cfg.hero.speed * 0.75) + m.cfg.ship.boardSec < time + 4)) consider('ship', 0, (s.owner === NEUTRAL ? 13 : 7) - d * 0.22);
+    }
+    if (m.tatu && !hero.raft) {
+      const d = far(m.tatu.x, m.tatu.y);
+      if (d < TATU_NEAR) consider('tatu', 0, 9 - d * 0.26);
+    }
   }
 
   /** Vê o mesmo aviso que a pessoa e sai quando o tempo aperta. No frio, só foge machucado. */
@@ -914,6 +975,12 @@ export class Bot {
       }
       case 'hoard':
         return m.hoard ? { x: m.hoard.x, y: m.hoard.y, stop: 0.6 } : null;
+      case 'mate':
+        return this.mateSpot(m);
+      case 'ship':
+        return m.ship ? { x: m.ship.x, y: m.ship.y, stop: 0.6 } : null;
+      case 'tatu':
+        return m.tatu ? { x: m.tatu.x, y: m.tatu.y, stop: 0.2 } : null;
       case 'boss': {
         const u = bossUnit(m);
         return u ? { x: u.x, y: u.y, stop: 1.7 } : null;
@@ -974,12 +1041,36 @@ export class Bot {
     }
   }
 
+  /** Viagem longa com um portal no caminho: entra nele. */
+  private shortcut(m: Match, hero: Unit, to: { x: number; y: number; stop: number }): { x: number; y: number; stop: number } {
+    const p = m.portals;
+    if (!p || hero.raft || aloft(hero) || m.empires[this.empire].gate < 0) return to;
+    const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+    const all = far(hero, to);
+    if (all < 14) return to;
+    let best = to;
+    let bestD = all * SHORTCUT;
+    for (let k = 0; k < 2; k++) {
+      const d = far(hero, p.ends[k]) + far(p.ends[1 - k], to);
+      if (d < bestD && m.paths.landAt(p.ends[k].x, p.ends[k].y) === m.paths.landAt(hero.x, hero.y)) {
+        bestD = d;
+        best = { x: p.ends[k].x, y: p.ends[k].y, stop: 0.3 };
+      }
+    }
+    return best;
+  }
+
   private steer(m: Match, hero: Unit): Command {
-    const to = this.aim(m, hero);
-    if (!to) return { dx: 0, dy: 0 };
+    const goal = this.aim(m, hero);
+    if (!goal) return { dx: 0, dy: 0 };
+    const to = this.shortcut(m, hero, goal);
     const gap2 = (to.x - hero.x) * (to.x - hero.x) + (to.y - hero.y) * (to.y - hero.y);
     // Na jangada não se coleta nem se constrói: só para depois de pisar em terra.
     if (gap2 <= to.stop * to.stop && hero.raft === 0) return { dx: 0, dy: 0 };
+    if (aloft(hero)) {
+      const d = Math.sqrt(gap2);
+      return { dx: (to.x - hero.x) / d, dy: (to.y - hero.y) / d };
+    }
 
     let x = to.x;
     let y = to.y;

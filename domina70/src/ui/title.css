@@ -28,15 +28,15 @@
 .purse b { font-weight: 400; padding-top: 5px; }
 
 /* As abas: quatro placas, cada uma de uma cor, com a figura saltando para fora. */
-.dock { order: 1; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.dock { order: 1; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
 .dock button { --a: #ffb04d; --b: #ef6c1f; position: relative; min-width: 0; height: var(--tile); display: grid; justify-items: center; align-content: end; padding: 0 2px 5px; border: 3.5px solid var(--ink); border-radius: 17px; background: linear-gradient(var(--a), var(--b)); box-shadow: 0 4px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, .45); }
 .dock .to-heroes { --a: #b98bff; --b: #7b3fe0; }
 .dock .to-items { --a: #5fe0a4; --b: #12a26a; }
 .dock .to-missions { --a: #ff93ad; --b: #e53d68; }
 .dock button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .dock button > .ico { width: 50px; height: 50px; margin: -24px 0 -4px; filter: drop-shadow(0 2px 0 rgba(42, 22, 54, .35)); }
-.dock b { max-width: 100%; font: 400 17px/1 var(--big); color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
-.dock .owned { position: absolute; top: -8px; right: -3px; padding: 4px 6px 1px; border: 2.5px solid var(--ink); border-radius: 9px; background: var(--paper); font: 400 13px/1 var(--big); }
+.dock b { max-width: 100%; font: 400 16px/1 var(--big); color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+.dock .owned, .dock .stuck { position: absolute; top: -8px; right: -3px; padding: 4px 6px 1px; border: 2.5px solid var(--ink); border-radius: 9px; background: var(--paper); font: 400 13px/1 var(--big); }
 .dock .dot { position: absolute; left: -5px; top: -8px; width: 23px; height: 23px; border: 3px solid var(--ink); border-radius: 50%; background: #ff3b4e; color: #fff; font: 400 16px/22px var(--big); font-style: normal; text-align: center; }
 .dock .dot::before { content: '!'; }
 
@@ -117,7 +117,7 @@
   .face { --btn: 45px; --gap: 7px; --tile: 52px; --row: 46px; --side-w: 111px; --head: calc(var(--top) + var(--row) + var(--tile) + 24px); }
   .face > nav { gap: 13px 7px; }
   .dock button > .ico { width: 42px; height: 42px; margin-top: -20px; }
-  .dock b { font-size: 15.5px; }
+  .dock b { font-size: 14.5px; }
   .modes .lead { display: none; }
   .logo { font-size: 42px; }
   .mode { font-size: 18.5px; }
@@ -137,23 +137,25 @@
   .whoami.long b { font-size: 11px; }
   .purse { padding: 0 8px 0 4px; font-size: 17px; }
   .purse .ico { width: 23px; height: 23px; }
-  .dock { gap: 6px; }
-  .dock b { font-size: 14px; }
+  .dock { gap: 5px; }
+  .dock b { font-size: 12.5px; }
   .logo { font-size: 36px; }
   .mode { font-size: 17.5px; gap: 4px; }
   .mode .medal, .mode .medal .ico { width: 27px; height: 27px; }
   .seat b { --tag: 15.5px; padding-inline: 8px; }
   .seat.me b { --tag: 16.5px; }
   .bottom .level { display: none; }
+  /* Com partida guardada, quem volta já sabe o objetivo: o lugar dele fica para o herói e o convite. */
+  .bottom:has(.go-on) .aim .goal, .bottom:has(.go-on) .near-card { display: none; }
 }
 /* Deitada, tudo que é de cima cabe numa linha só. */
 @media (orientation: landscape) {
   .face { --pad: max(12px, env(safe-area-inset-left), env(safe-area-inset-right)); --btn: 46px; --gap: 8px; --row: 46px; --tile: 50px; --side-w: 116px; --head: calc(var(--top) + var(--tile) + 18px); }
   .face::before { inset: 74% 0 0; }
   .face > nav { display: flex; justify-content: space-between; align-items: end; margin-top: 7px; }
-  .dock { order: 0; width: auto; flex: 0 1 400px; }
+  .dock { order: 0; width: auto; flex: 0 1 440px; }
   .dock button > .ico { width: 39px; height: 39px; margin-top: -18px; }
-  .dock b { font-size: 15.5px; }
+  .dock b { font-size: 14.5px; }
   .whoami { max-width: 150px; }
   .modes .lead { display: none; }
   .mode { font-size: 18.5px; }
@@ -169,7 +171,7 @@
 }
 /* A partida guardada mora no canto, embaixo da marca: a meta começa depois dela. */
 @media (orientation: landscape) and (max-height: 520px) { .bottom:has(.go-on) { left: calc(var(--pad) + 236px); right: calc(var(--side-w) + 8px); } }
-@media (orientation: landscape) and (max-width: 700px) { .bottom:has(.go-on) .aim > :is(.goal, .near-card) { display: none; } .whoami { max-width: 124px; padding-right: 8px; } .dock { flex-basis: 330px; } .whoami small { display: none; } .whoami b { font-size: 16px; } .dock { gap: 5px; } .dock b { font-size: 13.5px; -webkit-text-stroke-width: 3px; } .face > nav, .face > nav > span { gap: 5px; } .purse { padding: 0 8px 0 4px; font-size: 17px; } .purse .ico { width: 22px; height: 22px; } }
+@media (orientation: landscape) and (max-width: 700px) { .bottom:has(.go-on) .aim > :is(.goal, .near-card) { display: none; } .whoami { max-width: 124px; padding-right: 8px; } .dock { flex-basis: 350px; } .whoami small { display: none; } .whoami b { font-size: 16px; } .dock { gap: 5px; } .dock b { font-size: 12.5px; -webkit-text-stroke-width: 3px; } .face > nav, .face > nav > span { gap: 5px; } .purse { padding: 0 8px 0 4px; font-size: 17px; } .purse .ico { width: 22px; height: 22px; } }
 @media (orientation: landscape) and (max-height: 380px) { .face { --btn: 44px; --gap: 5px; } .bottom .level { display: none; } }
 /* Tablet em pé. */
 @media (min-width: 700px) and (min-height: 900px) and (orientation: portrait) {
@@ -186,7 +188,7 @@
   .dock button { border-radius: 24px; padding-bottom: 9px; }
   .dock button > .ico { width: 78px; height: 78px; margin-top: -36px; }
   .dock b { font-size: 26px; -webkit-text-stroke-width: 5px; }
-  .dock .owned { font-size: 19px; padding: 6px 9px 2px; }
+  .dock .owned, .dock .stuck { font-size: 19px; padding: 6px 9px 2px; }
   .dock .dot { width: 32px; height: 32px; font-size: 23px; line-height: 31px; }
   .logo { font-size: 100px; }
   .modes .lead { height: 36px; font-size: 34px; }
@@ -217,11 +219,11 @@
   .whoami small { font-size: 14px; }
   .purse { font-size: 26px; padding: 0 18px 0 8px; }
   .purse .ico { width: 36px; height: 36px; }
-  .dock { flex-basis: 580px; gap: 14px; }
+  .dock { flex-basis: 660px; gap: 14px; }
   .dock button { border-radius: 21px; padding-bottom: 6px; }
   .dock button > .ico { width: 62px; height: 62px; margin-top: -29px; }
   .dock b { font-size: 21px; -webkit-text-stroke-width: 5px; }
-  .dock .owned { font-size: 16px; }
+  .dock .owned, .dock .stuck { font-size: 16px; }
   .logo { top: calc(var(--head) + 14px); font-size: min(104px, 7.6vw); }
   .modes .lead { display: flex; height: 32px; font-size: 30px; }
   .modes .lead .ico { width: 26px; height: 26px; }

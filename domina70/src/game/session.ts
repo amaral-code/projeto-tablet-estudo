@@ -2,6 +2,7 @@ import { Bot } from '../ai/bot';
 import { TICK_RATE } from '../config/balance';
 import { BOT_PROFILES, STYLE_IDS, type Difficulty, type StyleId } from '../config/bots';
 import { HERO_IDS, HEROES, isSecret, OUTFITS, type HeroId } from '../config/heroes';
+import { twist, type TwistId } from '../config/day';
 import { MODES, NEWS, type ModeId } from '../config/modes';
 import { NICKS } from '../config/nicks';
 import { apart, cleanName } from '../config/names';
@@ -41,6 +42,9 @@ export interface Plan {
   mode?: ModeId;
   /** Quantas partidas a pessoa já jogou. Sem isto, tudo está liberado. */
   nth?: number;
+  /** Mapa do Dia: a regra diferente e de que dia ele é. */
+  twist?: TwistId;
+  day?: number;
   /** Partida entre pessoas: quem senta em cada lugar. Vazio é do computador. */
   seats?: readonly (Seat | null)[];
 }
@@ -77,13 +81,17 @@ export class Session {
         wheel: plan.me !== null && on('wheel'),
         merchant: on('merchant'),
         rares: on('rares'),
-        hoard: on('hoard'),
-        boss: on('boss'),
+        hoard: on('hoard') || plan.twist === 'tesouro',
+        ship: on('ship') || plan.twist === 'pirata',
+        portals: on('portals') || plan.twist === 'portal',
+        tatu: on('tatu') || plan.twist === 'tatu',
+        boss: on('boss') || MODES[plan.mode ?? 'normal'].night === true,
+        dragons: plan.twist === 'dragao',
         gentle: plan.nth === 0,
         // Entre pessoas a raridade do personagem não dá bônus.
         ranks: !plan.seats,
       },
-      MODES[plan.mode ?? 'normal'].cfg,
+      plan.twist ? twist(MODES[plan.mode ?? 'normal'].cfg, plan.twist) : MODES[plan.mode ?? 'normal'].cfg,
     );
     this.styles = temper(plan.castSeed, plan.empires, plan.castLevel ?? plan.difficulty);
     this.bots = this.match.empires.map((e) => (e.bot ? new Bot(e.id, BOT_PROFILES[this.styles[e.id]], plan.difficulty, plan.seed) : null));

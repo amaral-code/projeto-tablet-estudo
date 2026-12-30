@@ -1,3 +1,4 @@
+import { isGhost } from '../sim/ghost';
 import { allied } from '../sim/team';
 import { EMPIRE_LOOKS } from '../config/empires';
 import { DISASTER_IDS, type DisasterId } from '../config/disasters';
@@ -53,6 +54,11 @@ export class MapScreen {
     for (const o of m.orbs) if (o.kind === 'gift') mini.icon('gift', o.x, o.y, 4.2);
     const rare = m.orbs.find((o) => o.kind === 'rare');
     if (rare) mini.icon(`r-${rare.item!}`, rare.x, rare.y, 7.5);
+    if (m.ship) mini.icon('ship', m.ship.x, m.ship.y, 10);
+    if (m.tatu) mini.icon('tatu', m.tatu.x, m.tatu.y, 6.5);
+    if (m.portals) for (const p of m.portals.ends) mini.icon('portal', p.x, p.y, 7);
+    const flames = m.fallen.filter((f) => allied(m, f.empire, me) && m.tick >= f.at);
+    for (const f of flames) mini.icon('flame', f.x, f.y, 8);
     const boss = m.boss && (bossUnit(m) ?? (m.boss.unit < 0 ? m.boss : null));
     if (boss) mini.icon(bossIcon(m.boss!.kind), boss.x, boss.y, 11);
 
@@ -72,7 +78,7 @@ export class MapScreen {
       sheet.append(tag);
     }
     const hero = heroOf(m, me);
-    if (hero.alive) {
+    if (hero.alive || isGhost(m, me)) {
       const dot = el('i', 'here');
       dot.style.left = `${(hero.x / w) * 100}%`;
       dot.style.top = `${(hero.y / h) * 100}%`;
@@ -95,6 +101,10 @@ export class MapScreen {
     if (m.disaster) key.push([iconSvg(`d-${m.disaster.kind}`), disasterName(m.disaster.kind)]);
     if (m.orbs.some((o) => o.kind === 'gift')) key.push([iconSvg('gift'), t('mapGift')]);
     if (m.hoard) key.push([iconSvg('hoard'), t('mapHoard')]);
+    if (m.ship) key.push([iconSvg('ship'), t('mapShip')]);
+    if (m.portals) key.push([iconSvg('portal'), t('mapPortals')]);
+    if (m.tatu) key.push([iconSvg('tatu'), t('mapTatu')]);
+    if (flames.length) key.push([iconSvg('flame'), t('mapFlame')]);
     if (rare) key.push([iconSvg(`r-${rare.item!}`), rareName(rare.item!)]);
     if (boss) key.push([iconSvg(bossIcon(m.boss!.kind)), speciesName(m.boss!.kind, true)]);
 

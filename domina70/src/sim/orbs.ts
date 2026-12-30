@@ -2,6 +2,9 @@ import { powersOf, type PowerId } from '../config/powers';
 import { inYard } from './base';
 import { drawRare, takeRare } from './items';
 import { RESOURCES, type Command, type Empire, type Match, type Orb } from './types';
+import { aloft } from './fly';
+import { CALL, callMate } from './ghost';
+import type { Rng } from './rng';
 import { inTurn } from './turn';
 import { heroOf, ticks } from './units';
 
@@ -19,7 +22,8 @@ export function stepOrbs(m: Match, commands: readonly (Command | undefined)[]): 
     const next = cmd?.use === undefined ? undefined : e.powers[cmd.use];
     if (next) e.power = next;
     const hero = heroOf(m, e.id);
-    if (!hero.alive || hero.raft) continue;
+    if (cmd?.use === CALL) callMate(m, e);
+    if (!hero.alive || hero.raft || aloft(hero)) continue;
     for (let i = m.orbs.length - 1; i >= 0; i--) {
       const o = m.orbs[i];
       const d2 = (o.x - hero.x) * (o.x - hero.x) + (o.y - hero.y) * (o.y - hero.y);
@@ -113,11 +117,11 @@ function grow(m: Match, kind: Exclude<Orb['kind'], 'gift'>, count: number, again
 }
 
 /** Uma célula qualquer do mapa que sirva. Sorteia; se der azar muitas vezes, varre a partir de onde parou. */
-export function freeSpot(m: Match): number {
+export function freeSpot(m: Match, rng: Rng = m.rng): number {
   const size = m.map.w * m.map.h;
   let c = 0;
   for (let k = 0; k < 60; k++) {
-    c = m.rng.int(size);
+    c = rng.int(size);
     if (fits(m, c, 1)) return c;
   }
   // Mapa cheio: aceita os pontos mais juntos antes de desistir.

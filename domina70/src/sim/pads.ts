@@ -7,6 +7,7 @@ import { sell, shopPads, type ShopPad } from './merchant';
 import { soldierCost } from './mods';
 import { grant } from './relics';
 import { finishWork, HOME_WORKS, worksNear, type Work } from './works';
+import { aloft } from './fly';
 import { claimAround, recountPosts } from './territory';
 import { heroOf, padOf, spawnUnit, ticks } from './units';
 import { NEUTRAL, WARES, type Empire, type Good, type Match, type Site, type Unit } from './types';
@@ -64,7 +65,7 @@ export function stepPads(m: Match): void {
   for (const e of m.empires) {
     if (!e.alive) continue;
     const hero = heroOf(m, e.id);
-    if (!hero.alive) continue;
+    if (!hero.alive || aloft(hero)) continue;
     // Boiando na enchente não se constrói nada.
     if (m.tide[Math.floor(hero.y) * m.map.w + Math.floor(hero.x)] === 1) {
       e.padKey = -1;

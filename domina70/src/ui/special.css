@@ -1,0 +1,53 @@
+/* Partidas especiais e álbum. */
+.special, .album { gap: 12px; }
+.event { position: relative; display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; width: 100%; padding: 12px 12px 10px 8px; border: 4px solid var(--ink); border-radius: 20px; box-shadow: 0 5px 0 var(--ink); text-align: left; color: var(--ink); }
+.event:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+.event.day { background: linear-gradient(#ffe67a, #ffb51a); }
+.event.night { background: linear-gradient(#4a3fd0, #231a5c); color: #fff; }
+.event i .ico { width: 64px; height: 64px; display: block; }
+.event span { display: grid; gap: 3px; }
+.event b { font: 400 26px/.95 var(--big); padding-top: 5px; }
+.event strong { justify-self: start; padding: 5px 9px 2px; border-radius: 9px; background: var(--ink); color: #ffe27a; font: 400 18px/1 var(--big); }
+.event small { font: 700 14.5px/1.25 var(--small); }
+.event em { display: flex; align-items: center; gap: 4px; font: 800 14px/1.2 var(--small); font-style: normal; }
+.event em .ico { width: 20px; height: 20px; }
+
+.album h2 em { font: 400 20px/1 var(--big); font-style: normal; opacity: .75; }
+.album section { display: grid; gap: 7px; width: 100%; padding: 9px 9px 10px; border: 3px solid var(--ink); border-radius: 16px; background: #fff7e6; }
+.album section.ready { background: #e2f7d2; }
+.album h3 { display: flex; justify-content: space-between; font: 400 20px/1 var(--big); padding-top: 4px; }
+.album h3 em { font-style: normal; }
+.album ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; list-style: none; margin: 0; padding: 0; }
+.album li { display: grid; justify-items: center; gap: 2px; padding: 4px 1px; border-radius: 10px; background: rgba(42, 22, 54, .08); }
+.album li.got { background: linear-gradient(#fff, #ffe9a8); box-shadow: inset 0 0 0 2.5px var(--gold); }
+.album li .critter { width: 52px; height: 46px; filter: brightness(0); opacity: .28; }
+.album li.got .critter { filter: none; opacity: 1; }
+.album li small { max-width: 100%; font: 800 11.5px/1.05 var(--small); text-align: center; overflow-wrap: anywhere; }
+.album .pays { display: flex; align-items: center; gap: 5px; margin: 0; font: 800 14px/1.2 var(--small); }
+.album .pays .ico { width: 20px; height: 20px; }
+.pal { justify-self: start; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 2px 14px 2px 6px; border: 3px solid var(--ink); border-radius: 14px; background: var(--paper); box-shadow: 0 3px 0 var(--ink); }
+.pal.on { background: var(--gold); }
+.pal .critter { width: 46px; height: 40px; }
+.pal b { font: 400 18px/1 var(--big); padding-top: 4px; }
+
+/* Na partida: fantasma, chamar o parceiro e o voo. */
+.fallen.ghost { top: auto; bottom: 25%; gap: 4px; }
+.fallen.ghost span { max-width: 300px; background: #0d5d78; color: #fff; font-size: 16px; line-height: 1.2; padding: 7px 14px; text-wrap: balance; }
+.fallen.ghost b { font-size: 40px; -webkit-text-stroke-width: 8px; min-width: 50px; padding-top: 6px; }
+.fallen.ghost b:empty { display: none; }
+@media (max-height: 480px) { .fallen.ghost { top: 58%; bottom: auto; } .fallen.ghost b { font-size: 30px; } }
+.to-call { pointer-events: auto; position: relative; width: 48px; height: 48px; grid-column: 2; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff, #ffd76b 65%); border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); display: grid; place-items: center; }
+.to-call[hidden] { display: none; }
+.to-call:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.to-call.off { opacity: .55; }
+.to-call .ico { width: 32px; height: 32px; }
+.dash.air { background: radial-gradient(circle at 35% 28%, #fff, #ffc28a 65%); }
+.pins .sign.flame, .sign.flame span { color: #0d5d78; }
+
+/* Mais uma ficha e mais uma aba na tela de início. */
+.mode.extra { background: linear-gradient(#8f86ff, #4a3fd0); color: #fff; }
+.mode.extra .dot { position: absolute; left: -9px; top: -9px; width: 22px; height: 22px; border: 3px solid var(--ink); border-radius: 50%; background: #ff3b4e; }
+.dock .to-album { --a: #7fd4ff; --b: #2f7fe0; }
+.earned:has(small) { flex-wrap: wrap; justify-content: center; }
+.earned small { flex: 0 0 100%; display: flex; align-items: center; justify-content: center; gap: 5px; font: 800 16px/1.1 var(--small); }
+.earned small .ico { width: 22px; height: 22px; margin-top: -3px; }

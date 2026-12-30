@@ -25,6 +25,8 @@ export interface EndExtra {
   gained: number;
   /** Foi entre pessoas: não há a mesma mesa para uma revanche. */
   online?: boolean;
+  /** Mapa do Dia: a melhor marca de hoje e o ouro da primeira do dia. */
+  day?: { gold: number; best: number; record: boolean };
   /** Ranqueada: quanto a liga mudou e quanto ficou. */
   league?: { gain: number; points: number };
 }

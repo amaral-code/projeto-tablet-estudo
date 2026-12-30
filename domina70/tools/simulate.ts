@@ -135,6 +135,8 @@ interface Result {
   /** Desastres da partida, postos que levaram, presentes pegos e prêmios da roda. */
   storms?: Record<string, number>;
   swept?: number;
+  /** Novidades da 0.25, somadas dos impérios. */
+  news?: Record<string, number>;
   presents?: number;
   prizes?: string[];
   leadChanges: number;
@@ -282,6 +284,8 @@ function play(seed: number, job: Job): Result {
     Object.assign(d, { posts: e.stats.postsBuilt, towers: e.stats.towersBuilt, tamed: e.stats.tamed, downed: e.stats.postsTaken, houses: e.stats.thronesTaken, wall: e.wall, attack: goalTicks[i] / m.tick });
   });
   r.heroDeaths = r.stats.heroDeaths;
+  r.news = Object.fromEntries((['flights', 'flames', 'ships', 'portals', 'tatus', 'bosses'] as const).map((k) => [k, m.empires.reduce((a, e) => a + e.stats[k], 0)]));
+  r.news.bossesSeen = m.bossNth;
   r.house = Math.max(...m.empires.map((e) => e.house));
   r.wall = walls / m.empires.length;
   return r;
@@ -341,6 +345,7 @@ function table(rs: Result[]): [string, string][] {
     ['Impérios que ergueram posto em ilha', avg(rs.map((r) => r.sailors ?? 0)).toFixed(1)],
     ['Desastres por partida', avg(rs.map((r) => Object.values(r.storms ?? {}).reduce((a, b) => a + b, 0))).toFixed(1)],
     ['Postos que o desastre levou, presentes pegos', `${avg(rs.map((r) => r.swept ?? 0)).toFixed(0)}, ${avg(rs.map((r) => r.presents ?? 0)).toFixed(0)}`],
+    ['Voos, chamas, navios, portais, tatus, chefes vencidos e vindos', ['flights', 'flames', 'ships', 'portals', 'tatus', 'bosses', 'bossesSeen'].map((k) => avg(rs.map((r) => r.news?.[k] ?? 0)).toFixed(1)).join(', ')],
     ['Voltas na roda', avg(rs.map((r) => r.prizes?.length ?? 0)).toFixed(1)],
     ...FOLLIES.map((f): [string, string] => {
       const known = rs.filter((r) => r.folly);

@@ -1,8 +1,10 @@
-import { allied, teamCells, teamShare } from '../sim/team';
+import { aloft, breathOf, lungs } from '../sim/fly';
+import { fallenOf } from '../sim/ghost';
+import { allied, mateOf, teamCells, teamShare } from '../sim/team';
 import { EMPIRE_LOOKS, type EmpireLook } from '../config/empires';
 import { t } from '../i18n';
 import { powerOf, type PowerId } from '../config/powers';
-import type { BossId } from '../config/species';
+import { BOSS_IDS, type BossId } from '../config/species';
 import { Gain } from './gain';
 import { Herald } from './herald';
 import { Loss } from './loss';
@@ -82,6 +84,8 @@ export class Hud {
   /** Roda da sorte à espera. */
   readonly wheelButton = el('button', 'to-wheel', iconSvg('wheel'));
   /** Mochila: só aparece com alguma coisa dentro. */
+  /** Só nas duplas: chama o parceiro para perto. */
+  readonly callButton = el('button', 'to-call', iconSvg('call'));
   readonly bagButton = el('button', 'to-bag', `${iconSvg('bag')}<b></b>`);
   /** Placas que apontam para o desastre, o chefe e o item forte. */
   private readonly pins = new Pins();
@@ -158,8 +162,8 @@ export class Hud {
       this.race.append(b);
     }
     this.race.append(el('u', 'finish', iconSvg('crown')));
-    right.append(this.bagButton, this.wheelButton);
-    this.wheelButton.hidden = this.bagButton.hidden = true;
+    right.append(this.bagButton, this.wheelButton, this.callButton);
+    this.wheelButton.hidden = this.bagButton.hidden = this.callButton.hidden = true;
     this.power.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       this.onPower();
@@ -223,6 +227,8 @@ export class Hud {
     this.mapButton.setAttribute('aria-label', t('openMap'));
     this.wheelButton.setAttribute('aria-label', t('wheelOpen'));
     this.bagButton.setAttribute('aria-label', t('bag'));
+    this.callButton.setAttribute('aria-label', t('callMate'));
+    this.callButton.title = t('callMate');
     this.pins.clear();
     this.alert.className = 'storm-tag';
     this.toastKeys.clear();
@@ -309,18 +315,30 @@ export class Hud {
 
     const h0 = heroOf(m, me);
     const back = e.alive && !h0.alive && h0.reviveAt > 0 ? String(Math.max(1, Math.ceil((h0.reviveAt - m.tick) / TICK_RATE))) : '';
-    if (this.last.back !== back) {
-      this.last.back = back;
-      this.fallen.classList.toggle('on', back !== '');
-      if (back) this.fallen.querySelector('b')!.textContent = back;
+    // Fantasma: a pessoa passeia pelo mapa, então o recado fica embaixo e diz como voltar.
+    const f = fallenOf(m, me);
+    const lost = !h0.alive && f !== undefined && f.lost;
+    const say = lost ? t(m.tick < f.at ? 'ghostWait' : 'ghostLost') : f ? t('ghostGo') : t('backIn');
+    if (this.last.back !== back + say) {
+      this.last.back = back + say;
+      this.fallen.classList.toggle('on', back !== '' || lost);
+      this.fallen.classList.toggle('ghost', f !== undefined);
+      this.fallen.querySelector('span')!.textContent = say;
+      this.fallen.querySelector('b')!.textContent = back;
     }
+    const mate = mateOf(m, me);
+    const alone = mate < 0 || !m.empires[mate].alive;
+    if (this.callButton.hidden !== alone) this.callButton.hidden = alone;
+    if (!alone) this.callButton.classList.toggle('off', m.tick < e.callUntil);
     // Vida baixa com a cura pronta: o botão chama, brilhando devagar.
     const low = h0.alive && h0.hp < h0.maxHp * HURT;
     this.power.classList.toggle('urge', low && !rest && powerOf(e.power).kind === 'heal');
     this.spare.classList.toggle('urge', low && !rest && powerOf(e.power).kind !== 'heal');
+    // No ar, o anel do botão é o fôlego do dragão que já foi embora.
+    const steed = aloft(h0) ? m.byId.get(h0.mount) : undefined;
     const cool = Math.max(0, h0.dashAt - m.tick) / TICK_RATE;
-    this.turn('dashWait', this.dash, cool / m.cfg.move.dash.coolSec);
-    this.dash.classList.toggle('ready', cool === 0 && !h0.raft);
+    this.turn('dashWait', this.dash, steed ? 1 - breathOf(m, steed) / lungs(m, steed) : cool / m.cfg.move.dash.coolSec);
+    this.dash.classList.toggle('ready', steed !== undefined || (cool === 0 && !h0.raft));
     this.res.soldier.classList.toggle('fed', m.tick < e.feastUntil);
     if (this.last.elite !== String(e.elite)) {
       this.last.elite = String(e.elite);
@@ -371,6 +389,14 @@ export class Hud {
     const beast = m.boss && (bossUnit(m) ?? (m.boss.unit < 0 ? m.boss : null));
     if (beast) this.mini!.icon(bossIcon(m.boss!.kind), beast.x, beast.y, 13);
     if (m.hoard) this.mini!.icon('hoard', m.hoard.x, m.hoard.y, 11);
+    if (m.ship) this.mini!.icon('ship', m.ship.x, m.ship.y, 12);
+    if (m.tatu) this.mini!.icon('tatu', m.tatu.x, m.tatu.y, 9);
+    if (m.portals) for (const p of m.portals.ends) this.mini!.icon('portal', p.x, p.y, 9);
+    for (const k of m.fallen) if (allied(m, k.empire, me) && m.tick >= k.at) this.mini!.icon('flame', k.x, k.y, 13);
+    if (mate >= 0) {
+      const p = heroOf(m, mate);
+      if (p.alive) this.mini!.gem(p.x, p.y, EMPIRE_LOOKS[mate].light);
+    }
     if (m.merchant) this.mini!.icon('merchant', m.merchant.x, m.merchant.y, 8);
     for (const o of m.orbs) {
       if (o.kind === 'weapon') this.mini!.icon('weapon', o.x, o.y, 10);
@@ -378,7 +404,7 @@ export class Hud {
       else if (o.kind === 'rare') this.mini!.icon(`r-${o.item!}`, o.x, o.y, 9);
     }
     const h = heroOf(m, me);
-    if (h.alive) this.mini!.dot(h.x, h.y);
+    if (h.alive || f) this.mini!.dot(h.x, h.y);
   }
 
   /** Quantas coisas há na mochila. Vazia, o botão some. */
@@ -407,7 +433,8 @@ export class Hud {
     if (!b || !show) return;
     const weak = u?.mood === 'weak';
     const wait = b.unit < 0 ? Math.max(0, Math.ceil((b.from - m.tick) / TICK_RATE)) : 0;
-    const say = `${speciesName(b.kind, true)}${b.unit < 0 ? ` ${t('bossSoon')} ${wait} s` : weak ? ` ${t('bossDown')}` : ''}`;
+    const many = m.cfg.boss.paradeSec > 0 ? `${t('bossNth', { n: Math.min(BOSS_IDS.length, m.bossNth + (b.unit < 0 ? 1 : 0)), all: BOSS_IDS.length })} · ` : '';
+    const say = `${many}${speciesName(b.kind, true)}${b.unit < 0 ? ` ${t('bossSoon')} ${wait} s` : weak ? ` ${t('bossDown')}` : ''}`;
     if (this.last.bossKind !== b.kind) {
       this.last.bossKind = b.kind;
       this.boss.firstElementChild!.outerHTML = iconSvg(bossIcon(b.kind));
@@ -477,12 +504,13 @@ export class Hud {
     this.picks.hidden = !on;
     this.root.classList.toggle('manual', on);
   }
-  setDash(kind: 'dash' | 'ride' | 'dismount'): void {
+  setDash(kind: 'dash' | 'ride' | 'dismount' | 'land'): void {
     if (this.last.dash === kind) return;
     this.last.dash = kind;
-    this.dash.firstElementChild!.innerHTML = iconSvg(kind === 'dash' ? 'dash' : 'saddle');
+    this.dash.firstElementChild!.innerHTML = iconSvg(kind === 'dash' || kind === 'land' ? kind : 'saddle');
     this.dash.setAttribute('aria-label', t(kind));
     this.dash.classList.toggle('ride', kind !== 'dash');
+    this.dash.classList.toggle('air', kind === 'land');
   }
   /** Chama atenção para o botão que a dica está ensinando. */
   point(id: 'dash' | 'power' | null): void {

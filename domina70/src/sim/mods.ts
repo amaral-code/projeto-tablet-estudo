@@ -42,6 +42,8 @@ function amount(m: Match, e: Empire, u: Unit | null, when: When): number {
       return rankOf(m, e);
     case 'might':
       return m.tick < e.mightUntil ? 1 : 0;
+    case 'pair':
+      return e.close ? 1 : 0;
     case 'wounded':
       return u && u.hp < u.maxHp * RELICS.furia.below ? 1 : 0;
   }

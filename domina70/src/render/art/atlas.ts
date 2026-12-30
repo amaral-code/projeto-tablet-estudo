@@ -20,7 +20,9 @@ import { floating, SWIM } from './afloat';
 import { POWER_ICONS, type PowerIconId } from './powerIcons';
 import { holder, HOLD_IDS, prop, PROP_IDS } from './props';
 import { HERO_IDS } from '../../config/heroes';
+import type { StickerId, WonderId } from '../../config/album';
 import * as S from './storms';
+import { flame, lamp, mark, portal, ship, SHIP_BOX, tatu, TATU_BOX, wings, WINGS_BOX } from './surpresas';
 import { orb, orbRing, pedestal, weapon, WEAPON_BOX } from './weapons';
 
 /** Pixels por célula dentro do atlas. A tela mostra entre 34 e 110, então 80 fica nítido sem gastar memória. */
@@ -159,7 +161,7 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
   }
   for (const id of PROP_IDS) pieces.push({ name: `mg-${id}`, box: [-1.05, -1.05, 1.05, 1.05], paint: (c) => prop(c, id) });
   for (const id of HOLD_IDS) pieces.push({ name: `preso-${id}`, box: [-0.95, -1.1, 0.95, 0.35], paint: (c) => holder(c, id) });
-  for (const id of ['d-tsunami', 'd-meteoros', 'd-tornado', 'd-nevasca', 'd-manada', 'gift', 'wheel', 'boss', ...ITEM_IDS.map((i) => `t-${i}` as const)] satisfies IconId[]) {
+  for (const id of ['d-tsunami', 'd-meteoros', 'd-tornado', 'd-nevasca', 'd-manada', 'gift', 'wheel', 'boss', 'ghost', 'flame', 'ship', ...ITEM_IDS.map((i) => `t-${i}` as const)] satisfies IconId[]) {
     pieces.push({ name: `i-${id}`, box: [-0.48, -0.48, 0.48, 0.48], paint: (c) => P.icon(c, id, 0, 0, 0.84) });
   }
   for (const id of Object.keys(RELIC_ICONS) as RelicIconId[]) {
@@ -174,6 +176,15 @@ function catalog(looks: readonly EmpireLook[], cast: () => readonly Dressed[], m
     { name: 'bau', box: [-1.3, -1.65, 1.3, 0.4], paint: (c) => hoardChest(c, false) },
     { name: 'bau-livre', box: [-1.3, -1.95, 1.3, 0.4], paint: (c) => hoardChest(c, true) },
     ...[0, 1].map((k): Piece => ({ name: `bufalo~${k}`, box: [-1.42, -1.62, 1.72, 0.2], paint: (c) => buffalo(c, k) })),
+    { name: 'asas-0', box: WINGS_BOX, paint: (c) => wings(c, '#FFB84D', '#D9382F') },
+    { name: 'asas-1', box: WINGS_BOX, paint: (c) => wings(c, '#FF7A2B', '#4A2334') },
+    { name: 'luz', box: [-1, -1, 1, 1], paint: lamp },
+    { name: 'navio', box: SHIP_BOX, paint: (c) => ship(c, null) },
+    ...looks.map((l, i): Piece => ({ name: `navio-${i}`, box: SHIP_BOX, paint: (c) => ship(c, l) })),
+    ...[0, 1].map((k): Piece => ({ name: `chama-${k}`, box: [-0.72, -2.05, 0.72, 0.28], paint: (c) => flame(c, k) })),
+    ...['#B9A2FF', '#FFB648'].map((color, k): Piece => ({ name: `portal-${k}`, box: [-1.28, -0.95, 1.28, 1.02], paint: (c) => portal(c, color) })),
+    ...[0, 1, 2].map((k): Piece => ({ name: `tatu-${k}`, box: TATU_BOX, paint: (c) => tatu(c, k) })),
+    ...looks.map((l, i): Piece => ({ name: `caido-${i}`, box: [-0.6, -1.1, 0.6, 0.22], paint: (c) => mark(c, l) })),
     { name: 'meteor', box: [-0.95, -2.8, 0.95, 0.68], paint: S.meteor },
     { name: 'crater', box: [-1.3, -0.85, 1.32, 0.95], paint: S.crater },
     { name: 'gust', box: [-1.06, -0.4, 1.06, 0.4], paint: S.gust },
@@ -457,6 +468,23 @@ export function portraitTag(id: HeroId, outfit: number, empire = 0): string {
   return `<canvas class="portrait" data-empire="${empire}" data-face="${id}" data-outfit="${outfit}" width="${PORTRAIT.w}" height="${PORTRAIT.h}"></canvas>`;
 }
 
+/** Um bicho ou uma maravilha do mapa numa moldura, para o álbum. O `Gallery` pinta. */
+export function critterTag(id: StickerId): string {
+  return `<canvas class="portrait critter" data-critter="${id}" width="${CRITTER.w}" height="${CRITTER.h}"></canvas>`;
+}
+const CRITTER = { w: 156, h: 138 };
+const WONDER_PIECE: Record<WonderId, string> = { voo: 'beast0-dragao~1', chama: 'chama-0', navio: 'navio', portal: 'portal-0', tatu: 'tatu-0' };
+let pieces: Map<string, Piece> | null = null;
+function paintCritter(c: CanvasRenderingContext2D, id: StickerId): void {
+  const name = WONDER_PIECE[id as WonderId] ?? `wild-${id}`;
+  pieces ??= catalog(EMPIRE_LOOKS, () => [], () => 0);
+  const { box, paint } = pieces.get(name)!;
+  const k = Math.min(CRITTER.w / (box[2] - box[0]), CRITTER.h / (box[3] - box[1]));
+  c.translate((CRITTER.w - (box[2] - box[0]) * k) / 2 - box[0] * k, CRITTER.h - box[3] * k);
+  c.scale(k, k);
+  paint(c);
+}
+
 /** Pinta cada retrato só quando a moldura aparece na tela, e solta todos quando a tela fecha. */
 export class Gallery {
   private readonly done = new Map<string, HTMLCanvasElement>();
@@ -486,18 +514,22 @@ export class Gallery {
     let art = this.done.get(key(frame));
     if (!art) {
       art = document.createElement('canvas');
-      art.width = PORTRAIT.w;
-      art.height = PORTRAIT.h;
+      const critter = frame.dataset.critter as StickerId | undefined;
+      art.width = frame.width;
+      art.height = frame.height;
       const c = art.getContext('2d')!;
+      if (critter) paintCritter(c, critter);
+      else {
       c.scale(PORTRAIT.k, PORTRAIT.k);
       c.translate(-HERO_BOX[0], -HERO_BOX[1]);
       hero(c, EMPIRE_LOOKS[Number(frame.dataset.empire)], frame.dataset.face as HeroId, Number(frame.dataset.outfit));
+      }
       this.done.set(key(frame), art);
     }
     frame.getContext('2d')!.drawImage(art, 0, 0);
   }
 }
-const key = (c: HTMLCanvasElement): string => `${c.dataset.empire}-${c.dataset.face}-${c.dataset.outfit}`;
+const key = (c: HTMLCanvasElement): string => c.dataset.critter ?? `${c.dataset.empire}-${c.dataset.face}-${c.dataset.outfit}`;
 
 function glyph(c: CanvasRenderingContext2D, ch: string): void {
   c.save();

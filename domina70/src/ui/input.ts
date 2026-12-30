@@ -20,6 +20,7 @@ export class Controls {
   onNext: () => void = () => {};
   onMap: () => void = () => {};
   onBag: () => void = () => {};
+  onCall: () => void = () => {};
   /** O que a pessoa escolheu para andar no computador. Sem escolha, os dois valem. */
   steer: 'keys' | 'mouse' | null = null;
   /** Com a ferramenta automática Z, X, C e Q não fazem nada. */
@@ -120,6 +121,7 @@ export class Controls {
       if (this.enabled && !e.repeat && e.code === 'KeyR') this.onNext();
       if (this.enabled && !e.repeat && e.code === 'KeyM') this.onMap();
       if (this.enabled && !e.repeat && e.code === 'KeyB') this.onBag();
+      if (this.enabled && !e.repeat && e.code === 'KeyF') this.onCall();
       if (this.enabled && e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) this.onDash();

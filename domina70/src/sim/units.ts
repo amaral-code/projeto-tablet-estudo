@@ -9,6 +9,7 @@ import { guardSpots, onGuard } from './guard';
 import { bossUnit, truce } from './boss';
 import { attackable, attackSite, attackUnit, gatherHit, sweepHit } from './combat';
 import { bonus, hasteOf, hitPower, pace } from './mods';
+import { aloft, breathe, comeDown, glide, takeOff } from './fly';
 import { carry, countRun, stepRaft, useDash } from './move';
 import { openSea } from './isles';
 import { floodedArea } from './disasters';
@@ -95,6 +96,8 @@ export function spawnUnit(m: Match, kind: UnitKind, owner: number, x: number, y:
     mount: -1,
     rider: -1,
     mountHits: 0,
+    air: 0,
+    wind: 0,
     evolved: 0,
     target: -1,
     targetSite: -1,
@@ -130,6 +133,31 @@ export function padOf(m: Match, s: Site): { x: number; y: number } {
   return { x: s.x, y: s.y + m.cfg.pad.offset };
 }
 
+/** O chão livre mais perto de um ponto, em qualquer terra. */
+export function nearestLanding(m: Match, x: number, y: number): { x: number; y: number } {
+  const cx = Math.floor(x);
+  const cy = Math.floor(y);
+  const { w, h } = m.map;
+  for (let r = 0; r < Math.max(w, h); r++) {
+    let best = -1;
+    let bestD = Infinity;
+    for (let ny = Math.max(1, cy - r); ny <= Math.min(h - 2, cy + r); ny++) {
+      for (let nx = Math.max(1, cx - r); nx <= Math.min(w - 2, cx + r); nx++) {
+        if (Math.max(Math.abs(nx - cx), Math.abs(ny - cy)) !== r) continue;
+        const i = ny * w + nx;
+        if (m.paths.blocked[i] || m.map.land[i] === 0 || m.paths.building[i] === 2 || m.nodeAt[i] >= 0) continue;
+        const d = (nx + 0.5 - x) * (nx + 0.5 - x) + (ny + 0.5 - y) * (ny + 0.5 - y);
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+    }
+    if (best >= 0) return { x: (best % w) + 0.5, y: Math.floor(best / w) + 0.5 };
+  }
+  return { x, y };
+}
+
 export function ownerAt(m: Match, x: number, y: number): number {
   const cx = Math.floor(x);
   const cy = Math.floor(y);
@@ -138,7 +166,7 @@ export function ownerAt(m: Match, x: number, y: number): number {
 }
 
 /** Anda e resolve água, montanha, construções e, para o herói, recursos sólidos. */
-function move(m: Match, u: Unit, vx: number, vy: number): void {
+export function move(m: Match, u: Unit, vx: number, vy: number): void {
   u.vx = vx;
   u.vy = vy;
   if (vx > 0.3) u.face = 1;
@@ -166,6 +194,7 @@ const WEDGED = 0.75;
 
 function collide(m: Match, u: Unit): void {
   walls(m, u);
+  if (aloft(u)) return;
   const near = m.siteNear[Math.floor(u.y) * m.map.w + Math.floor(u.x)];
   if (near < 0 || m.sites[near].owner === NEUTRAL) return;
   const s = m.sites[near];
@@ -180,6 +209,7 @@ export function walls(m: Match, u: Unit): void {
   const { blocked, float } = m.paths;
   u.x = Math.min(w - 0.5, Math.max(0.5, u.x));
   u.y = Math.min(h - 0.5, Math.max(0.5, u.y));
+  if (aloft(u)) return;
   const cx = Math.floor(u.x);
   const cy = Math.floor(u.y);
   const cell = cy * w + cx;
@@ -239,6 +269,7 @@ export function heroPace(m: Match, u: Unit): number {
   const c = m.cfg.hero;
   const e = m.empires[u.owner];
   let speed = u.raft ? c.speed * hasteOf(m, u.owner) * m.cfg.move.raft.speed : pace(m, u, c.speed);
+  if (aloft(u)) speed *= m.cfg.fly.speed;
   if (e.cast) speed *= m.cfg.aim.slow;
   if (ownerAt(m, u.x, u.y) === u.owner) speed *= CIVS[e.civ].homeSpeedFactor;
   return speed;
@@ -261,11 +292,19 @@ export function stepHero(m: Match, grid: SpatialGrid, u: Unit, cmd: Command): vo
   }
   const e = m.empires[u.owner];
   if (stepNap(m, grid, u, cmd, dx === 0 && dy === 0)) return;
-  if (cmd.dash) useDash(m, u, dx, dy);
+  takeOff(m, u, len);
+  if (cmd.dash && !(aloft(u) && len <= 0.05 && comeDown(m, u))) useDash(m, u, dx, dy);
   if (m.tick < u.dashUntil) {
     const v = (m.cfg.move.dash.cells * TICK_RATE) / ticks(m.cfg.move.dash.sec);
     move(m, u, u.dashX * v, u.dashY * v);
     dropFire(m, u);
+    return;
+  }
+  if (aloft(u)) {
+    const speed = heroPace(m, u);
+    glide(m, u, dx * speed, dy * speed, speed);
+    if (cmd.power && m.tick >= e.powerAt && !e.cast) usePower(m, grid, u);
+    if (aloft(u)) breathe(m, grid, u);
     return;
   }
   stepRaft(m, u, dx, dy);
@@ -361,6 +400,8 @@ export function nearestFoe(m: Match, grid: SpatialGrid, u: Unit, r: number, anim
   }
   grid.forNear(u.x, u.y, r, (o, d2) => {
     if (allied(m, o.owner, u.owner)) return;
+    // Quem voa só apanha de flecha, de torre, de poder e de outro que voe.
+    if (aloft(o) && !(u.kind === 'hero' && (u.tool === 'bow' || aloft(u)))) return;
     if (o.owner === NEUTRAL) {
       if (o.mood === 'weak') return;
       if (!animals && o.id !== prey && !(o.mood === 'angry' && m.byId.get(o.foe)?.owner === u.owner)) return;
@@ -374,7 +415,7 @@ export function nearestFoe(m: Match, grid: SpatialGrid, u: Unit, r: number, anim
   return best;
 }
 
-function enemySiteInReach(m: Match, u: Unit, reach: number): Site | null {
+export function enemySiteInReach(m: Match, u: Unit, reach: number): Site | null {
   const id = m.siteNear[Math.floor(u.y) * m.map.w + Math.floor(u.x)];
   if (id < 0) return null;
   const s = m.sites[id];
@@ -427,7 +468,7 @@ export function stepAlly(m: Match, grid: SpatialGrid, u: Unit): void {
   else if ((m.tick + u.id) % 6 === 0) pickTarget(m, grid, u, zone.sight, zone.leash, fromHero2, rally);
 
   const foe = u.target >= 0 ? m.byId.get(u.target) : undefined;
-  if (foe && foe.alive && !allied(m, foe.owner, u.owner) && foe.mood !== 'weak') {
+  if (foe && foe.alive && !aloft(foe) && !allied(m, foe.owner, u.owner) && foe.mood !== 'weak') {
     chase(m, u, foe.x, foe.y, c.reach + foe.radius * 0.5, speed, () => attackUnit(m, u, foe, hitPower(m, u, c.damage), { near: true }), c.attackEverySec);
     return;
   }
@@ -690,7 +731,7 @@ export function stepWild(m: Match, u: Unit): void {
   if (u.mood === 'angry') {
     const foe = m.byId.get(u.foe);
     const away2 = (u.x - u.homeX) * (u.x - u.homeX) + (u.y - u.homeY) * (u.y - u.homeY);
-    if (!foe || !foe.alive || m.tick >= u.moodUntil || away2 > 100) {
+    if (!foe || !foe.alive || aloft(foe) || m.tick >= u.moodUntil || away2 > 100) {
       u.mood = 'calm';
       u.goX = u.homeX;
       u.goY = u.homeY;

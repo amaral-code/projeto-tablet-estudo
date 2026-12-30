@@ -44,6 +44,14 @@ import { Talk } from './talk';
 import { missionList } from './missions';
 import { collectionChip, nearCard } from './goals';
 import './title.css';
+import { DAY, dayMap } from '../config/day';
+import { stick, stickerOf } from '../game/album';
+import { dayOf, settleDay } from '../game/day';
+import { pageName, palName, stickerName, twistName, twistText } from '../i18n/special';
+import { PAGES } from '../config/album';
+import { aloft } from '../sim/fly';
+import { CALL, fallenOf } from '../sim/ghost';
+import { albumCard, albumCount, dayWaits, specialCard } from './special';
 import { BALANCE } from '../config/balance';
 import { iconSvg, type IconId } from '../render/art/icons';
 import type { Engine } from '../render/engine';
@@ -133,9 +141,8 @@ export class App {
   private readonly bag = new BagScreen();
   private readonly armory: WeaponScreen;
   private readonly wheel: WheelScreen;
-  /** Por que a roda abriu, e quanto falta para ela se mostrar sozinha. Só a volta de graça se mostra. */
+  /** Por que a roda abriu. */
   private need: Need = 'house';
-  private wheelIn = 0;
   /** Cartas ganhas ao derrubar uma casa: abrem depois da queda, para ela ser vista. */
   private offerIn = 0;
   /** Há quanto tempo está parado no ponto da arma, e o ponto onde já disse "agora não". */
@@ -363,6 +370,14 @@ export class App {
     this.hud.onDash = this.controls.onDash = () => {
       if (this.controls.enabled) this.controls.command.dash = true;
     };
+    const call = () => {
+      if (!this.controls.enabled || mateOf(this.session.match, ME) < 0) return;
+      this.controls.command.use = CALL;
+    };
+    this.hud.callButton.onclick = this.controls.onCall = call;
+    this.hud.callButton.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') call();
+    });
     this.relics.onPick = (card, ms) => this.choose(card, ms);
     this.relics.onSwap = () => {
       // Um passo da partida basta para as cartas novas chegarem.
@@ -384,8 +399,8 @@ export class App {
     window.addEventListener('voltar', (e) => {
       if (this.back()) e.preventDefault();
     });
-    this.result.onAgain = () => (this.session instanceof OnlineSession ? this.another() : this.outcome?.cause === 'throne' && !this.outcome.won ? this.rematch() : this.launch(this.session.plan.mode));
-    this.result.onFresh = () => (this.session instanceof OnlineSession ? this.another() : this.launch(this.session.plan.mode));
+    this.result.onAgain = () => (this.session instanceof OnlineSession ? this.another() : this.outcome?.cause === 'throne' && !this.outcome.won ? this.rematch() : this.replay());
+    this.result.onFresh = () => (this.session instanceof OnlineSession ? this.another() : this.replay());
     this.meet.onDone = () => {
       this.resume();
       this.thank();
@@ -645,7 +660,7 @@ export class App {
     // Do lado direito, pequenos: com quem e por quanto tempo jogar. O destaque é da primeira partida (que ensina) e, depois dela, do online.
     // Cada uma tem cor e figura próprias, para se achar sem ler.
     const fresh = !this.save.matches && !back;
-    const side = `<div class="modes${fresh ? ' first' : ''}"><p class="lead" aria-hidden="true">${iconSvg('go')}${t('play')}</p>${people}${mode(back ? 'fresh' : 'play', 'crown', time('normal'), t(fresh ? 'startHere' : 'sizeBig'), t(back ? 'newMatch' : 'play'))}${mode('quick', 'clock', time('rapida'), t('sizeMid'), t('quickSay'))}${mode('flash', 'bolt', time('relampago'), t('sizeSmall'), t('flashSay'))}${mode('duos', 'duo', t('duos'), time('duplas'), t('duosSay'))}</div>`;
+    const side = `<div class="modes${fresh ? ' first' : ''}"><p class="lead" aria-hidden="true">${iconSvg('go')}${t('play')}</p>${people}${mode(back ? 'fresh' : 'play', 'crown', time('normal'), t(fresh ? 'startHere' : 'sizeBig'), t(back ? 'newMatch' : 'play'))}${mode('quick', 'clock', time('rapida'), t('sizeMid'), t('quickSay'))}${mode('flash', 'bolt', time('relampago'), t('sizeSmall'), t('flashSay'))}${mode('duos', 'duo', t('duos'), time('duplas'), t('duosSay'))}${mode('extra', 'moon', t('special'), t('specialInfo')).replace('</button>', `${this.save.matches && dayWaits(this.save) ? '<i class="dot"></i>' : ''}</button>`)}</div>`;
     const goOn = back ? mode('play go-on', 'house', t('goOn'), t('goOnInfo', { time: clock(back.sec), pct: back.pct })) : '';
     // Quem é a pessoa, em cima: o retrato, o nome e se já tem conta. Tocar mostra o nick ou entra na conta.
     const state = this.wardrobe.free ? t('ownerTag') : this.account.mode === 'off' ? t('nameTitle') : t(this.account.inside ? 'accOk' : 'accOpen');
@@ -685,6 +700,8 @@ export class App {
     on('.quick', size('rapida'));
     on('.flash', size('relampago'));
     on('.duos', size('duplas'));
+    on('.extra', () => this.showSpecial());
+    on('.to-album', () => this.showAlbum());
     on('.net', () => this.askSteer(() => (party.length && !this.lobby.leads ? this.lead('relampago') : this.meetPeople())));
     on('.seat.me', () => this.accounts.open());
     for (const b of this.title.querySelectorAll<HTMLButtonElement>('.seat:not(.me)')) b.onclick = () => this.friends.open();
@@ -779,7 +796,7 @@ export class App {
     const next = w.nextHero;
     const can = next !== null && next !== undefined && HEROES[next].price <= w.gold;
     const door = (css: string, tab: Tab | '', icon: IconId, name: string, more = '') => `<button class="${css}"${tab ? ` data-tab="${tab}"` : ''}>${iconSvg(icon)}<b>${name}</b>${more}</button>`;
-    return `<nav class="dock" aria-label="${t('shop')}">${door('open-shop', 'offers', 'stall', t('shopOpen'))}${door('to-heroes', 'heroes', 'crown', t('heroesShort'), `${w.played ? collectionChip(w) : ''}${can ? '<i class="dot"></i>' : ''}`)}${door('to-items', 'items', 'bag', t('tabItems'))}${door('to-missions', '', 'goal', t('missions'))}</nav>`;
+    return `<nav class="dock" aria-label="${t('shop')}">${door('open-shop', 'offers', 'stall', t('shopOpen'))}${door('to-heroes', 'heroes', 'crown', t('heroesShort'), `${w.played ? collectionChip(w) : ''}${can ? '<i class="dot"></i>' : ''}`)}${door('to-items', 'items', 'bag', t('tabItems'))}${door('to-missions', '', 'goal', t('missions'))}${door('to-album', '', 'album', t('album'), w.played ? `<small class="stuck">${albumCount(this.save)}</small>` : '')}</nav>`;
   }
 
   /** Pergunta antes de contar. Não tampa o botão de jogar, e "Não" tem o mesmo tamanho de "Pode". */
@@ -805,14 +822,25 @@ export class App {
 
   /** O botão de jogar: apresenta os rivais com a partida parada, e o primeiro toque começa. */
   private launch(mode: ModeId = 'normal', sure = false): void {
-    if (this.saved && !sure) return this.askOver(this.saved, mode);
+    if (this.saved && !sure) return this.askOver(this.saved, () => this.launch(mode, true));
     // A preparada é sempre a normal. A rápida monta o mapa dela na hora, com a tela de carregar na frente.
     if (mode !== 'normal') this.behind(() => this.start(undefined, this.planFor(undefined, mode), true));
     else if (this.next && this.fits) this.start(undefined, undefined, true);
     else this.behind(() => this.start(undefined, undefined, true));
   }
+  /** Mais uma do mesmo tipo. */
+  private replay(): void {
+    if (this.session.plan.day === undefined) this.launch(this.session.plan.mode);
+    else this.launchDay();
+  }
+  /** O mapa de hoje: o mesmo para todo mundo, quantas vezes a pessoa quiser. */
+  private launchDay(sure = false): void {
+    if (this.saved && !sure) return this.askOver(this.saved, () => this.launchDay(true));
+    const { day, seed, map, twist } = dayMap(dayOf(new Date()));
+    this.behind(() => this.start(undefined, { ...planMatch(seed, this.level, this.wardrobe.loadout, map, DAY.mode), castLevel: 'normal', nth: Math.max(NEWS.ship, this.save.matches), day, twist }, true));
+  }
   /** Há uma partida esperando: um toque sem querer não pode acabar com ela. */
-  private askOver(old: Session, mode: ModeId): void {
+  private askOver(old: Session, go: () => void): void {
     const m = old.match;
     const card = el(
       'div',
@@ -829,7 +857,7 @@ export class App {
     };
     (card.querySelector('.give-up') as HTMLButtonElement).onclick = () => {
       shut();
-      this.launch(mode, true);
+      go();
     };
     (card.querySelector('.back') as HTMLButtonElement).onclick = shut;
     this.pauseBox.replaceChildren(card);
@@ -878,7 +906,7 @@ export class App {
       this.shift = null;
       const present = () => {
         this.reveal(true);
-        this.meet.open(session, ME, newsText(session.plan.nth ?? -1), shift, this.save.name);
+        this.meet.open(session, ME, session.plan.twist ? `<b class="twist">${twistName(session.plan.twist)}</b> ${twistText(session.plan.twist)}` : session.plan.mode === 'noite' ? t('nightStart') : newsText(session.plan.nth ?? -1), shift, this.save.name);
       };
       if (this.trips && this.save.trip) {
         // Com a cena na frente o mapa nem é desenhado: o aparelho fica só com ela.
@@ -928,6 +956,7 @@ export class App {
     this.hud.names = this.names;
     this.stage.running = true;
     if (session !== this.next) this.stage.open(session, ME);
+    this.stage.pal = this.save.pal;
     this.next = null;
     this.reveal(true);
     const m = session.match;
@@ -959,7 +988,7 @@ export class App {
     this.controls.command.spin = false;
     this.controls.command.item = undefined;
     this.controls.command.storm = undefined;
-    this.wheelIn = this.offerIn = 0;
+    this.offerIn = 0;
     this.armory.drop();
     this.wheel.drop();
     this.bigMap.drop();
@@ -1145,7 +1174,6 @@ export class App {
 
   /** Roda da sorte. O botão fica no canto sem prazo nenhum. */
   private openWheel(): void {
-    this.wheelIn = 0;
     if (!this.playing || this.endIn >= 0 || this.choosing || this.session.match.wave || this.pauseBox.classList.contains('on')) return;
     const m = this.session.match;
     const e = m.empires[ME];
@@ -1317,6 +1345,27 @@ export class App {
     this.pauseBox.classList.add('on');
   }
 
+  /** Noite dos Chefes e Mapa do Dia. As duas são contra o computador: em grupo a escolha continua nas outras fichas. */
+  private showSpecial(): void {
+    const shut = () => this.pauseBox.classList.remove('on');
+    const card = specialCard(this.save, (what) => {
+      shut();
+      this.askSteer(() => (what === 'noite' ? this.launch('noite') : this.launchDay()));
+    }, shut);
+    this.pauseBox.replaceChildren(card);
+    this.pauseBox.classList.add('on');
+  }
+  private showAlbum(): void {
+    const card = albumCard(this.save, () => this.storage.save(this.save), () => {
+      this.pauseBox.classList.remove('on');
+      this.book.clear();
+    });
+    card.addEventListener('paint', () => this.book.hang(card));
+    this.pauseBox.replaceChildren(card);
+    this.pauseBox.classList.add('on');
+    this.book.hang(card);
+  }
+  private readonly book = new Gallery();
   private showMissions(rows = missionRows(this.save)): void {
     const card = el('div', 'card', `<h2>${t('missions')}</h2><p class="hush">${t('missionsInfo')}</p>`);
     const ok = el('button', 'cta', t('done'));
@@ -1403,22 +1452,18 @@ export class App {
       this.controls.command.tool = autoTool(m, hero);
     }
     const still = this.controls.command.dx === 0 && this.controls.command.dy === 0;
-    this.hud.setDash(hero.mount >= 0 && still ? 'dismount' : still && hero.alive && !hero.raft && mountNear(m, hero) ? 'ride' : 'dash');
+    this.hud.setDash(aloft(hero) ? 'land' : hero.mount >= 0 && still ? 'dismount' : still && hero.alive && !hero.raft && mountNear(m, hero) ? 'ride' : 'dash');
 
     this.visitArmory(m, hero, still, dt);
     if (this.offerIn > 0 && this.stage.running) {
       this.offerIn -= dt;
       if (this.offerIn <= 0 && m.empires[ME].offer && !this.relics.isOpen) this.offer();
     }
-    if (this.wheelIn > 0 && this.stage.running) {
-      this.wheelIn -= dt;
-      if (this.wheelIn <= 0) this.openWheel();
-    }
     this.hintIn -= dt;
     if (this.hintIn <= 0) {
       this.hintIn = 0.3;
       this.explain(m);
-      const next = nextHint(m, ME, this.moved, this.controls.mode === 'touch' || (this.controls.steer === 'keys' && 'keys'), !this.save.auto, this.save.seen, this.hint?.text);
+      const next = nextHint(m, ME, this.moved, this.controls.mode === 'touch' || (this.controls.steer === 'keys' && 'keys'), !this.save.auto, [...this.save.seen, ...this.save.album], this.hint?.text);
       this.safeSec = next?.danger ? 0 : this.safeSec + 0.3;
       // A troca só vale se durar duas olhadas: sem isto a dica piscava entre dois passos parecidos.
       const same = next?.text === this.hint?.text || next?.text === this.coming || !this.hint || next?.danger;
@@ -1502,6 +1547,7 @@ export class App {
     if (this.endIn >= 0) return;
     const shiver = (p: number | number[]) => buzz(this.save.vibrate, p);
     for (const e of events) {
+      this.collect(m, e);
       switch (e.type) {
         case 'offer':
           // Com hora marcada para escolher, não dá para esperar.
@@ -1586,6 +1632,51 @@ export class App {
           shiver(BUZZ.built);
           this.hud.toast(t('itemUsed', { name: itemName(e.item) }), 'good');
           break;
+        case 'fly':
+          if (e.empire === ME && e.on && !this.save.album.includes('voo')) this.hud.toast(t('flyOn'), 'good', 'voo', 0, 6);
+          break;
+        case 'rise': {
+          const name = this.tag(e.empire);
+          if (e.empire === ME) {
+            shiver(BUZZ.built);
+            this.hud.toast(e.how === 'mate' ? t('riseMate', { name: this.tag(e.by) }) : t(e.how === 'house' ? 'riseHouse' : 'riseFlame'), 'good', 'caiu', 0, 4);
+          } else if (allied(m, e.empire, ME)) this.hud.toast(e.how === 'house' ? t('riseHouseMate', { name }) : e.how === 'mate' ? t('riseLift', { name }) : t('mateUp', { name }), 'good', 'dupla', 0, 4);
+          break;
+        }
+        case 'call':
+          if (e.empire === ME) this.hud.toast(t('called', { name: this.tag(mateOf(m, ME)) }), 'info', 'chamou-dupla', 0, 2);
+          else if (allied(m, e.empire, ME)) {
+            shiver(BUZZ.built);
+            this.hud.toast(t('mateCalls', { name: this.tag(e.empire) }), 'good', 'chamou-dupla', 0, 3.4);
+          }
+          break;
+        case 'ship':
+          this.hud.toast(t('shipNew', { place: this.whereIs(e.x, e.y) }), 'good', 'navio', 0, 5.5);
+          break;
+        case 'shipTaken':
+          if (e.empire === ME) {
+            shiver(BUZZ.win);
+            this.hud.toast(t('shipMine', { coin: e.coin, sec: m.cfg.ship.ownSec }), 'good', 'navio', 0, 5.5);
+          } else this.hud.toast(t('shipBy', { name: this.tag(e.empire) }), allied(m, e.empire, ME) ? 'good' : 'info', 'navio', 0, 3.4);
+          break;
+        case 'shipGone':
+          this.hud.toast(t('shipGone'), 'info', 'navio', 0, 3);
+          break;
+        case 'portals':
+          if (e.open && !this.save.album.includes('portal')) this.hud.toast(t('portalsNew'), 'info', 'portal', 30, 5);
+          break;
+        case 'gate':
+          if (e.empire === ME) shiver(BUZZ.built);
+          break;
+        case 'tatu':
+          this.hud.toast(t('tatuNew', { place: this.whereIs(e.x, e.y) }), 'good', 'tatu', 20, 5);
+          break;
+        case 'tatuGone':
+          if (e.empire === ME) {
+            shiver(BUZZ.win);
+            this.hud.toast(t('tatuMine', { coin: e.coin }), 'good', 'tatu', 0, 4);
+          } else if (e.empire !== NEUTRAL && steps(e.x, e.y, heroOf(m, ME)) < MERCHANT_NEAR) this.hud.toast(t('tatuBy', { name: this.tag(e.empire) }), 'info', 'tatu', 0, 3);
+          break;
         case 'hoard':
           this.hud.toast(t('hoardNew', { place: this.whereIs(e.x, e.y) }), 'good', 'tesouro', 0, 5);
           break;
@@ -1621,9 +1712,8 @@ export class App {
         case 'spinOpen':
           if (e.empire !== ME) break;
           this.need = e.why;
-          // A primeira, de graça, se apresenta. As outras só acendem o botão: anúncio nunca aparece sozinho.
-          if (e.why === 'fallen' && freeSpin(m, m.empires[ME])) this.wheelIn = 1.1;
-          else this.hud.toast(t('wheelReady'), 'good', 'roda', 20);
+          // Só acende o botão: anúncio nunca aparece sozinho, e quem cai passeia de fantasma, sem nada tampando o mapa.
+          this.hud.toast(t('wheelReady'), 'good', 'roda', 20);
           break;
         case 'wave':
           // Daqui para a frente é só ver o mapa mudar de cor.
@@ -1718,6 +1808,7 @@ export class App {
         case 'down':
           if (e.empire === ME && e.kind === 'soldier') this.hud.loss.add();
           if (e.empire === ME && e.kind === 'hero') shiver(BUZZ.down);
+          if (e.empire !== ME && e.kind === 'hero' && allied(m, e.empire, ME) && m.empires[e.empire].alive) this.hud.toast(t('mateDown', { name: this.tag(e.empire) }), 'bad', 'dupla', 6, 4);
           if (e.empire === ME && e.kind === 'hero') {
             // Quem derrubou, e o que fazer da próxima vez quando a pessoa foi sozinha. Quanto falta para voltar é com o relógio do meio.
             const alone = m.empires[ME].soldiers + m.empires[ME].pets < 3;
@@ -1765,9 +1856,13 @@ export class App {
           if (e.by === ME) shiver(BUZZ.fell);
           if (e.by === ME) this.offerIn = FEEL.fall.offerSec;
           if (e.by === ME) this.hud.gain.hold(AUDIO.fallSec);
-          if (e.empire === ME) this.close({ won: false, cause: 'throne', by: e.by, fall: howFell(m, ME, e.by, events) });
+          // Nas duplas a casa caída ainda pode voltar, uma vez: a partida só acaba quando os dois caem.
+          if (e.empire === ME && fallenOf(m, ME)) {
+            shiver(BUZZ.lost);
+            this.hud.toast(t('ghostWait'), 'bad', 'dupla', 0, 5);
+          } else if (allied(m, e.empire, ME) && !fallenOf(m, e.empire) && m.empires.every((o) => !allied(m, o.id, ME) || !o.alive)) this.close({ won: false, cause: 'throne', by: e.by, fall: howFell(m, ME, e.by, events) });
           else if (e.by === ME) this.hud.toast(t('youTookThrone', { name: this.tag(e.empire) }), 'good');
-          else if (allied(m, e.empire, ME)) this.hud.toast(t('mateFell', { name: this.tag(e.empire) }), 'bad', 'dupla', 0, 5);
+          else if (allied(m, e.empire, ME)) this.hud.toast(t(fallenOf(m, e.empire) ? 'mateLost' : 'mateFell', { name: this.tag(e.empire) }), 'bad', 'dupla', 0, 5);
           else this.hud.toast(t('empireFell', { name: this.tag(e.empire) }), 'info');
           break;
         case 'end':
@@ -1777,6 +1872,19 @@ export class App {
           break;
       }
     }
+  }
+
+  /** Figura nova do álbum: guarda na hora, para valer mesmo se a pessoa sair no meio. */
+  private collect(m: Match, e: SimEvent): void {
+    const id = stickerOf(m, e, ME);
+    const got = id && stick(this.save, id);
+    if (!id || !got) return;
+    this.storage.save(this.save);
+    this.stage.pal = this.save.pal;
+    if (got.page) {
+      this.sound.play('reveal', { key: true, delay: 0.6 });
+      this.hud.toast(t('albumPage', { name: pageName(got.page), gold: got.gold, pal: palName(PAGES[got.page].pal) }), 'good', 'album', 0, 6);
+    } else this.hud.toast(t('albumNew', { name: stickerName(id) }), 'good', 'album', 0, 3);
   }
 
   private chose(unit: number, choice: 'hunt' | 'tame'): void {
@@ -1840,10 +1948,12 @@ export class App {
     // O nível automático é o dos rivais do computador: partida entre pessoas não mexe nele.
     if (!net) this.shift = settleLevel(this.save, this.outcome!.won) ?? this.shift;
     const missions = settleMissions(this.save, m, ME, { finished: true, won: this.outcome!.won });
+    const { day } = this.session.plan;
+    const todays = day === undefined ? null : settleDay(this.save, day, Math.floor(best * 100));
     const ranked = net?.mode === 'ranqueada' ? settleRanked(this.save.rank, net.alone ? null : m.empires[ME].place, net.go.seats.filter(Boolean).length) : null;
     this.storage.save(this.save);
     const show = () => {
-      this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, net ? '' : newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold), online: net !== null, ...(ranked === null ? {} : { league: { gain: ranked, points: this.save.rank.points } }) });
+      this.result.show(m, this.names, this.session.history, ME, this.outcome!, record, gold, secret, missions, net ? '' : newsText(this.save.matches), { old, prize: nextPrize(this.wardrobe), gained: missions.reduce((a, r) => a + (r.done ? r.gold : 0), gold), online: net !== null, ...(todays ? { day: todays } : {}), ...(ranked === null ? {} : { league: { gain: ranked, points: this.save.rank.points } }) });
       if (missions.some((r) => r.done)) this.sound.play('mission', { key: true, delay: this.sound.rest });
     };
     if (this.outcome!.won && this.trips && this.save.trip) this.party(show);
@@ -1868,7 +1978,7 @@ export class App {
 
 /** O que entra de novo na partida de número `nth` (0 é a primeira). */
 function newsText(nth: number): string {
-  return nth === NEWS.merchant ? t('news1') : nth === NEWS.rares ? t('news2') : '';
+  return nth === NEWS.merchant ? t('news1') : nth === NEWS.rares ? t('news2') : nth === NEWS.ship ? t('news3') : '';
 }
 function clock(sec: number): string {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;

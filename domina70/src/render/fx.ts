@@ -50,6 +50,10 @@ export class Pool {
     this.atlas.renew();
     held.forEach((img, i) => this.wear(img, worn[i]));
   }
+  /** Ponto da peça que encosta no chão. */
+  foot(frame: string): Frame {
+    return this.atlas.need(frame);
+  }
   give(img: Phaser.GameObjects.Image): void {
     img.setActive(false).setVisible(false);
     if (this.free.length > SPARE) img.removeFromDisplayList();

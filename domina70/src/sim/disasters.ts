@@ -1,3 +1,4 @@
+import { aloft } from './fly';
 import { TICK_RATE } from '../config/balance';
 import { DISASTER_IDS, type DisasterId } from '../config/disasters';
 import { isBoss } from '../config/species';
@@ -38,6 +39,12 @@ export function stepDisaster(m: Match): void {
     if (m.boss) m.storm.at = Math.max(m.storm.at, m.tick + ticks(c.gapSec[0] / 2));
     else if (!m.wave && m.tick >= m.storm.at) announce(m);
     return;
+  }
+  if (m.wave) {
+    // Alguém já venceu: a natureza sossega, para nada cair durante a festa da cor.
+    d.marks.length = 0;
+    for (let i = d.flying.length - 1; i >= 0; i--) landPost(m, d, i);
+    return finish(m, d);
   }
   if (m.tick === d.from) m.events.push({ type: 'strike', disaster: d.kind, x: d.x, y: d.y });
   if (m.tick >= d.from) {
@@ -406,7 +413,7 @@ function adrift(m: Match): void {
   const { float } = m.paths;
   const { w } = m.map;
   for (const u of m.units) {
-    if (!u.alive || u.raft === 2 || (u.owner === NEUTRAL && isBoss(u)) || !float[Math.floor(u.y) * w + Math.floor(u.x)]) continue;
+    if (!u.alive || u.raft === 2 || aloft(u) || (u.owner === NEUTRAL && isBoss(u)) || !float[Math.floor(u.y) * w + Math.floor(u.x)]) continue;
     if (u.kind === 'hero') {
       dismount(m, u);
       m.events.push({ type: 'raft', empire: u.owner, on: true, x: u.x, y: u.y });

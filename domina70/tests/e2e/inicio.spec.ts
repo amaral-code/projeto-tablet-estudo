@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(async ({ page }) => {
   expect((page as any).errors).toEqual([]);
 });
-const tick = (page: Page) => page.evaluate(() => (window as any).domina.app.current.match.tick as number);
+const tick = (page: Page) => page.evaluate(() => (window as any).domina.app.current?.match.tick ?? -1 as number);
 
 /** Peças da tela que saem dela ou que se cobrem. */
 const clash = (page: Page, list: string[]) =>

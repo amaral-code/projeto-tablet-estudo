@@ -462,6 +462,17 @@ Pedidos de quem é dono do jogo, em duas mensagens do mesmo dia.
 - **Aparelho lento perde nitidez, não quadros.** Se a média passa de 24 ms por quadro, a imagem desce um degrau (80%, depois 65%) e o jogo mede de novo. Não melhorou: volta e não insiste. Nunca sobe sozinha, para a imagem não ficar mudando.
 - **Som gerado por código.** Zero arquivo para baixar e zero licença para conferir. Música em três camadas no mesmo relógio: calma, tambores na luta, tensão no fim.
 
+## 0.26.1: mapa grande com textura e sombra (31/12/2026)
+
+Pedido da pessoa dona do jogo: o mapa da chegada estava feio, sem textura nem sombra.
+
+- **A pintura saiu de `chart.ts` para `src/render/terrain.ts`** e vale para os dois mapas grandes: a chegada e o "Mapa inteiro". O minimapa e o chão da partida não mudaram.
+- **Costa e divisas entortadas só no desenho**, no máximo umas duas células: o contorno reto da grade era o que mais parecia mapa de rascunho. As regras e os lugares de casa não se mexem.
+- **Uma textura por região** (capim com flores, dunas, neve soprada, copas de mata, placas de lava, musgo), feita por código e repetida sem emenda.
+- **Luz sempre de cima e da esquerda:** morros, barranco, sombra da terra no mar e sombra deitada de cada árvore e serra. Sombras juntas numa camada só, para não escurecer onde se cruzam.
+- **Na terra tomada a cor do dono manda**; a textura só clareia e escurece essa cor.
+- **Custo:** abrir a tela levou 521 ms contra 395 ms de antes, na mesma máquina. É pintado uma vez.
+
 ## 0.26.0: passe de roupas, baús de estrelas e chegada de dragão (30/12/2026)
 
 - **23 peças em três lugares do corpo** (9 chapéus, 7 calças, 7 tênis), que se misturam com qualquer personagem e roupa. São só enfeite. A aparência inteira cabe num número (`src/config/wear.ts`), que vai no lugar da roupa em toda a partida e na rede.

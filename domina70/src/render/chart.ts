@@ -1,15 +1,11 @@
 import { EMPIRE_LOOKS } from '../config/empires';
-import { LAVA, SNOW } from '../config/biomes';
-import { MOUNTAIN, WATER, type Match } from '../sim/types';
-import { SEA, waterKinds } from '../sim/water';
+import { MOUNTAIN, type Match } from '../sim/types';
 import { INK, paintIcon, type IconId } from './art/icons';
 import { mesa, tree } from './art/nature';
 import { house, post, tower } from './art/pieces';
 import { coast } from './coast';
-import { DEPTH, pack, paintStorm, ROCK, SOIL, WET } from './miniature';
-
-const FOAM = pack('#D6F6EE');
-const SAND = pack('#F3DFA6');
+import { paintStorm } from './miniature';
+import { paintTerrain } from './terrain';
 
 /**
  * O mapa inteiro em tamanho grande, como uma maquete: a terra tem altura sobre o mar, e as casas, as torres, as árvores e
@@ -24,165 +20,18 @@ export class Chart {
     fresh: Uint8Array,
     /** Pontos por célula. */
     private readonly k: number,
+    /** Mapa ainda sem ninguém: a mata aparece inteira, porque não há cor de dono para tampar. */
+    private readonly wild = false,
   ) {
     const { w, h } = m.map;
     canvas.width = w * k;
     canvas.height = h * k;
     this.ctx = canvas.getContext('2d')!;
-    this.ground(fresh);
+    paintTerrain(this.ctx, m, fresh, k);
     this.waves();
     paintStorm(this.ctx, m, k);
     this.things();
     this.rose();
-  }
-
-  private ground(fresh: Uint8Array): void {
-    const { k, m } = this;
-    const { w, h, terrain, biome } = m.map;
-    const { owner } = m;
-    const wets = waterKinds(m.map);
-    const { sea } = coast(m.map);
-    const image = this.ctx.createImageData(w * k, h * k);
-    const px = new Uint32Array(image.data.buffer);
-    const paint = EMPIRE_LOOKS.map((l) => pack(l.color));
-    const dark = EMPIRE_LOOKS.map((l) => pack(l.dark));
-    // Peso das três células de cada eixo: a curva que deixa a margem redonda em vez de em degraus.
-    const soft = Array.from({ length: k }, (_, i) => {
-      const u = (i + 0.5) / k;
-      return [0.5 * (1 - u) * (1 - u), 0.5 + u * (1 - u), 0.5 * u * u];
-    });
-    const near = new Int32Array(9);
-    const mine = new Float32Array(EMPIRE_LOOKS.length);
-    const soil = new Float32Array(SOIL.length);
-    const deepOf = (d: number) => DEPTH[d < 1.5 ? 0 : d < 4 ? 1 : 2];
-    const stripe = (x: number, y: number, c: number) => ((x + y) % k < k * 0.42 ? pale(c) : c);
-
-    for (let cy = 0; cy < h; cy++) {
-      for (let cx = 0; cx < w; cx++) {
-        const c0 = cy * w + cx;
-        let same = true;
-        for (let j = 0; j < 9; j++) {
-          const x = Math.min(w - 1, Math.max(0, cx + (j % 3) - 1));
-          const y = Math.min(h - 1, Math.max(0, cy + Math.floor(j / 3) - 1));
-          const c = (near[j] = y * w + x);
-          if (terrain[c] !== terrain[c0] || owner[c] !== owner[c0] || biome[c] !== biome[c0] || fresh[c] !== fresh[c0] || wets[c] !== wets[c0]) same = false;
-          else if (terrain[c] === WATER && deepOf(sea[c]) !== deepOf(sea[c0])) same = false;
-        }
-        const at = cy * k * w * k + cx * k;
-        if (same) {
-          // Miolo de uma mancha: uma cor só, sem fazer conta por ponto.
-          const c = terrain[c0] === WATER ? (wets[c0] === SEA ? deepOf(sea[c0]) : WET[wets[c0]]) : terrain[c0] === MOUNTAIN ? ROCK[biome[c0]] : owner[c0] < 0 ? SOIL[biome[c0]] : paint[owner[c0]];
-          for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) px[at + y * w * k + x] = fresh[c0] && terrain[c0] !== MOUNTAIN ? stripe(cx * k + x, cy * k + y, c) : c;
-          continue;
-        }
-        for (let y = 0; y < k; y++) {
-          for (let x = 0; x < k; x++) {
-            mine.fill(0);
-            soil.fill(0);
-            let wet = 0;
-            let rock = 0;
-            let deep = 0;
-            let salt = 0;
-            let kind = 0;
-            let top = 0;
-            let recent = 0;
-            for (let j = 0; j < 9; j++) {
-              const q = soft[x][j % 3] * soft[y][(j / 3) | 0];
-              const c = near[j];
-              if (terrain[c] === WATER) {
-                wet += q;
-                deep += q * sea[c];
-                if (wets[c] === SEA) salt += q;
-                if (q > top) {
-                  top = q;
-                  kind = wets[c];
-                }
-                continue;
-              }
-              if (terrain[c] === MOUNTAIN) rock += q;
-              soil[biome[c]] += q;
-              if (owner[c] >= 0) mine[owner[c]] += q;
-              if (fresh[c]) recent += q;
-            }
-            const i = at + y * w * k + x;
-            const land = 1 - wet;
-            if (wet > 0.5) {
-              px[i] = kind !== SEA ? WET[kind] : wet < 0.6 ? FOAM : deepOf(deep);
-              continue;
-            }
-            let b = 0;
-            for (let j = 1; j < soil.length; j++) if (soil[j] > soil[b]) b = j;
-            if (salt > 0.36 && b !== SNOW && b !== LAVA) {
-              px[i] = SAND;
-              continue;
-            }
-            if (rock > land * 0.5) {
-              px[i] = ROCK[b];
-              continue;
-            }
-            // Dono com mais peso neste ponto, contra o segundo colocado ou contra a terra livre.
-            let one = 0;
-            let two = -1;
-            let sum = mine[0];
-            for (let j = 1; j < mine.length; j++) {
-              sum += mine[j];
-              if (mine[j] > mine[one]) {
-                two = one;
-                one = j;
-              } else if (two < 0 || mine[j] > mine[two]) two = j;
-            }
-            const free = land - sum - rock;
-            const rival = Math.max(free, two < 0 ? 0 : mine[two]);
-            if (mine[one] <= rival || mine[one] === 0) px[i] = SOIL[b];
-            else if (mine[one] - rival < 0.2) px[i] = dark[one];
-            else px[i] = recent > land * 0.5 ? stripe(cx * k + x, cy * k + y, paint[one]) : paint[one];
-          }
-        }
-      }
-    }
-    this.relief(px);
-    this.ctx.putImageData(image, 0, 0);
-  }
-
-  /**
-   * Segunda demão, ponto a ponto: manchas claras e escuras como as do chão do jogo, luz na beira de cima, contorno e barranco na
-   * beira de baixo, com a sombra dele na água.
-   */
-  private relief(px: Uint32Array): void {
-    const { k } = this;
-    const { w, h } = this.m.map;
-    const wide = w * k;
-    const high = h * k;
-    const from = px.slice();
-    const sea = new Uint8Array(px.length);
-    const dry = new Set<number>([...DEPTH, ...WET, FOAM].map((c) => c >>> 0));
-    for (let i = 0; i < px.length; i++) sea[i] = dry.has(from[i]) ? 1 : 0;
-    const wall = Math.round(k * 0.7);
-    const line = Math.max(1, Math.round(k * 0.16));
-    for (let y = 0; y < high; y++) {
-      for (let x = 0; x < wide; x++) {
-        const i = y * wide + x;
-        if (!sea[i]) {
-          const u = x / k;
-          const v = y / k;
-          const big = blot(u * 0.17, v * 0.17);
-          const fine = blot(u * 0.55 + 40, v * 0.55);
-          let light = 1 + (big > 0.52 ? 0.045 : -0.035) + (fine > 0.68 ? 0.05 : fine < 0.3 ? -0.03 : 0);
-          // Beira de cima iluminada.
-          if (y >= line * 2 && sea[i - wide * line * 2]) light += 0.12;
-          px[i] = shade(from[i], light);
-          if ((x >= line && sea[i - line]) || (x + line < wide && sea[i + line]) || (y >= line && sea[i - wide * line])) px[i] = COASTLINE;
-          continue;
-        }
-        // Terra logo acima: aqui aparece a parede dela, e depois a sombra.
-        let up = 1;
-        while (up <= wall * 2 && up <= y && sea[i - up * wide]) up++;
-        if (up > wall * 2 || up > y) continue;
-        if (up <= line || (up > wall - line && up <= wall)) px[i] = COASTLINE;
-        else if (up <= wall) px[i] = up > wall * 0.6 ? BANK_LOW : BANK;
-        else px[i] = shade(from[i], 0.84);
-      }
-    }
   }
 
   /** Risquinhos de onda no mar aberto, espalhados sem fila. */
@@ -224,6 +73,11 @@ export class Chart {
     const { m } = this;
     const { w, h, terrain, biome } = m.map;
     const list: { y: number; put: () => void }[] = [];
+    // Sombras num quadro à parte, juntas numa só: onde duas se cruzam não fica mais escuro.
+    const dusk = document.createElement('canvas');
+    dusk.width = this.canvas.width;
+    dusk.height = this.canvas.height;
+    const shade = dusk.getContext('2d')!;
     // Cada desenho sai uma vez só e depois é copiado: são dezenas de árvores iguais.
     const stamps = new Map<string, HTMLCanvasElement>();
     const stamp = (name: string, x: number, y: number, size: number, draw: (c: CanvasRenderingContext2D) => void) => {
@@ -240,6 +94,9 @@ export class Chart {
         stamps.set(name, s);
       }
       const at = s;
+      // A mesma silhueta, deitada para o lado de lá da luz.
+      shade.setTransform(1, 0, -0.62, -0.34, x * this.k, (y - 0.12) * this.k);
+      shade.drawImage(at, -u * 1.5, -u * 2.3);
       list.push({ y, put: () => this.ctx.drawImage(at, x * this.k - u * 1.5, y * this.k - u * 2.3) });
     };
     const busy: { x: number; y: number; r: number }[] = [];
@@ -263,18 +120,30 @@ export class Chart {
         if (!rock(x, y) || (x + (y % 4 < 2 ? 0 : 1)) % 2 !== 0) continue;
         const b = biome[y * w + x];
         const v = dice(x, y) % 3;
-        stamp(`serra${b}-${v}`, x + 0.5, y + 1, 1.75, (c) => mesa(c, b, v));
+        // Uma alta aqui, uma baixa ali: serra, e não fila de pedras iguais.
+        const size = [1.6, 2.05, 2.5][dice(y, x) % 3];
+        const off = ((dice(x + 5, y) % 5) - 2) * 0.12;
+        stamp(`serra${b}-${v}-${size}`, x + 0.5 + off, y + 1, size, (c) => mesa(c, b, v));
         busy.push({ x: x + 0.5, y, r: 0.8 });
       }
     }
     // Uma árvore a cada tantas da partida: o mapa mostra que há mata, sem tampar a cor de quem manda.
     for (const n of m.nodes) {
-      if (n.left <= 0 || n.kind !== 'wood' || !clear(n.x, n.y, 1.7)) continue;
+      if (n.left <= 0 || n.kind !== 'wood' || !clear(n.x, n.y, this.wild ? 0.95 : 1.7)) continue;
       const b = biome[n.cy * w + n.cx];
       const v = dice(n.cx, n.cy) % 2;
-      busy.push({ x: n.x, y: n.y, r: 1.7 });
-      stamp(`arvore${b}-${v}`, n.x, n.y + 0.5, 1.7, (c) => tree(c, b, v));
+      const size = [1.6, 1.85, 2.1][dice(n.cy, n.cx) % 3];
+      busy.push({ x: n.x, y: n.y, r: this.wild ? 0.95 : 1.7 });
+      stamp(`arvore${b}-${v}-${size}`, n.x, n.y + 0.5, size, (c) => tree(c, b, v));
     }
+    shade.setTransform(1, 0, 0, 1, 0, 0);
+    shade.globalCompositeOperation = 'source-in';
+    shade.fillStyle = INK;
+    shade.fillRect(0, 0, dusk.width, dusk.height);
+    this.ctx.globalAlpha = 0.34;
+    this.ctx.drawImage(dusk, 0, 0);
+    this.ctx.globalAlpha = 1;
+    dusk.width = 0;
     list.sort((a, b) => a.y - b.y);
     for (const t of list) t.put();
   }
@@ -285,9 +154,11 @@ export class Chart {
     const { w, h } = m.map;
     const { sea } = coast(m.map);
     const r = 4.6;
+    // No voo de chegada o mapa passa um pouco da tela: a rosa fica mais para dentro.
+    const gap = r + 2 + (this.wild ? w * 0.1 : 0);
     let best = -1;
     let at = [0, 0];
-    for (const [x, y] of [[w - r - 2, h - r - 2], [r + 2, h - r - 2], [r + 2, r + 3], [w - r - 2, r + 3]]) {
+    for (const [x, y] of [[w - gap, h - r - 2], [gap, h - r - 2], [gap, r + 3], [w - gap, r + 3]]) {
       const d = sea[Math.floor(y) * w + Math.floor(x)];
       if (d > best) {
         best = d;
@@ -344,32 +215,5 @@ export class Chart {
   }
 }
 
-const COASTLINE = pack(INK);
-const BANK = pack('#A9764C');
-const BANK_LOW = pack('#7E5236');
-
 /** Sorteio fixo por célula. */
 const dice = (x: number, y: number): number => (Math.imul(x * 374761 + y * 668265, 1274126) >>> 9) & 1023;
-/** Mancha lisa, de 0 a 1. */
-function blot(x: number, y: number): number {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = x - ix;
-  const fy = y - iy;
-  const u = fx * fx * (3 - 2 * fx);
-  const v = fy * fy * (3 - 2 * fy);
-  const a = dice(ix, iy);
-  const b = dice(ix + 1, iy);
-  const c = dice(ix, iy + 1);
-  const d = dice(ix + 1, iy + 1);
-  return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) / 1023;
-}
-function shade(c: number, k: number): number {
-  const up = (v: number) => Math.min(255, v * k);
-  return ((255 << 24) | (up((c >> 16) & 255) << 16) | (up((c >> 8) & 255) << 8) | up(c & 255)) >>> 0;
-}
-/** Dois terços do caminho até o branco. */
-function pale(c: number): number {
-  const up = (v: number) => (v + 510) / 3;
-  return ((255 << 24) | (up((c >> 16) & 255) << 16) | (up((c >> 8) & 255) << 8) | up(c & 255)) >>> 0;
-}

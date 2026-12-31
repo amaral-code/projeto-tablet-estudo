@@ -66,7 +66,7 @@ export class ArrivalScreen {
 
     // O mapa ainda sem ninguém: nenhuma terra tomada e nenhuma casa.
     const canvas = el('canvas', '');
-    new Chart(canvas, { ...m, owner: new Int8Array(m.owner.length).fill(NEUTRAL), sites: [] }, new Uint8Array(m.owner.length), sharp(w));
+    new Chart(canvas, { ...m, owner: new Int8Array(m.owner.length).fill(NEUTRAL), sites: [] }, new Uint8Array(m.owner.length), sharp(w), true);
     const sheet = el('div', 'sheet');
     sheet.style.setProperty('--w', String(w));
     sheet.style.setProperty('--h', String(h));
